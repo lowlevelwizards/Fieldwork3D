@@ -75,7 +75,7 @@ test('D0: profiler remains opt-in; ordinary sessions retain coarse RAF only',()=
  assert.match(src,/perfTimeline\.addCoarseFrame\(/);
  assert.match(src,/setSightDiagnosticsEnabled\(!!perfOverlay\)/);
  assert.match(timeline,/PERFORMANCE_BUCKET_COUNT/);
- assert.match(motion,/this\.motion\.record\(s\.seconds,s\.operators,s\.doors\)/);
+ assert.match(motion,/this\.motion\.record\(s\.seconds,s\.operators,s\.doors,sessionWorldGeometry\(s\)\)/);
  assert.match(motion,/if\(!force&&last&&s\.seconds-last\.t<\.049\)return/);
 });
 

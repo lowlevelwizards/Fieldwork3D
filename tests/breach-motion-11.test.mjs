@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {plannedBootYaw,angleDifference,BOOT_MAX_STEP_YAW}
+import {plannedBootYaw,angleDifference,BOOT_MAX_STEP_YAW,BOOT_CORRECTIVE_MAX_STEP_YAW}
  from '../src/breach-foot-yaw.ts';
 import {createDistanceGait,advanceDistanceGait}
  from '../src/breach-distance-gait.ts';
@@ -23,7 +23,9 @@ test('stationary turn settles through successive real foot replants',()=>{
    for(let i=0;i<2;i++){
      if(n&&Math.abs(angleDifference(previous[i],gait.feet[i].worldYaw))>.01){
        assert.ok(Math.abs(angleDifference(previous[i],
-         gait.feet[i].worldYaw))<=BOOT_MAX_STEP_YAW+.001);
+         gait.feet[i].worldYaw))<=BOOT_CORRECTIVE_MAX_STEP_YAW+.001);
+       assert.equal(gait.feet[i].phase,'landing','boot yaw changes only at real touchdown');
+       assert.equal(gait.feet[i].worldYaw,gait.feet[i].targetYaw);
        changes++;
      }
      previous[i]=gait.feet[i].worldYaw;
@@ -31,4 +33,6 @@ test('stationary turn settles through successive real foot replants',()=>{
    assert.ok(feet.every(f=>Number.isFinite(f.worldYaw)));
  }
  assert.ok(changes>=2,'feet were never replanted');
+ assert.ok(changes<=10,'stationary correction should not require twelve replants');
+ assert.ok(Math.abs(angleDifference(gait.pelvisYaw,-Math.PI))<.15);
 });

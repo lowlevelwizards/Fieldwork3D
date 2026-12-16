@@ -1,0 +1,51 @@
+name: C5 coherent anatomy
+on:
+  push:
+    branches: [release-c5-coherent-ik-20261216]
+    paths: ['.github/workflows/release-c5-coherent-anatomy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: c5-coherent-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  anatomy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: git rev-parse HEAD
+      - run: npm install --no-audit --no-fund
+      - run: node --experimental-strip-types --test tests/coherent-anatomy.test.mjs tests/release-c4-leg-frame.test.mjs tests/release-c5-observation.test.mjs
+      - name: Existing real-rig checks
+        run: |
+          mkdir -p artifacts/c5
+          node --experimental-strip-types scripts/verification/audit-ha21-pelvis.mjs --out artifacts/c5/ha21.json
+          node --experimental-strip-types scripts/verification/audit-ha22-flicker.mjs --out artifacts/c5/ha22.json
+      - name: Real simulation and rig trace
+        run: |
+          node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --c3 --out artifacts/c5/locomotion.json
+          node scripts/verification/c5-audit-coherent-anatomy.mjs artifacts/c5/locomotion.json
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c5-anatomy
+          path: artifacts/c5/
+          if-no-files-found: warn
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/verification/c1-tactical-orientation-browser.mjs

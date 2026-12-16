@@ -91,6 +91,17 @@ export type OperatorPose={
   poseContactAudit?:boolean;
   /** Render-only reconstructed feet and pose: no accumulated render state. */
   replayFeet?:ReplayFeet;deterministic?:boolean;pelvisYaw?:number;
+  /** Integrated live and historical contact consumers have distinct fallback
+   * policies. Undefined is the explicit standalone/Lab compatibility path. */
+  contactTimeline?:'live'|'historical';
+  /** QA only: report contact ownership selection; no render decision changes. */
+  observeContactSource?:(source:'timeline'|'missing-timeline'|'standalone')=>void;
+  /** QA only: expose temporary display substitution, not a recorded contact. */
+  observeContactRecovery?:(w:import('./breach-footsteps.ts').ContactRecoveryWitness)=>void;
+  /** Opt-in C4 witness from the actual final leg solver, not an estimated pose. */
+  observeLegFrame?:(w:import('./breach-leg-frame.ts').LegFrameWitness)=>void;
+  observePelvisRequest?:(w:import('./breach-leg-frame.ts').PelvisRequestWitness)=>void;
+  observePelvisConstraint?:(w:import('./breach-leg-frame.ts').PelvisConstraintWitness)=>void;
   /** NPC-only visual state key. On an ordinary advancing render clock the
    * atomic pose publisher blends the last fully DISPLAYED anatomy into the
    * new state, including during interruptions. Explicit seeking remains

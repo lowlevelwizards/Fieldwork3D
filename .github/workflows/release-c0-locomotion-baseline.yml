@@ -1,0 +1,246 @@
+name: Release C0 locomotion baseline
+on:
+  pull_request:
+    paths:
+      - 'scripts/verification/c0-locomotion-baseline.mjs'
+      - 'scripts/verification/c4-compare-frame.mjs'
+      - 'scripts/verification/c4-compare-resolved.mjs'
+      - 'src/breach-pelvis-reach.ts'
+      - 'src/breach-pose-locomotion-frame.ts'
+      - 'src/breach-body-motion.ts'
+      - 'src/breach-lower-body-expression.ts'
+      - 'src/breach-operator-pose-scratch.ts'
+      - 'tests/breach-motion-11.test.mjs'
+      - 'src/breach-leg-frame.ts'
+      - 'tests/release-c4-leg-frame.test.mjs'
+      - 'scripts/verification/c3-replay-open-trace.mjs'
+      - 'src/breach-hybrid-contact.ts'
+      - 'src/breach-hybrid-step-planner.ts'
+      - 'src/breach-support-zone.ts'
+      - 'src/breach-navigation.ts'
+      - 'src/breach-gait-diagnostics.ts'
+      - 'scripts/verification/c3-compare-stepping.mjs'
+      - 'scripts/verification/c3-isolate-transfers.mjs'
+      - 'tests/release-c3-supported-stepping.test.mjs'
+      - 'src/breach-operator-lower-body.ts'
+      - 'src/breach-operator-animation-contract.ts'
+      - 'tests/release-c2-contact-timeline.test.mjs'
+      - 'scripts/verification/c1-workload-contact-delta.mjs'
+      - 'src/breach-facing-authority.ts'
+      - 'src/breach-order-lifecycle.ts'
+      - 'src/breach-enemy-decision-controller.ts'
+      - 'src/breach-simulation-actor-phase.ts'
+      - 'src/breach-simulation-motion-phase.ts'
+      - 'src/breach-civilian-movement.ts'
+      - 'src/breach-frame-interpolation.ts'
+      - 'src/breach-runtime-loop.ts'
+      - 'tests/breach-181.test.mjs'
+      - 'scripts/verification/c1-tactical-orientation-browser.mjs'
+      - 'src/breach-replay-motion.ts'
+      - 'src/breach-replay.ts'
+      - 'src/breach-3d.ts'
+      - 'src/breach-operator-animation-controller.ts'
+      - 'tests/release-c1-world-orientation.test.mjs'
+      - 'tests/breach-185.test.mjs'
+      - 'tests/refactor-e4b-motion-allocation-parity.test.mjs'
+      - 'src/breach-foot-yaw.ts'
+      - 'src/breach-footsteps.ts'
+      - 'src/breach-directional-gait.ts'
+      - 'src/breach-distance-gait.ts'
+      - 'src/breach-hybrid-landing.ts'
+      - 'src/breach-turn-hierarchy.ts'
+      - '.github/workflows/release-c0-locomotion-baseline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Record exact source identity
+        run: git rev-parse HEAD
+      - name: Real simulation and world-space pose trace
+        run: node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --c3 --out artifacts/release-c0/locomotion.json
+      - name: C1 geometry and facing isolation contracts
+        if: success() || failure()
+        run: node --experimental-strip-types --test tests/release-c1-world-orientation.test.mjs tests/breach-roadmap2-stage12-world-context.test.mjs tests/refactor-e4b-motion-allocation-parity.test.mjs tests/breach-roadmap2-stage1-contracts.test.mjs tests/breach-closeout-stage2-simulation-phases.test.mjs tests/breach-closeout-stage6-integration.test.mjs
+      - name: C2 contact ownership, archive and phase boundaries
+        if: success() || failure()
+        run: node --experimental-strip-types --test tests/release-c2-contact-timeline.test.mjs tests/breach-roadmap2-stage11-animation.test.mjs tests/package-b3-lower-body-output.test.mjs tests/refactor-e4c-touchdown-interval.test.mjs tests/refactor-e4d-motion-sampling-cursors.test.mjs tests/replay-r3-archive.test.mjs tests/breach-motion-21.test.mjs tests/breach-119.test.mjs tests/breach-127.test.mjs tests/breach-145.test.mjs
+      - name: C3 supported stepping and clearance invariants
+        if: success() || failure()
+        run: node --experimental-strip-types --test tests/release-c3-supported-stepping.test.mjs tests/breach-172.test.mjs tests/breach-motion-09b.test.mjs
+      - name: C4 final leg frame and observation parity
+        if: success() || failure()
+        run: node --experimental-strip-types --test tests/release-c4-leg-frame.test.mjs tests/breach-motion-11.test.mjs
+      - name: Existing facing, replay and locomotion contracts
+        if: success() || failure()
+        run: node --experimental-strip-types --test tests/release-d-facing-authority.test.mjs tests/breach-176.test.mjs tests/breach-185.test.mjs tests/breach-186.test.mjs tests/breach-157.test.mjs
+      - name: Transport and presentation contracts
+        if: success() || failure()
+        run: node --experimental-strip-types --test tests/casualty-transport-ct9.test.mjs tests/casualty-transport-ct10.test.mjs tests/casualty-transport-release-limbs.test.mjs tests/animation-ha12-transport.test.mjs tests/animation-ha17-continuity.test.mjs tests/breach-181.test.mjs tests/breach-173.test.mjs tests/breach-pause-motion.test.mjs
+      - name: Existing multi-rig CPU probe
+        if: success() || failure()
+        run: node --experimental-strip-types scripts/bench-operator-pose-pipeline.mjs --quick --out artifacts/release-c0/pose-cpu.json
+      - run: npm run check
+        if: success() || failure()
+      - run: npm run build
+        if: success() || failure()
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-c0-evidence
+          path: artifacts/release-c0/
+          if-no-files-found: ignore
+
+  browser-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - name: Confirm supported Chromium runner
+        run: |
+          . /etc/os-release
+          test "$VERSION_ID" = 24.04
+      - run: npx playwright install --with-deps chromium
+      - name: Actual tactical scene orientation and contact clock
+        run: node scripts/verification/c1-tactical-orientation-browser.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-c1-tactical-evidence
+          path: artifacts/release-c0/tactical-orientation.json
+          if-no-files-found: ignore
+
+  exact-workload-attribution:
+    if: github.event.pull_request.base.ref == 'main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Exact deployed base, C1.1 geometry checkpoint and head
+        env:
+          BASE_SHA: '1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed'
+        run: |
+          test "$BASE_SHA" = 1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed
+          mkdir -p artifacts/c1-workloads
+          git worktree add --detach "$RUNNER_TEMP/c1-base" "$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/c1-geometry" 56b50f36bb88a972992c622ed39d3f31f1e3f60a
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c1-base/node_modules"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c1-geometry/node_modules"
+          node --experimental-strip-types "$RUNNER_TEMP/c1-base/scripts/audit-release-d0-workloads.mjs" "$GITHUB_WORKSPACE/artifacts/c1-workloads/base.json"
+          node --experimental-strip-types "$RUNNER_TEMP/c1-geometry/scripts/audit-release-d0-workloads.mjs" "$GITHUB_WORKSPACE/artifacts/c1-workloads/geometry.json"
+          node --experimental-strip-types scripts/audit-release-d0-workloads.mjs artifacts/c1-workloads/head.json
+          node scripts/verification/c1-workload-contact-delta.mjs artifacts/c1-workloads/base.json artifacts/c1-workloads/geometry.json artifacts/c1-workloads/head.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c1-workload-attribution
+          path: artifacts/c1-workloads
+          if-no-files-found: ignore
+
+  c3-quality-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Reproduce exact C2 baseline and measure C3
+        run: |
+          mkdir -p artifacts/c3
+          git worktree add --detach "$RUNNER_TEMP/c2-reference" 588e399bd5b4f2f93ba4e2a880e391cce052b336
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c2-reference/node_modules"
+          node --experimental-strip-types "$RUNNER_TEMP/c2-reference/scripts/verification/c0-locomotion-baseline.mjs" --out "$GITHUB_WORKSPACE/artifacts/c3/c2.json"
+          node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --c3 --out artifacts/c3/c3.json
+          node scripts/verification/c3-compare-stepping.mjs artifacts/c3/c2.json artifacts/c3/c3.json artifacts/c3/comparison.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c3-quality-comparison
+          path: artifacts/c3
+          if-no-files-found: ignore
+
+  c3-transfer-isolation:
+    # Historical sensitivity study is opt-in, not a duplicate release gate.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Exact isolated corner policy experiments
+        run: node scripts/verification/c3-isolate-transfers.mjs artifacts/c3-isolation
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c3-transfer-isolation
+          path: artifacts/c3-isolation
+          if-no-files-found: ignore
+
+  c4-frame-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Reproduce accepted C3 and reconciled immutable C4.0 observation, then measure resolved head
+        run: |
+          mkdir -p artifacts/c4
+          git worktree add --detach "$RUNNER_TEMP/c3-reference" ab00d4f54a29f411f0ea3ace33ff0e42baf1f751
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c3-reference/node_modules"
+          node --experimental-strip-types "$RUNNER_TEMP/c3-reference/scripts/verification/c0-locomotion-baseline.mjs" --c3 --out "$GITHUB_WORKSPACE/artifacts/c4/c3.json"
+          git worktree add --detach "$RUNNER_TEMP/c4-observation" f32300511a534000fa2a6b6f19cb892aad8e06b8
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c4-observation/node_modules"
+          node --experimental-strip-types "$RUNNER_TEMP/c4-observation/scripts/verification/c0-locomotion-baseline.mjs" --c3 --out "$GITHUB_WORKSPACE/artifacts/c4/observation.json"
+          node scripts/verification/c4-compare-frame.mjs artifacts/c4/c3.json artifacts/c4/observation.json artifacts/c4/observation-comparison.json
+          node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --c3 --out artifacts/c4/c4.json
+          node scripts/verification/c4-compare-resolved.mjs artifacts/c4/observation.json artifacts/c4/c4.json artifacts/c4/comparison.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c4-frame-comparison
+          path: artifacts/c4
+          if-no-files-found: ignore

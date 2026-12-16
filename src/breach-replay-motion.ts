@@ -4,9 +4,11 @@
  */
 import type {TeamActor} from './breach-game.ts';
 import type {Door} from './breach-core.ts';
-import {footAnchorReachable} from './breach-navigation.ts';
-import {footArticulation} from './breach-foot-articulation.ts';
-import type {FootTarget,FootstepInput,StepReason} from './breach-footsteps.ts';
+import type {SessionWorldGeometry} from './breach-world-context.ts';
+import {footAnchorReachable,footSwingClear} from './breach-navigation.ts';
+import {sampleContactPhase} from './breach-hybrid-contact.ts';
+import {headingToRigYaw} from './breach-foot-yaw.ts';
+import {classifyContactAnchor,type FootTarget,type FootstepInput,type StepReason,type ContactValidity} from './breach-footsteps.ts';
 import {indexMovementImpulses,sampleMovementImpulses,sampleMomentumChoreography,
  type MotionEvent,type MomentumEnvelope,type MomentumChoreography} from './breach-motion-transitions.ts';
 import {createLiveGait,advanceLiveGait,type LiveGaitState}
@@ -56,7 +58,6 @@ export type ReplayPresentation={
 };
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const angular=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
-const smooth=(x:number)=>x*x*(3-2*x);
 const footMark=(t:number,point:{x:number;y:number},yaw:number):FootEvent=>({
   at:t,from:{...point},to:{...point},fromYaw:yaw,toYaw:yaw,
   unload:0,swing:0,lift:0,landing:0,recovery:0
@@ -105,32 +106,17 @@ export function sampleFootEvents(events:readonly FootEvent[],time:number,
   if(e.swing===0)return {position:{...e.to},height:0,
     worldYaw:e.toYaw,phase:'planted',contact:true,progress:0,pitch:0};
   const elapsed=Math.max(0,time-e.at);
-  if(elapsed<e.unload){
-    const p=e.unload>0?elapsed/e.unload:1;
-    const motion=footArticulation('unloading',p);
-    return {position:{...e.from},height:0,
-      worldYaw:e.fromYaw,phase:'unloading',contact:true,
-      progress:p,pitch:motion.pitch,...(e.reason?{reason:e.reason}:{})};
-  }
+  if(elapsed<e.unload)return sampleContactPhase('unloading',
+    e.unload>0?elapsed/e.unload:1,e.from,e.to,e.fromYaw,e.toYaw,e.lift,e.reason);
   const progress=(elapsed-e.unload)/e.swing;
-  if(progress<1){
-    const t=clamp(progress,0,1),k=smooth(t);
-    const motion=footArticulation('swinging',t);
-    return {position:{x:e.from.x+(e.to.x-e.from.x)*k,
-      y:e.from.y+(e.to.y-e.from.y)*k},
-      height:motion.rise*e.lift,
-      worldYaw:e.fromYaw+angular(e.fromYaw,e.toYaw)*k,
-      phase:'swinging',contact:false,progress:t,pitch:motion.pitch,...(e.reason?{reason:e.reason}:{})};
-  }
+  if(progress<1)return sampleContactPhase('swinging',progress,
+    e.from,e.to,e.fromYaw,e.toYaw,e.lift,e.reason);
   const after=elapsed-e.unload-e.swing;
   const phase=after<e.landing?'landing':
     after<e.landing+e.recovery?'recovering':'planted';
   const p=phase==='landing'?clamp(after/e.landing,0,1):
     phase==='recovering'?clamp((after-e.landing)/e.recovery,0,1):1;
-  const motion=footArticulation(phase,p);
-  return {position:{...e.to},height:motion.rise,
-    worldYaw:e.toYaw,phase,contact:true,
-    progress:p,pitch:motion.pitch,...(e.reason?{reason:e.reason}:{})};
+  return sampleContactPhase(phase,p,e.from,e.to,e.fromYaw,e.toYaw,e.lift,e.reason);
 }
 /** Sparse facts are sample-and-hold until the final fixed tick before
  * the next recorded change. Avoid smearing isolated changes over seconds.
@@ -189,19 +175,36 @@ export class ReplayMotionRecorder{
     cursor.index=lo;
     return lo;
   }
-  record(time:number,actors:readonly TeamActor[],doors:readonly Door[]):void{
+  /** Attach a single actor-scoped QA sink. No archive or playback state. */
+  private gaitDiagnostic?:{actorId:string;sink:import('./breach-gait-diagnostics.ts').GaitDiagnosticSink};
+  setGaitDiagnosticObserver(actorId:string,sink?:import('./breach-gait-diagnostics.ts').GaitDiagnosticSink):void{
+    this.gaitDiagnostic=sink?{actorId,sink}:undefined;
+  }
+  /** Production callers supply session geometry; omitted only by historical standalone tools. */
+  record(time:number,actors:readonly TeamActor[],doors:readonly Door[],world?:SessionWorldGeometry):void{
     // The foot planner invokes clearance synchronously. Bind its current
     // actor before every advance, instead of allocating one callback per
     // actor/tick. Doors remain the live argument to this record() call:
     // never cache a hinge position or a previous replay seek.
     let clearanceActor:TeamActor;
     const footAllowed=(point:{x:number;y:number})=>
-      footAnchorReachable(clearanceActor.p,point,doors);
+      footAnchorReachable(clearanceActor.p,point,doors,world);
+    const clearanceRevision=world?.revision;
+    const footSwingAllowed=(from:{x:number;y:number},to:{x:number;y:number},fromYaw:number,toYaw:number)=>
+      footSwingClear(from,to,doors,world,fromYaw,toYaw);
     for(const actor of actors){
       // Footstep schedulers read the current point and copy any retained
       // anchors. They do not mutate the source actor's authoritative pose.
       const position=actor.p;
       let track=this.actors.get(actor.id);
+      // A production mission may capture its current snapshot repeatedly
+      // (pause, forced final sample, UI). That is not another physics tick.
+      // Initial GO may replace the planning insertion at t=0; rebuild only
+      // this pre-execution track, before any elapsed motion exists.
+      if(world&&track?.gait.initialized&&time===track.last.t){
+        if(time!==0)continue;
+        track=undefined;
+      }
       if(!track){
         track={gait:createLiveGait(),events:[[],[]],
           orderedTouchdowns:[true,true],
@@ -227,12 +230,15 @@ export class ReplayMotionRecorder{
       const moving=actor.velocity/72;
       // Use the authoritative body heading for boot and pelvis targets;
       // travel direction is already provided independently to the planner.
-      const rootYaw=-actor.heading;
+      const rootYaw=headingToRigYaw(actor.heading);
       const actuallyMoving=track.last.t<time?
         distance/Math.max(1e-3,time-track.last.t):0;
       const input:FootstepInput={time,position,rootYaw,
         facingYaw:actor.heading,
+        turnSide:actor.pivotEpisode?.side===1?-1:actor.pivotEpisode?.side===-1?1:undefined,
         travelYaw:track.travelYaw,speed:Math.min(actor.velocity,actuallyMoving),
+        travelPending:!!world&&actor.velocity>12&&actor.blockedTime<.14&&
+          (actor.plan[0]?.kind==='move'||actor.plan[0]?.kind==='pie'),
         turning:actor.turning,posture:actor.posture,
         injury:actor.injuryStage,down:actor.health<=0,
         cautious:actor.aim>.20&&moving<.35,
@@ -245,7 +251,8 @@ export class ReplayMotionRecorder{
             n.kind==='move'||n.kind==='door'||n.kind==='pie')),
         // Teammates are transient traffic, not static blocked ground.
         // One source of foothold validity serves live and replay.
-        footAllowed};
+        footAllowed,footSwingAllowed:world?footSwingAllowed:undefined,clearanceRevision};
+      if(this.gaitDiagnostic?.actorId===actor.id)input.diagnostic=this.gaitDiagnostic.sink;
       const velocityDt=time-track.last.t;
       const acceleration=velocityDt>1e-5?clamp(
         (actor.velocity-track.lastVelocity)/velocityDt,-230,230):0;
@@ -297,6 +304,22 @@ export class ReplayMotionRecorder{
       if(!events.length||Math.abs(events[events.length-1].fraction-fraction)>1e-5)
         events.push({at:time,fraction});
     }
+  }
+  /** Read-only QA/provenance query. IDs are derived from existing event
+   * ordinals, so seeking never allocates persistent identity or changes V1.
+   * Unloading retains the old support identity; airborne swing has none.
+   * Coarse reach is evaluated against caller's same-time motor sample. */
+  contactEvidence(id:string,time:number,position:{x:number;y:number}):
+   {foot:0|1;eventIndex:number;supportIndex:number|null;eventAt:number;target:FootTarget;validity:ContactValidity}[]|undefined{
+   const track=this.actors.get(id);
+   if(!track||!track.events[0].length||!track.events[1].length)return undefined;
+   return ([0,1] as const).map(foot=>{
+    const events=track.events[foot],eventIndex=this.seekIndex(events,time),event=events[eventIndex];
+    const target=sampleFootEvents(events,time,eventIndex);
+    return {foot,eventIndex,eventAt:event.at,
+      supportIndex:target.contact?(target.phase==='unloading'?Math.max(0,eventIndex-1):eventIndex):null,
+      target,validity:classifyContactAnchor(position,target)};
+   });
   }
   /** Contact events are authored once by the fixed-step foot planner.
    * Pure interval query: paused frames and replay seeks cannot emit duplicates.

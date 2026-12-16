@@ -7,7 +7,7 @@ import {routineDwellSeconds} from './breach-ai-routine-dwell.ts';
 const dist=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function stepCivilianMovement(c:CivilianActor,now:number,dt:number,
   clear:(from:Pt,to:Pt)=>boolean,occupied:(p:Pt,id:string)=>boolean,
-  routeTo?:(from:Pt,to:Pt)=>Pt[]):void{
+  routeTo?:(from:Pt,to:Pt)=>Pt[],deferFacing=false):number|undefined{
  c.priorP={...c.p};
  if(c.health<=0||c.orderedDown&&!c.following&&!c.directedMovement||c.restrained&&c.state!=='escorted'||
     (civilianCondition(c)==='injured'&&c.state!=='escorted')||
@@ -86,6 +86,10 @@ export function stepCivilianMovement(c:CivilianActor,now:number,dt:number,
    return;
  }
  c.blockedTime=0;
- c.heading=Math.atan2(goal.y-c.p.y,goal.x-c.p.x);
+ const heading=Math.atan2(goal.y-c.p.y,goal.x-c.p.x);
+ // The integrated civilian phase can resolve escort attention and travel
+ // once. Standalone callers retain the original movement behavior.
+ if(!deferFacing)c.heading=heading;
  c.p=candidate;c.velocity=speed;
+ return heading;
 }

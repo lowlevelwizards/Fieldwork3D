@@ -1,0 +1,59 @@
+name: Integration I4 combined checkpoint
+on:
+  push:
+    branches: [integration-release-i-20261216]
+    paths:
+      - '.github/workflows/integration-i4-combined.yml'
+      - 'src/**'
+      - 'tests/studio-operator-equipment.test.mjs'
+      - 'scripts/smoke-arsenal-navigation-e1.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: integration-i4-combined-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: git rev-parse HEAD
+      - run: npm install --no-audit --no-fund
+      - run: node --experimental-strip-types --test tests/studio-operator-equipment.test.mjs tests/release-c4-leg-frame.test.mjs tests/release-c5-observation.test.mjs
+      - name: Unchanged actual rig limits
+        run: |
+          mkdir -p artifacts/i4
+          node --experimental-strip-types scripts/verification/audit-ha21-pelvis.mjs --out artifacts/i4/ha21.json
+          node --experimental-strip-types scripts/verification/audit-ha22-flicker.mjs --out artifacts/i4/ha22.json
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-i4-rig
+          path: artifacts/i4/
+          if-no-files-found: warn
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: git rev-parse HEAD
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/verification/c1-tactical-orientation-browser.mjs
+      - run: node scripts/smoke-arsenal-navigation-e1.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-i4-browser
+          path: artifacts/release-c0/tactical-orientation.json
+          if-no-files-found: warn

@@ -3,7 +3,7 @@
  */
 import type {FootstepInput,FootstepState} from './breach-footsteps.ts';
 import {horizontalLegReach} from './breach-leg-geometry.ts';
-import {supportZone} from './breach-support-zone.ts';
+import {supportZone,supportReach} from './breach-support-zone.ts';
 import {angleDifference,BOOT_REPLANT_ERROR}
   from './breach-foot-yaw.ts';
 type Pt={x:number;y:number};
@@ -14,6 +14,8 @@ export type HybridPlanningState={
  feet:readonly [FootstepState,FootstepState];lastStepFoot:number;
  lastStepAt:number;accumulated:number;lastFacing:number;
  mode:string;shuffleLead:number;shuffleNext:'lead'|'follow';
+ /** Supported pelvis (rig yaw), optional for standalone policy callers. */
+ pelvisYaw?:number;
 };
 export function hybridStepThreshold(input:FootstepInput){
  const run=input.gait==='run',pie=input.gait==='pie',
@@ -30,15 +32,26 @@ export function hybridStepThreshold(input:FootstepInput){
 export function decideHybridStep(
  s:HybridPlanningState,input:FootstepInput,travelled:number,
  turnDelta:number):HybridStepRequest|null{
- if(input.down)return null;
+ if(input.down){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'down'});return null;}
  const busy=s.feet.some(f=>f.phase==='swinging'||f.phase==='unloading');
- if(busy)return null; // never cancel a foot midair
+ if(busy){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'busy'});return null;} // never cancel a foot midair
  const threshold=hybridStepThreshold(input);
  const moving=travelled>.015;
  const pivot=!moving&&turnDelta>.012;
- const ready=input.time-s.lastStepAt>=
+ const supported=s.pelvisYaw??input.rootYaw;
+ const transitional=moving&&Math.abs(angleDifference(supported,input.rootYaw))>.35;
+ const elapsed=input.time-s.lastStepAt;
+ const normalReady=elapsed>=
     (input.gait==='run'?.125:input.gait==='pie'?.22:input.gait==='squeeze'?.20:.18);
- if(!ready)return null;
+ // A completed brisk transfer may release a truly overextended trailing
+ // support before ordinary cadence, never a prediction-only concern.
+ // The busy guard still forbids launching while the opposite foot swings.
+ const earlyEnvelope=!normalReady&&transitional&&input.correctiveTransfer&&
+   elapsed+1e-8>=.15?supportReach(s.feet,input,supported):undefined;
+ const endangered=earlyEnvelope&&earlyEnvelope[1].margin<earlyEnvelope[0].margin?1:0;
+ const ready=normalReady||!!(earlyEnvelope&&s.feet[endangered].phase==='planted'&&
+   earlyEnvelope[endangered].current>horizontalLegReach()&&earlyEnvelope[endangered].margin<0);
+ if(!ready){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'cadence'});return null;}
  const side=s.mode==='strafe-left'||s.mode==='strafe-right';
  let next=(side?(s.shuffleNext==='lead'?
    s.shuffleLead:1-s.shuffleLead):1-s.lastStepFoot) as 0|1;
@@ -48,15 +61,25 @@ export function decideHybridStep(
  const needsYaw=!moving&&Math.max(...yawErrors)>BOOT_REPLANT_ERROR;
  if(needsYaw&&(yawErrors[next]<=BOOT_REPLANT_ERROR||yawErrors[1-next]>yawErrors[next]+.24))next=(1-next) as 0|1;
  if(s.feet[next].phase!=='planted'&&s.feet[next].phase!=='recovering'&&
-    s.feet[next].phase!=='landing')return null;
+    s.feet[next].phase!=='landing'){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'phase'});return null;}
  const reaches=s.feet.map(f=>dist(f.plantedAt,input.position));
  const urgent=Math.max(...reaches)>horizontalLegReach()-2.1;
  const offset=supportZone(s.feet,input.position).offset;
  if(!moving&&!needsYaw&&reaches[1-next]>reaches[next]+2.2&&Math.max(...reaches)>7.5)next=(1-next) as 0|1;
- const needsSettle=!moving&&(reaches[next]>6.8||
+ const needsSettle=!moving&&!input.travelPending&&(reaches[next]>6.8||
    (offset>3.8&&input.time-s.lastStepAt>.55));
+ // Only intervene in a genuinely directional transition, not every
+ // ordinary forward stride. Select the endangered hip-relative support
+ // rather than alternating blindly while the pelvis trails the motor.
+ if(transitional){
+  const envelope=earlyEnvelope??supportReach(s.feet,input,supported);
+  const endangered=envelope[1].margin<envelope[0].margin?1:0;
+  if(envelope[endangered].margin<1.0){
+   return {index:endangered,reason:'turn',threshold};
+  }
+ }
  const residualYaw=needsYaw;
- if(!moving&&!pivot&&!needsSettle&&!residualYaw)return null;
+ if(!moving&&!pivot&&!needsSettle&&!residualYaw){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'rest'});return null;}
  // Only one step can launch per fixed tick. The accumulator retains a
  // bounded distance debt when a high-speed motor outruns the feet.
  // From a fresh running stance, the trailing boot must begin its first
@@ -73,6 +96,7 @@ export function decideHybridStep(
     s.accumulated>threshold))
    return {index:next,reason:'turn',threshold};
  if(needsSettle)return {index:next,reason:'settle',threshold};
+ input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'threshold'});
  return null;
 }
 export function balancedLanding(

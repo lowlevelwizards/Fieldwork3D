@@ -6,6 +6,8 @@ import type {SessionWorldGeometry} from './breach-world-context.ts';
 import {passable,pointToSegment,doorLeafSegment,WALLS,COVER,segmentsCross,
   OPERATOR_RADIUS,type Door,type Pt,type Segment,type Obstacle} from './breach-core.ts';
 import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
+import {BOOT_LENGTH,BOOT_WIDTH,BOOT_FOREFOOT_OFFSET} from './breach-gait-geometry.ts';
+import {angleDifference} from './breach-foot-yaw.ts';
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 const leafGap=(p:Pt,d:Door)=>pointToSegment(p,doorLeafSegment(d));
 /** Exact swept collision still decides every contact. This conservative
@@ -114,6 +116,73 @@ export function footAnchorReachable(from:Pt,p:Pt,
   const link={a:from,b:p};
   return !(world?.walls??WALLS).some(w=>segmentsCross(link,w))&&
     !doors.some(door=>segmentsCross(link,doorLeafSegment(door)));
+}
+
+/** Closed segment versus an oriented boot rectangle, in its local frame. */
+function bootSegmentOverlap(center:Pt,c:number,s:number,hx:number,hy:number,wall:Segment){
+ const ax=(wall.a.x-center.x)*c+(wall.a.y-center.y)*s;
+ const ay=-(wall.a.x-center.x)*s+(wall.a.y-center.y)*c;
+ const bx=(wall.b.x-center.x)*c+(wall.b.y-center.y)*s;
+ const by=-(wall.b.x-center.x)*s+(wall.b.y-center.y)*c;
+ let low=0,high=1;
+ for(const [a,b,h] of [[ax,bx,hx],[ay,by,hy]]){
+  const d=b-a;
+  if(Math.abs(d)<1e-9){if(Math.abs(a)>h)return false;continue;}
+  const enter=(-h-a)/d,exit=(h-a)/d;
+  low=Math.max(low,Math.min(enter,exit));high=Math.min(high,Math.max(enter,exit));
+  if(low>high)return false;
+ }
+ return true;
+}
+/** Shared boot dimensions against existing wall and furniture broadphases.
+ * Conservative ground-plane outline (airborne pitch can reduce its length).
+ * No additional spatial index. Current leaf positions are supplied by caller. */
+function bootOutlineClearanceAt(anchor:Pt,yaw:number,leaves:readonly SweptLeaf[],world:SessionWorldGeometry):boolean{
+ const c=Math.cos(-yaw),s=Math.sin(-yaw);
+ const center={x:anchor.x+c*BOOT_FOREFOOT_OFFSET,y:anchor.y+s*BOOT_FOREFOOT_OFFSET};
+ const hx=BOOT_LENGTH/2+.25,hy=BOOT_WIDTH/2+.25;
+ const ex=Math.abs(c)*hx+Math.abs(s)*hy,ey=Math.abs(s)*hx+Math.abs(c)*hy;
+ const radius=Math.hypot(hx,hy);
+ if(center.x-ex<world.bounds.minX||center.x+ex>world.bounds.maxX||
+    center.y-ey<world.bounds.minY||center.y+ey>world.bounds.maxY)return false;
+ if(world.someWallNearPoint(center,radius,w=>bootSegmentOverlap(center,c,s,hx,hy,w)))return false;
+ for(const {leaf} of leaves)if(bootSegmentOverlap(center,c,s,hx,hy,leaf))return false;
+ // Four-axis SAT for the oriented boot and the existing axis-aligned cover.
+ return !world.someCoverNearPoint(center,radius,o=>{
+   if(!isFootstepObstacle(o))return false;
+   const dx=o.x-center.x,dy=o.y-center.y,w=o.w*.5,h=o.h*.5;
+   return Math.abs(dx)<ex+w&&Math.abs(dy)<ey+h&&
+     Math.abs(dx*c+dy*s)<hx+w*Math.abs(c)+h*Math.abs(s)&&
+     Math.abs(-dx*s+dy*c)<hy+w*Math.abs(s)+h*Math.abs(c);
+ });
+}
+/** Bounded straight ankle sweep plus sampled rotating boot outline when
+ * the session and validated yaws are supplied. Existing obstruction may
+ * be escaped once, but never re-entered. Retains the strict endpoint and
+ * wall/door link checks. Sample count includes rotational corner travel. */
+export function footSwingClear(from:Pt,to:Pt,doors:readonly Door[],world?:SessionWorldGeometry,
+ fromYaw?:number,toYaw?:number):boolean{
+ const length=Math.hypot(to.x-from.x,to.y-from.y);
+ if(!Number.isFinite(length)||length>64||!footAnchorReachable(from,to,doors,world))return false;
+ const footprint=world!==undefined&&fromYaw!==undefined&&toYaw!==undefined&&Number.isFinite(fromYaw)&&Number.isFinite(toYaw);
+ const turn=footprint?angleDifference(fromYaw!,toYaw!):0;
+ const count=Math.max(1,Math.ceil((length+Math.abs(turn)*6.5)/(footprint?1:2)));
+ const leaves=footprint?doorsNearSweep(from,to,doors,7):[];
+ let clear=footAnchorClear(from,doors,world);
+ let outlineClear=footprint?bootOutlineClearanceAt(from,fromYaw!,leaves,world!):true;
+ for(let i=1;i<=count;i++){
+  const t=i/count;
+  const point={x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t};
+  const next=footAnchorClear(point,doors,world);
+  if(clear&&!next)return false;
+  clear=next;
+  if(footprint){
+   const nextOutline=bootOutlineClearanceAt(point,fromYaw!+turn*t,leaves,world!);
+   if(outlineClear&&!nextOutline)return false;
+   outlineClear=nextOutline;
+  }
+ }
+ return clear&&outlineClear;
 }
 
 /** Build 189: physically rotated shallow torso/shoulder capsule.

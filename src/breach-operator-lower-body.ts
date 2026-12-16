@@ -1,3 +1,4 @@
+import {transportKneePole,rollContactAnkle} from './breach-coherent-anatomy.ts';
 /** Stage 11: sole consumer of authoritative footstep contact scheduling.
  * Visual IK cannot teleport planted feet, modify motor position, or decide a
  * new footfall. Replay uses recorded targets, not accumulated render state.
@@ -9,11 +10,12 @@ import type {BodyPose} from './breach-body-choreography.ts';
 import type {OperatorRig} from './breach-operator-rig.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
 import type {OperatorPoseScratch} from './breach-operator-pose-scratch.ts';
-import {advanceFootsteps,validatedReplayFeet,type FootstepInput,type FootTarget}
+import {advanceFootsteps,validatedReplayFeet,safePlantPoint,type FootstepInput,type FootTarget}
  from './breach-footsteps.ts';
 import {kickMotion} from './breach-door-actions.ts';
+import {legBodyInverse,legHipLocal,legPointToLocal,LEG_MIN_REACH,LEG_MAX_REACH} from './breach-leg-frame.ts';
 import {solveTwoBone,LEG_LIMITS,alignSegmentComponents} from './breach-ik.ts';
-import {LEG_HIP_SIDE,LEG_ANKLE_HEIGHT,LEG_UPPER_LENGTH,LEG_LOWER_LENGTH,
+import {LEG_ANKLE_HEIGHT,LEG_UPPER_LENGTH,LEG_LOWER_LENGTH,
  legMaximumLength} from './breach-leg-geometry.ts';
 
 export function sampleOperatorFootContacts(
@@ -27,14 +29,22 @@ export function sampleOperatorFootContacts(
     gait:p.gait,
     footAllowed:p.footAllowed,
   };
-  // The step scheduler is the SOLE writer of foot contacts, including
-  // clearance recovery. IK below solves toward these positions; it does
-  // not silently substitute its own position or restart a step.
-  const targets:[FootTarget,FootTarget]=p.replayFeet?
-    validatedReplayFeet(gaitInput,p.replayFeet):
-    advanceFootsteps(r.footsteps,gaitInput);
-
- return targets;
+  // Recorded targets never advance the rig-local historical/Lab scheduler.
+  // The temporary visual safety adapter is explicitly observable and never
+  // modifies the source film. C3 will replace the invalid-contact cause.
+  p.observeContactSource?.(p.replayFeet?'timeline':p.contactTimeline?'missing-timeline':'standalone');
+  if(p.replayFeet)return p.observeContactRecovery?
+    validatedReplayFeet(gaitInput,p.replayFeet,p.observeContactRecovery):
+    validatedReplayFeet(gaitInput,p.replayFeet);
+  // A missing live film is an explicit display-only initialization. It
+  // cannot launch a step or emit a touchdown. No additional state/clock is
+  // introduced; the next recorded sample supersedes this static stance.
+  if(p.contactTimeline==='live')return [0,1].map(i=>({
+    position:safePlantPoint(gaitInput,i),height:0,worldYaw:gaitInput.rootYaw,
+    phase:'planted',contact:true,progress:0,pitch:0
+  })) as [FootTarget,FootTarget];
+  // Historical films without contacts and standalone/Lab pose compatibility.
+  return advanceFootsteps(r.footsteps,gaitInput);
 }
 
 /** B3: sole lower-body pose solver and contact consumer.
@@ -46,7 +56,7 @@ export function sampleOperatorFootContacts(
 export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
  scratch:OperatorPoseScratch,targets:[FootTarget,FootTarget],
  kick:ReturnType<typeof kickMotion>|null,headingYaw:number,
- smooth:(t:number)=>number,authored?:BodyPose,lowerExpression?:LowerBodyExpression,workbenchHip=false){
+ smooth:(t:number)=>number,authored?:BodyPose,lowerExpression?:LowerBodyExpression,workbenchHip=false,preparedAnkles=false){
  // Keep the published B3 call contract; kick phases are already eased.
  void smooth;
  const output=scratch.legOutput;
@@ -68,8 +78,7 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
   }
   output.initialized=true;
  }
- const bodyInverse=scratch.bodyInverse.setFromEuler(
-  scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
+ const bodyInverse=preparedAnkles?scratch.bodyInverse:legBodyInverse(scratch.bodyInverse,scratch.bodyEuler,r.legacyPitch,r.legacyYaw,r.legacyRoll);
  for(let i=0;i<2;i++){
   const foot=r.feet[i],sign=i===0?-1:1,target=targets[i];
   const upper=output.transforms[i*4],lower=output.transforms[i*4+1];
@@ -78,9 +87,8 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
   // Resolve the thigh from that SAME visible hip location; solving from
   // x=0 while displaying a forward-shifted pelvis tears the anatomy.
   // Armed rigs retain their original calibrated leg origin.
-  const hipLocal=scratch.hips[i].set(
-    p.unarmedPreview||p.transportPatient||workbenchHip?r.hip.position.x:0,r.hip.position.y,
-    r.hip.position.z+sign*LEG_HIP_SIDE);
+  const hipLocal=legHipLocal(scratch.hips[i],r.hip.position,sign,
+    !!(p.unarmedPreview||p.transportPatient||workbenchHip));
   const anchor=target.position;
   foot.anchor.set(anchor.x,LEG_ANKLE_HEIGHT,anchor.y);
   // These flags are diagnostics/IK continuity, not scene transforms.
@@ -115,9 +123,8 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
    targetWorld.z+=nz*2.15*kick.followThrough*release;
    foot.swinging=release>0&&(kick.chamber>0||kick.strike>0);
   }
-  const relative=scratch.relative[i].copy(targetWorld)
-    .sub(scratch.rootPoint.set(p.x,r.root.position.y,p.z))
-    .applyQuaternion(bodyInverse);
+  const relative=preparedAnkles&&!kicking?scratch.relative[i]:legPointToLocal(scratch.relative[i],targetWorld,
+    scratch.rootPoint.set(p.x,r.root.position.y,p.z),bodyInverse);
   if(p.transportPatient&&p.down){
    const offset=patientAnkleOffset(p.transportPatient,sign);
    relative.set(hipLocal.x+offset.x,hipLocal.y+offset.y,hipLocal.z+offset.z);
@@ -140,9 +147,21 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
     (i===0?authored?.kneeLeftOutward??0:authored?.kneeRightOutward??0)+
     (lowerExpression?.kneeOutward[i]??0)));
   if(casualty){pole.x+=casualty.kneeForward;pole.z+=sign*casualty.kneeOutward;}
+  // The tactical contact owner supplies stable anchors. Roll the actual
+  // sole edge through unloading, swing and landing without a phase reset.
+  // Special actions and standalone previews retain their authored frames.
+  const tacticalTimeline=!!p.contactTimeline&&!!p.replayFeet&&p.hybridSupport===true;
+  const ordinaryContact=tacticalTimeline&&!p.down&&!p.surrender&&
+    !kick&&!p.loadedTransport&&!p.transportContact&&!p.transportPatient&&!workbenchHip;
+  let soleRollFraction:number|null=null,kneeTransported=false;
+  if(ordinaryContact){
+   soleRollFraction=rollContactAnkle(relative,hipLocal,target.pitch??0,target.worldYaw-headingYaw,
+     LEG_MIN_REACH,LEG_MAX_REACH,r.visualKit.footwear.active);
+   kneeTransported=transportKneePole(pole,hipLocal,relative);
+  }
   const leg=solveTwoBone(hipLocal,relative,LEG_UPPER_LENGTH,LEG_LOWER_LENGTH,
     pole,LEG_LIMITS,foot.bend,scratch.legs[i]);
-  if(authored||lowerExpression||casualty)pole.set(4.5,0,sign*1.1);
+  pole.set(4.5,0,sign*1.1);
   foot.bend.copy(leg.bendPlane);
   foot.outOfReach=!leg.reached;
   // Never shift a scheduled foot to hide an unreachable knee. The tiny
@@ -151,6 +170,21 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
   // the anatomical effector, including the very first post-release frame.
   // The old ankle link could span an arbitrary gap from stale gait anchors.
   const requestedGap=leg.effector.distanceTo(relative);
+  if(p.observeLegFrame){
+   // Use the actual staged root and legacy adapter, including scale. The
+   // old IK input mapping is intentionally unchanged in this checkpoint.
+   const world=(v:typeof hipLocal):[number,number,number]=>r.legacyFrame.localToWorld(v.clone()).toArray();
+   const source=p.replayFeet?.[i]??target;
+   p.observeLegFrame({foot:i as 0|1,time:p.seconds,
+    owner:p.transportPatient&&p.down?'patient':p.down?'down':kicking?'kick':p.loadedTransport||p.transportContact?'transport':workbenchHip?'workbench':'ordinary',
+    phase:target.phase,contact:target.contact,sourceAnchor:[source.position.x,source.position.y],
+    displayAnchor:[target.position.x,target.position.y],root:r.root.getWorldPosition(hipLocal.clone()).toArray(),
+    rootScale:r.root.getWorldScale(hipLocal.clone()).toArray(),
+    legacyAngles:[r.legacyPitch,r.legacyYaw,r.legacyRoll],visibleHip:r.hip.position.toArray(),
+    hip:hipLocal.toArray(),ankle:relative.toArray(),worldHip:world(hipLocal),worldAnkle:world(relative),
+    requestedReach:leg.requestedReach,minimum:LEG_MIN_REACH,maximum:LEG_MAX_REACH,residual:requestedGap,reached:leg.reached,
+    ...(ordinaryContact?{anatomicalFrame:{soleRollFraction,kneeTransported}}:{})});
+  }
   if(p.down)relative.copy(leg.effector);
   r.legGap[i]=p.down?0:requestedGap;
   alignSegmentComponents(upper.position,upper.quaternion,upper.scale,

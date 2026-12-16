@@ -27,8 +27,30 @@ test('172: no rig or IK path is allowed to secretly replace contacts',()=>{
  assert.doesNotMatch(rig,/shoe\.recovery/);
  assert.doesNotMatch(rig,/const safe=safePlantPoint/);
  assert.doesNotMatch(rig,/rawTargets\.map/);
- assert.match(lower,/const targets:\[FootTarget,FootTarget\]=/);
+ assert.match(lower,/if\(p\.replayFeet\)return p\.observeContactRecovery\?/);
+ assert.match(lower,/if\(p\.contactTimeline==='live'\)return/);
+ const solver=lower.slice(lower.indexOf('export function applyOperatorLegIK'));
+ assert.doesNotMatch(solver,/advanceFootsteps\(|safePlantPoint\(|validatedReplayFeet\(/);
  assert.doesNotMatch(lower,/shoe\.recovery|const safe=safePlantPoint|rawTargets\.map/);
  const scene=readFileSync(new URL('../src/breach-3d.ts',import.meta.url),'utf8');
  assert.doesNotMatch(scene,/Math\.hypot\(other\.p\.x-pt\.x/);
+});
+
+import {createOperatorRig} from '../src/breach-operator-rig.ts';
+import {sampleOperatorFootContacts} from '../src/breach-operator-lower-body.ts';
+test('172: timeline source is immutable, recovery substitution observable and private gait never started',()=>{
+ const rig=createOperatorRig('172-timeline','blue',true);
+ const source=[{position:{x:100,y:94},height:0,worldYaw:0,phase:'planted',contact:true},
+   {position:{x:100,y:106},height:0,worldYaw:0,phase:'planted',contact:true}];
+ const original=structuredClone(source),witness=[];
+ const pose={x:100,z:100,heading:0,seconds:1,turning:0,posture:'stand',injury:0,down:false,aiming:false,contactTimeline:'live',replayFeet:source,observeContactRecovery:w=>witness.push(w)};
+ try{
+  assert.deepEqual(sampleOperatorFootContacts(rig,pose,0,0,0),source);
+  assert.equal(witness.length,0);
+  const invalid=sampleOperatorFootContacts(rig,{...pose,x:150},0,0,0);
+  assert.equal(witness.length,2);
+  assert.equal(witness[0].source,source[0]);assert.equal(witness[0].display,invalid[0]);
+  assert.deepEqual(source,original);
+  assert.equal(rig.footsteps.initialized,false);
+ }finally{rig.dispose();}
 });
