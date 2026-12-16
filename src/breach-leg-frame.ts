@@ -29,3 +29,9 @@ export type LegFrameWitness={
  worldHip:[number,number,number];worldAnkle:[number,number,number];
  requestedReach:number;minimum:number;maximum:number;residual:number;reached:boolean;
 };
+
+/** Requested pose after existing layer boundaries, not a second pose writer. */
+export type PelvisRequestWitness={
+ stage:'posture-base'|'support-composed'|'physical-root'|'workbench'|'posture-expression'|'lower-expression'|'pre-ik'|'published';
+ time:number;hip:[number,number,number];chest:[number,number,number];root:[number,number,number];
+};
