@@ -76,6 +76,8 @@ export type OperationDossierV1={
     region:string;risk:1|2|3;day:number;
     /** Retained investigation records only, never live occupant claims. */
     priorRecordNotes?:string[];
+    /** H3 structured public historical assessment; never a live threat claim. */
+    priorRecordReports?:import('../campaign-intelligence.ts').HistoricalIntelReport[];
     followUp?:{contractId:string;title:string;outcome:'success'|'failure';recoveredEvidenceSummary?:string};
   };
   contract:{objective:string;condition:string;extraction:string};
