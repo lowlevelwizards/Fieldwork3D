@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+const [basePath,headPath,out]=process.argv.slice(2);
+const read=p=>JSON.parse(readFileSync(p,'utf8'));
+const base=read(basePath),head=read(headPath);
+assert.equal(base.cases.length,13);assert.equal(head.cases.length,13);
+const keys=['acceptedSteps','rejectedSteps','longestRejectedRequestRun','sourceInvalidFrames','displaySubstitutionFrames','displayedAnkleCrossFrames','displayedKneeCrossFrames','supportIdentityDriftFrames','scheduledBootOverlapFrames','terminalCoherentStanceAt','maxAnchorMismatch','p95PoseCpuMs'];
+const rows=[],failures=[];
+for(const a of base.cases){
+ const b=head.cases.find(c=>c.name===a.name);
+ assert.ok(b,a.name+' missing');
+ assert.equal(a.outcomeHash,b.outcomeHash,a.name+' authoritative outcomes changed');
+ const before=Object.fromEntries(keys.map(k=>[k,a.summary[k]]));
+ const after=Object.fromEntries(keys.map(k=>[k,b.summary[k]]));
+ const unchanged=a.contactHash===b.contactHash;
+ const support=a.summary.supportIdentityDriftFrames===0&&after.supportIdentityDriftFrames===0;
+ const noOverlap=after.scheduledBootOverlapFrames<=before.scheduledBootOverlapFrames;
+ const invalidNotWorse=after.sourceInvalidFrames<=before.sourceInvalidFrames;
+ const inversionNotWorse=after.displayedAnkleCrossFrames<=before.displayedAnkleCrossFrames;
+ const corner=a.name.includes('corner');
+ const lateral=a.name==='watch-moving-lateral';
+ const pivot=a.name==='watch-pivot-180-extended'||a.name==='watch-pivot-opposite';
+ const targets={support,noOverlap,invalidNotWorse,inversionNotWorse};
+ if(corner||lateral)Object.assign(targets,{noInvalid:after.sourceInvalidFrames===0,noInversion:after.displayedAnkleCrossFrames===0,noRejected:after.rejectedSteps===0});
+ if(pivot)Object.assign(targets,{fewerSteps:after.acceptedSteps<before.acceptedSteps,fasterSettle:after.terminalCoherentStanceAt!==null&&after.terminalCoherentStanceAt<before.terminalCoherentStanceAt});
+ for(const [name,ok] of Object.entries(targets))if(!ok)failures.push(a.name+': '+name);
+ rows.push({name:a.name,unchangedContactHash:unchanged,before,after,targets});
+}
+const report={rows,failures,allPhysicalOutcomesIdentical:true};
+console.log(JSON.stringify(report,null,2));
+if(out)writeFileSync(out,JSON.stringify(report,null,2)+'\n');
+assert.equal(failures.length,0,'C3 movement-quality targets not yet met: '+failures.join('; '));
