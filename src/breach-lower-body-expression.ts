@@ -65,7 +65,7 @@ export function lowerBodyExpression(p:LowerBodyInput):LowerBodyExpression{
  * Never worsen a pre-existing reach error, including near-max crouch bend.
  * No pose history, extra solver, allocation per candidate beyond the result.
  */
-export function feasibleLowerBodyShift(hip:Point,
+export function lowerBodyShiftRequest(hip:Point,
  ankles:readonly [Point,Point],feet:readonly [FootTarget,FootTarget],
  expression:LowerBodyExpression):Shift{
  if(!Number.isFinite(hip.x+hip.y+hip.z+ankles[0].x+ankles[0].y+ankles[0].z+ankles[1].x+ankles[1].y+ankles[1].z))
@@ -76,6 +76,13 @@ export function feasibleLowerBodyShift(hip:Point,
   (ankles[0].z*left+ankles[1].z*right)/total:hip.z;
  const y=-clamp(expression.compression,0,.36);
  const z=clamp((center-hip.z)*expression.supportWeight,-.45,.45);
+ return {y,z};
+}
+/** Legacy action/Lab adapter; ordinary recorded poses compose first. */
+export function feasibleLowerBodyShift(hip:Point,
+ ankles:readonly [Point,Point],feet:readonly [FootTarget,FootTarget],
+ expression:LowerBodyExpression):Shift{
+ const {y,z}=lowerBodyShiftRequest(hip,ankles,feet,expression);
  const scale=feasiblePelvisFraction(hip,ankles,{x:0,y,z});
  return scale===0?{y:0,z:0}:{y:y*scale,z:z*scale};
 }

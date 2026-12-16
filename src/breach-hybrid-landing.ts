@@ -4,7 +4,7 @@ import type {FootstepInput,FootstepState} from './breach-footsteps.ts';
 import {horizontalLegReach,fitLandingToHip,LEG_HIP_SIDE}
   from './breach-leg-geometry.ts';
 import {hybridPhaseDurations} from './breach-hybrid-contact.ts';
-import {plannedBootYaw} from './breach-foot-yaw.ts';
+import {plannedBootYaw,angleDifference,rigYawToHeading,BOOT_CORRECTIVE_MAX_STEP_YAW} from './breach-foot-yaw.ts';
 import {classifyLocomotion,type LocomotionMode} from './breach-locomotion.ts';
 import {directionalFootPlan} from './breach-directional-gait.ts';
 import {bootOutlineClearance,BOOT_CLEARANCE}
@@ -16,12 +16,18 @@ const lateral=(p:Pt,facing:number,amount:number):Pt=>({
 const dotSide=(a:Pt,b:Pt,f:number)=>
  -(b.x-a.x)*Math.sin(f)+(b.y-a.y)*Math.cos(f);
 export type HybridLanding={position:Pt;valid:boolean;futurePelvis:Pt;
- futureHip:Pt;reason:'clear'|'blocked'};
+ futureHip:Pt;targetYaw:number;reason:'clear'|'blocked'};
 export function hybridLanding(input:FootstepInput,index:number,
  other:FootstepState,stepFoot:FootstepState,
  mode:LocomotionMode=classifyLocomotion(input.speed,
-  input.facingYaw??-input.rootYaw,input.travelYaw,input.turning)):HybridLanding{
- const facing=input.facingYaw??-input.rootYaw;
+  input.facingYaw??-input.rootYaw,input.travelYaw,input.turning),
+ supportedYaw=input.rootYaw):HybridLanding{
+ const motorFacing=input.facingYaw??-input.rootYaw;
+ const lag=angleDifference(supportedYaw,input.rootYaw);
+ // Landing is constrained in the support frame, not the motor's as-yet
+ // unsupported heading. Forecast only one bounded orientation increment.
+ const transitional=Math.abs(lag)>.35;
+ const facing=transitional?rigYawToHeading(supportedYaw+Math.max(-.35,Math.min(.35,lag))):motorFacing;
  const policy=directionalFootPlan(input,mode,index as 0|1,stepFoot.worldYaw);
  const d=hybridPhaseDurations(input);
  // Bounded motor-velocity projection for an airborne foot, never a
@@ -34,11 +40,16 @@ export function hybridLanding(input:FootstepInput,index:number,
  const sign=index===0?-1:1,width=input.gait==='squeeze'?2.6:
   input.posture==='crouch'?6.2:5.6;
  const futureHip=lateral(future,facing,sign*LEG_HIP_SIDE);
- const travelLead=policy.travelLead;
+ // Leave reserve for the *next* support transfer at brisk corner speed.
+ // Bounded by half nominal reach; existing candidate reach and swing
+ // vetoes still decide whether the additional lead is feasible.
+ const travelLead=(transitional||input.correctiveTransfer)&&input.speed>34&&input.gait!=='pie'&&input.gait!=='squeeze'&&input.injury<2?
+   Math.max(policy.travelLead,Math.min(horizontalLegReach()*.48,input.speed*(d.unload+d.swing)*.75)):
+   policy.travelLead;
  const projected={
    x:future.x+Math.cos(input.travelYaw)*travelLead,
    y:future.y+Math.sin(input.travelYaw)*travelLead};
- const preferred=lateral(projected,policy.landingFacing,
+ const preferred=lateral(projected,transitional?facing:policy.landingFacing,
    sign*width+policy.sideBias);
  const otherSide=dotSide(future,other.plantedAt,facing);
  const wanted=dotSide(future,preferred,facing);
@@ -68,13 +79,17 @@ export function hybridLanding(input:FootstepInput,index:number,
    }))];
  const initialClearance=bootOutlineClearance({position:stepFoot.plantedAt,worldYaw:stepFoot.worldYaw},
    {position:other.plantedAt,worldYaw:other.worldYaw});
+ const standardYaw=plannedBootYaw(stepFoot.worldYaw,input.rootYaw,undefined,input.turnSide);
+ // Test a purposeful larger stationary replant first, then the normal
+ // conservative increment if the physical candidate cannot accommodate it.
+ let targetYaw=mode==='pivot'&&input.speed<6&&input.gait!=='squeeze'&&input.gait!=='pie'&&input.injury<2?
+   plannedBootYaw(stepFoot.worldYaw,input.rootYaw,BOOT_CORRECTIVE_MAX_STEP_YAW,input.turnSide):standardYaw;
  const clearSwing=(p:Pt)=>{
    let prior=initialClearance;
    for(const t of [.2,.4,.6,.8,1]){
      const k=t*t*(3-2*t);
      const pos={x:stepFoot.plantedAt.x+(p.x-stepFoot.plantedAt.x)*k,
        y:stepFoot.plantedAt.y+(p.y-stepFoot.plantedAt.y)*k};
-     const targetYaw=plannedBootYaw(stepFoot.worldYaw,input.rootYaw);
      const swingYaw=stepFoot.worldYaw+Math.atan2(
        Math.sin(targetYaw-stepFoot.worldYaw),
        Math.cos(targetYaw-stepFoot.worldYaw))*k;
@@ -91,19 +106,26 @@ export function hybridLanding(input:FootstepInput,index:number,
    }
    return true;
  };
- const validLanding=(p:Pt)=>
-   (!input.footAllowed||input.footAllowed(p))&&
-   Math.hypot(p.x-futureHip.x,p.y-futureHip.y)<
-     horizontalLegReach()-.25&&
-   (sign<0?dotSide(future,p,facing)<=otherSide-separation+.25:
-     dotSide(future,p,facing)>=otherSide+separation-.25)&&
-   bootOutlineClearance(
-     {position:p,worldYaw:plannedBootYaw(
-       stepFoot.worldYaw,input.rootYaw)},
-     {position:other.plantedAt,worldYaw:other.worldYaw})>=BOOT_CLEARANCE;
- // A clear landing is not enough: reject new boot intersections along
- // the entire airborne path, even if the touchdown itself is safe.
- const found=candidates.find(p=>validLanding(p)&&clearSwing(p));
+ // First-veto evidence preserves the original short-circuit order and
+ // never calls clearance or swing checks twice.
+ const candidateVeto=(p:Pt)=>{
+   if(input.footAllowed&&!input.footAllowed(p))return 'geometry';
+   if(!(Math.hypot(p.x-futureHip.x,p.y-futureHip.y)<horizontalLegReach()-.25))return 'reach';
+   if(!(sign<0?dotSide(future,p,facing)<=otherSide-separation+.25:
+       dotSide(future,p,facing)>=otherSide+separation-.25))return 'side';
+   if(!(bootOutlineClearance({position:p,worldYaw:targetYaw},
+       {position:other.plantedAt,worldYaw:other.worldYaw})>=BOOT_CLEARANCE))return 'outline';
+   if(!clearSwing(p))return 'swing';
+   if(input.footSwingAllowed&&!input.footSwingAllowed(stepFoot.plantedAt,p,stepFoot.worldYaw,targetYaw))return 'environment-sweep';
+   return 'accepted';
+ };
+ const search=()=>candidates.find(p=>{
+   const veto=candidateVeto(p);
+   input.diagnostic?.({kind:'candidate',time:input.time,index,mode,position:{...p},veto});
+   return veto==='accepted';
+ });
+ let found=search();
+ if(!found&&targetYaw!==standardYaw){targetYaw=standardYaw;found=search();}
  return {position:found??fitted,valid:!!found,
-   futurePelvis:future,futureHip,reason:found?'clear':'blocked'};
+   futurePelvis:future,futureHip,targetYaw,reason:found?'clear':'blocked'};
 }

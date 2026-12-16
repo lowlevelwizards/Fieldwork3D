@@ -56,7 +56,7 @@ test('P2.11 phase reuses movement ports and skips allocations only when observer
  const code=readFileSync(new URL('../src/breach-simulation-motion-phase.ts',import.meta.url),'utf8');
  assert.match(code,/if\(civilianSenseDue\(civil,s\.seconds\)\)\{/);
  assert.match(code,/stepCivilianResponse\(civil,s\.seconds,h,\{/);
- assert.match(code,/stepCivilianMovement\(civil,s\.seconds,h,clear,occupied,routeTo\)/);
+ assert.match(code,/movementHeading=stepCivilianMovement\(civil,s\.seconds,h,clear,occupied,routeTo,true\)/);
  assert.match(code,/const geometry=\(\)=>world\?\?\(world=sessionWorldGeometry\(s\)\)/);
  assert.match(code,/const currentWorld=geometry\(\);/);
 });

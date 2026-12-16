@@ -7,7 +7,7 @@ import {stepSession,type Session,type TeamActor} from './breach-game.ts';
 import type {Pt} from './breach-core.ts';
 import {fixedStepBudget} from './breach-fixed-clock.ts';
 import {runtimeCadence,PRESENTATION_IDLE_MS,PRESENTATION_GRACE_MS,PRESENTATION_SETTLE_MS} from './breach-runtime-activity.ts';
-import {renderSnapshot,type RenderActor} from './breach-frame-interpolation.ts';
+import {renderSnapshot,interpolatedPoseTime,type RenderActor} from './breach-frame-interpolation.ts';
 import {FrameMeter} from './breach-perf.ts';
 import type {PostReadyRuntimeFrame}
  from './rendering/breach-post-ready-attribution.ts';
@@ -464,18 +464,16 @@ function tick(now:number){
   if(updated3d&&stage){
     try{
     stage.setMiniatureFocusContext(replaying,sceneDt);
+    const renderAlpha=frameMode==='live'&&state.phase==='running'&&previousRenderActors?Math.min(1,accum*60):undefined;
     stage.update(state,selected,sceneDt,doorFocusId,
       replaying&&replayKnowledge.omniscient&&
         !replayCamera.directorCamDisclosure(),
       replaying?config.getReplayPresentation():null,
-      frameMode==='live'&&previousRenderActors?
+      renderAlpha!==undefined&&previousRenderActors?
         {previous:previousRenderActors,previousDoors:previousRenderDoors??undefined,
-          alpha:Math.min(1,accum*60)}:null,
+          alpha:renderAlpha}:null,
       // Pausing the encounter must NOT switch to render-local footsteps.
-      !replaying?recorder.presentation(Math.max(0,
-        state.phase==='running'?
-          state.seconds-(1-Math.min(1,accum*60))/60:
-          state.seconds),state.operators.map(a=>a.id),false,
+      !replaying?recorder.presentation(interpolatedPoseTime(state.seconds,renderAlpha),state.operators.map(a=>a.id),false,
           config.boot.authoredTransitions,config.boot.authoredPosture):null,
       // Director CAM uses personal sight only for its rendered view.
       // The replay-wide TEAM/FULL preference is never silently mutated.

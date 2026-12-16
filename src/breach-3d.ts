@@ -200,7 +200,7 @@ import type {ReplayDoorKnowledgeHistory} from './breach-replay-door-knowledge.ts
 import type {ReplayWindowKnowledgeHistory} from './breach-replay-window-knowledge.ts';
 import {personalCoverVisible}
   from './breach-replay-personal-visibility.ts';
-import {interpolatedActor,interpolatedPoseScalar,type RenderFrame}
+import {interpolatedActor,interpolatedPoseScalar,interpolatedPoseTime,type RenderFrame}
   from './breach-frame-interpolation.ts';
 
 /** One authoritative 2D world, physically represented in one 3D scene.
@@ -2477,8 +2477,8 @@ export class TacticalScene3D{
       this.terminalPoseSeconds=0;this.terminalSessionStamp=s.seconds;
     }else this.terminalPoseSeconds=Math.min(1.0,
       this.terminalPoseSeconds+Math.max(0,dt));
-    const poseSeconds=s.seconds+(terminal?this.terminalPoseSeconds:0)-
-      (renderFrame&&!terminal?(1-renderFrame.alpha)/60:0);
+    const poseSeconds=interpolatedPoseTime(s.seconds,terminal?undefined:renderFrame?.alpha)+
+      (terminal?this.terminalPoseSeconds:0);
     if(this.idleLifeSession!==s){
       this.idleLifeSession=s;this.idleLifeSeconds=poseSeconds;
     }
@@ -3285,10 +3285,11 @@ export class TacticalScene3D{
         // Moving teammates are not static terrain. They may influence
         // future foot placement but must not invalidate a planted boot
         // every frame while the two operators pass each other.
-        footAllowed:pt=>footAnchorReachable(actor.p,pt,s.doors),
+        footAllowed:pt=>footAnchorReachable({x:drawActor.x,y:drawActor.z},pt,s.doors,sessionWorldGeometry(s)),
         // Build 181: both live and replay sample fixed-step recorded contacts;
         // rendering cannot advance a second independent live gait.
         deterministic:!!replay,
+        contactTimeline:replay?'historical':liveMotion?'live':undefined,
         replayFeet:replay?.feet[actor.id]??liveMotion?.feet[actor.id],
         hybridSupport:true,
         acceleration:replay?.visualAcceleration?.[actor.id]??liveMotion?.visualAcceleration?.[actor.id]??

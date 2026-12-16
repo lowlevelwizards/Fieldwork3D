@@ -162,20 +162,22 @@ export function advanceSimulationMotion(s:Session,h:number,
       const yieldStep=canYield&&approachingBlue.length?civilianYieldStep(civil.p,
         approachingBlue,h,clear,(from,to)=>nearby.some(other=>other.id!==civil.id&&
           d(other.p,to)<16&&d(other.p,to)<d(other.p,from)-.01)):null;
+      let movementHeading:number|undefined;
       if(yieldStep){
         civil.priorP=copyPoint(civil.p);civil.p=yieldStep;
         civil.velocity=d(civil.p,civil.priorP)/Math.max(h,.0001);
         civil.blockedTime=0;
-      }else stepCivilianMovement(civil,s.seconds,h,clear,occupied,routeTo);
+      }else movementHeading=stepCivilianMovement(civil,s.seconds,h,clear,occupied,routeTo,true);
       // An escorted civilian looks toward their actual leader rather than
       // retaining the last path-leg bearing after coming to a stop.
       if(civil.state==='escorted'&&civil.following){
         const leader=s.operators.find(a=>a.side==='blue'&&
           a.id===civil.following&&a.health>0);
         if(leader&&d(civil.p,leader.p)>8)
-          civil.heading=Math.atan2(leader.p.y-civil.p.y,
+          movementHeading=Math.atan2(leader.p.y-civil.p.y,
             leader.p.x-civil.p.x);
       }
+      if(movementHeading!==undefined)civil.heading=movementHeading;
       if(profile){
         const elapsed=performance.now()-civilianStepStart;
         movementTime+=elapsed;

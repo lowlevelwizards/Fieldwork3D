@@ -21,7 +21,9 @@ export type BalanceInput={velocity:number;heading:number;travelYaw:number;
   motionImpulse?:MomentumEnvelope;blocked?:boolean;
   tacticalTension?:number;seconds?:number;
   personalPhase?:number;personalLooseness?:number;
-  down?:boolean;surrender?:boolean;};
+  down?:boolean;surrender?:boolean;
+  /** Ordinary recorded poses defer anatomical reach to the final local frame. */
+  deferReachConstraint?:boolean;};
 export type BodyMotion={pelvisY:number;pelvisSide:number;
   torsoForward:number;torsoSide:number;torsoYaw:number;headCounter:number;
   support:number;chestLift:number;weaponYaw:number;weaponPitch:number;
@@ -75,7 +77,7 @@ export function bodyFromContacts(input:BalanceInput):BodyMotion{
   pelvisY+=transient.pelvisY-directional.stanceDrop;
   // Physical pelvis compression comes from the support-foot reach budget,
   // not from a separate stance-radius correction in the renderer.
-  if(input.position){
+  if(input.position&&!input.deferReachConstraint){
     const hipHeading=input.pelvisHeading??input.heading;
     const lateral={x:-Math.sin(hipHeading),y:Math.cos(hipHeading)};
     // Reach-limiting uses the very same neutral hip height as the rig.

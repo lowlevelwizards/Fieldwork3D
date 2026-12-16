@@ -1,0 +1,43 @@
+name: C5.0 published anatomy observation
+on:
+  pull_request:
+    paths:
+      - 'scripts/verification/c5-*.mjs'
+      - 'tests/release-c5-observation.test.mjs'
+      - '.github/workflows/release-c5-observation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  exact-observation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Comparator contracts
+        run: node --test tests/release-c5-observation.test.mjs
+      - name: Verify exact C4 source and observation-only C5 parity
+        run: |
+          git rev-parse HEAD
+          mkdir -p artifacts/c5
+          git worktree add --detach "$RUNNER_TEMP/c4-exact" 096a12d53b62610a26dd33625b4697f864c0564f
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c4-exact/node_modules"
+          node --experimental-strip-types "$RUNNER_TEMP/c4-exact/scripts/verification/c0-locomotion-baseline.mjs" --c3 --out "$GITHUB_WORKSPACE/artifacts/c5/c4.json"
+          node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --c3 --c5-anatomy --out artifacts/c5/c5-observation.json
+          node scripts/verification/c5-compare-observation.mjs artifacts/c5/c4.json artifacts/c5/c5-observation.json artifacts/c5/comparison.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c5-anatomy-observation
+          path: artifacts/c5
+          if-no-files-found: ignore

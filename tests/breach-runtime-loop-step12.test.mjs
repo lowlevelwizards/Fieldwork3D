@@ -121,7 +121,9 @@ test('runtime owns only scheduling; recorded film and interpolation retain autho
  assert.match(runtime,/recorder\.capture\(state,config\.isMissionTerminal\(state\)\)/);
  assert.match(runtime,/renderSnapshot\(state\.operators\)/);
  assert.match(runtime,/previousDoors:previousRenderDoors\?\?undefined/);
- assert.match(runtime,/alpha:Math\.min\(1,accum\*60\)/);
+ assert.match(runtime,/const renderAlpha=.*Math\.min\(1,accum\*60\)/);
+ assert.match(runtime,/alpha:renderAlpha/);
+ assert.match(runtime,/recorder\.presentation\(interpolatedPoseTime\(state\.seconds,renderAlpha\)/);
  assert.match(runtime,/replayPlayback\.advanceAndApply\(dt,recorder,state/);
  assert.match(runtime,/replayQuickVideo\.drawFrame\(/);
  assert.match(runtime,/stage\.setMiniatureFocusContext\(replaying,sceneDt\)/);
