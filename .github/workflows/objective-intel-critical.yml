@@ -9,6 +9,10 @@ on:
       - 'src/campaign-state.ts'
       - 'src/worldgen/objective-entry-topology.ts'
       - 'src/worldgen/architectural-compiler.ts'
+      - 'src/campaign-intelligence.ts'
+      - 'src/briefing/**'
+      - 'tests/operations-campaign-release-h.test.mjs'
+      - 'tests/operations-campaign-release-f.test.mjs'
       - 'tests/objective-intel-campaign.test.mjs'
       - '.github/workflows/objective-intel-critical.yml'
   workflow_dispatch:
@@ -33,6 +37,8 @@ jobs:
             tests/quick-play-scenario-generator.test.mjs \
             tests/release-b-quickplay-incident-selection.test.mjs \
             tests/tactical-mission-quality-operations.test.mjs \
-            tests/campaign-12.test.mjs
+            tests/campaign-12.test.mjs \
+            tests/operations-campaign-release-f.test.mjs \
+            tests/operations-campaign-release-h.test.mjs
       - name: Production typecheck and bundle
         run: npm run build
