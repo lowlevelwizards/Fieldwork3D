@@ -116,6 +116,25 @@ export function footAnchorReachable(from:Pt,p:Pt,
     !doors.some(door=>segmentsCross(link,doorLeafSegment(door)));
 }
 
+/** Bounded straight ankle sweep. Reuses the session's existing floor
+ * clearance and wall/door segment tests, not another collision index.
+ * This is a conservative ankle-radius sweep, not full rotating boot volume.
+ * A previously obstructed anchor may leave its obstruction once; it may
+ * not re-enter or cross a solid wall/door segment. */
+export function footSwingClear(from:Pt,to:Pt,doors:readonly Door[],world?:SessionWorldGeometry):boolean{
+ if(!footAnchorReachable(from,to,doors,world))return false;
+ const length=Math.hypot(to.x-from.x,to.y-from.y);
+ const count=Math.max(1,Math.ceil(length/2));
+ let clear=footAnchorClear(from,doors,world);
+ for(let i=1;i<=count;i++){
+  const t=i/count;
+  const next=footAnchorClear({x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t},doors,world);
+  if(clear&&!next)return false;
+  clear=next;
+ }
+ return clear;
+}
+
 /** Build 189: physically rotated shallow torso/shoulder capsule.
  * In narrow mode the operator's shoulders extend along the passage while
  * the torso presents its shorter depth across the passage. */
