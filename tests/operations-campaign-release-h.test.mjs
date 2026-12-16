@@ -278,3 +278,75 @@ test('H5: informal palette retains varied silhouettes and chooses only legal gar
  }
  assert.ok(variants.size>1);
 });
+
+test('H6: quiet pause personality is bounded and deterministic without touching legacy dwell',async()=>{
+ const {personalityOpeningDwell,individualRoutineDwell}=await import('../src/breach-ai-routine-dwell.ts');
+ assert.equal(personalityOpeningDwell(3,.5),3);
+ assert.equal(personalityOpeningDwell(3,0),2.25);
+ assert.equal(personalityOpeningDwell(3,1),3.75);
+ for(const patience of [-1,0,.5,1,2]){
+  assert.ok(personalityOpeningDwell(.01,patience)>=.5);
+  assert.ok(personalityOpeningDwell(99,patience)<=8);
+ }
+ const a=individualRoutineDwell(17,'a','idle',0,0,.5);
+ assert.equal(a,individualRoutineDwell(17,'a','idle',0,0,.5));
+ assert.ok(individualRoutineDwell(17,'a','idle',0,0,0)<individualRoutineDwell(17,'a','idle',0,0,1));
+ assert.ok(a>=.7&&a<=12);
+});
+test('H7: standing rest preserves actual routes, roles and readiness',async()=>{
+ const {varyQuietActivities}=await import('../src/worldgen/encounter-activities.ts');
+ const actors=Array.from({length:64},(_,i)=>({id:'a'+i,groupId:'g',role:'occupant',activity:'idle',readiness:'relaxed',position:{x:i,y:5},heading:0}));
+ actors[0]={...actors[0],routine:[{x:0,y:5},{x:10,y:5}]};
+ actors[1]={...actors[1],role:'sentry'};
+ actors[2]={...actors[2],readiness:'prepared'};
+ actors[3]={...actors[3],activity:'inspecting'};
+ const next=varyQuietActivities(actors,91);
+ assert.deepEqual(next,varyQuietActivities(actors,91));
+ assert.deepEqual(next.slice(0,4),actors.slice(0,4));
+ assert.ok(next.some(a=>a.activity==='resting'));
+ assert.ok(next.some(a=>a.activity==='idle'));
+ next.forEach((a,i)=>assert.deepEqual({...a,activity:actors[i].activity},actors[i]));
+ assert.equal(actors.filter(a=>a.activity==='resting').length,0);
+});
+test('H6/H7: quiet pose uses existing exclusive presentation gates',async()=>{
+ const {armedPrecontactStyle,idleLifeAt}=await import('../src/breach-idle-life.ts');
+ const base={side:'red',activity:'idle',alert:'idle',velocity:0,aim:0,health:4,appearanceSeed:0,restEligible:true};
+ const quiet={...base,ambientPersonality:{composure:.7,patience:.8}};
+ assert.equal(armedPrecontactStyle(quiet),'resting');
+ assert.equal(armedPrecontactStyle({...quiet,ambientPersonality:{composure:.1,patience:.5}}),'uneasy');
+ assert.equal(armedPrecontactStyle({...quiet,ambientPersonality:{composure:.7,patience:.5}}),'relaxed');
+ assert.equal(armedPrecontactStyle({...quiet,supported:true}),'supported');
+ assert.equal(armedPrecontactStyle({...quiet,activity:'watching'}),'watch');
+ assert.equal(armedPrecontactStyle({...quiet,activity:'inspecting'}),'observe');
+ assert.equal(armedPrecontactStyle({...quiet,activity:'resting',appearanceSeed:3,restEligible:false}),undefined);
+ for(const blocked of [{side:'blue'},{alert:'combat'},{velocity:3},{aim:.2},{health:0},{surrendered:true},{reloading:true},{interacting:true}]){
+  assert.equal(armedPrecontactStyle({...quiet,...blocked}),undefined);
+ }
+ assert.equal(armedPrecontactStyle(base),'relaxed');
+ assert.deepEqual(idleLifeAt(10,1,{speed:0,precontact:'resting',interacting:true}),{breathe:0,glance:0,sway:0,weight:0,headDip:0});
+});
+test('H6/H7: scoped ambient refinement keeps generated positions, routines, physical issue and population stable',async()=>{
+ const {personalityOpeningDwell}=await import('../src/breach-ai-routine-dwell.ts');
+ const c=fixture(),root=c.contracts[0];
+ const next=resolveOperation(acceptContract(c,root.id),report(c,root,{recoveredEvidence:[record]}));
+ const child=next.contracts.find(k=>k.continuity?.sourceId===root.id);assert.ok(child);
+ const options={livingNpc:true,risk:child.risk,forceContext:'military',operationsOpposition:'eastern',enableIncidentIntent:true,strictIncident:true,electricalInfrastructure:true,...assignmentGeneration(child)};
+ const make=opts=>newSession(0,child.seed,'true-blind',child.scale,child.kind,undefined,opts,4);
+ const old=make(options),modern=make({...options,oppositionScope:root.id});
+ assert.equal(old.site.encounter.ambientPersonality,undefined);
+ assert.equal(modern.site.encounter.ambientPersonality,1);
+ assert.equal(modern.site.encounter.hostileBudget,old.site.encounter.hostileBudget);
+ assert.deepEqual(modern.site.enemies,old.site.enemies);
+ assert.deepEqual(modern.site.encounter.actors.map((a,i)=>({...a,activity:old.site.encounter.actors[i].activity})),old.site.encounter.actors);
+ const before=old.operators.filter(a=>a.side==='red'),after=modern.operators.filter(a=>a.side==='red');
+ assert.equal(after.length,before.length);
+ for(let i=0;i<after.length;i++){
+  const a=after[i],b=before[i],spec=modern.site.encounter.actors[i];
+  assert.equal(a.weapon,b.weapon);assert.deepEqual(a.equipment,b.equipment);
+  assert.equal(a.health,b.health);assert.deepEqual(a.encounterRoutine,b.encounterRoutine);
+  const {organizationId,...identity}=a.npcIdentity;
+  assert.deepEqual(identity,b.npcIdentity);
+  const changed=spec.role==='occupant'&&spec.routine?.length&&['relaxed','unaware'].includes(spec.readiness);
+  assert.equal(a.routinePauseUntil,changed?personalityOpeningDwell(b.routinePauseUntil,a.npcIdentity.patience):b.routinePauseUntil);
+ }
+});
