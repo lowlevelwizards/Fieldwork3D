@@ -124,6 +124,9 @@ export function footAnchorReachable(from:Pt,p:Pt,
 export function footSwingClear(from:Pt,to:Pt,doors:readonly Door[],world?:SessionWorldGeometry):boolean{
  if(!footAnchorReachable(from,to,doors,world))return false;
  const length=Math.hypot(to.x-from.x,to.y-from.y);
+ // A straight swing beyond this bounded envelope is not a viable step.
+ // Leave it to explicit recovery rather than doing unbounded samples.
+ if(!Number.isFinite(length)||length>64)return false;
  const count=Math.max(1,Math.ceil(length/2));
  let clear=footAnchorClear(from,doors,world);
  for(let i=1;i<=count;i++){
