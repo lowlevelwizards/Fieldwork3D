@@ -1,6 +1,7 @@
 import {CAPABILITIES,authorizationReceiptIds} from '../../dispatch-career-authorizations.ts';
 import {conductLabel} from '../../dispatch-operational-assessment.ts';
 import type {CampaignState,CampaignReport} from '../../campaign-state.ts';
+import {organizationHistoricalIntel} from '../../campaign-intelligence.ts';
 import {recoveredEvidenceSummary} from '../../breach-optional-intel.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
@@ -49,6 +50,27 @@ export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{replay
   detail.addEventListener('toggle',()=>{if(!detail.open||detail.childElementCount>1)return;for(const [label,value] of [['Reported / unconfirmed',closeout.reported],['Recorded outcome',closeout.recorded],['Force review',closeout.forceEvidence],['Case relationship',closeout.relationship]])detail.append(node('h4','',label),node('p','campaign-note',value));});
   root.append(detail);
  }
+ return root;
+}
+/** Read-only organization history belongs with operation records, never
+ * live threat disclosure or an extra campaign navigation destination. */
+export function createOrganizationRecords(c:CampaignState):HTMLElement|null{
+ const organizations=organizationHistoricalIntel(c);
+ if(!organizations.length)return null;
+ const root=node('details','campaign-case-history');
+ root.dataset.campaignDetail='opposition-records';
+ root.append(node('summary','','Opposition records · '+organizations.length+' '+(organizations.length===1?'organization':'organizations')));
+ root.addEventListener('toggle',()=>{
+  if(!root.open||root.childElementCount>1)return;
+  root.append(node('p','campaign-note','Recovered historical references only. Current affiliation and presence are unconfirmed.'));
+  for(const org of organizations){
+   const group=node('details','campaign-investigation-group');
+   group.append(node('summary','',org.label+' · '+org.records+' '+(org.records===1?'record':'records')));
+   group.append(node('p','campaign-note',org.sourceOperations+' '+(org.sourceOperations===1?'operation':'operations')+' · latest Day '+org.latestDay));
+   for(const report of org.reports)group.append(node('p','campaign-note',report.text));
+   root.append(group);
+  }
+ });
  return root;
 }
 export function createOperationHistory(c:CampaignState,a:{state:OperationRecordState;replay?:(id:string)=>void;personnel?:(id:string)=>void}){
