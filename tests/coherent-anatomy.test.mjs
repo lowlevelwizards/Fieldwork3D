@@ -25,7 +25,7 @@ test('degenerate and inverted axes leave the requested pole unchanged',()=>{
 test('heel and toe roll preserve the sole edge at any yaw',()=>{
  for(const pitch of [-.2,-.05,.05,.16])for(const yaw of [-2,0,1.2]){
   const ankle=point(2,20,3),original={...ankle};
-  assert.equal(rollContactAnkle(ankle,point(2,0,3),pitch,yaw,0,30),true);
+  assert.equal(rollContactAnkle(ankle,point(2,0,3),pitch,yaw,0,30),1);
   const px=pitch<0?5.6:-2.4,py=-1.45;
   const rx=Math.cos(pitch)*px-Math.sin(pitch)*py;
   const ry=Math.sin(pitch)*px+Math.cos(pitch)*py;
@@ -36,7 +36,7 @@ test('heel and toe roll preserve the sole edge at any yaw',()=>{
 });
 test('unreachable roll preserves the original target',()=>{
  const ankle=point(2,20,3);
- assert.equal(rollContactAnkle(ankle,point(2,0,3),.16,0,0,10),false);
+ assert.equal(rollContactAnkle(ankle,point(2,0,3),.16,0,0,10),0);
  assert.deepEqual(ankle,point(2,20,3));
 });
 test('passive yaw preserves small requests and bounds extreme requests',()=>{
@@ -48,8 +48,15 @@ test('passive yaw preserves small requests and bounds extreme requests',()=>{
 test('raised toes use their actual lowest vertex',()=>{
  for(const [style,px,py] of [['leather-boots',.15,-1.45],['bare-feet',4.85,-1.45]]){
   const pitch=-.01,yaw=0,ankle=point(0,20,0);
-  assert.equal(rollContactAnkle(ankle,point(0,0,0),pitch,yaw,0,30,style),true);
+  assert.equal(rollContactAnkle(ankle,point(0,0,0),pitch,yaw,0,30,style),1);
   near(ankle.x+Math.cos(pitch)*px-Math.sin(pitch)*py,px);
   near(ankle.y+Math.sin(pitch)*px+Math.cos(pitch)*py,20+py);
  }
+});
+
+test('reach limits smoothly reduce roll without moving the original contact target',()=>{
+ const hip=point(0,0,0),ankle=point(0,20,0);
+ const fraction=rollContactAnkle(ankle,hip,-.2,0,0,20.5);
+ assert.ok(fraction>0&&fraction<1);
+ near(Math.hypot(ankle.x,ankle.y,ankle.z),20.5);
 });
