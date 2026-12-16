@@ -92,7 +92,7 @@ const makePose=(s,a,m)=>({
  firing:false,turning:a.turning,shotHeading:a.weaponYaw,
  gait:a.squeeze?'squeeze':a.pace==='run'?'run':'walk',
  blocked:a.blockedTime>.14&&a.nav.length>0,
- replayFeet:m.feet[a.id],travelYaw:m.travelYaw[a.id],pelvisYaw:m.pelvisYaw[a.id],
+ contactTimeline:'historical',replayFeet:m.feet[a.id],travelYaw:m.travelYaw[a.id],pelvisYaw:m.pelvisYaw[a.id],
  acceleration:m.acceleration[a.id],motionImpulse:m.momentum[a.id],
  hybridSupport:true,poseV3Preview:true,poseV4ReloadPreview:true,
  poseDiagnostics:false,poseContactAudit:true,deterministic:true
