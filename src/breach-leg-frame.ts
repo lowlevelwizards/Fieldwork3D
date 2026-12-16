@@ -1,0 +1,31 @@
+/** One coordinate contract for existing leg reach requests and IK.
+ * This first migration deliberately preserves the legacy world-unit mapping
+ * and armed X-origin calibration; scale/socket changes require paired evidence. */
+import type {Vector3,Quaternion,Euler} from 'three';
+import {LEG_HIP_SIDE,LEG_ANKLE_HEIGHT,legMaximumLength,LEG_UPPER_LENGTH,LEG_LOWER_LENGTH} from './breach-leg-geometry.ts';
+import {LEG_LIMITS} from './breach-ik.ts';
+import type {FootTarget} from './breach-footsteps.ts';
+type Point3={x:number;y:number;z:number};
+export function legBodyInverse(out:Quaternion,euler:Euler,pitch:number,yaw:number,roll:number):Quaternion{
+ return out.setFromEuler(euler.set(pitch,yaw,roll,'XYZ')).invert();
+}
+export function legPointToLocal(out:Vector3,world:Point3,root:Point3,inverse:Quaternion):Vector3{
+ return out.set(world.x-root.x,world.y-root.y,world.z-root.z).applyQuaternion(inverse);
+}
+export function recordedAnkleLocal(out:Vector3,target:FootTarget,x:number,y:number,z:number,inverse:Quaternion):Vector3{
+ return out.set(target.position.x-x,LEG_ANKLE_HEIGHT+target.height-y,target.position.y-z).applyQuaternion(inverse);
+}
+export function legHipLocal(out:Vector3,hip:Point3,sign:number,useVisibleX:boolean):Vector3{
+ return out.set(useVisibleX?hip.x:0,hip.y,hip.z+sign*LEG_HIP_SIDE);
+}
+export const LEG_MAX_REACH=legMaximumLength();
+export const LEG_MIN_REACH=Math.sqrt(LEG_UPPER_LENGTH**2+LEG_LOWER_LENGTH**2+
+ 2*LEG_UPPER_LENGTH*LEG_LOWER_LENGTH*Math.cos(LEG_LIMITS.maxBend));
+export type LegFrameWitness={
+ foot:0|1;time:number;owner:'ordinary'|'kick'|'patient'|'down'|'transport'|'workbench';
+ phase:FootTarget['phase'];contact:boolean;sourceAnchor:[number,number];displayAnchor:[number,number];
+ root:[number,number,number];rootScale:[number,number,number];legacyAngles:[number,number,number];
+ visibleHip:[number,number,number];hip:[number,number,number];ankle:[number,number,number];
+ worldHip:[number,number,number];worldAnkle:[number,number,number];
+ requestedReach:number;minimum:number;maximum:number;residual:number;reached:boolean;
+};
