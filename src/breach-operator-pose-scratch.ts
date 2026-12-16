@@ -160,6 +160,8 @@ export type OperatorPoseScratch={
   frameOutput:OperatorFramePoseScratch;
   bodyEuler:THREE.Euler;
   bodyInverse:THREE.Quaternion;
+  legRootInverse:THREE.Quaternion;
+  legAdapterInverse:THREE.Quaternion;
   finalPelvis:PelvisConstraintResult;
   pelvisRequest:THREE.Vector3;
   /** B8: same-frame V3 torso assist, reused per rig. */
@@ -191,6 +193,7 @@ export function createOperatorPoseScratch():OperatorPoseScratch{
     equipmentOutput:createOperatorEquipmentPoseScratch(),
     frameOutput:createOperatorFramePoseScratch(),
     bodyEuler:new THREE.Euler(),bodyInverse:new THREE.Quaternion(),
+    legRootInverse:new THREE.Quaternion(),legAdapterInverse:new THREE.Quaternion(),
     finalPelvis:createPelvisConstraintResult(),pelvisRequest:new THREE.Vector3(),
     v3LeanOffset:new THREE.Vector3(),
     v3LeanRotation:new THREE.Quaternion(),
