@@ -3,7 +3,7 @@
  */
 import type {FootstepInput,FootstepState} from './breach-footsteps.ts';
 import {horizontalLegReach} from './breach-leg-geometry.ts';
-import {supportZone} from './breach-support-zone.ts';
+import {supportZone,supportReach} from './breach-support-zone.ts';
 import {angleDifference,BOOT_REPLANT_ERROR}
   from './breach-foot-yaw.ts';
 type Pt={x:number;y:number};
@@ -14,6 +14,8 @@ export type HybridPlanningState={
  feet:readonly [FootstepState,FootstepState];lastStepFoot:number;
  lastStepAt:number;accumulated:number;lastFacing:number;
  mode:string;shuffleLead:number;shuffleNext:'lead'|'follow';
+ /** Supported pelvis (rig yaw), optional for standalone policy callers. */
+ pelvisYaw?:number;
 };
 export function hybridStepThreshold(input:FootstepInput){
  const run=input.gait==='run',pie=input.gait==='pie',
@@ -55,6 +57,18 @@ export function decideHybridStep(
  if(!moving&&!needsYaw&&reaches[1-next]>reaches[next]+2.2&&Math.max(...reaches)>7.5)next=(1-next) as 0|1;
  const needsSettle=!moving&&(reaches[next]>6.8||
    (offset>3.8&&input.time-s.lastStepAt>.55));
+ // Only intervene in a genuinely directional transition, not every
+ // ordinary forward stride. Select the endangered hip-relative support
+ // rather than alternating blindly while the pelvis trails the motor.
+ const supported=s.pelvisYaw??input.rootYaw;
+ const transitional=moving&&Math.abs(angleDifference(supported,input.rootYaw))>.35;
+ if(transitional){
+  const envelope=supportReach(s.feet,input,supported);
+  const endangered=envelope[1].margin<envelope[0].margin?1:0;
+  if(envelope[endangered].margin<1.0){
+   return {index:endangered,reason:'turn',threshold};
+  }
+ }
  const residualYaw=needsYaw;
  if(!moving&&!pivot&&!needsSettle&&!residualYaw){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'rest'});return null;}
  // Only one step can launch per fixed tick. The accumulator retains a
