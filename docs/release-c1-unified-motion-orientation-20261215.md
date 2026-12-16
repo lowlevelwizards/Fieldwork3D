@@ -27,3 +27,6 @@ Track actual heading lag, residual at rest, direction flips, owner conflicts, tu
 
 ## Deliverables
 C1.0 evidence and callsite ownership inventory; C1.1 geometry migration + isolation tests; C1.2 explicit orientation semantics + behavioral tests; C1.3 shared supported turn intent contract + measured traces; C1.4 coherent presentation root selection + inherited gate resolution; C1.5 cleanup, parity, profiling and closeout. Implement small checkpoints in order, not all at once. No live gait tuning or full IK redesign in this planning commit.
+
+## C1 acceptance reconciliation — 2026-12-16
+Exact head 5c3484b run 49666140852: evidence and ten-workload exact attribution succeeded. Browser job 152977619123 failed before executing the scene because the runner was Ubuntu 26.04, unsupported by pinned Playwright 1.56.1. Re-submit on explicit Ubuntu 24.04 with a version assertion; no browser assertion or source outcome waived. Immutable historical base is now explicit; later main integration must be evaluated separately, never substitute a moving base for the original parity witness. Hostile/custody facing labels are shared but universal NPC commit budget remains intentionally unpromoted pending physical outcome comparison. Actual handset performance and wider inherited integration failures are not certified by these focused gates.

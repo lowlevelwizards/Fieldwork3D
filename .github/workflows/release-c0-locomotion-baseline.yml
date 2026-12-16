@@ -85,6 +85,10 @@ jobs:
           node-version: '24'
       - run: npm install --no-audit --no-fund
       - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - name: Confirm supported Chromium runner
+        run: |
+          . /etc/os-release
+          test "$VERSION_ID" = 24.04
       - run: npx playwright install --with-deps chromium
       - name: Actual tactical scene orientation and contact clock
         run: node scripts/verification/c1-tactical-orientation-browser.mjs
@@ -109,7 +113,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Exact deployed base, C1.1 geometry checkpoint and head
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || '1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed' }}
+          BASE_SHA: '1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed'
         run: |
           test "$BASE_SHA" = 1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed
           mkdir -p artifacts/c1-workloads
