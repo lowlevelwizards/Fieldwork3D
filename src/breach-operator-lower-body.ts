@@ -1,3 +1,4 @@
+import {transportKneePole,rollContactAnkle} from './breach-coherent-anatomy.ts';
 /** Stage 11: sole consumer of authoritative footstep contact scheduling.
  * Visual IK cannot teleport planted feet, modify motor position, or decide a
  * new footfall. Replay uses recorded targets, not accumulated render state.
@@ -146,9 +147,23 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
     (i===0?authored?.kneeLeftOutward??0:authored?.kneeRightOutward??0)+
     (lowerExpression?.kneeOutward[i]??0)));
   if(casualty){pole.x+=casualty.kneeForward;pole.z+=sign*casualty.kneeOutward;}
+  // The tactical contact owner supplies stable anchors. Roll the actual
+  // sole edge around its ground point only for ordinary planted contacts.
+  // Special actions and standalone previews retain their authored frames.
+  const tacticalTimeline=!!p.contactTimeline&&!!p.replayFeet&&p.hybridSupport===true;
+  const ordinaryContact=tacticalTimeline&&target.contact&&!p.down&&!p.surrender&&
+    !kick&&!p.loadedTransport&&!p.transportContact&&!p.transportPatient&&!workbenchHip;
+  if(ordinaryContact){
+   rollContactAnkle(relative,hipLocal,target.pitch??0,target.worldYaw-headingYaw,
+     LEG_MIN_REACH,LEG_MAX_REACH,r.visualKit.footwear.active);
+   transportKneePole(pole,hipLocal,relative);
+  }else if(tacticalTimeline&&!p.down&&!p.surrender&&!kick&&!p.loadedTransport&&
+    !p.transportContact&&!p.transportPatient&&!workbenchHip){
+   transportKneePole(pole,hipLocal,relative);
+  }
   const leg=solveTwoBone(hipLocal,relative,LEG_UPPER_LENGTH,LEG_LOWER_LENGTH,
     pole,LEG_LIMITS,foot.bend,scratch.legs[i]);
-  if(authored||lowerExpression||casualty)pole.set(4.5,0,sign*1.1);
+  pole.set(4.5,0,sign*1.1);
   foot.bend.copy(leg.bendPlane);
   foot.outOfReach=!leg.reached;
   // Never shift a scheduled foot to hide an unreachable knee. The tiny
