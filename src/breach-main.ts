@@ -1,3 +1,4 @@
+import {investigationScope} from './campaign-intelligence.ts';
 import {assignmentGeneration} from './campaign-assignment-policy.ts';
 import {operationsForce} from './operations-campaign-profile.ts';
 import {operatorAccent as colorFor} from './breach-operator-accent.ts';
@@ -1413,11 +1414,13 @@ function reset(next=state.variant,siteSeed?:number,
    lightKit?:TrainingConfig['lightKit']},
   dispatchCase?:import('./dispatch-case-contract.ts').DispatchCaseV1,
   assignment?:import('./campaign-assignment-policy.ts').CampaignAssignmentV1):void{
+  const oppositionJob=appFlow.mode==='mission'&&campaign&&operationsForce(campaign)?campaign.contracts.find(k=>k.id===campaign.activeContractId):undefined;
   missionController.transition(state,{
     variant:next,seed:siteSeed,missionOverride,prebuiltSite,
     risk:encounterRisk,deferScene,restartStart,
     forceContext:campaignEnemyContext(appFlow.mode,campaign),
     operationsOpposition:appFlow.mode==='mission'&&operationsForce(campaign)?(operationsForce(campaign)==='western'?'eastern':'western'):undefined,
+    oppositionScope:oppositionJob&&campaign&&!prebuiltSite?investigationScope(campaign,oppositionJob):undefined,
     campaignPressure:dispatchCase?graphEncounterPressure(appFlow.mode,campaign,siteSeed,!!prebuiltSite):undefined,
     ...assignmentGeneration({assignment,dispatchCase}),
     trainingSquadSize:training?.squadSize,trainingLighting:training?.lighting,
