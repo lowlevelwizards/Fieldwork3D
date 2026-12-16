@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createDistanceGait,advanceDistanceGait} from '../src/breach-distance-gait.ts';
+import {createFootstepScheduler} from '../src/breach-footsteps.ts';
+import {supportReach} from '../src/breach-support-zone.ts';
+import {decideHybridStep} from '../src/breach-hybrid-step-planner.ts';
+import {hybridLanding} from '../src/breach-hybrid-landing.ts';
+import {footSwingClear,footAnchorClear} from '../src/breach-navigation.ts';
+import {newSession} from '../src/breach-game.ts';
+import {sessionWorldGeometry} from '../src/breach-world-context.ts';
+const pt=(x,y)=>({x,y});
+const input={time:1,position:pt(100,100),rootYaw:-Math.PI/2,facingYaw:Math.PI/2,travelYaw:Math.PI/2,speed:27,turning:.8,posture:'stand',injury:0,down:false,gait:'walk'};
+test('C3 moving orientation transition chooses the support with least nominal hip margin',()=>{
+ for(const sign of [-1,1]){
+  const s=createDistanceGait();s.pelvisYaw=0;s.lastStepAt=0;s.lastStepFoot=sign===1?0:1;
+  s.mode='strafe-right';s.shuffleLead=sign===1?1:0;s.shuffleNext='lead';
+  const endangered=sign===1?0:1;
+  const p={...input,rootYaw:-sign*Math.PI/2,facingYaw:sign*Math.PI/2,travelYaw:sign*Math.PI/2};
+  s.feet[0].plantedAt=pt(100,94);s.feet[1].plantedAt=pt(100,106);
+  s.feet[endangered].plantedAt=pt(100,100-sign*13);
+  const reach=supportReach(s.feet,p,s.pelvisYaw);
+  assert.ok(reach[endangered].margin<reach[1-endangered].margin);
+  const request=decideHybridStep(s,p,.45,.1);
+  assert.equal(request.index,endangered);assert.equal(request.reason,'turn');
+ }
+});
+test('C3 landing still rejects a candidate when the straight environmental sweep is blocked',()=>{
+ const s=createFootstepScheduler(),p={...input,rootYaw:0,facingYaw:0,travelYaw:0,speed:12,footAllowed:()=>true};
+ for(let i=0;i<2;i++){s.feet[i].plantedAt=pt(100,100+(i===0?-5.6:5.6));}
+ const good=hybridLanding(p,0,s.feet[1],s.feet[0],'forward',0);
+ assert.ok(good.valid);
+ let sweeps=0;
+ const denied=hybridLanding({...p,footSwingAllowed:()=>{sweeps++;return false;}},0,s.feet[1],s.feet[0],'forward',0);
+ assert.ok(sweeps>0);assert.equal(denied.valid,false);
+});
+test('C3 session sweep rejects crossing a wall even when endpoints are individually clear',()=>{
+ const site={seed:1807,name:'C3 WALL',layout:'corridor',training:true,rooms:[],roomCount:0,doors:[],cover:[],
+ walls:[{a:pt(160,30),b:pt(160,250)}],entrance:pt(100,100),
+ spawn:[pt(100,100),pt(100,150),pt(100,180),pt(100,210)],enemies:[],windows:[],objective:pt(320,100),extract:pt(320,100),
+ bounds:{minX:0,minY:0,maxX:400,maxY:320}};
+ const s=newSession(0,undefined,'full-view','standard','hold',site),world=sessionWorldGeometry(s);
+ const a=pt(140,100),b=pt(180,100);
+ assert.equal(footAnchorClear(a,[],world),true);assert.equal(footAnchorClear(b,[],world),true);
+ assert.equal(footSwingClear(a,b,[],world),false);
+ assert.equal(footSwingClear(a,pt(145,105),[],world),true);
+});
+test('C3 repeated unchanged rejection is throttled and changed clearance is retried',()=>{
+ const s=createDistanceGait();let blocked=false;
+ const observations=[];
+ const pose=(time,rootYaw)=>({...input,time,rootYaw,facingYaw:-rootYaw,position:pt(100,100),speed:0,travelYaw:0,
+ footAllowed:()=>!blocked,diagnostic:e=>observations.push(e)});
+ advanceDistanceGait(s,pose(0,0));blocked=true;
+ for(let i=1;i<=90;i++)advanceDistanceGait(s,pose(i/60,-Math.PI/2));
+ assert.ok(observations.some(e=>e.kind==='decision'&&e.status==='retry-wait'));
+ assert.ok(observations.some(e=>e.kind==='result'&&!e.valid));
+ assert.equal(s.stepsTaken,0);
+ const before=s.feet.map(f=>({...f.plantedAt}));
+ blocked=false;
+ for(let i=91;i<=180;i++)advanceDistanceGait(s,pose(i/60,-Math.PI/2));
+ assert.ok(s.stepsTaken>0);assert.notDeepEqual(s.feet.map(f=>f.plantedAt),before);
+ assert.ok(s.feet.filter(f=>!f.contact).length<=1);
+});
