@@ -441,3 +441,19 @@ test('H10: explicit quiet-life option does not require or create an organization
  assert.equal(s.site.encounter.ambientPersonality,1);
  assert.ok(s.site.encounter.groups.every(g=>!g.organizationId));
 });
+
+test('H11: shared operation history indexes Operations reports and keeps their settlement records',async()=>{
+ const {filterOperationRecords,projectOperationRecord}=await import('../src/ui/campaign/career-records-summary.ts');
+ const c=fixture(),root=c.contracts[0];
+ const next=resolveOperation(acceptContract(c,root.id),report(c,root,{recoveredEvidence:[record]}));
+ const history=filterOperationRecords(next,'unresolved','day 1');
+ assert.equal(history.length,1);
+ const projected=projectOperationRecord(next,history[0]);
+ assert.ok(projected);assert.equal(projected.title,root.title);
+ assert.equal(projected.outcome,'Withdrawn');
+ assert.deepEqual(projected.report.commandReceipt,next.history.at(-1).commandReceipt);
+ assert.deepEqual(projected.report.continuationOrder,next.history.at(-1).continuationOrder);
+ assert.deepEqual(projected.report.recoveredEvidence,next.history.at(-1).recoveredEvidence);
+ assert.equal(filterOperationRecords(next,'success').length,0);
+ assert.equal(filterOperationRecords(next,'all','no such operation').length,0);
+});
