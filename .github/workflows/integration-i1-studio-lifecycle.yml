@@ -1,0 +1,24 @@
+name: Integration I1 Studio lifecycle acceptance
+on:
+  push:
+    branches: [integration-release-i-20261216]
+    paths:
+      - '.github/workflows/integration-i1-studio-lifecycle.yml'
+      - 'tests/studio-operator-equipment.test.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: integration-i1-studio-lifecycle-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - run: node --experimental-strip-types --test tests/studio-operator-equipment.test.mjs
