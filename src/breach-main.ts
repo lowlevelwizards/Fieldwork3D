@@ -3,7 +3,7 @@ import {assignmentGeneration} from './campaign-assignment-policy.ts';
 import {operationsForce} from './operations-campaign-profile.ts';
 import {operatorAccent as colorFor} from './breach-operator-accent.ts';
 import {deploymentPlacements,validDeploymentPlacements} from './breach-game.ts';
-import {campaignEnemyContext} from './campaign-rules.ts';
+import {campaignEnemyContext,campaignAmbientPersonality} from './campaign-rules.ts';
 import {graphEncounterPressure} from './dispatch-campaign-graph.ts';
 import {interactionTargets,paintInteractionTargets} from './ui/interaction-targets.ts';
 import {drawTacticalPersonStatus,visibleTacticalPerson} from './ui/tactical-person-status.ts';
@@ -1422,6 +1422,7 @@ function reset(next=state.variant,siteSeed?:number,
     forceContext:campaignEnemyContext(appFlow.mode,campaign),
     operationsOpposition:appFlow.mode==='mission'&&operationsForce(campaign)?(operationsForce(campaign)==='western'?'eastern':'western'):undefined,
     oppositionScope:oppositionJob&&activeCampaign&&!prebuiltSite?investigationScope(activeCampaign,oppositionJob):undefined,
+    ambientPersonality:campaignAmbientPersonality(appFlow.mode,activeCampaign,!!prebuiltSite),
     campaignPressure:dispatchCase?graphEncounterPressure(appFlow.mode,campaign,siteSeed,!!prebuiltSite):undefined,
     ...assignmentGeneration({assignment,dispatchCase}),
     trainingSquadSize:training?.squadSize,trainingLighting:training?.lighting,
