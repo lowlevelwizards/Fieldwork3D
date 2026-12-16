@@ -75,7 +75,7 @@ test('C4 actual recorded rig uses one final constraint, preserves source ankle a
  const rig=createOperatorRig('c4-resolved','blue',true);
  const pose={x:100,z:100,heading:0,velocity:36,seconds:2,stride:0,posture:'stand',injury:0,weapon:'carbine',
  reload:0,reloadDuration:1.8,lastDoorAt:-100,lastThrowAt:-100,down:false,surrender:false,aiming:false,firing:false,
- turning:0,deterministic:true,poseDiagnostics:false,pelvisYaw:0,hybridSupport:true,
+ turning:0,deterministic:true,poseDiagnostics:false,pelvisYaw:0,hybridSupport:true,contactTimeline:'historical',
  replayFeet:[{position:{x:112,y:95.2},height:0,worldYaw:0,phase:'planted',contact:true},
  {position:{x:101,y:104.8},height:0,worldYaw:0,phase:'planted',contact:true}]};
  const before=structuredClone(pose.replayFeet);
@@ -93,6 +93,8 @@ test('C4 actual recorded rig uses one final constraint, preserves source ankle a
  };
  try{
   const initial=sample(pose,1);
+  assert.deepEqual(sample({...pose,contactTimeline:'live'},1),initial);
+  sample({...pose,contactTimeline:undefined},0);
   sample({...pose,seconds:2.5,aiming:true,aimBlend:1},0);
   sample({...pose,seconds:3,down:true,downProgress:1},0);
   sample({...pose,seconds:.5},1);
@@ -109,7 +111,7 @@ test('C4 deterministic final pelvis is sample-time driven at 30/60/120Hz, pause 
   const at=t=>{
    const p={x:100+6*t,z:100,heading:0,velocity:6,seconds:t,stride:6*t,posture:'stand',injury:0,weapon:'carbine',
     reload:0,reloadDuration:1.8,lastDoorAt:-100,lastThrowAt:-100,down:false,surrender:false,
-    aiming:false,firing:false,turning:0,deterministic:true,poseDiagnostics:false,pelvisYaw:0,hybridSupport:true,replayFeet:feet};
+    aiming:false,firing:false,turning:0,deterministic:true,poseDiagnostics:false,pelvisYaw:0,hybridSupport:true,contactTimeline:'historical',replayFeet:feet};
    rig.root.position.set(p.x,0,p.z);poseOperator(rig,p,1/hz);
    rig.root.updateMatrixWorld(true);
    return {hip:rig.hip.position.toArray(),feet:rig.feet.map(f=>f.shoe.getWorldPosition(new Vector3()).toArray()),gaps:[...rig.legGap]};
@@ -137,8 +139,9 @@ test('C4 bounded final constraint explicitly leaves invalid recorded source and 
  {position:{x:101,y:104.8},height:0,worldYaw:0,phase:'planted',contact:true}];
  const base={x:100,z:100,heading:0,velocity:24,seconds:2,stride:2,posture:'stand',injury:0,weapon:'carbine',
  reload:0,reloadDuration:1.8,lastDoorAt:-100,lastThrowAt:-100,down:false,surrender:false,aiming:false,firing:false,
- turning:0,deterministic:true,poseDiagnostics:false,pelvisYaw:0,hybridSupport:true,replayFeet:feet};
+ turning:0,deterministic:true,poseDiagnostics:false,pelvisYaw:0,hybridSupport:true,contactTimeline:'historical',replayFeet:feet};
  const cases=[
+  {label:'standalone/Lab film',contactTimeline:undefined},
   {label:'reload',reload:1},{label:'kick',lastDoorAt:1.7,doorMethod:'kick',kickFoot:1},
   {label:'traversal',traversalProgress:.5},{label:'surrender',surrender:true,downProgress:1},
   {label:'fire',firing:true},{label:'seat',labSeat:{height:12,backward:2,weight:1},velocity:0},
