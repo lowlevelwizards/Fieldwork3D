@@ -43,7 +43,7 @@ export function hybridLanding(input:FootstepInput,index:number,
  // Leave reserve for the *next* support transfer at brisk corner speed.
  // Bounded by half nominal reach; existing candidate reach and swing
  // vetoes still decide whether the additional lead is feasible.
- const travelLead=transitional&&input.speed>34&&input.gait!=='pie'&&input.gait!=='squeeze'&&input.injury<2?
+ const travelLead=(transitional||input.correctiveTransfer)&&input.speed>34&&input.gait!=='pie'&&input.gait!=='squeeze'&&input.injury<2?
    Math.max(policy.travelLead,Math.min(horizontalLegReach()*.48,input.speed*(d.unload+d.swing)*.75)):
    policy.travelLead;
  const projected={

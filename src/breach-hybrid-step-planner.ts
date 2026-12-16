@@ -38,8 +38,19 @@ export function decideHybridStep(
  const threshold=hybridStepThreshold(input);
  const moving=travelled>.015;
  const pivot=!moving&&turnDelta>.012;
- const ready=input.time-s.lastStepAt>=
+ const supported=s.pelvisYaw??input.rootYaw;
+ const transitional=moving&&Math.abs(angleDifference(supported,input.rootYaw))>.35;
+ const elapsed=input.time-s.lastStepAt;
+ const normalReady=elapsed>=
     (input.gait==='run'?.125:input.gait==='pie'?.22:input.gait==='squeeze'?.20:.18);
+ // A completed brisk transfer may release a truly overextended trailing
+ // support before ordinary cadence, never a prediction-only concern.
+ // The busy guard still forbids launching while the opposite foot swings.
+ const earlyEnvelope=!normalReady&&transitional&&input.correctiveTransfer&&
+   elapsed+1e-8>=.15?supportReach(s.feet,input,supported):undefined;
+ const endangered=earlyEnvelope&&earlyEnvelope[1].margin<earlyEnvelope[0].margin?1:0;
+ const ready=normalReady||!!(earlyEnvelope&&s.feet[endangered].phase==='planted'&&
+   earlyEnvelope[endangered].current>horizontalLegReach()&&earlyEnvelope[endangered].margin<0);
  if(!ready){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'cadence'});return null;}
  const side=s.mode==='strafe-left'||s.mode==='strafe-right';
  let next=(side?(s.shuffleNext==='lead'?
@@ -60,10 +71,8 @@ export function decideHybridStep(
  // Only intervene in a genuinely directional transition, not every
  // ordinary forward stride. Select the endangered hip-relative support
  // rather than alternating blindly while the pelvis trails the motor.
- const supported=s.pelvisYaw??input.rootYaw;
- const transitional=moving&&Math.abs(angleDifference(supported,input.rootYaw))>.35;
  if(transitional){
-  const envelope=supportReach(s.feet,input,supported);
+  const envelope=earlyEnvelope??supportReach(s.feet,input,supported);
   const endangered=envelope[1].margin<envelope[0].margin?1:0;
   if(envelope[endangered].margin<1.0){
    return {index:endangered,reason:'turn',threshold};
