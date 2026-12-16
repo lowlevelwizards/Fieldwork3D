@@ -4,7 +4,7 @@ import type {IntelClaim,OperationDossierV1,ClaimConfidence,ClaimSource} from './
 
 export type BriefingTab='threat'|'site'|'case'|'contract';
 export type BriefingStep={action:string;detail:string};
-export type BriefingReport={id:string;text:string;source:ClaimSource;confidence:ClaimConfidence};
+export type BriefingReport={id:string;text:string;source:ClaimSource;confidence:ClaimConfidence;freshness?:'historical';recordedDay?:number};
 export type BriefingCardModel={
  title:string;missionLabel:string;siteLabel:string;primary:string;
  situation:string;steps:readonly [BriefingStep,BriefingStep,BriefingStep];
@@ -47,7 +47,7 @@ const primaries:Record<OperationKind,string>={
  capture:'Secure the designated target.',
 };
 const claimGroup=(claim:IntelClaim):Exclude<BriefingTab,'contract'>=>{
- if(claim.id.startsWith('threat-')||['threat','prepared-resistance','civilian-presence'].includes(claim.id))return 'threat';
+ if(claim.id.startsWith('threat-')||['threat','prepared-resistance','civilian-presence','civilian-uncertainty'].includes(claim.id))return 'threat';
  if(['floor-plan','layout-unknown','vacant-record','environment'].includes(claim.id))return 'site';
  return 'case';
 };
@@ -74,7 +74,10 @@ export function createBriefingCardModel(
   threat?.confidence==='credible'?'Occupants reported':
   threat?.confidence==='unverified'?'Possible hostiles':'Unconfirmed';
  const followUp=dossier?.campaign?.followUp;
- for(const [i,note] of (dossier?.campaign?.priorRecordNotes??[]).entries())reports.case.push({id:'prior-record-'+i,text:note,source:'records',confidence:'unverified'});
+ const priorReports=dossier?.campaign?.priorRecordReports??[];
+ const typedTexts=new Set(priorReports.map(r=>r.text));
+ for(const [i,note] of (dossier?.campaign?.priorRecordNotes??[]).entries())if(!typedTexts.has(note))reports.case.push({id:'prior-record-'+i,text:note,source:'records',confidence:'unverified'});
+ for(const report of priorReports)reports.case.push({id:'historical-'+report.id,text:report.text,source:report.source,confidence:report.confidence,freshness:report.freshness,...(report.recordedDay!==undefined?{recordedDay:report.recordedDay}:{})});
  if(followUp?.recoveredEvidenceSummary)reports.case.push({id:'recovered-case-evidence',
   text:'Physically recovered in the preceding operation: '+followUp.recoveredEvidenceSummary+'.',
   source:'records',confidence:'confirmed'});

@@ -56,6 +56,8 @@ export type IncidentDefinition={
   premises?:readonly EncounterPremise[];
   needs?:'capture-target'|'rescue-target';
   weight:number;
+  /** Explicit contract identity only; exclude from unrequested fallback sampling. */
+  explicitOnly?:boolean;
   /** Fictional case history only; never asserts an unimplemented game event. */
   leads:readonly string[];
   contexts:readonly string[];
@@ -74,6 +76,8 @@ export type OperationDossierV1={
     region:string;risk:1|2|3;day:number;
     /** Retained investigation records only, never live occupant claims. */
     priorRecordNotes?:string[];
+    /** H3 structured public historical assessment; never a live threat claim. */
+    priorRecordReports?:import('../campaign-intelligence.ts').HistoricalIntelReport[];
     followUp?:{contractId:string;title:string;outcome:'success'|'failure';recoveredEvidenceSummary?:string};
   };
   contract:{objective:string;condition:string;extraction:string};

@@ -10,11 +10,13 @@ import {initialWardrobe,setWardrobeStyle,type WardrobeOptions}
 import {initialFieldInventory} from './equipment-field-inventory.ts';
 import {selectWardrobeItem} from './operator-wardrobe-unified.ts';
 import {setWardrobeFabricSolid,resolvedWardrobe,matchWardrobeUniformCamo,type WardrobeSlot} from './operator-wardrobe-data.ts';
-import {ENEMY_OUTFIT_PROFILES,outfitPick,outfitRoll,enemySlingForProfile} from './breach-enemy-outfit-profiles.ts';
+import {ENEMY_OUTFIT_PROFILES,outfitPick,outfitRoll,enemySlingForProfile,organizationPalette,organizationSolid} from './breach-enemy-outfit-profiles.ts';
+import type {OppositionOrganizationId} from './opposition-organizations.ts';
 import type {AiGroupKind} from './breach-ai-group-profiles.ts';
 import {setWeaponAttachment} from './equipment-weapon-assemblies.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
 
+type EnemyGroupIssue={kind:AiGroupKind;id:string;organizationId?:OppositionOrganizationId};
 type ArchetypeKit={preset:string;armor:'armor-none'|'armor-soft'|'armor-carrier';
  rig:'rig-none'|'rig-light'|'rig-full';head:'head-none'|'head-cap'|'head-helmet';
  armorStyle:string;rigStyle:string;headwear:string;top:string;trousers:string};
@@ -45,8 +47,8 @@ const KITS:Readonly<Record<EncounterRole,ArchetypeKit>>={
   top:'bdu-shirt',trousers:'bdu-trousers'}
 };
 export function enemyKitForEncounter(spec:Pick<EncounterActorSpec,'role'|'weaponProfile'>|undefined,
- seed:number,index:number,group?:{kind:AiGroupKind;id:string},options:{careerAppearance?:boolean}={}){
- if(group)return groupEnemyKit(spec,seed,index,group,options.careerAppearance===true);
+ seed:number,index:number,group?:EnemyGroupIssue,options:{careerAppearance?:boolean;operationsOpposition?:'western'|'eastern'}={}){
+ if(group)return groupEnemyKit(spec,seed,index,group,options.careerAppearance===true,options.operationsOpposition);
  const role=spec?.role??(['sentry','occupant','patrol','lookout','reserve'] as const)[index%5];
  const base=KITS[role];
  // A prepared/security posting upgrades the *equipment*, not the AI role.
@@ -75,11 +77,16 @@ export function enemyKitForEncounter(spec:Pick<EncounterActorSpec,'role'|'weapon
 /** Group profile is the authority; role never grants a special uniform or
  * protection automatically. Identical group seed selects coherent issue. */
 function groupEnemyKit(spec:Pick<EncounterActorSpec,'role'|'weaponProfile'>|undefined,
- seed:number,index:number,group:{kind:AiGroupKind;id:string},careerAppearance:boolean){
+ seed:number,index:number,group:EnemyGroupIssue,careerAppearance:boolean,opposition?:'western'|'eastern'){
  const profile=ENEMY_OUTFIT_PROFILES[group.kind],person=group.id+'/'+index;
+ const palette=organizationPalette(group.organizationId,group.kind);
  const shared=profile.coherent?group.id:person;
  const pick=<T>(items:readonly T[],channel:string,key=person)=>outfitPick(items,seed,key,channel);
- const issued=issueWeaponPreset(pick(profile.weapons,'weapon',shared));
+ const conventional=group.kind==='regular-force'||group.kind==='specialists';
+ const weapons=opposition&&conventional?(group.kind==='regular-force'?
+  opposition==='eastern'?['ak-ak74m','ak-ak103','ak-ak74']:['ar-m16a4','g36-service','fnc-service']:
+  opposition==='eastern'?['ak-ak105','ak-aks74u']:['ar-m4a1','g36-k-dual']):profile.weapons;
+ const issued=issueWeaponPreset(pick(weapons,'weapon',shared));
  const issue=careerAppearance?{...issued,weaponConfiguration:setWeaponAttachment(issued.weaponConfiguration,'sling',enemySlingForProfile(group.kind,seed,person))}:issued;
  let equipment=initialEquipmentLoadout(issue.weapon);
  let wardrobe=initialWardrobe();
@@ -108,9 +115,9 @@ function groupEnemyKit(spec:Pick<EncounterActorSpec,'role'|'weaponProfile'>|unde
  // Group issue, never individual training, owns palette and silhouette.
  const kind=group.kind;
  if(kind==='regular-force'||kind==='specialists'){
-  const camo=kind==='regular-force'?
+  const camo=palette?.uniform??(opposition==='eastern'?(kind==='regular-force'?'russian-flora':'russian-emr'):opposition==='western'?(kind==='regular-force'?'m81-woodland':'scorpion-w2'):kind==='regular-force'?
     pick(['scorpion-w2','russian-emr','multicam'] as const,'uniform-print',group.id):
-    pick(['multicam','multicam-black'] as const,'uniform-print',group.id);
+    pick(['multicam','multicam-black'] as const,'uniform-print',group.id));
   wardrobe=matchWardrobeUniformCamo(wardrobe,looks,camo);
   wardrobe={...wardrobe,headwearColor:kind==='regular-force'?'olive-drab':'black'};
  }else if(kind==='security'){
@@ -122,6 +129,12 @@ function groupEnemyKit(spec:Pick<EncounterActorSpec,'role'|'weaponProfile'>|unde
     wardrobe={...wardrobe,topColorway:'flannel-gray'};
  }else if(kind==='opportunists'&&looks.top==='button-up-shirt'){
   wardrobe={...wardrobe,topColorway:pick(['flannel-rust-red','flannel-blue','flannel-green'] as const,'flannel')};
+ }
+ if(palette&&!conventional){
+  for(const channel of ['top','trousers'] as const){
+   const color=organizationSolid(palette,channel,looks,seed,person);
+   if(color)wardrobe=setWardrobeFabricSolid(wardrobe,channel,color,looks);
+  }
  }
  const integrity=initialArmorIntegrity(equipment);
  return {...issue,role:spec?.role??'occupant',equipment,wardrobe,

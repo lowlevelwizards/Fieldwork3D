@@ -1,3 +1,5 @@
+import {operationsAuthorization} from './operations-content-policy.ts';
+import {operationsForce} from './operations-campaign-profile.ts';
 import {careerEquipmentAuthorization} from './dispatch-career-equipment.ts';
 import {DISPATCH_PATROL_START} from './dispatch-career-profile.ts';
 /** D3.1: actual mutation-time Dispatch guard. Reuse D2 source policy.
@@ -38,6 +40,7 @@ export function mayChooseDispatchSetupContent(
 }
 export function mayChooseCampaignContent(campaign:CampaignState,
  kind:DispatchContentKind,id:string,equipmentSlot?:EquipmentSlot):boolean{
+ const operations=operationsAuthorization(campaign,kind,id,equipmentSlot);if(operations)return operations.allowed;
  if(!isDispatchPilot(campaign))return true;
  // CP1 baseline only; CP3 will extend the same authority with milestone grants.
  if(campaign.dispatchCareerProfile){
@@ -55,4 +58,4 @@ export function mayChooseCampaignContent(campaign:CampaignState,
  * This applies only to optional cosmetic/weapon construction editing.
  */
 export const dispatchPilotUnclassifiedEditingEnabled=(campaign:CampaignState)=>
- !isDispatchPilot(campaign)||effectiveDispatchSetup(campaign).equipmentScope==='global';
+ !operationsForce(campaign)&&(!isDispatchPilot(campaign)||effectiveDispatchSetup(campaign).equipmentScope==='global');

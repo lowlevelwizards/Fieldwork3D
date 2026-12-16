@@ -9,7 +9,7 @@ export type IncidentSelection={
   recentIds?:readonly string[];
 };
 export function selectIncident(truth:MissionTruth,opts:IncidentSelection={}):IncidentDefinition{
-  const pool=eligibleIncidents(truth);
+  const pool=eligibleIncidents(truth,opts.forceIncidentId);
   const requested=INCIDENTS.find(d=>d.id===opts.forceIncidentId);
   if(requested&&isIncidentEligible(truth,requested))return requested;
   const random=briefingRng(mixBriefingSeed(truth.seed,

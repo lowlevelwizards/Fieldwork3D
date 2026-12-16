@@ -1,9 +1,10 @@
 /** EB5: classify already placed groups without changing physical population,
  * routes, objectives, or the existing seeded generation streams. */
+import {selectOppositionOrganization,validOrganizationMembership} from '../opposition-organizations.ts';
 import type {AiGroupKind} from '../breach-ai-group-profiles.ts';
 import type {EncounterActorSpec,EncounterContext,EncounterGroup,EncounterPremise} from './encounter-types.ts';
 import {encounterRng} from './encounter-rng.ts';
-export type GroupIdentityContext=Pick<EncounterContext,'risk'|'mission'|'archetype'|'groupProfile'|'forceContext'|'careerBand'|'pressure'>;
+export type GroupIdentityContext=Pick<EncounterContext,'risk'|'mission'|'archetype'|'groupProfile'|'forceContext'|'careerBand'|'pressure'|'operationsOpposition'|'oppositionScope'>;
 export function selectEncounterGroupProfile(group:EncounterGroup,actors:readonly EncounterActorSpec[],
  premise:EncounterPremise,seed:number,context:GroupIdentityContext={},incidentId?:string|null):AiGroupKind{
  if(context.careerBand===0&&!context.pressure)return context.mission==='capture'?'fugitives':'opportunists';
@@ -37,5 +38,11 @@ export function selectEncounterGroupProfile(group:EncounterGroup,actors:readonly
 }
 export function attachGroupProfiles(groups:readonly EncounterGroup[],actors:readonly EncounterActorSpec[],
  premise:EncounterPremise,seed:number,context:GroupIdentityContext={},incidentId?:string|null):EncounterGroup[]{
- return groups.map(group=>({...group,behaviorProfile:selectEncounterGroupProfile(group,actors,premise,seed,context,incidentId)}));
+ return groups.map(group=>{
+  const behaviorProfile=selectEncounterGroupProfile(group,actors,premise,seed,context,incidentId);
+  const organizationId=validOrganizationMembership(group.organizationId,behaviorProfile)?group.organizationId:
+   selectOppositionOrganization(behaviorProfile,context.forceContext,context.oppositionScope,context.operationsOpposition);
+  const {organizationId:_,...rest}=group;
+  return {...rest,behaviorProfile,...(organizationId?{organizationId}:{})};
+ });
 }

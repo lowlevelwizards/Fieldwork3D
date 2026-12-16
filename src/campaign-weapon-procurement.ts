@@ -1,10 +1,11 @@
+import {operationsForce} from './operations-campaign-profile.ts';
 import {careerEquipmentAuthorization} from './dispatch-career-equipment.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 /** D13: one read-only procurement quote for the Operations Room.
  * Never treats a curated appearance snapshot as a historical issue record.
  */
 import type {CampaignState,CampaignOperator} from './campaign-state.ts';
-import {campaignWeaponPrice,canAffordCampaignPurchase,
+import {campaignWeaponPrice,campaignCatalogWeaponPrice,canAffordCampaignPurchase,
  campaignCatalogStockAtCapacity,canEquipCampaignCatalogWeapon} from './campaign-state.ts';
 import {isDispatchPilot,mayChooseCampaignContent}
  from './dispatch-campaign-eligibility.ts';
@@ -25,7 +26,9 @@ export type CampaignWeaponQuote=Readonly<{
 }>;
 export function campaignWeaponQuote(c:CampaignState,
  weapon:CampaignOperator['weapon']):CampaignWeaponQuote{
- const price=campaignWeaponPrice(c,weapon),stock=catalogOwnedStock(c).filter(w=>w.platform===weapon).length;
+ const conventional=operationsForce(c);
+ const first=conventional?FAMILY_PRESETS.find(p=>p.weapon===weapon&&mayChooseCampaignContent(c,'weapon-preset',p.id)):undefined;
+ const price=first?campaignCatalogWeaponPrice(c,first.id):campaignWeaponPrice(c,weapon),stock=catalogOwnedStock(c).filter(w=>w.platform===weapon).length;
  const issued=c.operators.filter(x=>x.status!=='retired'&&x.status!=='lost'&&
   hasIssuedPrimary(x.loadout)&&x.weapon===weapon).length;
  const dispatch=isDispatchPilot(c);
@@ -63,6 +66,7 @@ export function catalogWeaponQuote(c:CampaignState,presetId:string):CatalogWeapo
  const preset=familyPreset(presetId);
  if(!preset)return undefined;
  const base=campaignWeaponQuote(c,preset.weapon);
+ const price=campaignCatalogWeaponPrice(c,presetId);
  const assigned=new Set(c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').map(o=>o.weaponSerialId));
  const matching=(c.inventory.serializedWeapons??[]).filter(w=>matchingFamilyPreset(w.catalogBody)?.id===presetId);
  const issued=matching.filter(w=>assigned.has(w.id)).length,
@@ -78,7 +82,11 @@ export function catalogWeaponQuote(c:CampaignState,presetId:string):CatalogWeapo
    access==='reference-locked'?'NOT OFFERED · Current reference, time or access policy':
    'NOT ASSESSED · No playable Dispatch reference evaluates this named model';
  }else if(status==='ready')authorization='ELIGIBLE · '+(stock>0?'Armory copies available':'No spare copies yet');
- return {...base,presetId,name:preset.name,stock,issued,status,authorization,canPurchase:status==='ready'};
+ if(operationsForce(c)&&(status==='ready'||status==='funds-locked')){
+  status=canAffordCampaignPurchase(c,price)?'ready':'funds-locked';
+  authorization=status==='ready'?'ELIGIBLE · '+(stock>0?'Armory copies available':'No spare copies yet'):'INSUFFICIENT FUNDS · '+price+' CR needed';
+ }
+ return {...base,price,priceLabel:base.priceLabel==='NO CHARGE'?'NO CHARGE':price+' CR',presetId,name:preset.name,stock,issued,status,authorization,canPurchase:status==='ready'};
 }
 export function catalogWeaponOfferings(c:CampaignState):CatalogWeaponQuote[]{
  return FAMILY_PRESETS.map(p=>catalogWeaponQuote(c,p.id)!)

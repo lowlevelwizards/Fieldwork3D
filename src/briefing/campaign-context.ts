@@ -1,3 +1,5 @@
+import {operationalLinkReason} from '../operations-continuity.ts';
+import {assignmentHistoricalReports} from '../campaign-intelligence.ts';
 /** Campaign case continuity from REAL contract and operation history only. */
 import type {CampaignState} from '../campaign-state.ts';
 import {recoveredEvidenceSummary,validRecoveredIntelReceipt} from '../breach-optional-intel.ts';
@@ -16,20 +18,23 @@ export function attachCampaignDossierContext(
     campaign.history.find(r=>r.contractId===previous.id):undefined;
   const evidence=report?.recoveredEvidence?.filter(validRecoveredIntelReceipt)??[];
   const link=dispatchContinuity(campaign,job).find(l=>l.contractId===job.followUpOf&&l.outcome!=='unrecorded');
-  const followUp=link&&link.outcome!=='unrecorded'?{contractId:link.contractId,title:link.title,outcome:link.outcome,
+  const followUp=job.continuity?{contractId:job.continuity.sourceId,title:job.continuity.sourceTitle,outcome:job.continuity.sourceOutcome,...(job.continuity.receiptKind?{recoveredEvidenceSummary:'Recovered '+job.continuity.receiptKind}: {})}:link&&link.outcome!=='unrecorded'?{contractId:link.contractId,title:link.title,outcome:link.outcome,
     ...(link.evidenceSummary?{recoveredEvidenceSummary:link.evidenceSummary}:{})}:previous&&report?{
     contractId:previous.id,title:recordedOperationTitle(campaign,report),
     outcome:report.outcome,
     ...(campaign.rules?.template!=='dispatch'&&evidence.length?{recoveredEvidenceSummary:recoveredEvidenceSummary(evidence)}:{})
   }:undefined;
   const subjects=dispatchInvestigationSubjects(campaign,job);
+  const priorReports=job.continuity?assignmentHistoricalReports(campaign,job):[];
+  const priorNotes=job.continuity?[operationalLinkReason(job.continuity),...priorReports.map(r=>r.text)]:subjects?.notes??[];
   return {
     ...dossier,
     campaign:{
       contractId:job.id,title:campaignIncidentView(campaign,job).title,
       reference:campaignIncidentView(campaign,job).reference,region:job.region,
       risk:job.risk,day:campaign.day,followUp,
-      ...(subjects?.notes.length?{priorRecordNotes:subjects.notes}:{})
+      ...(priorNotes.length?{priorRecordNotes:priorNotes}:{}),
+      ...(priorReports.length?{priorRecordReports:priorReports}:{})
     }
   };
 }

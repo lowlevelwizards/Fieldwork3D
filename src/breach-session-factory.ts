@@ -20,6 +20,7 @@ import {freshMagazineIssue} from './arsenal/live-magazine-capacity.ts';
 import {issueNpcAmbientLight} from './breach-npc-ambient-light.ts';
 import {enemyKitForEncounter} from './breach-enemy-loadouts.ts';
 import {encounterDoctrine,doctrinePersonality,doctrineInitialMorale} from './breach-ai-doctrine.ts';
+import {personalityOpeningDwell} from './breach-ai-routine-dwell.ts';
 import {npcIdentity} from './breach-ai-identity.ts';
 import {createCivilian} from './breach-civilian-types.ts';
 import {civilianRefugePoints} from './breach-civilian-refuge.ts';
@@ -114,8 +115,8 @@ export function assembleSession(index=0,siteSeed?:number,
       a.health=enemyRng()<.18?3:4;
       const group=site.encounter?.groups.find(g=>g.id===spec?.groupId);
       const issued=enemyKitForEncounter(spec,site.seed,i,group?.behaviorProfile?
-        {kind:group.behaviorProfile,id:group.id}:undefined,
-        {careerAppearance:site.encounter?.careerBand!==undefined});
+        {kind:group.behaviorProfile,id:group.id,...(group.organizationId?{organizationId:group.organizationId}:{})}:undefined,
+        {careerAppearance:site.encounter?.careerBand!==undefined,operationsOpposition:site.encounter?.operationsOpposition});
       a.weapon=issued.weapon;
       a.weaponConfiguration=issued.weaponConfiguration;
       a.equipment=issued.equipment;a.wardrobe=issued.wardrobe;
@@ -132,8 +133,11 @@ export function assembleSession(index=0,siteSeed?:number,
       const purpose=group?.purpose;
       const doctrine=encounterDoctrine(group);
       a.npcIdentity=npcIdentity(site.seed,a.id,purpose,spec?.role,site.encounter?.premise,
-        group?.behaviorProfile,group?.competenceOverride);
+        group?.behaviorProfile,group?.competenceOverride,group?.organizationId);
       if(spec&&a.npcRoutineV2)issueNpcAmbientLight(a,site.seed);
+      if(site.encounter?.ambientPersonality===1&&spec?.role==='occupant'&&a.encounterRoutine?.length&&
+        (spec.readiness==='relaxed'||spec.readiness==='unaware')&&a.routinePauseUntil!==undefined)
+        a.routinePauseUntil=personalityOpeningDwell(a.routinePauseUntil,a.npcIdentity.patience);
       a.routineExtensionAttempted=false;
       a.personality=spec?.role==='investigator'?'aggressor':
         spec?.role==='reserve'||spec?.role==='target'?'cautious':

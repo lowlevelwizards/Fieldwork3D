@@ -11,7 +11,7 @@ import {validDispatchNarrativeSnapshot} from './dispatch-narrative.ts';
 export function recordedOperationTitle(c:CampaignState,r:CampaignReport){
  const k=c.contracts.find(x=>x.id===r.contractId);
  return validDispatchNarrativeSnapshot(r.narrativeSnapshot,r.contractId)?r.narrativeSnapshot.title:
-  k?campaignIncidentView(c,k).title:'Earlier operation';
+  k?campaignIncidentView(c,k).title:r.continuationOrder?.link.sourceTitle??c.history.find(h=>h.continuationOrder?.orderId===r.contractId)?.continuationOrder?.title??'Earlier operation';
 }
 export type ContinuityLink=Readonly<{
  contractId:string;title:string;outcome:'success'|'failure'|'unrecorded';

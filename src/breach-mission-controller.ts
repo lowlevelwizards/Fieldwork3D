@@ -43,8 +43,12 @@ export type MissionCreation={
   prebuiltSite?:Site;
   risk?:1|2|3;
   forceContext?:import('./worldgen/encounter-types.ts').EncounterContext['forceContext'];
+  operationsOpposition?:import('./worldgen/encounter-types.ts').EncounterContext['operationsOpposition'];
+  oppositionScope?:string;
+  ambientPersonality?:1;
   campaignPressure?:'heightened';
-  hostileLimit?:2;
+  hostileLimit?:number;
+  assignmentEnvironment?:import('./equipment-operation-environment.ts').OperationEnvironment;
   careerBand?:import('./dispatch-career-case-band.ts').CareerCaseBand;
   environmentPolicy?:2;
   pressure?:import('./dispatch-career-pressure.ts').CareerPressure;
@@ -108,7 +112,7 @@ export class BreachMissionController{
       request.missionOverride,request.prebuiltSite,
       {risk:request.risk,enableCivilians:prefs.civilianPreview,livingNpc:true,
        enableIncidentIntent:true,incidentId:request.incidentId,
-       archetype:request.archetype,electricalInfrastructure:!request.restartStart,forceContext:request.forceContext,strictIncident:!!request.incidentId,
+       archetype:request.archetype,electricalInfrastructure:!request.restartStart,forceContext:request.forceContext,operationsOpposition:request.operationsOpposition,oppositionScope:request.oppositionScope,ambientPersonality:request.ambientPersonality,strictIncident:!!request.incidentId,
        campaignPressure:request.campaignPressure,hostileLimit:request.hostileLimit,careerBand:request.careerBand,pressure:request.pressure},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
     setSessionLightingMode(session,request.trainingLighting??
       request.restartStart?.lightingMode??prefs.selectedLightingMode);
@@ -117,7 +121,7 @@ export class BreachMissionController{
     // A fresh campaign contract owns its conditions, never a global Quick
     // Play preference. Historical restart, authored training and study stay exact.
     if(!request.restartStart&&!request.trainingLighting&&session.site&&!session.site.training){
-      if(prefs.mode==='mission')prepareMissionEnvironment(session,campaignEnvironment(
+      if(prefs.mode==='mission')prepareMissionEnvironment(session,request.assignmentEnvironment??campaignEnvironment(
         request.pressure?(request.seed??session.site.seed):session.site.seed,request.forceContext,request.careerBand,request.environmentPolicy,request.pressure));
       else if(prefs.mode==='quick'&&!prefs.legacyStudy){
         session.sitePower=freshQuickPower(session.site,session.lightingMode);

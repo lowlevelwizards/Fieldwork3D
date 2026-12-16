@@ -80,7 +80,7 @@ const backgroundSkills:Readonly<Record<string,SkillName>>={
  Patrol:'pointShooting',Reconnaissance:'longRange',Security:'composure',
  'Emergency Response':'composure',Investigations:'precision','Transit Policing':'composure',
  'Community Policing':'composure','Protective Services':'handling','Search and Rescue':'composure',
- 'Rural Policing':'longRange',Infantry:'recoilControl','Field Medical Support':'composure',
+ 'Rural Policing':'longRange',Infantry:'recoilControl','Infantry Team Leader':'composure','Field Medical Support':'composure',
  Engineering:'handling',Signals:'precision','Military Police':'pointShooting',Logistics:'handling',
  Transport:'handling',Maintenance:'handling','Civil Defence':'composure',
  'Emergency Medical Services':'composure'

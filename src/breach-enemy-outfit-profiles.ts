@@ -1,7 +1,9 @@
 /** EB13. Fictional game equipment pools, independent of experience rank.
  * Uses authored Arsenal assets and existing physical inventory slots. */
 import type {AiGroupKind} from './breach-ai-group-profiles.ts';
-import type {GarmentSolidId} from './operator-garment-color-policy.ts';
+import {solidChoicesFor,type GarmentSolidId} from './operator-garment-color-policy.ts';
+import {validOrganizationMembership,type OppositionOrganizationId} from './opposition-organizations.ts';
+import type {HeadwearCamoId} from './operator-headwear-camo.ts';
 export type EnemyOutfitProfile={
  weapons:readonly string[]; tops:readonly string[]; trousers:readonly string[];
  headwear:readonly string[]; armorStyle:string;rigStyle:string;
@@ -31,4 +33,31 @@ export function outfitPick<T>(items:readonly T[],seed:number,key:string,channel:
 export function enemySlingForProfile(kind:AiGroupKind,seed:number,person:string){
  const probability:Record<AiGroupKind,number>={opportunists:0,fugitives:0,'organised-criminals':.25,'armed-irregulars':.35,security:.5,'regular-force':.85,specialists:.85};
  return outfitRoll(seed,person,'sling')<probability[kind]?'sling-two-point':'sling-none';
+}
+
+/** H5 art direction only: shared textile preferences reference existing
+ * swatches. No gear stats, visibility, damage, or AI behavior are modified. */
+type OrganizationPalette={uniform?:HeadwearCamoId;top:readonly GarmentSolidId[];trousers:readonly GarmentSolidId[]};
+export const ORGANIZATION_PALETTES:Readonly<Record<OppositionOrganizationId,OrganizationPalette>>={
+ 'ops-west-meridian':{uniform:'scorpion-w2',top:['olive-drab','forest-green'],trousers:['olive-drab','khaki']},
+ 'ops-west-cobalt':{uniform:'british-mtp',top:['khaki','coyote'],trousers:['khaki','sand']},
+ 'ops-east-ironwood':{uniform:'polish-pantera',top:['olive-drab','field-green'],trousers:['olive-drab','brown']},
+ 'ops-east-slate':{uniform:'russian-emr',top:['slate','forest-green'],trousers:['slate','forest-green']},
+ 'ops-irregular-harbor':{top:['navy','slate','olive-drab'],trousers:['charcoal','navy','olive-drab']},
+ 'ops-irregular-crosswind':{top:['brown','khaki','forest-green'],trousers:['khaki','brown','olive-drab']},
+ 'dispatch-ash':{top:['charcoal','slate'],trousers:['charcoal','slate']},
+ 'dispatch-cinder':{top:['navy','rust','brown'],trousers:['navy','khaki']},
+ 'survival-cedar':{top:['forest-green','olive-drab'],trousers:['olive-drab','brown']},
+ 'survival-flint':{top:['charcoal','khaki','slate'],trousers:['slate','khaki']}
+};
+export function organizationPalette(id:unknown,kind:AiGroupKind):OrganizationPalette|undefined{
+ return validOrganizationMembership(id,kind)?ORGANIZATION_PALETTES[id]:undefined;
+}
+/** Compatible preferred colors only; a missing match preserves the existing
+ * group issue rather than coercing a garment or overriding physical kit. */
+export function organizationSolid(palette:OrganizationPalette|undefined,channel:'top'|'trousers',
+ outfit:{top:string;trousers:string},seed:number,person:string):GarmentSolidId|undefined{
+ if(!palette)return undefined;
+ const choices=palette[channel].filter(c=>solidChoicesFor(channel,outfit).includes(c));
+ return choices.length?outfitPick(choices,seed,person,'organization-'+channel):undefined;
 }

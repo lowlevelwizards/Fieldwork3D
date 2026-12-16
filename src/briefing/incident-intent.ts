@@ -8,7 +8,7 @@ import {briefingRng,mixBriefingSeed,weightedBriefingPick} from './briefing-seed.
 export function chooseGenerationIncidentIntent(
  seed:number,building:BuildingArchetype,mission:OperationKind,requestedId?:string
 ):string|null{
- const pool=INCIDENTS.filter(i=>i.missions.includes(mission)&&
+ const pool=INCIDENTS.filter(i=>(!i.explicitOnly||i.id===requestedId)&&i.missions.includes(mission)&&
    (!i.buildings||i.buildings.includes(building))&&
    (!i.needs||i.needs==='rescue-target'&&mission==='rescue'||
      i.needs==='capture-target'&&mission==='capture'));
@@ -27,7 +27,7 @@ export function resolveGenerationIncidentIntent(
  seed:number,building:BuildingArchetype,mission:OperationKind,
  premise:EncounterPremise,candidateId?:string
 ):string|null{
- const pool=INCIDENTS.filter(i=>i.missions.includes(mission)&&
+ const pool=INCIDENTS.filter(i=>(!i.explicitOnly||i.id===candidateId)&&i.missions.includes(mission)&&
    (!i.buildings||i.buildings.includes(building))&&
    (!i.premises||i.premises.includes(premise))&&
    (!i.needs||i.needs==='rescue-target'&&mission==='rescue'||

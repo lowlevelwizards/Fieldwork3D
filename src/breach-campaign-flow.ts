@@ -1,3 +1,5 @@
+import {requestCampaignRequisition,cancelCampaignRequisition} from './campaign-logistics.ts';
+import {serviceCampaignSquad} from './campaign-workshop.ts';
 import {issuedPrimarySettlement} from './breach-grounded-primary.ts';
 import {allowsCapturedPrimaryStock,captureRecoveredPrimaries} from './equipment-recovered-primary-stock.ts';
 import {calendarProjection,deferResponse,recallResponse,transferResponse,reopenResponse,responseTiming} from './dispatch-response-calendar.ts';
@@ -50,7 +52,10 @@ import {dispatchForceHistory} from './dispatch-force-review.ts';
 import {deployedDispatchIncident,validatedDispatchIncident,
  type DispatchIncidentContext} from './dispatch-incident-context.ts';
 import {validateCampaignDraft,type CampaignCreationDraft} from './campaign-creation.ts';
-import type {CampaignSlot} from './campaign-save-slots.ts';
+import {campaignMatchesSlot,type CampaignSlot} from './campaign-save-slots.ts';
+import {newOperationsCampaign,declineOperationalContinuation} from './campaign-state.ts';
+import {isOperationsCareer} from './operations-campaign-profile.ts';
+import {chooseOperationsForce} from './ui/campaign/operations-creator.ts';
 import {confirmFieldworkAction,showFieldworkNotice} from './ui/fieldwork-controls.ts';
 import {showFieldworkActionFeedback} from './ui/fieldwork-action-toast.ts';
 import {mountCampaignPreGoPrep} from './ui/campaign-pre-go-prep.ts';
@@ -131,6 +136,7 @@ function recordCompletedOperation(){
     id:'operation-'+currentCampaign.activeContractId,contractId:currentCampaign.activeContractId,
     day:currentCampaign.day,outcome:state.phase==='won'?'success':'failure',
     grade:stats.grade,operationScore:stats.score,elapsed:stats.time,
+    ...(isOperationsCareer(currentCampaign)&&currentCampaign.operationsProfile?.version===2?{commandEvidence:{version:1 as const,playerCivilianDown:stats.forceReview.blueCivilianDown,restrainedPersonImpacts:stats.conductTiming.restrainedSuspectImpacts}}:{}),
     ...(config.archiveCampaignReplay?{replayId:'career-'+(currentCampaign.seed>>>0).toString(16)+'-'+currentCampaign.day}:{}),
     disposition:stats.operationOutcome.disposition,
     objectiveSecured:stats.operationOutcome.objectiveSecured,
@@ -334,7 +340,8 @@ function campaignMenu(){
   !!config.getCampaignInSlot('dispatch'),'main',{
    legacy:config.getCampaignInSlot('legacy'),
    sandbox:config.getCampaignInSlot('sandbox'),
-   dispatch:config.getCampaignInSlot('dispatch')
+   dispatch:config.getCampaignInSlot('dispatch'),
+   operations:config.getCampaignInSlot('operations')
   });
 }
 function resumeSlot(slot:CampaignSlot){
@@ -422,6 +429,17 @@ const campaignScreen=new CampaignScreen({
  continueCampaign:()=>resumeSlot('legacy'),
  newSandbox:()=>campaignScreen.creator(),
  continueSandbox:()=>resumeSlot('sandbox'),
+ newOperations:async()=>{
+  const before=config.getCampaignInSlot('operations');
+  const draft=await chooseOperationsForce(config.randomSeed(),!!before);
+  if(!draft)return;
+  let next:CampaignState;
+  try{next=newOperationsCampaign(draft.seed,draft.force,draft.name);}catch(error){console.error('[Operations] Starter issue failed',error);void showFieldworkNotice('Operations unavailable','The starting equipment could not be issued. Existing saves were preserved.');return;}
+  if(!config.replaceCampaignSlot(next,'operations')){void showFieldworkNotice('Save unavailable','Operations could not be saved. Existing saves were preserved.');return;}
+  showCampaignHome();
+ },
+ continueOperations:()=>resumeSlot('operations'),
+ exportOperations:()=>{const c=config.getCampaignInSlot('operations');if(c)saveFile(c);},
  newDispatch:()=>campaignScreen.dispatchCreator(),
  createDispatch:async(draft:DispatchCampaignDraft)=>{
   try{createDispatchSetup(draft);}catch{
@@ -515,6 +533,10 @@ const campaignScreen=new CampaignScreen({
   'Carried field equipment replenished from HQ'),
  standDown:async()=>{
   const campaign=model.campaign;if(!campaign||campaign.activeContractId)return;
+  if(isOperationsCareer(campaign)){
+   if(await confirmFieldworkAction({title:'Advance one campaign day?',message:'Personnel recover, expiring assignments are lost and the assignment board is refreshed. No operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'})&&model.campaign===campaign)applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · recovery and assignments updated');
+   return;
+  }
   const calendar=calendarProjection(campaign);
   const penalty=calendar.expiring.reduce((n,k)=>n+(responseTiming(k)==='immediate'?4:responseTiming(k)==='urgent'?2:0),0);
   if(!await confirmFieldworkAction({title:'Advance one duty day?',message:'Recovery advances and scheduled responses become available. '+(calendar.expiring.length?calendar.expiring.length+' assignment(s) will expire. ':'')+(penalty?'Up to '+penalty+' department standing lost. ':'')+'No operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
@@ -550,6 +572,10 @@ const campaignScreen=new CampaignScreen({
   c=>assignOperatorToSlot(c,slot,id),'Assigned to slot '+(slot+1)),
  removeDeploymentMember:id=>applyVisibleCampaignAction(c=>removeDeploymentMember(c,id),'Operator returned to reserve'),
  enableGearEconomy:()=>applyVisibleCampaignAction(enableCampaignGearEconomy,'Equipment ownership enabled · current issue retained'),
+ requestRequisition:(kind,id)=>applyVisibleCampaignAction(c=>requestCampaignRequisition(c,kind,id),'Request placed · paid once'),
+ declineContinuation:id=>applyVisibleCampaignAction(c=>declineOperationalContinuation(c,id),'Optional continuation declined'),
+ cancelRequisition:id=>applyVisibleCampaignAction(c=>cancelCampaignRequisition(c,id),'Pending request cancelled · refund returned'),
+ serviceSquad:()=>applyVisibleCampaignAction(serviceCampaignSquad,'Available squad maintenance completed'),
  buyGearStock:id=>applyPaidGearAction(c=>buyCampaignGearStock(c,id),gearName(id)+' added to HQ stock',true),
  buyCatalogWeapon:(presetId)=>applyVisibleCampaignAction(
   c=>buyCatalogWeapon(c,presetId),(familyPreset(presetId)?.name??'Weapon')+' added to armory'),
@@ -617,10 +643,9 @@ const campaignScreen=new CampaignScreen({
   if(config.getMode()!=='menu'&&config.getMode()!=='home')return;
   const next=importCampaign(raw);
   if(!next){void showFieldworkNotice('Invalid import','This is not a valid Fieldwork campaign save.');return;}
-  if(slot==='dispatch'&&next.rules?.template!=='dispatch'||
-    slot!=='dispatch'&&next.rules?.template==='dispatch'){
+  if(!campaignMatchesSlot(next,slot)){
    void showFieldworkNotice('Save belongs to another mode',
-    'Import this save into the matching Dispatch or original campaign slot.');return;
+    'Import this save into its matching campaign slot.');return;
   }
   if(config.getCampaignInSlot(slot)&&!window.confirm(
    'Replace the '+slot+' campaign save with this import? Export the current save first if needed.'))return;

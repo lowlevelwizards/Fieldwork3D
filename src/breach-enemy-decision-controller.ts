@@ -545,7 +545,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       noteNpcActivity(s,a,'arrived');
       a.routineIndex=visit+1;
       const dwell=a.encounterGroupId?contextualRoutineDwell:routineDwellSeconds;
-      a.routinePauseUntil=s.seconds+(s.site?.encounter?.pressure?
+      a.routinePauseUntil=s.seconds+(s.site?.encounter?.pressure||s.site?.encounter?.ambientPersonality===1&&a.encounterRole==='occupant'?
         individualRoutineDwell(s.site.encounter.seed,a.id,a.encounterActivity??'idle',index,visit,a.npcIdentity?.patience,!!a.encounterGroupId):
         dwell(a.id,a.encounterActivity??'idle',index,visit,a.npcIdentity?.patience));
       a.nav=[];a.velocity=0;

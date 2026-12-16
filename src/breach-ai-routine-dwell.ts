@@ -27,6 +27,12 @@ export function contextualRoutineDwell(actorId:string,activity:string,stop:numbe
 /** Bounded backoff for consecutive failed ambient stops, not for intentional dwell. */
 export const routineFailurePause=(failures:number)=>Math.min(16,4*Math.max(1,Math.min(4,failures)));
 
+/** Initial ambient pause preserves the existing random draw, but lets
+ * individual patience shape the quiet rhythm. No effect on reactive actions. */
+export function personalityOpeningDwell(baseline:number,patience=.5):number{
+ return Math.round(Math.min(8,Math.max(.5,baseline*(.75+.5*Math.max(0,Math.min(1,patience)))))*100)/100;
+}
+
 /** Pressure-case rhythm is seeded by the person and visit, not the simulation
  * random stream. Quiet routines can pause longer without inventing tasks. */
 export function individualRoutineDwell(seed:number,actorId:string,activity:string,

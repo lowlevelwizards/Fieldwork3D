@@ -1,3 +1,4 @@
+import {operationsForce} from './operations-campaign-profile.ts';
 import {careerGearPrice} from './dispatch-career-economy.ts';
 import {careerEquipmentAllowed,careerEquipmentAuthorization} from './dispatch-career-equipment.ts';
 /** Reusable game gear pool. Serialized firearms, shields, attachments and
@@ -53,7 +54,7 @@ export function issuedGearKeys(kit:EquipmentLoadout):string[]{
 }
 export function gearEligible(c:CampaignState,id:string):boolean{
  if(!gearPrice(id))return false;
- if(id.startsWith('nvg:')&&c.dispatchCareerProfile)return careerEquipmentAllowed(c,'night-vision',id.slice(4));
+ if(id.startsWith('nvg:')&&(c.dispatchCareerProfile||operationsForce(c)))return careerEquipmentAllowed(c,'night-vision',id.slice(4));
  if(id.startsWith('nvg:'))return mayChooseCampaignContent(c,'equipment','utility-nvg','utility')&&(id!=='nvg:dual-tube'||effectiveDispatchSetup(c).equipmentScope==='global'||c.rules?.template!=='dispatch');
  if(id.startsWith('sidearm:'))return mayChooseCampaignContent(c,'secondary-model',id.slice(8));
  const item=EQUIPMENT_CATALOG[id];return !!item&&mayChooseCampaignContent(c,'equipment',id,item.slot);
@@ -67,7 +68,7 @@ export function gearOfferings(c:CampaignState){
 }
 export function quoteCampaignGearStock(c:CampaignState,id:string){
  const e=c.equipmentEconomy,price=unlimitedGear(c)?0:campaignGearPrice(c,id);
- return {price,ok:!!e&&!c.activeContractId&&gearEligible(c,id)&&c.funds>=price&&(e.stock[id]??0)<GEAR_STOCK_CAP};
+ return {price,ok:!!e&&!c.activeContractId&&gearEligible(c,id)&&c.funds>=price&&(e.stock[id]??0)+(c.logistics?.pending.filter(o=>o.kind==='gear'&&o.item===id).reduce((n,o)=>n+o.quantity,0)??0)<GEAR_STOCK_CAP};
 }
 export function buyCampaignGearStock(c:CampaignState,id:string):CampaignState{
  const e=c.equipmentEconomy,{price,ok}=quoteCampaignGearStock(c,id);

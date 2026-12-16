@@ -17,14 +17,17 @@ export function intelligenceClaims(truth:MissionTruth,quality:ReportQuality):Int
     source:quality==='high'?'patrol':quality==='medium'?'witness':'dispatch',
     confidence:quality==='high'?'credible':quality==='medium'?'unverified':'unknown',
     provenance:'resolved hostileCount; quality '+quality,disclosure:'general'});
-  if(truth.activeCivilianCount>0){
-    claims.push({id:'civilian-presence',
-      text:quality==='high'?'Civilians have been reported at the property.':
-        quality==='medium'?'Civilian occupancy is possible.':
-          'No reliable civilian occupancy report is available.',
-      source:quality==='high'?'patrol':quality==='medium'?'witness':'dispatch',
-      confidence:quality==='high'?'credible':quality==='medium'?'unverified':'unknown',
-      provenance:'resolved activeCivilianCount; quality '+quality,disclosure:'general'});
+  // A limited report must not disclose occupancy through the existence of
+  // a claim. Only detailed reporting can reference the actual observation.
+  if(quality!=='high'){
+    claims.push({id:'civilian-uncertainty',
+      text:'Civilian occupancy has not been established.',
+      source:'dispatch',confidence:'unknown',
+      provenance:'civilian reporting unavailable at quality '+quality,disclosure:'general'});
+  }else if(truth.activeCivilianCount>0){
+    claims.push({id:'civilian-presence',text:'Civilians have been reported at the property.',
+      source:'patrol',confidence:'credible',
+      provenance:'resolved activeCivilianCount; quality high',disclosure:'general'});
   }
   if(truth.rescueTargetPresent&&truth.missionKind==='rescue'){
     claims.push({id:'rescue-assignment',

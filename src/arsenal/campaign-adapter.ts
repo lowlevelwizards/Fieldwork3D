@@ -1,3 +1,5 @@
+import {operationsForce} from '../operations-campaign-profile.ts';
+import {operationsAuthorization} from '../operations-content-policy.ts';
 /** Arsenal V2 Stage 7a: pure Campaign quote + all-or-nothing commit.
  * Body changes remain appearance-only under the existing class-based economy.
  * Existing rounds, serials, service history and weapon class remain owned;
@@ -41,6 +43,10 @@ export function quoteCampaignArsenalEdit(c:CampaignState,operatorId:string,
   return denied('Issue a compatible owned weapon in Campaign Armory first, then reopen Arsenal');
  const next=arsenalRecipeToLegacy(recipe);
  if(!next)return denied('The assembled weapon is not valid');
+ if(operationsForce(c)){
+  if(JSON.stringify(next.build)!==JSON.stringify(operator.weaponConfiguration.build))return denied('Issue an authorized factory body before modifying accessories');
+  if(Object.entries(next.slots).some(([slot,part])=>operator.weaponConfiguration.slots[slot as keyof typeof next.slots]!==part&&operationsAuthorization(c,'attachment',part)?.allowed===false))return denied('Accessory not authorized by command');
+ }
  // An explicit saved location must fit on this actual equipped family.
  // Preview and commit both fail atomically; never spend for a phantom mount.
  const unresolved=resolveMountedAccessoryLayout(next).unresolved;

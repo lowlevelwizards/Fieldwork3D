@@ -8,8 +8,19 @@ import {isInspectableFixture} from '../breach-ai-contextual-observation.ts';
 const dist=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y);
 const facing=(from:{x:number;y:number},to:{x:number;y:number},fallback:number)=>
  dist(from,to)>8?Math.atan2(to.y-from.y,to.x-from.x):fallback;
+/** H7: quiet standing-rest variety uses the existing stationary activity
+ * and pose authority. Run after route assignment; never discards a route,
+ * consumes its RNG, creates a seat or task, or changes duty. */
+export function varyQuietActivities(actors:readonly EncounterActorSpec[],seed:number):EncounterActorSpec[]{
+ const rng=encounterRng(seed,83);
+ return actors.map(a=>{
+  const roll=rng();
+  if(a.role!=='occupant'||a.activity!=='idle'||a.readiness!=='relaxed'||a.routine?.length)return a;
+  return roll<.22?{...a,activity:'resting'}:a;
+ });
+}
 /** Only activities with actual armed runtime behavior are generated here.
- * Unsupported work/talk/seat/rest labels remain a future contextual system. */
+ * Unsupported work/talk/seat tasks remain a future contextual system. */
 export function assignEncounterActivities(site:Site,actors:EncounterActorSpec[],
  premise:EncounterPremise,seed:number):EncounterActorSpec[]{
  const rng=encounterRng(seed,6);

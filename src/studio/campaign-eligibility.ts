@@ -1,3 +1,4 @@
+import {operationsForce} from '../operations-campaign-profile.ts';
 /** DSE: shared Studio projection; mutations stay with existing mode commands. */
 import type {CampaignState} from '../campaign-state.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
@@ -14,7 +15,10 @@ import {applyStudioModeCommand,studioModeMembers,type StudioModeState} from './m
 export function studioCampaignGearCatalog(c:CampaignState,slot:LoadoutSlot,itemId:string,current=false):CatalogDisposition{
  const detail=decodeStudioDetailedGear(slot,itemId);
  if(slot==='utility'&&itemId==='utility-nvg'&&!current)return {state:'excluded',reason:'Issued through night vision control'};
- if(detail&&(c.dispatchCareerProfile?!careerWardrobeStyleOffered(detail.itemId):detail.style!=='gloves'))return {state:current?'retained':'excluded',reason:current?'Current appearance retained':'Outside curated appearance'};
+ if(detail&&operationsForce(c)){
+  const style=campaignCatalogDisposition(c,'wardrobe-style',detail.itemId,undefined,current);
+  if(style.state!=='available')return style;
+ }else if(detail&&(c.dispatchCareerProfile?!careerWardrobeStyleOffered(detail.itemId):detail.style!=='gloves'))return {state:current?'retained':'excluded',reason:current?'Current appearance retained':'Outside curated appearance'};
  if(current&&itemId==='catalog-current')return {state:'retained',reason:'Current issue retained'};
  const preset=slot==='primary'?familyPreset(itemId):null;
  return campaignCatalogDisposition(c,preset?'weapon-preset':'equipment',detail?.physicalId??itemId,preset?undefined:slot,current);

@@ -1,3 +1,5 @@
+import {operationsAuthorization} from './operations-content-policy.ts';
+import {operationsForce} from './operations-campaign-profile.ts';
 /** DSE: read-only campaign catalog disposition, not a mutation authority.
  * Career thresholds, setup scope and the existing commit guards own authorization.
  * Permanent exclusions must be resolved before costly transactional quotes. */
@@ -16,6 +18,8 @@ const available:CatalogDisposition={state:'available',reason:'Authorized'};
 const excluded:CatalogDisposition={state:'excluded',reason:'Outside current catalog'};
 export function campaignCatalogDisposition(c:CampaignState,kind:CampaignSelectionKind,id:string,slot?:EquipmentSlot,current=false):CatalogDisposition{
  if(kind==='equipment'&&id==='primary-none'&&slot==='primary')return available;
+ const operations=operationsAuthorization(c,kind,id,slot);
+ if(operations){const result:CatalogDisposition=operations.allowed?{state:'available',reason:operations.reason}:operations.required===null?{state:'excluded',reason:operations.reason}:{state:'future',reason:operations.reason,required:operations.required};return current&&!operations.allowed?{state:'retained',reason:'Current issue retained · '+operations.reason}:result;}
  if(!isDispatchPilot(c))return available;
  const careerKind=['equipment','weapon-preset','secondary-model','attachment','field','shield','night-vision'].includes(kind);
  const auth=careerKind?careerEquipmentAuthorization(c,kind as CareerEquipmentKind,id,slot):null;
@@ -54,12 +58,12 @@ export function campaignSidearmDisposition(c:CampaignState,recipe:GlockRecipe,cu
  if(!readGlockCustomization(recipe.model,recipe.customization))return excluded;
  const model=campaignCatalogDisposition(c,'secondary-model',recipe.model);
  if(model.state==='excluded')return model;
- if(!isDispatchPilot(c)||dispatchPilotUnclassifiedEditingEnabled(c))return model;
+ if(!operationsForce(c)&&(!isDispatchPilot(c)||dispatchPilotUnclassifiedEditingEnabled(c)))return model;
  if(recipe.customization.finish==='coyote'&&!(current?.model===recipe.model&&current.customization.finish==='coyote'))return excluded;
  const parts=[['optic','micro','optic-reflex'],['light','compact','light-compact']] as const;
  let decision=model;
  for(const [slot,value,part] of parts)if(recipe.customization[slot]===value&&current?.customization[slot]!==value){
-  if(!c.dispatchCareerProfile)return excluded;
+  if(!c.dispatchCareerProfile&&!operationsForce(c))return excluded;
   const auth=campaignCatalogDisposition(c,'attachment',part);
   if(auth.state==='excluded')return auth;
   if(auth.state==='future'&&(decision.state!=='future'||(auth.required??0)>(decision.required??0)))decision=auth;

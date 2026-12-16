@@ -21,7 +21,7 @@ function recruitChoices(c:CampaignState,run:(choice:number)=>void,close:()=>void
   const row=node('div','cxr-team-candidate');
   const copy=node('div','cxr-team-copy');copy.append(node('strong','',candidate.serviceName??candidate.callsign),node('small','',candidate.background+' · '+personnelProfile(candidate).disposition));
   const actions=node('div','cxr-team-recruit-actions');
-  const price=p.recruitCost?p.recruitCost+' CR':'No charge';
+  const price=(p.recruitCost?p.recruitCost+' CR':'No charge')+(c.logistics?' · standard issue included':'');
   actions.append(button('Recruit · '+price,()=>{close();run(i);}));
   if(assign)actions.append(button('Recruit & assign · '+price,()=>{close();assign(i);}));
   row.append(copy,actions);root.append(row);

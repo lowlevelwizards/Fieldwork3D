@@ -1,3 +1,8 @@
+import {quoteRequisition} from '../../campaign-logistics.ts';
+import {quoteCampaignWorkshop} from '../../campaign-workshop.ts';
+import {catalogWeaponOfferings} from '../../campaign-weapon-procurement.ts';
+import {gearOfferings,gearName} from '../../campaign-gear-economy.ts';
+import {familyPreset} from '../../equipment-weapon-families.ts';
 import type {CampaignState} from '../../campaign-state.ts';
 import type {CampaignHandlers} from '../../campaign-ui.ts';
 import type {SupplyOfferKey} from '../../equipment-supply-offers.ts';
@@ -65,6 +70,30 @@ export function createCareerSupply(c:CampaignState,h:CampaignHandlers,a:{state:C
   stock.append(detail);
  }
  reserve.append(stock);root.append(reserve);
+ if(c.logistics){
+  const workshop=quoteCampaignWorkshop(c),maintenance=node('section','campaign-section');
+  maintenance.append(node('h3','','Maintenance'),node('p','campaign-note',workshop.lines.length?workshop.total+' CR required · '+workshop.payable+' CR affordable now':'Assigned equipment serviceable'));
+  const service=button('Service assigned squad · '+workshop.payable+' CR',()=>h.serviceSquad?.(),'campaign-primary');service.disabled=!h.serviceSquad||!workshop.payable||!!c.activeContractId;maintenance.append(service);root.append(maintenance);
+  const requests=node('details','campaign-uxr-procurement');requests.append(node('summary','','Incoming & optional requisitions · '+c.logistics.pending.length));
+  for(const o of c.logistics.pending){
+   const line=node('div','campaign-note');line.append(node('strong','',(o.kind==='weapon'?familyPreset(o.item)?.name:gearName(o.item))??o.item),node('p','',o.quantity+' requested · '+(o.due<=c.day?'Awaiting stock capacity':'Arrives day '+o.due)));
+   const cancel=button('Cancel · refund '+o.quantity*o.unitPrice+' CR',()=>h.cancelRequisition?.(o.id));cancel.disabled=!!c.activeContractId||!h.cancelRequisition;line.append(cancel);requests.append(line);
+  }
+  requests.append(node('p','campaign-note','Optional advance requisitions use the same armory. Immediate purchases remain available during this initial logistics rollout.'));
+  const options=[...catalogWeaponOfferings(c).map(w=>({kind:'weapon' as const,id:w.presetId,name:w.name})),...gearOfferings(c).map(g=>({kind:'gear' as const,id:g.id,name:g.name}))];
+  const available=options.flatMap(o=>{const q=quoteRequisition(c,o.kind,o.id);return q.ok?[{...o,q}]:[];});
+  if(available.length){
+   const selector=document.createElement('select');selector.setAttribute('aria-label','Select requisition item');
+   for(const [i,o] of available.entries()){const option=document.createElement('option');option.value=String(i);option.textContent=o.name+' · '+o.q.cost+' CR · day '+o.q.due;selector.append(option);}
+   const request=button('Request selected equipment',async()=>{
+    const o=available[Number(selector.value)];if(!o)return;
+    if(!await confirmFieldworkAction({title:'Place requisition?',message:o.name+' · '+o.q.cost+' CR paid now · due day '+o.q.due,confirmLabel:'REQUEST'}))return;
+    h.requestRequisition?.(o.kind,o.id);
+   });request.disabled=!h.requestRequisition;requests.append(selector,request);
+  }else requests.append(node('p','campaign-note','No eligible advance requests at present.'));
+  if(c.logistics.receipts.length){const last=c.logistics.receipts.at(-1)!;requests.append(node('p','campaign-note','Last request '+last.event+' · '+last.item+' × '+last.quantity+' · day '+last.day));}
+  root.append(requests);
+ }
  const armory=node('details','campaign-uxr-procurement cxr-supply-armory');armory.dataset.campaignDetail='weapon-procurement';
  armory.append(node('summary','','Armory & equipment inventory'));
  focusCampaignDetail(armory,'ARMORY & PROCUREMENT','page',body=>{
