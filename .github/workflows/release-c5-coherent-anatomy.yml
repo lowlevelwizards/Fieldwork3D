@@ -27,7 +27,9 @@ jobs:
           node --experimental-strip-types scripts/verification/audit-ha21-pelvis.mjs --out artifacts/c5/ha21.json
           node --experimental-strip-types scripts/verification/audit-ha22-flicker.mjs --out artifacts/c5/ha22.json
       - name: Real simulation and rig trace
-        run: node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --c3 --out artifacts/c5/locomotion.json
+        run: |
+          node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --c3 --out artifacts/c5/locomotion.json
+          node scripts/verification/c5-audit-coherent-anatomy.mjs artifacts/c5/locomotion.json
       - run: npm run build
       - uses: actions/upload-artifact@v4
         if: always()
