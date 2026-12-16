@@ -39,7 +39,7 @@ import {quoteUnifiedPreparation,quoteUnifiedFieldCopy} from './equipment-unified
 /** Campaign domain. Nothing here advances in the render/simulation loop. */
 import type {ReportQuality} from './briefing/briefing-types.ts';
 import {validRecoveredIntelReceipt,type RecoveredIntelReceipt} from './breach-optional-intel.ts';
-import {investigationScope,retainInvestigationEvidence,validEvidenceDate,validOperationsIntelArchive,restoreOperationsIntel} from './campaign-intelligence.ts';
+import {investigationScope,retainInvestigationEvidence,validEvidenceDate,validOperationsIntelArchive,restoreOperationsIntel,snapshotAcceptedIntel,validAcceptedIntel,type AcceptedIntelSnapshot} from './campaign-intelligence.ts';
 export {investigationScope} from './campaign-intelligence.ts';
 import type {OperationKind} from './breach-operations.ts';
 import {validOpeningReadinessSelection,type OpeningReadinessSelection} from './deployment-weapon-readiness.ts';
@@ -164,6 +164,8 @@ export type Contract={
  objectiveIntel?:ObjectiveIntelLevel;
  /** Purchased threat research, independent of map and objective reconnaissance. */
  threatIntel?:ReportQuality;
+ /** Frozen public historical intelligence only for the active Operations assignment. */
+ acceptedIntel?:AcceptedIntelSnapshot;
  /** D8: optional authored incident; missing on all pre-D8 contracts. */
  dispatchCase?:DispatchCaseV1;
  /** Immutable authored assignment; old contracts keep their legacy generator. */
@@ -625,6 +627,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   }
   if(!validOperationalBoard(c))return null;
   if(operationsForce(c)&&!validOperationsIntelArchive(c))return null;
+  if(c.contracts.some(k=>k.acceptedIntel!==undefined&&(!operationsForce(c)||!validAcceptedIntel(c,k))))return null;
   const graphRows=c.contracts.filter(k=>k.graph);
   if(graphRows.length>MAX_GRAPH_NODES||new Set(graphRows.map(k=>k.id)).size!==graphRows.length||
     new Set(graphRows.map(k=>k.graph!.rootId)).size>MAX_GRAPH_ROOTS||graphRows.some(k=>{
@@ -745,7 +748,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   if(c.contracts.some(k=>responseIsQueued(k))&&!c.dispatchCareerProfile)return null;
    const normalizedBoard=reconcileDispatchCaseBoard({...c,rules:parsedRules??undefined});
    const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'&&k.recoveryOperatorId&&repairedCustody.has(k.recoveryOperatorId)?{...k,status:'expired' as const}:k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
-  const restoredIntel=operationsForce(c)?restoreOperationsIntel(c):undefined;
+  const restoredIntel=operationsForce(c)&&!c.contracts.some(k=>k.acceptedIntel!==undefined)?restoreOperationsIntel(c):undefined;
   return reconcileCampaignWeaponOwnership({...c,...(restoredIntel!==undefined?{investigationEvidence:restoredIntel}:{}),...(operationsForce(c)?{operationsSuccessfulCount:operationsSuccessful(c),command:c.command??initialCommandState(operationsTier(c)),logistics:c.logistics??initialLogistics()}:{}),contracts,squadIds:(parsedRules?.template==='dispatch'||isOperationsCareer(c))&&!c.activeContractId?chosen.filter(id=>!repairedCustody.has(id)&&operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired')):chosen,operators,
     journal:[...c.journal,...[...repairedCustody].map(id=>({id:'custody-repair-'+id+'-'+c.day,day:c.day,operatorId:id,kind:'casualty-aftercare',detail:'Verified recovery receipt reconciled; restored to reserve without reissuing equipment'}))].slice(-1000),inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
@@ -784,6 +787,7 @@ export function acceptContract(c:CampaignState,id:string,openingReadiness?:Openi
   if(k.id!==id)return k;
   const {deferredUntil:_,...rest}=k;
   return {...(c.rules?.template==='dispatch'?retainDispatchNarrative(rest):rest),status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day}:{}),
+   ...(operationsForce(c)?{acceptedIntel:snapshotAcceptedIntel(c,k)}:{}),
    ...(openingReadiness&&validOpeningReadinessSelection(openingReadiness)?{openingReadiness:structuredClone(openingReadiness)}:{})};
  })};
 }
@@ -1020,9 +1024,10 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const expiredCalendar=expireDispatchResponses({...c,...(departmentCycle?{dispatchDepartment:departmentCycle.state}:{})},day);
  const authorization=authorizationBase&&departmentCycle?advanceAuthorizations(authorizationBase,conduct,expiredCalendar.dispatchDepartment!,Math.max(0,departmentCycle.state.standing-expiredCalendar.dispatchDepartment!.standing),performance):null;
  const calendar=authorization?{...expiredCalendar,dispatchAuthorizations:authorization.state}:expiredCalendar;
- let contracts:Contract[]=calendar.contracts.map(k=>k.id===r.contractId?
-  {...k,status:r.outcome==='success'?'completed' as const:'failed' as const}:
-  k.status==='available'&&!responseIsQueued(k)&&k.deadline<day?{...k,status:'expired' as const}:k);
+ let contracts:Contract[]=calendar.contracts.map(k=>{
+  if(k.id===r.contractId){const {acceptedIntel:_,...rest}=k;return {...rest,status:r.outcome==='success'?'completed' as const:'failed' as const};}
+  return k.status==='available'&&!responseIsQueued(k)&&k.deadline<day?{...k,status:'expired' as const}:k;
+ });
  const pressure={...c.regionalPressure};
  pressure[contract.region]=Math.max(-3,Math.min(3,
   (pressure[contract.region]??0)+(c.rules?.template==='dispatch'&&(r.handoverUnresolvedThreats??0)>0?1:r.outcome==='success'?-1:1)));
