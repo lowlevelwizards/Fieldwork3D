@@ -1836,7 +1836,7 @@ export class CampaignScreen{
   const utilityContent=node('div','campaign-overview-utility-content');
   utilityContent.append(
    node('p','campaign-note','INTELLIGENCE · '+rules.intel.toUpperCase()+
-    ' / MAP SCALE · '+rules.scale.toUpperCase()),
+    ' / MAP SCALE · '+rules.scale.toUpperCase()+(c.rules?.version===2?' / QUIET NPC VARIETY · '+c.rules.encounter.ambient.toUpperCase():'')),
    button('EXPORT CAMPAIGN SAVE',this.handlers.exportSave),
    node('p','campaign-note','IMPORT CAMPAIGN SAVE'),
    this.importPicker(),
