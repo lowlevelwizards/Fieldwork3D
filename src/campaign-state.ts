@@ -39,7 +39,7 @@ import {quoteUnifiedPreparation,quoteUnifiedFieldCopy} from './equipment-unified
 /** Campaign domain. Nothing here advances in the render/simulation loop. */
 import type {ReportQuality} from './briefing/briefing-types.ts';
 import {validRecoveredIntelReceipt,type RecoveredIntelReceipt} from './breach-optional-intel.ts';
-import {investigationScope,retainInvestigationEvidence,validEvidenceDate} from './campaign-intelligence.ts';
+import {investigationScope,retainInvestigationEvidence,validEvidenceDate,validOperationsIntelArchive,restoreOperationsIntel} from './campaign-intelligence.ts';
 export {investigationScope} from './campaign-intelligence.ts';
 import type {OperationKind} from './breach-operations.ts';
 import {validOpeningReadinessSelection,type OpeningReadinessSelection} from './deployment-weapon-readiness.ts';
@@ -624,6 +624,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
     }
   }
   if(!validOperationalBoard(c))return null;
+  if(operationsForce(c)&&!validOperationsIntelArchive(c))return null;
   const graphRows=c.contracts.filter(k=>k.graph);
   if(graphRows.length>MAX_GRAPH_NODES||new Set(graphRows.map(k=>k.id)).size!==graphRows.length||
     new Set(graphRows.map(k=>k.graph!.rootId)).size>MAX_GRAPH_ROOTS||graphRows.some(k=>{
@@ -744,7 +745,8 @@ export function readCampaign(raw:string|null):CampaignState|null{
   if(c.contracts.some(k=>responseIsQueued(k))&&!c.dispatchCareerProfile)return null;
    const normalizedBoard=reconcileDispatchCaseBoard({...c,rules:parsedRules??undefined});
    const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'&&k.recoveryOperatorId&&repairedCustody.has(k.recoveryOperatorId)?{...k,status:'expired' as const}:k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
-  return reconcileCampaignWeaponOwnership({...c,...(operationsForce(c)?{operationsSuccessfulCount:operationsSuccessful(c),command:c.command??initialCommandState(operationsTier(c)),logistics:c.logistics??initialLogistics()}:{}),contracts,squadIds:(parsedRules?.template==='dispatch'||isOperationsCareer(c))&&!c.activeContractId?chosen.filter(id=>!repairedCustody.has(id)&&operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired')):chosen,operators,
+  const restoredIntel=operationsForce(c)?restoreOperationsIntel(c):undefined;
+  return reconcileCampaignWeaponOwnership({...c,...(restoredIntel!==undefined?{investigationEvidence:restoredIntel}:{}),...(operationsForce(c)?{operationsSuccessfulCount:operationsSuccessful(c),command:c.command??initialCommandState(operationsTier(c)),logistics:c.logistics??initialLogistics()}:{}),contracts,squadIds:(parsedRules?.template==='dispatch'||isOperationsCareer(c))&&!c.activeContractId?chosen.filter(id=>!repairedCustody.has(id)&&operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired')):chosen,operators,
     journal:[...c.journal,...[...repairedCustody].map(id=>({id:'custody-repair-'+id+'-'+c.day,day:c.day,operatorId:id,kind:'casualty-aftercare',detail:'Verified recovery receipt reconciled; restored to reserve without reissuing equipment'}))].slice(-1000),inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
        ...(c.inventory?.catalogVersion===1?{catalogVersion:1 as const}:{}),
