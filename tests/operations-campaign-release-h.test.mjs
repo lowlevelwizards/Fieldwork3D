@@ -384,3 +384,28 @@ test('H8: overlapping disclosed challenge bands keep routine availability, ceili
  }
  assert.ok(means[0]<means[1]&&means[1]<means[2]);
 });
+
+test('H9: organization records aggregate only explicit returned references, without connecting unrelated orders',async()=>{
+ const {organizationHistoricalIntel}=await import('../src/campaign-intelligence.ts');
+ const c=fixture(),root=c.contracts[0];
+ const identified={...record,evidence:{...record.evidence,organizationId:'ops-east-ironwood'}};
+ const a=resolveOperation(acceptContract(c,root.id),report(c,root,{recoveredEvidence:[identified]}));
+ const other=a.contracts.find(k=>k.status==='available'&&!k.followUpOf&&k.id!==root.id);assert.ok(other);
+ assert.deepEqual(assignmentHistoricalReports(a,other),[]);
+ const b=resolveOperation(acceptContract(a,other.id),report(a,other,{recoveredEvidence:[identified]}));
+ const rows=organizationHistoricalIntel(b);
+ assert.equal(rows.length,1);assert.equal(rows[0].id,'ops-east-ironwood');
+ assert.equal(rows[0].records,2);assert.equal(rows[0].sourceOperations,2);assert.equal(rows[0].lineages,2);
+ assert.equal(rows[0].latestDay,a.day);
+ assert.match(rows[0].reports[0].text,/2 matching records across 2 operations/);
+ assert.match(rows[0].reports[0].text,/current presence unconfirmed/);
+ const loaded=readCampaign(JSON.stringify(b));assert.ok(loaded);
+ assert.deepEqual(organizationHistoricalIntel(loaded),rows);
+ const stripped={...b,investigationEvidence:b.investigationEvidence.map(row=>({...row,receipt:{...row.receipt,evidence:record.evidence}}))};
+ assert.deepEqual(organizationHistoricalIntel(stripped),[]);
+ const unavailable={...b,history:b.history.map(r=>({...r,extractedIds:[],evacuatedIds:[]}))};
+ assert.deepEqual(organizationHistoricalIntel(unavailable),[]);
+ const archived={...b,contracts:[],history:[]};
+ assert.deepEqual(organizationHistoricalIntel(archived),rows);
+ assert.deepEqual(organizationHistoricalIntel({...archived,investigationEvidence:b.investigationEvidence.map(row=>({...row,recordedDay:undefined}))}),[]);
+});
