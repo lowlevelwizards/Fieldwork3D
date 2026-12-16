@@ -189,6 +189,7 @@ export class ReplayMotionRecorder{
     let clearanceActor:TeamActor;
     const footAllowed=(point:{x:number;y:number})=>
       footAnchorReachable(clearanceActor.p,point,doors,world);
+    const clearanceRevision=world?.revision;
     const footSwingAllowed=(from:{x:number;y:number},to:{x:number;y:number})=>
       footSwingClear(from,to,doors,world);
     for(const actor of actors){
@@ -250,7 +251,7 @@ export class ReplayMotionRecorder{
             n.kind==='move'||n.kind==='door'||n.kind==='pie')),
         // Teammates are transient traffic, not static blocked ground.
         // One source of foothold validity serves live and replay.
-        footAllowed,footSwingAllowed:world?footSwingAllowed:undefined};
+        footAllowed,footSwingAllowed:world?footSwingAllowed:undefined,clearanceRevision};
       if(this.gaitDiagnostic?.actorId===actor.id)input.diagnostic=this.gaitDiagnostic.sink;
       const velocityDt=time-track.last.t;
       const acceleration=velocityDt>1e-5?clamp(
