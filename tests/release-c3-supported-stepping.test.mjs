@@ -89,3 +89,50 @@ test('C3 wider corrective yaw is candidate-validated and recorded exactly, norma
  assert.ok(expected.valid);
  assert.equal(step.targetYaw,expected.targetYaw);
 });
+
+import {hybridPhaseDurations} from '../src/breach-hybrid-contact.ts';
+import {supportedBootBearing,supportedPivotYaw} from '../src/breach-directional-gait.ts';
+test('C3 supported bearing follows the circular midpoint instead of the opposite seam',()=>{
+ assert.ok(Math.abs(Math.abs(supportedBootBearing(0,Math.PI-.03,-Math.PI+.03))-Math.PI)<1e-8);
+ const a=supportedPivotYaw(0,Math.PI,0,0,true,1);
+ const b=supportedPivotYaw(0,Math.PI,0,0,true,-1);
+ assert.ok(a>0&&b<0);assert.ok(Math.abs(a+b)<1e-9);
+});
+test('C3 corrective transfer remains within existing running bounds; careful motion unaffected',()=>{
+ const ordinary={...input,speed:53};
+ const quick=hybridPhaseDurations({...ordinary,correctiveTransfer:true});
+ const walk=hybridPhaseDurations(ordinary),run=hybridPhaseDurations({...ordinary,gait:'run'});
+ assert.ok(quick.unload+quick.swing<walk.unload+walk.swing);
+ assert.ok(quick.unload>=run.unload&&quick.swing>=run.swing);
+ for(const restricted of [{gait:'squeeze'},{gait:'pie'},{posture:'crouch'},{injury:2}]){
+  const p={...ordinary,...restricted};
+  assert.deepEqual(hybridPhaseDurations({...p,correctiveTransfer:true}),hybridPhaseDurations(p));
+ }
+});
+test('C3 toe projection and changing yaw are checked beyond the ankle-radius sweep',()=>{
+ const site={seed:1807,name:'C3 BOOT WALL',layout:'corridor',training:true,rooms:[],roomCount:0,doors:[],cover:[],
+ walls:[{a:pt(160,30),b:pt(160,250)}],entrance:pt(100,100),
+ spawn:[pt(100,100),pt(100,150),pt(100,180),pt(100,210)],enemies:[],windows:[],objective:pt(320,100),extract:pt(320,100),
+ bounds:{minX:0,minY:0,maxX:400,maxY:320}};
+ const s=newSession(0,undefined,'full-view','standard','hold',site),world=sessionWorldGeometry(s);
+ const a=pt(154,100),b=pt(155,100);
+ assert.equal(footSwingClear(a,b,[],world),true,'ankle alone fits');
+ assert.equal(footSwingClear(a,b,[],world,Math.PI,0),false,'rotated toe intersects wall');
+ assert.equal(footSwingClear(a,b,[],world,Math.PI,Math.PI),true,'same route with clearance');
+});
+test('C3 changed session geometry invalidates a suppressed retry immediately',()=>{
+ const s=createDistanceGait();let blocked=false,revision=0;
+ const trace=[];
+ const pose=(time,yaw)=>({...input,time,rootYaw:yaw,facingYaw:-yaw,position:pt(100,100),speed:0,travelYaw:0,
+  clearanceRevision:revision,footAllowed:()=>!blocked,diagnostic:e=>trace.push(e)});
+ advanceDistanceGait(s,pose(0,0));blocked=true;
+ let tick=1;
+ for(;tick<90;tick++){
+  trace.length=0;advanceDistanceGait(s,pose(tick/60,-Math.PI/2));
+  if(trace.some(e=>e.kind==='decision'&&e.status==='retry-wait'))break;
+ }
+ assert.ok(tick<90);assert.equal(s.stepsTaken,0);
+ blocked=false;revision++;
+ advanceDistanceGait(s,pose((tick+1)/60,-Math.PI/2));
+ assert.ok(s.stepsTaken>0);
+});
