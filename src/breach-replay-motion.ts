@@ -236,6 +236,8 @@ export class ReplayMotionRecorder{
         facingYaw:actor.heading,
         turnSide:actor.pivotEpisode?.side===1?-1:actor.pivotEpisode?.side===-1?1:undefined,
         travelYaw:track.travelYaw,speed:Math.min(actor.velocity,actuallyMoving),
+        travelPending:!!world&&actor.velocity>12&&actor.blockedTime<.14&&
+          (actor.plan[0]?.kind==='move'||actor.plan[0]?.kind==='pie'),
         turning:actor.turning,posture:actor.posture,
         injury:actor.injuryStage,down:actor.health<=0,
         cautious:actor.aim>.20&&moving<.35,
