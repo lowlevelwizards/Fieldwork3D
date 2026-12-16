@@ -27,6 +27,10 @@ export function armedPrecontactStyle(input:{
     input.aim>.16||input.reloading||input.interacting)return undefined;
  if(input.activity==='watching'||input.activity==='patrolling')return 'watch';
  if(input.activity==='inspecting'||input.activity==='working')return 'observe';
+ // The versioned standing-rest variant is quiet-only, even if a stale
+ // activity label survives a transition. Preserve the legacy pose path.
+ if(input.ambientPersonality&&input.activity==='resting'&&!input.restEligible)
+  return input.supported?'supported':undefined;
  if(input.activity==='resting'&&input.appearanceSeed!==undefined&&(input.appearanceSeed>>>0)%4===3&&!input.supported)return 'low-rest';
  if(input.restEligible&&input.ambientPersonality&&!input.supported&&
     (input.activity==='idle'||input.activity==='resting')){
