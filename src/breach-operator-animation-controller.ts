@@ -80,7 +80,7 @@ import {npcLocomotionSupport} from './breach-npc-locomotion-support.ts';
 import {packInertia} from './breach-gear-inertia.ts';
 import {visualEquipmentLoad,loadedBodyExpression,loadedPackMotion} from './breach-authored-equipment-weight.ts';
 import {LEG_HIP_HEIGHT,legRestRise} from './breach-leg-geometry.ts';
-import {legBodyInverse,recordedAnkleLocal,legHipLocal} from './breach-leg-frame.ts';
+import {legBodyInverse,recordedAnkleLocal,legHipLocal,sampleStagedLegAnkles} from './breach-leg-frame.ts';
 import {constrainFinalPelvis,feasiblePelvisFraction} from './breach-pelvis-reach.ts';
 import {attachChestAtWaist,doorLeanAngle,doorContactInChest} from './breach-waist-anchor.ts';
 import {authoredRuntimePose} from './breach-weapon-pose.ts';
@@ -726,7 +726,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const combinedPelvisRequest=scratch.pelvisRequest.set(0,0,0);
   if(finalPelvisEligible){
     const inverse=legBodyInverse(scratch.bodyInverse,scratch.bodyEuler,r.legacyPitch,r.legacyYaw,r.legacyRoll);
-    for(const i of [0,1] as const)recordedAnkleLocal(scratch.relative[i],targets[i],p.x,frame.root.position.y,p.z,inverse);
+    sampleStagedLegAnkles(scratch.relative,targets,frame.root,frame.legacyFrame,inverse,
+      scratch.legRootInverse,scratch.legAdapterInverse);
     combinedPelvisRequest.y=postureRequest?.hipY??0;
   }
   if(lowerExpression||authoredTransition?.pelvisY||idleCandidate?.supportWeight||interactionCandidate?.compression||trauma?.compression||loadExpression?.compression){
