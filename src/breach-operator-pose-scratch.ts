@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import type {LimbSolution} from './breach-ik.ts';
+import {createPelvisConstraintResult,type PelvisConstraintResult} from './breach-pelvis-reach.ts';
 
 const solution=():LimbSolution=>({
   joint:new THREE.Vector3(),
@@ -159,6 +160,8 @@ export type OperatorPoseScratch={
   frameOutput:OperatorFramePoseScratch;
   bodyEuler:THREE.Euler;
   bodyInverse:THREE.Quaternion;
+  finalPelvis:PelvisConstraintResult;
+  pelvisRequest:THREE.Vector3;
   /** B8: same-frame V3 torso assist, reused per rig. */
   v3LeanOffset:THREE.Vector3;
   v3LeanRotation:THREE.Quaternion;
@@ -188,6 +191,7 @@ export function createOperatorPoseScratch():OperatorPoseScratch{
     equipmentOutput:createOperatorEquipmentPoseScratch(),
     frameOutput:createOperatorFramePoseScratch(),
     bodyEuler:new THREE.Euler(),bodyInverse:new THREE.Quaternion(),
+    finalPelvis:createPelvisConstraintResult(),pelvisRequest:new THREE.Vector3(),
     v3LeanOffset:new THREE.Vector3(),
     v3LeanRotation:new THREE.Quaternion(),
     poseBlendFrom:new THREE.Quaternion(),
