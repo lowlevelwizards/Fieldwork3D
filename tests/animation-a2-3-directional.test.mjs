@@ -5,7 +5,7 @@ import {directionalFootPlan,supportedPivotYaw,directionalBodyCue}
 import {LabDistanceMotionCache} from '../src/breach-lab-tracks.ts';
 import {createDistanceGait,advanceDistanceGait}
  from '../src/breach-distance-gait.ts';
-import {plannedBootYaw,angleDifference,BOOT_MAX_STEP_YAW}
+import {plannedBootYaw,angleDifference,BOOT_MAX_STEP_YAW,BOOT_CORRECTIVE_MAX_STEP_YAW}
  from '../src/breach-foot-yaw.ts';
 import {bodyFromContacts} from '../src/breach-body-motion.ts';
 import {horizontalLegReach,LEG_HIP_SIDE}
@@ -134,7 +134,7 @@ test('A2.3: conservative stationary turning remains a bounded correction',()=>{
  for(let k=0;k<track.frames.length;k++){
   const s=track.frames[k],feet=track.targets[k];
   assert.ok(s.feet.every(f=>Math.abs(angleDifference(
-   f.fromYaw,f.targetYaw))<=BOOT_MAX_STEP_YAW+.0001));
+   f.fromYaw,f.targetYaw))<=BOOT_CORRECTIVE_MAX_STEP_YAW+.0001));
   const speed=track.sample(k/60).motion.speed;
   if(speed<5){
    const left=s.feet[0].worldYaw,right=s.feet[1].worldYaw;
