@@ -60,3 +60,32 @@ test('C3 repeated unchanged rejection is throttled and changed clearance is retr
  assert.ok(s.stepsTaken>0);assert.notDeepEqual(s.feet.map(f=>f.plantedAt),before);
  assert.ok(s.feet.filter(f=>!f.contact).length<=1);
 });
+
+import {BOOT_MAX_STEP_YAW,BOOT_CORRECTIVE_MAX_STEP_YAW,angleDifference} from '../src/breach-foot-yaw.ts';
+test('C3 pending route handoff does not spend transfer on a stationary settle',()=>{
+ const s=createDistanceGait();s.lastStepAt=.5;s.lastStepFoot=0;s.pelvisYaw=0;
+ s.mode='settle';s.feet[0].plantedAt=pt(100,94);s.feet[1].plantedAt=pt(90,106);
+ const pause={...input,rootYaw:0,facingYaw:0,travelYaw:0,speed:0,turning:0};
+ assert.equal(decideHybridStep(s,pause,0,0)?.reason,'settle');
+ assert.equal(decideHybridStep(s,{...pause,travelPending:true},0,0),null);
+});
+test('C3 wider corrective yaw is candidate-validated and recorded exactly, normal locomotion cap remains',()=>{
+ const s=createFootstepScheduler();
+ s.feet[0].plantedAt=pt(100,94);s.feet[1].plantedAt=pt(100,106);
+ const stationary={...input,speed:0,rootYaw:-Math.PI/2,turning:1,footAllowed:()=>true};
+ const pivot=hybridLanding(stationary,0,s.feet[1],s.feet[0],'pivot',0);
+ assert.ok(pivot.valid);
+ const delta=Math.abs(angleDifference(s.feet[0].worldYaw,pivot.targetYaw));
+ assert.ok(delta<=BOOT_CORRECTIVE_MAX_STEP_YAW+1e-9);
+ const moving=hybridLanding({...stationary,speed:27},0,s.feet[1],s.feet[0],'forward',0);
+ assert.ok(Math.abs(angleDifference(s.feet[0].worldYaw,moving.targetYaw))<=BOOT_MAX_STEP_YAW+1e-9);
+ const gait=createDistanceGait();
+ const base={...stationary,rootYaw:0,facingYaw:0,turning:0,time:0};
+ advanceDistanceGait(gait,base);
+ advanceDistanceGait(gait,{...stationary,time:1/60});
+ assert.ok(gait.stepsTaken>0);
+ const step=gait.feet[gait.lastStepFoot];
+ const expected=hybridLanding({...stationary,time:1/60},gait.lastStepFoot,gait.feet[1-gait.lastStepFoot],{...step,worldYaw:step.fromYaw},'pivot',0);
+ assert.ok(expected.valid);
+ assert.equal(step.targetYaw,expected.targetYaw);
+});
