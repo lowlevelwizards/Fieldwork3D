@@ -55,7 +55,7 @@ export function sampleOperatorFootContacts(
 export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
  scratch:OperatorPoseScratch,targets:[FootTarget,FootTarget],
  kick:ReturnType<typeof kickMotion>|null,headingYaw:number,
- smooth:(t:number)=>number,authored?:BodyPose,lowerExpression?:LowerBodyExpression,workbenchHip=false){
+ smooth:(t:number)=>number,authored?:BodyPose,lowerExpression?:LowerBodyExpression,workbenchHip=false,preparedAnkles=false){
  // Keep the published B3 call contract; kick phases are already eased.
  void smooth;
  const output=scratch.legOutput;
@@ -77,7 +77,7 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
   }
   output.initialized=true;
  }
- const bodyInverse=legBodyInverse(scratch.bodyInverse,scratch.bodyEuler,r.legacyPitch,r.legacyYaw,r.legacyRoll);
+ const bodyInverse=preparedAnkles?scratch.bodyInverse:legBodyInverse(scratch.bodyInverse,scratch.bodyEuler,r.legacyPitch,r.legacyYaw,r.legacyRoll);
  for(let i=0;i<2;i++){
   const foot=r.feet[i],sign=i===0?-1:1,target=targets[i];
   const upper=output.transforms[i*4],lower=output.transforms[i*4+1];
@@ -122,7 +122,7 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
    targetWorld.z+=nz*2.15*kick.followThrough*release;
    foot.swinging=release>0&&(kick.chamber>0||kick.strike>0);
   }
-  const relative=legPointToLocal(scratch.relative[i],targetWorld,
+  const relative=preparedAnkles&&!kicking?scratch.relative[i]:legPointToLocal(scratch.relative[i],targetWorld,
     scratch.rootPoint.set(p.x,r.root.position.y,p.z),bodyInverse);
   if(p.transportPatient&&p.down){
    const offset=patientAnkleOffset(p.transportPatient,sign);
