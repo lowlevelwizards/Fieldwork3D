@@ -92,12 +92,12 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     let index=request.index;
     let foot=s.feet[index];
     const mode=request.reason==='turn'?'pivot':s.mode;
-    let landing=hybridLanding(input,index,s.feet[1-index],foot,mode);
+    let landing=hybridLanding(input,index,s.feet[1-index],foot,mode,s.pelvisYaw);
     // An obstructed corrective step must not starve the opposite boot.
     // A committed airborne step is still never cancelled or rescheduled.
-    if(!landing.valid&&request.reason==='turn'){
+    if(!landing.valid){
       const alternate=(1-index) as 0|1;
-      const other=hybridLanding(input,alternate,foot,s.feet[alternate],mode);
+      const other=hybridLanding(input,alternate,foot,s.feet[alternate],mode,s.pelvisYaw);
       if(other.valid&&(distance(other.position,s.feet[alternate].plantedAt)>.5||
         Math.abs(plannedBootYaw(s.feet[alternate].worldYaw,input.rootYaw,undefined,input.turnSide)-s.feet[alternate].worldYaw)>.05)){
         index=alternate;foot=s.feet[index];landing=other;
