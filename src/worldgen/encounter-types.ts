@@ -90,6 +90,8 @@ export type EncounterPlan = {
   pressure?:CareerPressure;
   livingNpc?:true;
   operationsOpposition?:'western'|'eastern';
+  /** Versioned ambient presentation/routine refinement; absent preserves legacy sites. */
+  ambientPersonality?:1;
   /** The selected intent may still be rejected by post-generation eligibility. */
   incidentIntentId?:string;
   expectedOccupancy:number;hostileBudget:number;
