@@ -24,8 +24,10 @@ try{
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto(origin+'/arsenal.html',{waitUntil:'domcontentloaded'});
  await page.getByRole('searchbox',{name:'Find weapon model',exact:true}).fill('FNC');
- await page.getByRole('button',{name:'Select FN FNC'}).click();
- await page.locator('.arsenal-hero-open').click();
+ await page.getByRole('button',{name:'Select FNC',exact:true}).click();
+ const selected=page.getByRole('region',{name:'Selected weapon',exact:true});
+ await selected.getByRole('heading',{name:'FNC',exact:true}).waitFor({state:'visible'});
+ await selected.locator('.arsenal-hero-open').click();
  await page.locator('.arsenal-wb-category').first().waitFor({state:'visible'});
  const initial=await page.locator('.arsenal-wb-category').count();
  if(initial!==7)throw Error('Workbench category count changed: '+initial);
