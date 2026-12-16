@@ -157,6 +157,6 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     // Use planted boot yaw as the support authority. The eased approach
     // absorbs touchdown corrections without anticipating an airborne boot.
     s.feet[0].worldYaw,s.feet[1].worldYaw,
-    travelled<.04&&input.speed<6);
+    travelled<.04&&input.speed<6,input.turnSide);
   return result;
 }
