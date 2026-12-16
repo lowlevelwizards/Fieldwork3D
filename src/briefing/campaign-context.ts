@@ -1,5 +1,5 @@
 import {operationalLinkReason} from '../operations-continuity.ts';
-import {historicalIntelNotes,scopedHistoricalIntel} from '../campaign-intelligence.ts';
+import {historicalIntelReports,scopedHistoricalIntel} from '../campaign-intelligence.ts';
 /** Campaign case continuity from REAL contract and operation history only. */
 import type {CampaignState} from '../campaign-state.ts';
 import {recoveredEvidenceSummary,validRecoveredIntelReceipt} from '../breach-optional-intel.ts';
@@ -25,14 +25,16 @@ export function attachCampaignDossierContext(
     ...(campaign.rules?.template!=='dispatch'&&evidence.length?{recoveredEvidenceSummary:recoveredEvidenceSummary(evidence)}:{})
   }:undefined;
   const subjects=dispatchInvestigationSubjects(campaign,job);
-  const priorNotes=job.continuity?[operationalLinkReason(job.continuity),...historicalIntelNotes(scopedHistoricalIntel(campaign,job))]:subjects?.notes??[];
+  const priorReports=job.continuity?historicalIntelReports(scopedHistoricalIntel(campaign,job)):[];
+  const priorNotes=job.continuity?[operationalLinkReason(job.continuity),...priorReports.map(r=>r.text)]:subjects?.notes??[];
   return {
     ...dossier,
     campaign:{
       contractId:job.id,title:campaignIncidentView(campaign,job).title,
       reference:campaignIncidentView(campaign,job).reference,region:job.region,
       risk:job.risk,day:campaign.day,followUp,
-      ...(priorNotes.length?{priorRecordNotes:priorNotes}:{})
+      ...(priorNotes.length?{priorRecordNotes:priorNotes}:{}),
+      ...(priorReports.length?{priorRecordReports:priorReports}:{})
     }
   };
 }
