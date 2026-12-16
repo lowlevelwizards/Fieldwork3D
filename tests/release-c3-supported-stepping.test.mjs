@@ -198,3 +198,19 @@ test('C3 real generated, threshold and hostile sessions keep immutable sampled s
   assert.deepEqual(run(true),run(false),'presentation gait altered authoritative engine outcomes');
  }
 });
+
+import {needsBriskCorrectiveTransfer} from '../src/breach-hybrid-contact.ts';
+test('C3 brisk corner onset uses bounded transfer before substantial pelvis lag; steady strafing and careful motion do not',()=>{
+ for(const sign of [-1,1]){
+  const p={...input,speed:50,rootYaw:-sign*.1166667,facingYaw:sign*.1166667,travelYaw:sign*1.481382};
+  const mode=sign>0?'strafe-right':'strafe-left';
+  assert.equal(needsBriskCorrectiveTransfer(p,mode,0,.1166667),true);
+  assert.equal(needsBriskCorrectiveTransfer(p,mode,0,0),false);
+  assert.equal(needsBriskCorrectiveTransfer(p,'forward',0,.1166667),false);
+  for(const restricted of [{gait:'pie'},{gait:'squeeze'},{gait:'run'},{posture:'crouch'},{injury:2},{speed:30},{down:true}]){
+   assert.equal(needsBriskCorrectiveTransfer({...p,...restricted},mode,0,.1166667),false);
+  }
+  const ordinary=hybridPhaseDurations(p),quick=hybridPhaseDurations({...p,correctiveTransfer:true});
+  assert.ok(quick.unload+quick.swing<ordinary.unload+ordinary.swing);
+ }
+});
