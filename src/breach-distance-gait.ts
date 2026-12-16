@@ -79,6 +79,16 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   const distanceStep=travelled+(travelled<.04?turning*8.5:0);
   s.accumulated=Math.min(interval*1.35,s.accumulated+distanceStep);
   if(travelled===0&&turning<.002)s.accumulated=Math.max(0,s.accumulated-dt*interval*2);
+  // Catch up with brisk forward travel during a substantial heading
+  // transition. Reuse the existing run transfer lower bound, not a new
+  // oscillator or motor-speed change. Careful/loaded/wounded gaits retain
+  // their normal policy. The same immutable launch durations are used by
+  // support forecast, landing and the recorded event.
+  if(s.mode==='forward'&&input.speed>34&&input.posture==='stand'&&
+     (input.gait===undefined||input.gait==='walk')&&input.injury<2&&
+     Math.abs(angleDifference(s.pelvisYaw,input.rootYaw))>.35){
+    input={...input,correctiveTransfer:true};
+  }
   // Advance each physical contact phase exactly once on the fixed timeline.
   for(const foot of s.feet)advanceHybridContact(foot,input.time);
   const centerHip=(footIndex:number,at:Pt)=>lateral(at,facing,
