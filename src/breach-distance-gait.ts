@@ -26,7 +26,7 @@ export type DistanceGaitState=FootstepScheduler&{
   accumulated:number;lastFacing:number;starvations:number;
   reachViolations:number;stepsTaken:number;lastStanceWidth:number;
   shuffleLead:number;shuffleNext:'lead'|'follow';
-  rejected?:{at:number;x:number;y:number;yaw:number;pelvis:number;index:0|1;mode:string;speed:number;travelYaw:number};
+  rejected?:{at:number;x:number;y:number;yaw:number;pelvis:number;index:0|1;mode:string;speed:number;travelYaw:number;clearanceRevision?:number};
 };
 export function createDistanceGait():DistanceGaitState{
   return Object.assign(createFootstepScheduler(),{
@@ -98,7 +98,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   const request=decideHybridStep(s,input,travelled,turning);
   const rejected=s.rejected;
   const retryWait=!!request&&!!rejected&&request.index===rejected.index&&s.mode===rejected.mode&&
-    input.time-rejected.at<.12&&Math.hypot(input.position.x-rejected.x,input.position.y-rejected.y)<.25&&
+    input.clearanceRevision===rejected.clearanceRevision&&input.time-rejected.at<.12&&Math.hypot(input.position.x-rejected.x,input.position.y-rejected.y)<.25&&
     Math.abs(angleDifference(rejected.yaw,input.rootYaw))<.02&&Math.abs(angleDifference(rejected.pelvis,s.pelvisYaw))<.02&&
     Math.abs(input.speed-rejected.speed)<1&&Math.abs(angleDifference(rejected.travelYaw,input.travelYaw))<.03;
   if(retryWait)input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'retry-wait'});
@@ -123,7 +123,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     if(!landing.valid){
       // No phantom touchdown. Re-evaluate when support/motor input changes
       // or after a short bounded interval (moving doors/cover can change).
-      s.rejected={at:input.time,x:input.position.x,y:input.position.y,yaw:input.rootYaw,pelvis:s.pelvisYaw,index:request.index,mode:s.mode,speed:input.speed,travelYaw:input.travelYaw};
+      s.rejected={at:input.time,x:input.position.x,y:input.position.y,yaw:input.rootYaw,pelvis:s.pelvisYaw,index:request.index,mode:s.mode,speed:input.speed,travelYaw:input.travelYaw,clearanceRevision:input.clearanceRevision};
       s.starvations++;s.accumulated=Math.min(interval,s.accumulated+request.threshold);
     }else{
     s.rejected=undefined;
