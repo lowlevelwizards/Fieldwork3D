@@ -1,5 +1,7 @@
 /** Anatomical, world-space boot yaw constraints. Pure fixed-step planning. */
 export const BOOT_MAX_STEP_YAW=.52;
+/** Stationary corrective replant only; must pass full candidate boot clearance. */
+export const BOOT_CORRECTIVE_MAX_STEP_YAW=.72;
 export const BOOT_REPLANT_ERROR=.36;
 export const angleDifference=(from:number,to:number)=>
  Math.atan2(Math.sin(to-from),Math.cos(to-from));
