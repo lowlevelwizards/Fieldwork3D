@@ -201,8 +201,25 @@ test('C1: real hostile and friendly facing observations are observational',()=>{
  assert.deepEqual(observed.snapshots,plain.snapshots);
  assert.ok(observed.frames.some(f=>f.side==='red'&&f.claims.length),'fixture must exercise NPC facing');
  assert.ok(observed.frames.every(f=>Number.isFinite(f.actualDelta)&&Number.isFinite(f.angularRate)));
- assert.ok(observed.frames.filter(f=>f.side==='blue').every(f=>f.commits<=1));
+ assert.ok(observed.frames.every(f=>f.commits<=1),'all fixed-tick actors share one physical turn budget');
  console.log('C1 hostile facing audit',JSON.stringify({samples:observed.frames.filter(f=>f.side==='red').length,
   multipleCommits:observed.frames.filter(f=>f.side==='red'&&f.commits>1).length,
   directCorrections:observed.frames.filter(f=>f.side==='red'&&Math.abs(f.directDelta)>1e-6).length}));
+});
+
+test('C1 NPC trial: one actual turn per tick without changing existing idle requested-error reset policy',()=>{
+ const a={side:'red',heading:0,turning:.4,velocity:0,plan:[]},h=1/60;
+ const frames=[];observeFacingTicks(a,f=>frames.push(f));
+ beginFacingTick(a,h);assert.equal(a.turning,.4);
+ const dt=claimFacing(a,'attention',Math.PI/2,h);
+ commitFacingDelta(a,Math.PI/2,dt,6.5);
+ const first=a.heading;
+ assert.equal(claimFacing(a,'combat',-Math.PI/2,h),0);
+ commitFacingDelta(a,-Math.PI/2,h,6.5);
+ assert.equal(a.heading,first);assert.equal(a.turning,Math.PI/2);
+ endFacingTick(a);
+ assert.equal(frames[0].commits,1);
+ assert.equal(frames[0].owner,'attention');
+ assert.ok(Math.abs(frames[0].angularRate-6.5)<1e-8);
+ observeFacingTicks(a);
 });

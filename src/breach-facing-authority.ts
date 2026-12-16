@@ -1,5 +1,5 @@
 /** Fixed-step facing ownership. Physical motor and contact remain authoritative.
- * Each friendly may spend at most one body-turn budget per simulation tick.
+ * Each fixed-tick actor may spend at most one body-turn budget per tick.
  * Later phases may claim an unused budget, never add a second turn or reverse
  * an already committed body orientation. Standalone lab calls remain valid. */
 import type {Session,TeamActor} from './breach-game.ts';
@@ -30,11 +30,11 @@ function reportClaim(a:TeamActor,owner:FacingOwner,goal:number,status:FacingClai
 export function beginFacingTick(a:TeamActor,dt:number):void{
  const observer=observers.get(a);
  if(observer){observer.start=a.heading;observer.dt=dt;observer.claims=[];observer.commits=0;observer.committedDelta=0;}
- if(a.side!=='blue')return;
  let f=frames.get(a);
  if(!f){f={active:true,start:a.heading,owner:null,spent:false,committed:false,dt,goal:null,delta:0};frames.set(a,f);}
  else{f.active=true;f.start=a.heading;f.owner=null;f.spent=false;f.committed=false;f.dt=dt;f.goal=null;f.delta=0;}
- a.turning=0;
+ // Preserve existing NPC stability/error scalar on ticks with no turn.
+ if(a.side==='blue')a.turning=0;
 }
 export function endFacingTick(a:TeamActor):void{
  const f=frames.get(a);
