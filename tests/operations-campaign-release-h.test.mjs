@@ -185,3 +185,54 @@ test('H3: after-action distinguishes historical records from observed contacts',
  assert.match(review,/1 hostile contact visually identified/);
  assert.ok(!review.includes('9 armed occupants'));
 });
+
+test('H4: fictional affiliation is stable across a lineage, distinct from archetype and opt-in',async()=>{
+ const {selectOppositionOrganization,validOrganizationMembership,oppositionOrganization}=await import('../src/opposition-organizations.ts');
+ for(const force of ['western','eastern']){
+  const id=selectOppositionOrganization('regular-force','military','lineage-a',force);
+  assert.ok(id);assert.equal(oppositionOrganization(id).force,force);
+  assert.equal(selectOppositionOrganization('specialists','military','lineage-a',force),id);
+  assert.equal(selectOppositionOrganization('security','military','lineage-a',force),id);
+  assert.equal(validOrganizationMembership(id,'opportunists'),false);
+  assert.equal(selectOppositionOrganization('opportunists','military','lineage-a',force),undefined);
+  assert.equal(selectOppositionOrganization('regular-force','military',undefined,force),undefined);
+ }
+ assert.notEqual(selectOppositionOrganization('regular-force','military','lineage-a','western'),selectOppositionOrganization('regular-force','military','lineage-a','eastern'));
+ assert.equal(selectOppositionOrganization('regular-force','civilian','lineage-a'),undefined);
+ assert.equal(selectOppositionOrganization('regular-force','survival','lineage-a'),undefined);
+});
+test('H4: opt-in group identity preserves original profile and NPC traits',async()=>{
+ const {attachGroupProfiles}=await import('../src/worldgen/encounter-group-identity.ts');
+ const {npcIdentity}=await import('../src/breach-ai-identity.ts');
+ const groups=[{id:'group-1',purpose:'organised',members:['a'],behaviorProfile:'regular-force'}];
+ const actors=[{id:'a',role:'occupant'}];
+ const context={forceContext:'military',operationsOpposition:'eastern'};
+ const legacy=attachGroupProfiles(groups,actors,'defensive',1,context);
+ const next=attachGroupProfiles(groups,actors,'defensive',1,{...context,oppositionScope:'root'});
+ assert.equal(legacy[0].organizationId,undefined);
+ const {organizationId,...rest}=next[0];assert.ok(organizationId);assert.deepEqual(rest,legacy[0]);
+ const before=npcIdentity(1,'a','organised','occupant','defensive','regular-force');
+ const {organizationId:affiliation,...person}=npcIdentity(1,'a','organised','occupant','defensive','regular-force',undefined,organizationId);
+ assert.equal(affiliation,organizationId);assert.deepEqual(person,before);
+});
+test('H4/H9: organization evidence and disclosure remain typed, scoped and backward compatible',async()=>{
+ const {attachIntelEvidence,validRecoveredIntelReceipt,evidenceDescription}=await import('../src/breach-optional-intel.ts');
+ const {threatDossierClaims}=await import('../src/briefing/threat-dossier.ts');
+ const group={kind:'regular-force',organizationId:'ops-east-ironwood',tiers:['trained'],weapons:[],armor:[],headgear:[],clothing:[]};
+ assert.deepEqual(threatDossierClaims([group],'low'),[]);
+ assert.match(threatDossierClaims([group],'medium')[0].text,/Ironwood Group/);
+ assert.equal(threatDossierClaims([group],'medium')[0].confidence,'unverified');
+ const item={id:'doc',kind:'documents',model:'folder'};attachIntelEvidence([item],[group]);
+ assert.equal(item.evidence.organizationId,group.organizationId);
+ const receipt={id:item.id,kind:item.kind,model:item.model,evidence:item.evidence};
+ assert.ok(validRecoveredIntelReceipt(receipt));
+ assert.match(evidenceDescription(receipt.evidence),/Ironwood Group/);
+ assert.equal(validRecoveredIntelReceipt({...receipt,evidence:{...receipt.evidence,organizationId:'dispatch-ash'}}),false);
+ assert.ok(validRecoveredIntelReceipt(record));
+ const c=fixture(),root=c.contracts[0],r=report(c,root,{recoveredEvidence:[receipt]});
+ const next=resolveOperation(acceptContract(c,root.id),r);
+ assert.equal(next.investigationEvidence[0].receipt.evidence.organizationId,group.organizationId);
+ const loaded=readCampaign(JSON.stringify(next));assert.ok(loaded);
+ const child=loaded.contracts.find(k=>k.continuity?.sourceId===root.id);assert.ok(child);
+ assert.equal(scopedHistoricalIntel(loaded,child)[0].organizationId,group.organizationId);
+});
