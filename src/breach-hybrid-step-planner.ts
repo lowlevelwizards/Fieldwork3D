@@ -55,7 +55,7 @@ export function decideHybridStep(
  const urgent=Math.max(...reaches)>horizontalLegReach()-2.1;
  const offset=supportZone(s.feet,input.position).offset;
  if(!moving&&!needsYaw&&reaches[1-next]>reaches[next]+2.2&&Math.max(...reaches)>7.5)next=(1-next) as 0|1;
- const needsSettle=!moving&&(reaches[next]>6.8||
+ const needsSettle=!moving&&!input.travelPending&&(reaches[next]>6.8||
    (offset>3.8&&input.time-s.lastStepAt>.55));
  // Only intervene in a genuinely directional transition, not every
  // ordinary forward stride. Select the endangered hip-relative support
