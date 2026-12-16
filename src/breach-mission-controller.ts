@@ -44,6 +44,7 @@ export type MissionCreation={
   risk?:1|2|3;
   forceContext?:import('./worldgen/encounter-types.ts').EncounterContext['forceContext'];
   operationsOpposition?:import('./worldgen/encounter-types.ts').EncounterContext['operationsOpposition'];
+  oppositionScope?:string;
   campaignPressure?:'heightened';
   hostileLimit?:number;
   assignmentEnvironment?:import('./equipment-operation-environment.ts').OperationEnvironment;
@@ -110,7 +111,7 @@ export class BreachMissionController{
       request.missionOverride,request.prebuiltSite,
       {risk:request.risk,enableCivilians:prefs.civilianPreview,livingNpc:true,
        enableIncidentIntent:true,incidentId:request.incidentId,
-       archetype:request.archetype,electricalInfrastructure:!request.restartStart,forceContext:request.forceContext,operationsOpposition:request.operationsOpposition,strictIncident:!!request.incidentId,
+       archetype:request.archetype,electricalInfrastructure:!request.restartStart,forceContext:request.forceContext,operationsOpposition:request.operationsOpposition,oppositionScope:request.oppositionScope,strictIncident:!!request.incidentId,
        campaignPressure:request.campaignPressure,hostileLimit:request.hostileLimit,careerBand:request.careerBand,pressure:request.pressure},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
     setSessionLightingMode(session,request.trainingLighting??
       request.restartStart?.lightingMode??prefs.selectedLightingMode);
