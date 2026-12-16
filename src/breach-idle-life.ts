@@ -2,6 +2,7 @@
  * Shared by armed Studio, friendly operators, enemies and paused planning.
  * No drift, hidden RNG, foot movement or weapon muzzle displacement.
  */
+import type {NpcIdentity} from './breach-ai-identity.ts';
 import type {EncounterActivity} from './worldgen/encounter-types.ts';
 /** Render-only nuance for armed actors; no new behavior or weapon state. */
 export type PrecontactStyle='watch'|'observe'|'relaxed'|'resting'|'uneasy'|'supported'|'low-rest';
@@ -19,6 +20,7 @@ export function armedPrecontactStyle(input:{
  side:'blue'|'red';activity?:EncounterActivity;
  alert:string;velocity:number;aim:number;health:number;appearanceSeed?:number;supported?:boolean;restEligible?:boolean;
  surrendered?:boolean;reloading?:boolean;interacting?:boolean;
+ ambientPersonality?:Pick<NpcIdentity,'composure'|'patience'>;
 }):PrecontactStyle|undefined{
  if(input.side!=='red'||input.alert!=='idle'||
     input.health<=0||input.surrendered||input.velocity>2||
@@ -26,6 +28,14 @@ export function armedPrecontactStyle(input:{
  if(input.activity==='watching'||input.activity==='patrolling')return 'watch';
  if(input.activity==='inspecting'||input.activity==='working')return 'observe';
  if(input.activity==='resting'&&input.appearanceSeed!==undefined&&(input.appearanceSeed>>>0)%4===3&&!input.supported)return 'low-rest';
+ if(input.restEligible&&input.ambientPersonality&&!input.supported&&
+    (input.activity==='idle'||input.activity==='resting')){
+  const {composure,patience}=input.ambientPersonality;
+  if(input.activity==='resting')return 'resting';
+  if(composure<.35)return 'uneasy';
+  if(patience>.65)return 'resting';
+  return 'relaxed';
+ }
  if(input.activity==='idle'||input.activity==='resting'&&input.supported){
   if(input.supported)return 'supported';
   if(input.appearanceSeed===undefined)return 'relaxed';
