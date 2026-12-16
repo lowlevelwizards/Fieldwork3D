@@ -40,7 +40,12 @@ export function hybridLanding(input:FootstepInput,index:number,
  const sign=index===0?-1:1,width=input.gait==='squeeze'?2.6:
   input.posture==='crouch'?6.2:5.6;
  const futureHip=lateral(future,facing,sign*LEG_HIP_SIDE);
- const travelLead=policy.travelLead;
+ // Leave reserve for the *next* support transfer at brisk corner speed.
+ // Bounded by half nominal reach; existing candidate reach and swing
+ // vetoes still decide whether the additional lead is feasible.
+ const travelLead=transitional&&input.speed>34&&input.gait!=='pie'&&input.gait!=='squeeze'&&input.injury<2?
+   Math.max(policy.travelLead,Math.min(horizontalLegReach()*.48,input.speed*(d.unload+d.swing)*.75)):
+   policy.travelLead;
  const projected={
    x:future.x+Math.cos(input.travelYaw)*travelLead,
    y:future.y+Math.sin(input.travelYaw)*travelLead};
