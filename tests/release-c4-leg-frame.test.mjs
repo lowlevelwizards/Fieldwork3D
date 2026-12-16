@@ -51,3 +51,51 @@ test('C4 actual deterministic rig witness matches published leg origin and ankle
   }
  }finally{rig.dispose();}
 });
+
+import {constrainFinalPelvis,createPelvisConstraintResult} from '../src/breach-pelvis-reach.ts';
+test('C4 final bounded pelvis fits a previously unreachable ordinary supporting ankle without editing either anchor',()=>{
+ const hip={x:0,y:22,z:0},ankles=[{x:10,y:1.45,z:-4.8},{x:1,y:1.45,z:4.8}];
+ const before=structuredClone({hip,ankles}),out=createPelvisConstraintResult();
+ const a=constrainFinalPelvis(hip,ankles,true,false,17.35,2.4,1.2,out);
+ assert.equal(a.feasible,true);assert.ok(a.y<0&&a.y>=-2.4);
+ assert.ok(Math.abs(a.z)<=1.2);assert.ok(a.tested<=45);
+ assert.deepEqual({hip,ankles},before);
+ const next=structuredClone(a);constrainFinalPelvis(hip,ankles,true,false,17.35,2.4,1.2,out);assert.deepEqual(out,next);
+ const reachable=constrainFinalPelvis({x:0,y:20,z:0},ankles,true,false,17.35,2.4,1.2,out);
+ assert.equal(reachable.tested,0);assert.equal(reachable.y,0);assert.equal(reachable.z,0);
+});
+test('C4 empty bounded reach envelope reports residual without deep dip or worsening either leg',()=>{
+ const hip={x:0,y:21,z:0},ankles=[{x:23,y:1.45,z:-4.8},{x:0,y:1.45,z:4.8}];
+ const out=constrainFinalPelvis(hip,ankles,true,true,17.35,2.4,1.2,createPelvisConstraintResult());
+ assert.equal(out.feasible,false);assert.ok(out.supportResidual>0);
+ assert.ok(out.y>=-2.4&&out.y<=0&&hip.y+out.y>=17.35);
+ assert.ok(Math.hypot(23,hip.y+out.y-1.45,out.z)<=Math.hypot(23,hip.y-1.45)+1e-7);
+});
+test('C4 actual recorded rig uses one final constraint, preserves source ankle and repeat seek',()=>{
+ const rig=createOperatorRig('c4-resolved','blue',true);
+ const pose={x:100,z:100,heading:0,velocity:36,seconds:2,stride:0,posture:'stand',injury:0,weapon:'carbine',
+ reload:0,reloadDuration:1.8,lastDoorAt:-100,lastThrowAt:-100,down:false,surrender:false,aiming:false,firing:false,
+ turning:0,deterministic:true,poseDiagnostics:false,pelvisYaw:0,hybridSupport:true,
+ replayFeet:[{position:{x:112,y:95.2},height:0,worldYaw:0,phase:'planted',contact:true},
+ {position:{x:101,y:104.8},height:0,worldYaw:0,phase:'planted',contact:true}]};
+ const before=structuredClone(pose.replayFeet);
+ const sample=(p,expected)=>{
+  const witnesses=[],legs=[];
+  rig.root.position.set(p.x,0,p.z);
+  poseOperator(rig,{...p,observePelvisConstraint:w=>witnesses.push(w),observeLegFrame:w=>legs.push(w)},1/60);
+  assert.equal(witnesses.length,expected);assert.deepEqual(pose.replayFeet,before);
+  if(expected){
+   tuple(witnesses[0].resolved,rig.hip.position.toArray());
+   near(witnesses[0].supportResidual,legs.filter(l=>l.contact).reduce((n,l)=>n+l.residual,0),1e-4);
+   for(const l of legs)tuple(l.worldAnkle,[l.sourceAnchor[0],1.45,l.sourceAnchor[1]]);
+  }
+  return {witnesses,legs,hip:rig.hip.position.toArray()};
+ };
+ try{
+  const initial=sample(pose,1);
+  sample({...pose,seconds:2.5,aiming:true,aimBlend:1},0);
+  sample({...pose,seconds:3,down:true,downProgress:1},0);
+  sample({...pose,seconds:.5},1);
+  assert.deepEqual(sample(pose,1),initial);
+ }finally{rig.dispose();}
+});
