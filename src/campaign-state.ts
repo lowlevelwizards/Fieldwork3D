@@ -39,6 +39,8 @@ import {quoteUnifiedPreparation,quoteUnifiedFieldCopy} from './equipment-unified
 /** Campaign domain. Nothing here advances in the render/simulation loop. */
 import type {ReportQuality} from './briefing/briefing-types.ts';
 import {validRecoveredIntelReceipt,type RecoveredIntelReceipt} from './breach-optional-intel.ts';
+import {investigationScope,retainInvestigationEvidence,validEvidenceDate} from './campaign-intelligence.ts';
+export {investigationScope} from './campaign-intelligence.ts';
 import type {OperationKind} from './breach-operations.ts';
 import {validOpeningReadinessSelection,type OpeningReadinessSelection} from './deployment-weapon-readiness.ts';
 import type {ObjectiveIntelLevel} from './breach-objective-intel.ts';
@@ -231,7 +233,7 @@ export type CampaignReport={
   * Absent on legacy reports; ignored on duplicate applied operation IDs. */
  fieldRemaining?:Record<string,FieldInventory>;
 };
-export type InvestigationEvidence={sourceCaseId:string;scopeId:string;receipt:RecoveredIntelReceipt;analyzedFor?:string};
+export type InvestigationEvidence={sourceCaseId:string;scopeId:string;receipt:RecoveredIntelReceipt;analyzedFor?:string;recordedDay?:number};
 export type CampaignState={
  version:1;id:string;seed:number;day:number;funds:number;
  /** Reusable case intelligence earned in completed missions; absent in legacy saves. */
@@ -271,20 +273,6 @@ export type CampaignState={
 export function contractObjectiveIntel(c:Contract):ObjectiveIntelLevel{
  return c.objectiveIntel??(c.followUpOf?'approximate':'unknown');
 }
-/** Explicit investigation links, never region alone. */
-export function investigationScope(c:Pick<CampaignState,'contracts'>,job:Contract):string{
- const seen=new Set<string>();
- let current=job;
- while(!seen.has(current.id)){
-   if(current.graph)return current.graph.rootId;
-   seen.add(current.id);
-   if(!current.followUpOf)return current.id;
-   const parent=c.contracts.find(k=>k.id===current.followUpOf);
-   if(!parent)return current.followUpOf;
-   current=parent;
- }
- return job.id;
-}
 export const campaignIntelBalance=(c:CampaignState,caseId?:string):number=>{
  if(c.rules?.template!=='dispatch')return Math.max(0,c.intelligence??0);
  const job=caseId?c.contracts.find(k=>k.id===caseId):undefined;
@@ -300,17 +288,6 @@ function spendInvestigationIntel(c:CampaignState,job:Contract,cost:number):Pick<
    if(remaining<=0||e.analyzedFor||e.scopeId!==scope)return e;
    remaining--;return {...e,analyzedFor:job.id};
  })};
-}
-function retainInvestigationEvidence(c:CampaignState,job:Contract,r:CampaignReport):InvestigationEvidence[]{
- const retained=[...(c.investigationEvidence??[])];
- const known=new Set(retained.map(e=>e.sourceCaseId+'|'+e.receipt.id));
- for(const receipt of (r.recoveredEvidence??[]).slice(0,7)){
-   if(!validRecoveredIntelReceipt(receipt))continue;
-   const key=job.id+'|'+receipt.id;
-   if(known.has(key))continue;
-   known.add(key);retained.push({sourceCaseId:job.id,scopeId:investigationScope(c,job),receipt:structuredClone(receipt)});
- }
- return retained;
 }
 /** MIA personnel are not secretly deployable after medical recovery time passes. */
 export function campaignSquadPresent(c:Pick<CampaignState,'operators'|'squadIds'>&Partial<Pick<CampaignState,'rules'|'dispatchCareerProfile'|'dispatchDepartment'|'dispatchAuthorizations'|'operationsProfile'|'command'>>):boolean{
@@ -569,7 +546,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   if(c.investigationEvidence!==undefined&&(!Array.isArray(c.investigationEvidence)||
     c.investigationEvidence.length>10000||!c.investigationEvidence.every(e=>e&&typeof e.sourceCaseId==='string'&&
     typeof e.scopeId==='string'&&validRecoveredIntelReceipt(e.receipt)&&
-    (e.analyzedFor===undefined||typeof e.analyzedFor==='string'))||
+    (e.analyzedFor===undefined||typeof e.analyzedFor==='string')&&validEvidenceDate(e,c.day))||
     new Set(c.investigationEvidence.map(e=>e.sourceCaseId+'|'+e.receipt.id)).size!==c.investigationEvidence.length))return null;
   if(c.command!==undefined&&(!operationsForce(c)||!validCommandState(c.command)))return null;
   if(c.logistics!==undefined&&(!operationsForce(c)||!validLogistics(c.logistics,c.day)))return null;
@@ -1147,7 +1124,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   ...(c.rules?.template==='dispatch'?{intelligence:0,investigationEvidence:retainInvestigationEvidence(c,contract,r)}:{intelligence:Math.min(9,campaignIntelBalance(c)+
    (r.outcome==='success'?(contract.kind==='intel'?2:1):0)+
    (typeof r.intelRecovered==='number'&&Number.isFinite(r.intelRecovered)?Math.max(0,Math.min(6,
-     Math.floor(r.intelRecovered??0))):0))}),
+     Math.floor(r.intelRecovered??0))):0)),
+    ...(operationsForce(c)&&((r.recoveredEvidence?.length??0)>0||c.investigationEvidence!==undefined)?{investigationEvidence:retainInvestigationEvidence(c,contract,r,true)}:{})}),
   funds:c.funds+(funding?funding.net:gained+(departmentCycle?.receipt.operatingSupport??0)),
   operators:settledOperators,regionalPressure:pressure,
   ...(c.rules?.template==='dispatch'||isOperationsCareer(c)?{squadIds:c.squadIds.filter(id=>settledOperators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'))}:{}),
