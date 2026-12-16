@@ -132,7 +132,7 @@ export function assembleSession(index=0,siteSeed?:number,
       const purpose=group?.purpose;
       const doctrine=encounterDoctrine(group);
       a.npcIdentity=npcIdentity(site.seed,a.id,purpose,spec?.role,site.encounter?.premise,
-        group?.behaviorProfile,group?.competenceOverride);
+        group?.behaviorProfile,group?.competenceOverride,group?.organizationId);
       if(spec&&a.npcRoutineV2)issueNpcAmbientLight(a,site.seed);
       a.routineExtensionAttempted=false;
       a.personality=spec?.role==='investigator'?'aggressor':
