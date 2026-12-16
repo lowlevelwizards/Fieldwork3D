@@ -36,13 +36,15 @@ for(const a of base.cases){
   validReachNotWorse:y.validSourceUnreachableFrames<=x.validSourceUnreachableFrames,
   supportReachNotWorse:y.validSourceSupportingReachViolationFrames<=x.validSourceSupportingReachViolationFrames,
   ankleGapNotWorse:y.maxAnkleGap<=x.maxAnkleGap+1e-5,
+  gripNotWorse:y.maxGripError<=Math.max(...a.frames.map(f=>f.gripError))+1e-5,
+  ankleBridgeNotWorse:y.ankleBridgeFrames<=x.ankleBridgeFrames,
   ankleInversionNotWorse:y.displayedAnkleCrossFrames<=x.displayedAnkleCrossFrames,
   kneeInversionNotWorse:y.displayedKneeCrossFrames<=x.displayedKneeCrossFrames,
   noSupportDrift:y.supportIdentityDriftFrames===0,
   noNewInvalidSource:y.sourceInvalidFrames===x.sourceInvalidFrames
  };
  for(const [k,v] of Object.entries(targets))if(!v)failures.push(a.name+': '+k);
- rows.push({name:a.name,before:{validReach:x.validSourceUnreachableFrames,supportReach:x.validSourceSupportingReachViolationFrames,ankleGap:x.maxAnkleGap,ankleBridgeFrames:x.ankleBridgeFrames},after:{validReach:y.validSourceUnreachableFrames,supportReach:y.validSourceSupportingReachViolationFrames,ankleGap:y.maxAnkleGap,ankleBridgeFrames:y.ankleBridgeFrames,constraintFrames:y.finalConstraintFrames,corrections:y.finalConstraintCorrections,residual:y.finalConstraintResidualFrames,maxShift:y.maxFinalConstraintShift,gripError:y.maxGripError},targets});
+ rows.push({name:a.name,before:{validReach:x.validSourceUnreachableFrames,supportReach:x.validSourceSupportingReachViolationFrames,ankleGap:x.maxAnkleGap,ankleBridgeFrames:x.ankleBridgeFrames,gripError:Math.max(...a.frames.map(f=>f.gripError))},after:{validReach:y.validSourceUnreachableFrames,supportReach:y.validSourceSupportingReachViolationFrames,ankleGap:y.maxAnkleGap,ankleBridgeFrames:y.ankleBridgeFrames,constraintFrames:y.finalConstraintFrames,corrections:y.finalConstraintCorrections,residual:y.finalConstraintResidualFrames,maxShift:y.maxFinalConstraintShift,gripError:y.maxGripError},targets});
 }
 if(!(afterReach<beforeReach))failures.push('aggregate source-valid reach must improve');
 const report={allPhysicalAndContactFactsIdentical:true,beforeReach,afterReach,rows,failures};
