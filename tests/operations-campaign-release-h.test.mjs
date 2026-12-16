@@ -350,3 +350,37 @@ test('H6/H7: scoped ambient refinement keeps generated positions, routines, phys
   assert.equal(a.routinePauseUntil,changed?personalityOpeningDwell(b.routinePauseUntil,a.npcIdentity.patience):b.routinePauseUntil);
  }
 });
+
+test('H8: overlapping disclosed challenge bands keep routine availability, ceilings and immutable offers',async()=>{
+ const {assignmentRisk,ASSIGNMENT_SETTINGS,validCampaignAssignment}=await import('../src/campaign-assignment-policy.ts');
+ const root=fixture().contracts[0];
+ const means=[];
+ for(const band of ['opening','established','veteran']){
+  const settings=ASSIGNMENT_SETTINGS[band],counts=[0,0,0],environments=new Set(),scales=new Set();
+  for(let seed=1;seed<=256;seed++){
+   const raw={...root,id:'h8-'+seed,seed,risk:3,assignment:undefined};
+   const risk=assignmentRisk(raw,settings);
+   assert.equal(risk,assignmentRisk(raw,settings));
+   counts[risk-1]++;
+   const offer=assignAuthoredCampaignContract(raw,'operations',band,[],1,false,'ops-records');
+   assert.equal(offer.risk,risk);
+   assert.equal(offer.assignment.hostileLimit,settings.hostileLimit);
+   assert.ok(validCampaignAssignment(offer.assignment,offer.kind));
+   assert.equal(offer.reward,240+risk*230+(offer.scale==='expanded'?120:0));
+   assert.equal(assignAuthoredCampaignContract(offer,'operations','veteran',[],7),offer);
+   environments.add(offer.assignment.environment.mode);scales.add(offer.scale);
+   assert.equal(assignmentRisk({...raw,followUpOf:'prior'},settings),settings.maxRisk);
+   const routine=assignAuthoredCampaignContract(raw,'operations',band,[],1,true,'ops-records');
+   assert.equal(routine.risk,1);assert.equal(routine.scale,'standard');
+   assert.equal(routine.assignment.hostileLimit,4);
+   assert.equal(routine.assignment.environment.power,'supplied');
+   assert.ok(['day','evening'].includes(routine.assignment.environment.mode));
+  }
+  assert.ok(counts[0]>0&&counts[1]>0);
+  assert.equal(counts[2]>0,band!=='opening');
+  assert.ok(environments.size>1);
+  assert.equal(scales.has('expanded'),band!=='opening');
+  means.push((counts[0]+2*counts[1]+3*counts[2])/256);
+ }
+ assert.ok(means[0]<means[1]&&means[1]<means[2]);
+});
