@@ -37,6 +37,8 @@ export type FootstepInput={
   footAllowed?:(p:GroundPoint)=>boolean;
   /** A brief zero-displacement motor tick between still-pending travel segments. */
   travelPending?:boolean;
+  /** A high-speed, support-limited directional transfer, selected by gait. */
+  correctiveTransfer?:boolean;
   /** Optional session-owned clearance for an authored straight swing. */
   footSwingAllowed?:(from:GroundPoint,to:GroundPoint)=>boolean;
   /** Travel direction in the same world X/Y plane, independent of rootYaw. */
