@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'scripts/verification/c0-locomotion-baseline.mjs'
+      - 'scripts/verification/c4-compare-frame.mjs'
+      - 'src/breach-leg-frame.ts'
+      - 'tests/release-c4-leg-frame.test.mjs'
       - 'src/breach-hybrid-contact.ts'
       - 'src/breach-hybrid-step-planner.ts'
       - 'src/breach-support-zone.ts'
@@ -69,6 +72,9 @@ jobs:
       - name: C3 supported stepping and clearance invariants
         if: success() || failure()
         run: node --experimental-strip-types --test tests/release-c3-supported-stepping.test.mjs tests/breach-172.test.mjs tests/breach-motion-09b.test.mjs
+      - name: C4 final leg frame and observation parity
+        if: success() || failure()
+        run: node --experimental-strip-types --test tests/release-c4-leg-frame.test.mjs
       - name: Existing facing, replay and locomotion contracts
         if: success() || failure()
         run: node --experimental-strip-types --test tests/release-d-facing-authority.test.mjs tests/breach-176.test.mjs tests/breach-185.test.mjs tests/breach-186.test.mjs tests/breach-157.test.mjs
@@ -170,4 +176,31 @@ jobs:
         with:
           name: c3-quality-comparison
           path: artifacts/c3
+          if-no-files-found: ignore
+
+  c4-frame-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Exact C3 versus C4 observational parity
+        run: |
+          mkdir -p artifacts/c4
+          git worktree add --detach "$RUNNER_TEMP/c3-reference" 2a8cec40a69e358b5ecb038e914bd5f8aab1dfda
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c3-reference/node_modules"
+          node --experimental-strip-types "$RUNNER_TEMP/c3-reference/scripts/verification/c0-locomotion-baseline.mjs" --c3 --out "$GITHUB_WORKSPACE/artifacts/c4/c3.json"
+          node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --c3 --out artifacts/c4/c4.json
+          node scripts/verification/c4-compare-frame.mjs artifacts/c4/c3.json artifacts/c4/c4.json artifacts/c4/comparison.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c4-frame-comparison
+          path: artifacts/c4
           if-no-files-found: ignore
