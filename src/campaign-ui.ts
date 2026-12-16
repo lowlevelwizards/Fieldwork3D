@@ -1474,7 +1474,7 @@ export class CampaignScreen{
      caseSummary.setAttribute('aria-live','polite');
      browser.append(caseSummary,board);
     }else browser.append(node('p','campaign-contract-board-summary',
-     (isDispatchPilot(c)?'UNANALYZED EVIDENCE ':'INTEL ')+campaignIntelBalance(c)+' · EARLIEST DEADLINE FIRST'),browseHead,board,indexRail);
+     (isDispatchPilot(c)?'UNANALYZED EVIDENCE ':operationsForce(c)?'RECON SUPPORT ':'INTEL ')+campaignIntelBalance(c)+' · EARLIEST DEADLINE FIRST'),browseHead,board,indexRail);
     jobs.append(browser);
    }
   }
@@ -3446,10 +3446,10 @@ export class CampaignScreen{
   const cost=objectiveLevel==='unknown'?1:objectiveLevel==='approximate'?2:0;
   if(cost&&c.status==='available'&&!responseIsQueued(c)&&!campaign.activeContractId){
    const recon=button((isDispatchPilot(campaign)?(objectiveLevel==='unknown'?'NARROW SEARCH AREA':'CONFIRM OBJECTIVE ROOM'):'RECON + '+(objectiveLevel==='unknown'?
-    'APPROXIMATE AREA':'CONFIRMED ROOM'))+' · '+cost+' INTEL',
+    'APPROXIMATE AREA':'CONFIRMED ROOM'))+' · '+cost+(operationsForce(campaign)?' SUPPORT':' INTEL'),
     ()=>{this.selectedCaseId=c.id;this.handlers.reconContract(c.id);});
    recon.disabled=campaignIntelBalance(campaign,c.id)<cost;
-   recon.title='RELATED EVIDENCE: '+campaignIntelBalance(campaign,c.id);
+   recon.title=(operationsForce(campaign)?'RECON SUPPORT: ':'RELATED EVIDENCE: ')+campaignIntelBalance(campaign,c.id);
    recon.setAttribute('aria-label','Improve objective intelligence for '+view.title+' · '+cost+' intel');
    objectiveControls.append(recon);
   }
@@ -3462,7 +3462,7 @@ export class CampaignScreen{
   }else intelControls.append(node('p','campaign-note','THREAT INTEL · '+threatLevel.toUpperCase()));
   if(threatLevel!=='high'&&c.status==='available'&&!responseIsQueued(c)&&!campaign.activeContractId&&this.handlers.researchThreat){
    const cost=threatLevel==='low'?1:2;
-   const research=button((isDispatchPilot(campaign)?'RESEARCH '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT'):'RESEARCH + '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT'))+' · '+cost+' INTEL',
+   const research=button((operationsForce(campaign)?'COMMISSION '+(threatLevel==='low'?'CURRENT AFFILIATION REPORT':'DETAILED CURRENT REPORT'):isDispatchPilot(campaign)?'RESEARCH '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT'):'RESEARCH + '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT'))+' · '+cost+(operationsForce(campaign)?' SUPPORT':' INTEL'),
     ()=>{this.selectedCaseId=c.id;this.handlers.researchThreat?.(c.id);});
    research.disabled=campaignIntelBalance(campaign,c.id)<cost;
    research.setAttribute('aria-label','Research threat intelligence for '+view.title+' · '+cost+' intel');
@@ -3550,6 +3550,7 @@ export class CampaignScreen{
   }
   if(contract.continuity){
    const reports=assignmentHistoricalReports(campaign,contract);
+   if(reports.length)add('RECORD ANALYSIS','Related recovered records are reviewed automatically. Current reconnaissance is separate.');
    for(const report of reports)add('PRIOR '+report.category.toUpperCase()+' · '+report.confidence.toUpperCase(),report.text);
   }
   const window=responseWindowView(contract,campaign.day);
