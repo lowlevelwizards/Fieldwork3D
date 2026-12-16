@@ -4,6 +4,12 @@ on:
     paths:
       - 'scripts/verification/c0-locomotion-baseline.mjs'
       - 'scripts/verification/c4-compare-frame.mjs'
+      - 'scripts/verification/c4-compare-resolved.mjs'
+      - 'src/breach-pelvis-reach.ts'
+      - 'src/breach-body-motion.ts'
+      - 'src/breach-lower-body-expression.ts'
+      - 'src/breach-operator-pose-scratch.ts'
+      - 'tests/breach-motion-11.test.mjs'
       - 'src/breach-leg-frame.ts'
       - 'tests/release-c4-leg-frame.test.mjs'
       - 'src/breach-hybrid-contact.ts'
@@ -190,14 +196,18 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --no-audit --no-fund
-      - name: Exact C3 versus C4 observational parity
+      - name: Reproduce C3 and immutable C4.0 observational checkpoint, then measure resolved head
         run: |
           mkdir -p artifacts/c4
           git worktree add --detach "$RUNNER_TEMP/c3-reference" 2a8cec40a69e358b5ecb038e914bd5f8aab1dfda
           ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c3-reference/node_modules"
           node --experimental-strip-types "$RUNNER_TEMP/c3-reference/scripts/verification/c0-locomotion-baseline.mjs" --c3 --out "$GITHUB_WORKSPACE/artifacts/c4/c3.json"
+          git worktree add --detach "$RUNNER_TEMP/c4-observation" deda0b3f3f6bd99a8d58955a64177f9a3f76a91e
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c4-observation/node_modules"
+          node --experimental-strip-types "$RUNNER_TEMP/c4-observation/scripts/verification/c0-locomotion-baseline.mjs" --c3 --out "$GITHUB_WORKSPACE/artifacts/c4/observation.json"
+          node scripts/verification/c4-compare-frame.mjs artifacts/c4/c3.json artifacts/c4/observation.json artifacts/c4/observation-comparison.json
           node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --c3 --out artifacts/c4/c4.json
-          node scripts/verification/c4-compare-frame.mjs artifacts/c4/c3.json artifacts/c4/c4.json artifacts/c4/comparison.json
+          node scripts/verification/c4-compare-resolved.mjs artifacts/c4/observation.json artifacts/c4/c4.json artifacts/c4/comparison.json
       - if: always()
         uses: actions/upload-artifact@v4
         with:
