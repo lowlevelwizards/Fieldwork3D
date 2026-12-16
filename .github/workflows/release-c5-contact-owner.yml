@@ -1,0 +1,34 @@
+name: C5 tactical and Lab pelvis ownership
+on:
+  push:
+    branches: [release-c5-contact-owner-20261216]
+    paths: ['.github/workflows/release-c5-contact-owner.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: c5-contact-owner-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ownership:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - run: node --experimental-strip-types --test tests/release-c4-leg-frame.test.mjs tests/release-c5-observation.test.mjs
+      - name: Historical real-rig pelvis limits (unchanged)
+        run: |
+          mkdir -p artifacts/c5-owner
+          node --experimental-strip-types scripts/verification/audit-ha21-pelvis.mjs --out artifacts/c5-owner/ha21.json
+          node --experimental-strip-types scripts/verification/audit-ha22-flicker.mjs --out artifacts/c5-owner/ha22.json
+      - run: npm run check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c5-contact-owner
+          path: artifacts/c5-owner/
+          if-no-files-found: warn
