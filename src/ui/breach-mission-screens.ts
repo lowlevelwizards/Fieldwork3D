@@ -194,7 +194,7 @@ function renderBriefingReports(root:HTMLElement,reports:readonly BriefingReport[
  for(const report of reports){
   const article=document.createElement('article');article.className='fw-brief-v3-report';
   const meta=document.createElement('div');meta.className='fw-brief-v3-report-meta';
-  meta.textContent=report.source.toUpperCase()+' · '+report.confidence.toUpperCase();
+  meta.textContent=report.source.toUpperCase()+' · '+report.confidence.toUpperCase()+(report.freshness==='historical'?' · HISTORICAL':'');
   const body=document.createElement('p');body.textContent=report.text;
   article.append(meta,body);fragment.append(article);
  }
