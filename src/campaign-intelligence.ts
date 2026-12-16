@@ -132,24 +132,55 @@ export function scopedHistoricalIntel(c:Pick<CampaignState,'contracts'|'history'
  }
  return facts.sort((a,b)=>(b.recordedDay??0)-(a.recordedDay??0)||a.sourceCaseId.localeCompare(b.sourceCaseId)||a.receiptId.localeCompare(b.receiptId));
 }
+/** Automatic subject/topic analysis. Identical descriptions corroborate only
+ * the existence of references in distinct records, never current occupants or
+ * shared organization identity. Different content stays separate. */
+export function analyzeHistoricalIntel(facts:readonly HistoricalIntelFact[]){
+ const groups=new Map<string,{fact:HistoricalIntelFact;sources:Set<string>;receipts:Set<string>}>();
+ for(const fact of facts){
+  const signature=JSON.stringify([fact.subject,fact.category,fact.text]);
+  const row=groups.get(signature)??{fact,sources:new Set<string>(),receipts:new Set<string>()};
+  row.sources.add(fact.sourceCaseId);row.receipts.add(key(fact.sourceCaseId,fact.receiptId));
+  groups.set(signature,row);
+ }
+ return [...groups.values()].map(({fact,sources,receipts})=>({fact,sourceOperations:sources.size,records:receipts.size}));
+}
 export type HistoricalIntelReport=Readonly<{
  id:string;source:'records';confidence:ClaimConfidence;freshness:'historical';
  category:IntelEvidence['topic'];recordedDay?:number;text:string;
+ sourceOperations?:number;records?:number;
 }>;
 export function historicalIntelReports(facts:readonly HistoricalIntelFact[],limit=4):HistoricalIntelReport[]{
- const seen=new Set<string>(),out:HistoricalIntelReport[]=[];
+ const out:HistoricalIntelReport[]=[];
  if(limit<=0)return out;
- for(const fact of facts){
-  const signature=JSON.stringify([fact.subject,fact.category,fact.text]);
-  if(seen.has(signature))continue;
-  seen.add(signature);
+ for(const {fact,sourceOperations,records} of analyzeHistoricalIntel(facts)){
+  const corroboration=records>1?' '+records+' matching records across '+sourceOperations+' '+(sourceOperations===1?'operation':'operations')+'.':'';
   out.push({id:key(fact.sourceCaseId,fact.receiptId),source:'records',confidence:fact.confidence,
    freshness:'historical',category:fact.category,...(fact.recordedDay!==undefined?{recordedDay:fact.recordedDay}:{}),
-   text:(fact.recordedDay===undefined?'Prior record':'Day '+fact.recordedDay+' record')+': '+fact.text+'. Historical reference; current presence unconfirmed.'});
+   sourceOperations,records,
+   text:(fact.recordedDay===undefined?'Prior record':'Day '+fact.recordedDay+' record')+': '+fact.text+'.'+corroboration+' Historical reference; current presence unconfirmed.'});
   if(out.length>=limit)break;
  }
  return out;
 }
 export function historicalIntelNotes(facts:readonly HistoricalIntelFact[],limit=4):string[]{
  return historicalIntelReports(facts,limit).map(r=>r.text);
+}
+
+/** Accepted public history, not a generated site or hidden truth snapshot.
+ * The existing mission dossier already owns restart and replay persistence. */
+export type AcceptedIntelSnapshot={version:1;day:number;reports:HistoricalIntelReport[]};
+export function snapshotAcceptedIntel(c:CampaignState,job:Contract):AcceptedIntelSnapshot{
+ return {version:1,day:c.day,reports:historicalIntelReports(scopedHistoricalIntel(c,job))};
+}
+export function assignmentHistoricalReports(c:CampaignState,job:Contract):HistoricalIntelReport[]{
+ return job.status==='accepted'&&job.acceptedIntel?job.acceptedIntel.reports:historicalIntelReports(scopedHistoricalIntel(c,job));
+}
+const reportSignature=(r:HistoricalIntelReport)=>JSON.stringify([r.id,r.source,r.confidence,r.freshness,r.category,r.recordedDay??null,r.sourceOperations??null,r.records??null,r.text]);
+export function validAcceptedIntel(c:CampaignState,job:Contract):boolean{
+ const x=job.acceptedIntel;
+ if(x===undefined)return true; // pre-H active saves remain valid
+ if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).length!==3||x.version!==1||x.day!==c.day||job.status!=='accepted'||c.activeContractId!==job.id||!Array.isArray(x.reports)||x.reports.length>4)return false;
+ const expected=snapshotAcceptedIntel(c,job).reports;
+ return x.reports.length===expected.length&&x.reports.every((r,i)=>r&&typeof r==='object'&&reportSignature(r)===reportSignature(expected[i]!));
 }
