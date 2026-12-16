@@ -15,7 +15,7 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
  // Use the dev server's real modules in a blank same-origin page rather
  // than starting a second full application or exposing a production hook.
- await page.route(origin+'/__c1-scene',route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><body></body></html>'}));
+ await page.route(origin+'/__c1-scene',route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>'}));
  await page.goto(origin+'/__c1-scene');
  const result=await page.evaluate(async()=>{
   const [{TacticalScene3D},game,{MissionRecorder},{adoptPresentationWorldSession},{renderSnapshot,interpolatedActor,interpolatedPoseTime}]=await Promise.all([
@@ -80,6 +80,7 @@ try{
   }finally{stage.retireRenderer();}
  });
  assert.ok(result.samples.length>=5,'insufficient actual scene evidence');
+ assert.deepEqual(result.viewport,[390,844],'mobile CSS viewport must match requested size');
  assert.equal(result.frameHealth,'readable','actual renderer must submit a readable frame');
  await mkdir('artifacts/release-c0',{recursive:true});
  await writeFile('artifacts/release-c0/tactical-orientation.json',JSON.stringify(result,null,2));
