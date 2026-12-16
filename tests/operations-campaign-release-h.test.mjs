@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newOperationsCampaign,acceptContract,resolveOperation,readCampaign,campaignIntelBalance} from '../src/campaign-state.ts';
 import {assignAuthoredCampaignContract} from '../src/campaign-assignment-policy.ts';
-import {investigationScope,retainInvestigationEvidence,scopedHistoricalIntel,historicalIntelNotes,validEvidenceDate,validOperationsIntelArchive,restoreOperationsIntel,compactOperationsIntel,OPERATIONS_INTEL_ARCHIVE_LIMIT,historicalIntelReports} from '../src/campaign-intelligence.ts';
+import {investigationScope,retainInvestigationEvidence,scopedHistoricalIntel,historicalIntelNotes,validEvidenceDate,validOperationsIntelArchive,restoreOperationsIntel,compactOperationsIntel,OPERATIONS_INTEL_ARCHIVE_LIMIT,historicalIntelReports,analyzeHistoricalIntel,assignmentHistoricalReports,validAcceptedIntel} from '../src/campaign-intelligence.ts';
 import {newSession} from '../src/breach-game.ts';
 import {assignmentGeneration} from '../src/campaign-assignment-policy.ts';
 import {compileMissionFacts} from '../src/briefing/mission-facts.ts';
 import {createOperationDossier} from '../src/briefing/briefing-composer.ts';
 import {attachCampaignDossierContext} from '../src/briefing/campaign-context.ts';
 import {createBriefingCardModel} from '../src/briefing/briefing-view-model.ts';
+import {intelligenceClaims} from '../src/briefing/intelligence-director.ts';
+import {reconcileIntelligence} from '../src/briefing/briefing-after-action.ts';
 
 const record={id:'h-document',kind:'communications',model:'phone',evidence:{group:'regular-force',topic:'equipment',equipment:['Recorded issue']}};
 function fixture(force='western'){
@@ -136,4 +138,50 @@ test('H3: typed historical report remains historical, credible and independently
  assert.equal(model.reports.case[0].recordedDay,c.day);
  assert.equal(model.threat.confidence,'unknown');
  assert.equal(historicalIntelReports(facts,0).length,0);
+});
+
+test('H2: matching records are analyzed by subject and topic without asserting a current affiliation',()=>{
+ const base={sourceCaseId:'source-a',receiptId:'a',scopeId:'root',subject:'regular-force',category:'equipment',source:'recovered-record',confidence:'credible',recordedDay:1,freshness:'historical',text:'Prior equipment reference'};
+ const facts=[base,{...base,receiptId:'b'},{...base,sourceCaseId:'source-b',receiptId:'c'}, {...base,receiptId:'d',category:'personnel'}, {...base,receiptId:'e',text:'Different equipment reference'}];
+ const rows=analyzeHistoricalIntel(facts);
+ assert.equal(rows.length,3);
+ assert.equal(rows[0].sourceOperations,2);
+ assert.equal(rows[0].records,3);
+ const reports=historicalIntelReports(facts);
+ assert.match(reports[0].text,/3 matching records across 2 operations/);
+ assert.match(reports[0].text,/current presence unconfirmed/);
+ assert.equal(reports[0].confidence,'credible');
+});
+test('H3: accepted reports are fixed, save-validated and cleared after settlement',()=>{
+ const c=fixture(),root=c.contracts[0];
+ const next=resolveOperation(acceptContract(c,root.id),report(c,root,{recoveredEvidence:[record]}));
+ const child=next.contracts.find(k=>k.continuity?.sourceId===root.id);assert.ok(child);
+ const before=assignmentHistoricalReports(next,child);
+ const active=acceptContract(next,child.id),accepted=active.contracts.find(k=>k.id===child.id);
+ assert.equal(active.activeContractId,child.id);
+ assert.deepEqual(accepted.acceptedIntel.reports,before);
+ assert.ok(validAcceptedIntel(active,accepted));
+ const restored=readCampaign(JSON.stringify(active));assert.ok(restored);
+ assert.deepEqual(restored.contracts.find(k=>k.id===child.id).acceptedIntel,accepted.acceptedIntel);
+ const forged=structuredClone(active);forged.contracts.find(k=>k.id===child.id).acceptedIntel.reports[0].text='Current occupants known';
+ assert.equal(readCampaign(JSON.stringify(forged)),null);
+ const after=resolveOperation(active,report(active,accepted,{id:'h-second-'+child.id}));
+ assert.equal(after.activeContractId,null);
+ assert.equal(after.contracts.find(k=>k.id===child.id).acceptedIntel,undefined);
+});
+test('H3: limited civilian report does not reveal presence or absence',()=>{
+ const base={hostileCount:1,activeCivilianCount:0,missionKind:'clear',intelMode:'true-blind',encounterProfile:'quiet-approach'};
+ for(const quality of ['low','medium']){
+  assert.deepEqual(intelligenceClaims(base,quality),intelligenceClaims({...base,activeCivilianCount:3},quality));
+ }
+ assert.ok(intelligenceClaims({...base,activeCivilianCount:3},'high').some(c=>c.id==='civilian-presence'));
+ assert.ok(!intelligenceClaims(base,'high').some(c=>c.id==='civilian-presence'));
+});
+test('H3: after-action distinguishes historical records from observed contacts',()=>{
+ const dossier={incident:{name:'Test'},claims:[],classification:{reportQuality:'low'},campaign:{priorRecordReports:[{text:'Day 1 record. Historical reference; current presence unconfirmed.'}]}};
+ const review=reconcileIntelligence(dossier,{outcome:'failure',confirmedVisually:1,heardOnly:0,totalHostiles:9});
+ assert.match(review,/PRIOR RECORDS \(NOT CURRENT CONTACTS\)/);
+ assert.match(review,/Day 1 record/);
+ assert.match(review,/1 hostile contact visually identified/);
+ assert.ok(!review.includes('9 armed occupants'));
 });
