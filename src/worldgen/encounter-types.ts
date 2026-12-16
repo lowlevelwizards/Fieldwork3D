@@ -41,6 +41,8 @@ export type EncounterContext = {
   forceContext?:'civilian'|'military'|'survival';
   /** Fictional conventional equipment identity, never a real nationality. */
   operationsOpposition?:'western'|'eastern';
+  /** Explicit campaign lineage seed for organization identity only. */
+  oppositionScope?:string;
   /** Developer opt-in until B5–B8 are physically and visually integrated. */
   enableCivilians?:boolean;
   /** Experimental B5: only set by the Briefing Lab. */
@@ -73,6 +75,7 @@ export type EncounterGroup = {
   /** Resolved group identity; absent on legacy saved plans. */
   behaviorProfile?:import('../breach-ai-identity.ts').AiGroupKind;
   competenceOverride?:import('../breach-ai-identity.ts').AiCompetence;
+  organizationId?:import('../opposition-organizations.ts').OppositionOrganizationId;
 };
 export type EncounterDiagnostics = {
   targetHostiles:number;placedHostiles:number;rejected:number;
