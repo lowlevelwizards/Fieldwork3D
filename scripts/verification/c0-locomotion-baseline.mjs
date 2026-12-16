@@ -116,14 +116,18 @@ function soleWitness(shoe){
  return count?{minY:r(min),lowestCentroid:xyz(low.multiplyScalar(1/count)),vertices}:null;
 }
 function capture(s,a,m,rig,previous,evidence){
- const pose=makePose(s,a,m),substitutions=[];
+ const pose=makePose(s,a,m),substitutions=[],legFrames=[],pelvisRequests=[];
  pose.observeContactRecovery=w=>substitutions.push(w);
+ pose.observeLegFrame=w=>legFrames.push(w);
+ pose.observePelvisRequest=w=>pelvisRequests.push(w);
  assert.ok(pose.replayFeet,'missing production foot evidence');
  rig.root.position.set(a.p.x,0,a.p.y);
  const start=performance.now();poseOperator(rig,pose,h);
  const cpuMs=performance.now()-start;
  rig.root.updateMatrixWorld(true);
  const quality=captureAnimationQuality(rig,s.seconds);
+ assert.equal(legFrames.length,2,'final leg frame evidence missing');
+ assert.equal(pelvisRequests.at(-1)?.stage,'published');
  const expected=pose.replayFeet;
  const actual=rig.feet.map(f=>xyz(f.shoe.getWorldPosition(new Vector3())));
  const soles=rig.feet.map(f=>soleWitness(f.shoe));
@@ -163,7 +167,7 @@ function capture(s,a,m,rig,previous,evidence){
   lateralGap:r(gait.lateralGap),bootClearance:r(gait.outlineClearance),
   displayedAnkleLateralGap:r(lateralGapFor(actual)),
   displayedKneeLateralGap:r(lateralGapFor(knees)),
-  feet,gripError:r(quality.gripError),invalidSlots:quality.invalidSlots,
+  feet,legFrames,pelvisRequests,gripError:r(quality.gripError),invalidSlots:quality.invalidSlots,
   unreachableLegs:quality.unreachableLegs,cpuMs:r(cpuMs)};
  assert.equal(row.invalidSlots,0,'nonfinite pose output '+s.seconds);
  return row;
@@ -204,6 +208,10 @@ function summarize(rows,diagnostics){
   ankleBridgeFrames:rows.filter(row=>row.feet.some(f=>f.bridge)).length,
   unreachableLegFrames:rows.filter(row=>row.unreachableLegs>0).length,
   maxAnkleGap:Math.max(...flat.map(f=>f.ankleGap)),
+  validSourceUnreachableFrames:rows.filter(row=>row.feet.every(f=>f.validity==='valid')&&row.legFrames.some(f=>!f.reached)).length,
+  validSourceSupportingReachViolationFrames:rows.filter(row=>row.legFrames.some((f,i)=>f.contact&&!f.reached&&row.feet[i].validity==='valid')).length,
+  maxHipOriginMismatch:max(row=>Math.max(...row.legFrames.map(f=>Math.abs(f.visibleHip[0]-f.hip[0])))),
+  maxPublishedHipChange:max(row=>dist(row.pelvisRequests.find(w=>w.stage==='pre-ik').hip,row.pelvisRequests.at(-1).hip)),
   maxAnchorMismatch:Math.max(...flat.map(f=>f.anchorMismatch)),
   maxConsecutiveContactDrift:Math.max(0,...flat.map(f=>f.plantedDrift??0)),
   maxConsecutiveScheduledDrift:Math.max(0,...flat.map(f=>f.scheduledDrift??0)),
@@ -292,7 +300,7 @@ const worldControls=[
  return {reference,control,sameOutcomes:a.outcomeHash===b.outcomeHash,
    sameContacts:a.contactHash===b.contactHash};
 });
-const report={schema:1,stage:process.argv.includes('--c3')?'C3':'C0',baseline:'1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed',
+const report={schema:1,stage:'C4.0',baseline:'1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed',
  clock:'simulation 60Hz; deterministic rig at exact tick; no interpolated scene',
  environment:{node:process.version,platform:process.platform,arch:process.arch},
  limitations:['Real motor and recorder, minimal rig adapter; not full tactical renderer or mobile GPU.',
