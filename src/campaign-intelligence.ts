@@ -2,6 +2,7 @@
  * No live mission truth, coordinates, NPC IDs or second persistent fact ledger.
  * Scope is a case/operation lineage, NOT a persistent organization identity. */
 import type {CampaignState,CampaignReport,Contract,InvestigationEvidence} from './campaign-state.ts';
+import type {OppositionOrganizationId} from './opposition-organizations.ts';
 import type {ClaimConfidence} from './briefing/briefing-types.ts';
 import {validRecoveredIntelReceipt,evidenceDescription,type IntelEvidence,type RecoveredIntelReceipt} from './breach-optional-intel.ts';
 
@@ -23,11 +24,11 @@ export function investigationScope(c:Pick<CampaignState,'contracts'>,job:Contrac
 const key=(source:string,receipt:string)=>JSON.stringify([source,receipt]);
 export const OPERATIONS_INTEL_ARCHIVE_LIMIT=2048;
 const validDay=(day:unknown):day is number=>typeof day==='number'&&Number.isInteger(day)&&day>=1&&day<=1000000;
-const exactPayload=(r:RecoveredIntelReceipt)=>JSON.stringify([r.id,r.kind,r.model??null,r.evidence?.group??null,r.evidence?.topic??null,r.evidence?.tiers??null,r.evidence?.equipment??null]);
+const exactPayload=(r:RecoveredIntelReceipt)=>JSON.stringify([r.id,r.kind,r.model??null,r.evidence?.group??null,r.evidence?.topic??null,r.evidence?.tiers??null,r.evidence?.equipment??null,r.evidence?.organizationId??null]);
 function copyReceipt(r:RecoveredIntelReceipt):RecoveredIntelReceipt{
  const e=r.evidence;
  return {id:r.id,kind:r.kind,...(r.model?{model:r.model}:{}),
-  ...(e?{evidence:{group:e.group,topic:e.topic,...(e.tiers?{tiers:[...e.tiers]}:{}),...(e.equipment?{equipment:[...e.equipment]}:{})}}:{})};
+  ...(e?{evidence:{group:e.group,topic:e.topic,...(e.organizationId?{organizationId:e.organizationId}:{}),...(e.tiers?{tiers:[...e.tiers]}:{}),...(e.equipment?{equipment:[...e.equipment]}:{})}}:{})};
 }
 
 /** Existing Dispatch retention behavior is preserved; Operations opts into
@@ -101,7 +102,7 @@ export function validEvidenceDate(e:InvestigationEvidence,day:number):boolean{
 }
 export type HistoricalIntelFact=Readonly<{
  sourceCaseId:string;receiptId:string;scopeId:string;subject:IntelEvidence['group'];
- category:IntelEvidence['topic'];source:'recovered-record';confidence:ClaimConfidence;
+ organizationId?:OppositionOrganizationId;category:IntelEvidence['topic'];source:'recovered-record';confidence:ClaimConfidence;
  recordedDay?:number;freshness:'historical';text:string;
 }>;
 /** The fact is a dated reference, not proof the referenced group occupies
@@ -125,7 +126,7 @@ export function scopedHistoricalIntel(c:Pick<CampaignState,'contracts'|'history'
   if(seen.has(id))continue;
   seen.add(id);
   const e=item.receipt.evidence;
-  facts.push({sourceCaseId:item.sourceCaseId,receiptId:item.receipt.id,scopeId:scope,subject:e.group,category:e.topic,
+  facts.push({sourceCaseId:item.sourceCaseId,receiptId:item.receipt.id,scopeId:scope,subject:e.group,...(e.organizationId?{organizationId:e.organizationId}:{}),category:e.topic,
     source:'recovered-record',confidence:'credible',freshness:'historical',
     ...(item.recordedDay!==undefined?{recordedDay:item.recordedDay}:report&&validDay(report.day)?{recordedDay:report.day}:{}),
     text:evidenceDescription(e)});
@@ -138,7 +139,7 @@ export function scopedHistoricalIntel(c:Pick<CampaignState,'contracts'|'history'
 export function analyzeHistoricalIntel(facts:readonly HistoricalIntelFact[]){
  const groups=new Map<string,{fact:HistoricalIntelFact;sources:Set<string>;receipts:Set<string>}>();
  for(const fact of facts){
-  const signature=JSON.stringify([fact.subject,fact.category,fact.text]);
+  const signature=JSON.stringify([fact.subject,fact.organizationId??null,fact.category,fact.text]);
   const row=groups.get(signature)??{fact,sources:new Set<string>(),receipts:new Set<string>()};
   row.sources.add(fact.sourceCaseId);row.receipts.add(key(fact.sourceCaseId,fact.receiptId));
   groups.set(signature,row);
