@@ -39,6 +39,8 @@ export type FootstepInput={
   travelPending?:boolean;
   /** A high-speed, support-limited directional transfer, selected by gait. */
   correctiveTransfer?:boolean;
+  /** Existing session index revision, for invalidating blocked candidate retries. */
+  clearanceRevision?:number;
   /** Optional session-owned clearance for an authored straight swing. */
   footSwingAllowed?:(from:GroundPoint,to:GroundPoint)=>boolean;
   /** Travel direction in the same world X/Y plane, independent of rootYaw. */
