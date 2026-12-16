@@ -5,7 +5,7 @@
 import type {TeamActor} from './breach-game.ts';
 import type {Door} from './breach-core.ts';
 import type {SessionWorldGeometry} from './breach-world-context.ts';
-import {footAnchorReachable} from './breach-navigation.ts';
+import {footAnchorReachable,footSwingClear} from './breach-navigation.ts';
 import {sampleContactPhase} from './breach-hybrid-contact.ts';
 import {headingToRigYaw} from './breach-foot-yaw.ts';
 import {classifyContactAnchor,type FootTarget,type FootstepInput,type StepReason,type ContactValidity} from './breach-footsteps.ts';
@@ -189,6 +189,8 @@ export class ReplayMotionRecorder{
     let clearanceActor:TeamActor;
     const footAllowed=(point:{x:number;y:number})=>
       footAnchorReachable(clearanceActor.p,point,doors,world);
+    const footSwingAllowed=(from:{x:number;y:number},to:{x:number;y:number})=>
+      footSwingClear(from,to,doors,world);
     for(const actor of actors){
       // Footstep schedulers read the current point and copy any retained
       // anchors. They do not mutate the source actor's authoritative pose.
@@ -246,7 +248,7 @@ export class ReplayMotionRecorder{
             n.kind==='move'||n.kind==='door'||n.kind==='pie')),
         // Teammates are transient traffic, not static blocked ground.
         // One source of foothold validity serves live and replay.
-        footAllowed};
+        footAllowed,footSwingAllowed:world?footSwingAllowed:undefined};
       if(this.gaitDiagnostic?.actorId===actor.id)input.diagnostic=this.gaitDiagnostic.sink;
       const velocityDt=time-track.last.t;
       const acceleration=velocityDt>1e-5?clamp(
