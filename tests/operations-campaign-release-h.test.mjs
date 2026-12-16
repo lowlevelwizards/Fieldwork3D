@@ -253,7 +253,7 @@ test('H5: organization palette changes compatible appearance, not physical issue
  assert.deepEqual(b.weaponConfiguration,legacy.weaponConfiguration);
  assert.equal(a.armorIntegrity,b.armorIntegrity);
  assert.deepEqual(resolvedWardrobe(a.wardrobe,a.equipment),resolvedWardrobe(b.wardrobe,b.equipment));
- assert.equal(a.wardrobe.fabricCamo.top,'m81-woodland');
+ assert.equal(a.wardrobe.fabricCamo.top,'scorpion-w2');
  assert.equal(b.wardrobe.fabricCamo.top,'british-mtp');
  assert.deepEqual(enemyKitForEncounter(spec,seed,0,{...group,organizationId:'ops-west-cobalt'},options),b);
  assert.deepEqual(enemyKitForEncounter(spec,seed,0,{...group,organizationId:'dispatch-ash'},options),legacy);
