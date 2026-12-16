@@ -136,3 +136,65 @@ test('C3 changed session geometry invalidates a suppressed retry immediately',()
  advanceDistanceGait(s,pose((tick+1)/60,-Math.PI/2));
  assert.ok(s.stepsTaken>0);
 });
+
+import {MissionRecorder} from '../src/breach-replay.ts';
+import {team,planMove,stepSession,toggling} from '../src/breach-game.ts';
+import {withTemporarySiteGeometry} from '../src/breach-core.ts';
+import {stage1Snapshot,stage1DoorSite,stage1ContactSite} from './fixtures/breach-stage1-contract-runner.mjs';
+import {bootOutlineClearance} from '../src/breach-gait-geometry.ts';
+test('C3 signed 45/90/135/180-degree pivots keep a supported foot and immutable contact anchors',()=>{
+ for(const sign of [-1,1])for(const angle of [Math.PI/4,Math.PI/2,Math.PI*3/4,Math.PI]){
+  const gait=createDistanceGait();let prior;
+  for(let tick=0;tick<=240;tick++){
+   const time=tick/60,heading=sign*Math.min(angle,time*7.5);
+   const feet=advanceDistanceGait(gait,{...input,time,rootYaw:-heading,facingYaw:heading,position:pt(100,100),
+    travelYaw:0,speed:0,turning:Math.max(0,angle-Math.abs(heading)),turnSide:-sign,footAllowed:()=>true});
+   assert.ok(feet.some(f=>f.contact));
+   assert.ok(feet.every(f=>Number.isFinite(f.position.x)&&Number.isFinite(f.worldYaw)));
+   if(feet.every(f=>f.contact))assert.ok(bootOutlineClearance(...feet)>=-.03);
+   if(prior)for(let i=0;i<2;i++)if(feet[i].contact&&prior[i].contact)
+    assert.deepEqual(feet[i].position,prior[i].position);
+   prior=feet;
+  }
+  assert.ok(gait.stepsTaken>0&&gait.stepsTaken<20);
+  assert.ok(Math.abs(angleDifference(gait.pelvisYaw,-sign*angle))<.15,'stationary pivot never coherently settles');
+ }
+});
+test('C3 real generated, threshold and hostile sessions keep immutable sampled support and identical gameplay',()=>{
+ const fixtures=[
+  {seed:7},{seed:19},{site:stage1DoorSite(),door:true},{site:stage1ContactSite(),hostile:true}
+ ];
+ for(const fixture of fixtures){
+  const run=record=>withTemporarySiteGeometry(null,()=>{
+   const s=newSession(0,fixture.site?undefined:fixture.seed,'full-view','small','hold',
+      fixture.site?structuredClone(fixture.site):undefined);
+   const actors=team(s);
+   if(fixture.door)assert.ok(planMove(s,actors[0].id,pt(310,350)));
+   else if(!fixture.hostile)planMove(s,actors[0].id,s.site.entrance);
+   const r=record?new MissionRecorder():null;
+   r?.capture(s,true);toggling(s);const previous=new Map();let contacts=0;
+   for(let tick=0;tick<240&&s.phase==='running';tick++){
+    stepSession(s,1/60);if(!r)continue;r.capture(s);
+    for(const a of s.operators){
+     const e=r.motion.contactEvidence(a.id,s.seconds,a.p);
+     assert.ok(e&&e.length===2);
+     assert.ok(e.some(f=>f.target.contact));
+     for(const f of e){
+      assert.ok(Number.isFinite(f.target.position.x)&&Number.isFinite(f.target.position.y)&&Number.isFinite(f.target.worldYaw));
+      const key=a.id+':'+f.foot,old=previous.get(key);
+      if(f.supportIndex!==null&&old?.supportIndex===f.supportIndex)
+       assert.deepEqual(f.target.position,old.target.position,'same recorded support slid');
+      previous.set(key,f);contacts++;
+     }
+    }
+   }
+   if(r){assert.ok(contacts>0);const archive=r.motion.toArchive(),ids=s.operators.map(a=>a.id);
+    const a=r.presentation(s.seconds*.5,ids);
+    r.presentation(s.seconds,ids);r.presentation(0,ids);
+    assert.deepEqual(r.presentation(s.seconds*.5,ids),a);assert.deepEqual(r.motion.toArchive(),archive);
+   }
+   return stage1Snapshot(s);
+  });
+  assert.deepEqual(run(true),run(false),'presentation gait altered authoritative engine outcomes');
+ }
+});
