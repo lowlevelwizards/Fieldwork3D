@@ -214,3 +214,23 @@ test('C3 brisk corner onset uses bounded transfer before substantial pelvis lag;
   assert.ok(quick.unload+quick.swing<ordinary.unload+ordinary.swing);
  }
 });
+
+test('C3 emergency cadence releases only actually overextended support after the other foot lands',()=>{
+ for(const sign of [-1,1]){
+  const s=createDistanceGait();s.pelvisYaw=0;s.lastStepAt=.85;s.lastStepFoot=sign>0?1:0;
+  s.mode='forward';s.accumulated=0;
+  const p={...input,speed:50,rootYaw:-sign*Math.PI/2,facingYaw:sign*Math.PI/2,travelYaw:sign*Math.PI/2,correctiveTransfer:true};
+  const endangered=sign>0?0:1,other=1-endangered;
+  s.feet[0].plantedAt=pt(100,94);s.feet[1].plantedAt=pt(100,106);
+  s.feet[other].phase='landing';
+  s.feet[endangered].plantedAt=pt(100,100-sign*13);
+  assert.equal(decideHybridStep(s,p,.83,.1),null,'forecast alone does not release cadence');
+  s.feet[endangered].plantedAt=pt(100,100-sign*20);
+  assert.equal(decideHybridStep(s,{...p,time:.99},.83,.1),null);
+  assert.equal(decideHybridStep(s,{...p,correctiveTransfer:false},.83,.1),null);
+  const req=decideHybridStep(s,p,.83,.1);
+  assert.equal(req?.index,endangered);assert.equal(req?.reason,'turn');
+  s.feet[other].phase='swinging';s.feet[other].contact=false;
+  assert.equal(decideHybridStep(s,p,.83,.1),null);
+ }
+});
