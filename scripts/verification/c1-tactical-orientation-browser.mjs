@@ -18,7 +18,7 @@ try{
  await page.route(origin+'/__c1-scene',route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>'}));
  await page.goto(origin+'/__c1-scene');
  const result=await page.evaluate(async()=>{
-  const [{TacticalScene3D},game,{MissionRecorder},{adoptPresentationWorldSession},{renderSnapshot,interpolatedActor,interpolatedPoseTime}]=await Promise.all([
+  const [{TacticalScene3D},game,{MissionRecorder,applyReplayFrame},{adoptPresentationWorldSession},{renderSnapshot,interpolatedActor,interpolatedPoseTime}]=await Promise.all([
    import('/src/breach-3d.ts'),import('/src/breach-game.ts'),import('/src/breach-replay.ts'),
    import('/src/breach-world-context.ts'),import('/src/breach-frame-interpolation.ts')]);
   const pt=(x,y)=>({x,y});
@@ -32,13 +32,13 @@ try{
   adoptPresentationWorldSession(s);
   const recorder=new MissionRecorder(),stage=new TacticalScene3D({site:s.site});
   const h=1/60,ids=s.operators.map(a=>a.id),samples=[];
-  const sample=(alpha,previous,label)=>{
+  const sample=(alpha,previous,label,replayPresentation)=>{
    const frame=alpha===undefined?null:{alpha,previous};
    const time=interpolatedPoseTime(s.seconds,alpha);
-   const motion=recorder.presentation(time,ids,false,true,true);
+   const motion=replayPresentation??recorder.presentation(time,ids,false,true,true);
    const before=recorder.motion.stepEventCount;
    const expected=interpolatedActor(actor,frame);
-   stage.update(s,actor.id,h,null,true,null,frame,motion);
+   stage.update(s,actor.id,h,null,true,replayPresentation??null,frame,replayPresentation?null:motion);
    const object=stage.actors.get(actor.id);
    if(!object?.physical?.lastPose)throw Error('actual tactical rig missing');
    const rig=object.physical;
@@ -50,7 +50,7 @@ try{
    const pose=rig.lastPose,recorded=motion.feet[actor.id];
    if(!recorded||!pose.replayFeet)throw Error('recorded contacts not forwarded');
    if(rig.footsteps.initialized)throw Error('integrated rig advanced standalone gait');
-   if(pose.contactTimeline!=='live')throw Error('tactical contact ownership not labelled');
+   if(pose.contactTimeline!==(replayPresentation?'historical':'live'))throw Error('tactical contact ownership not labelled');
    const evidence=recorder.motion.contactEvidence(actor.id,time,{x:expected.x,y:expected.z});
    if(!evidence||JSON.stringify(evidence.map(f=>f.target))!==JSON.stringify(recorded))throw Error('support witness differs from recorded timeline');
    if(Math.abs(pose.seconds-time)>1e-7)throw Error('pose clock differs from recorder clock');
@@ -60,6 +60,7 @@ try{
    samples.push({label,tick:s.seconds,alpha,time,root,expected,heading:pose.heading,
     pelvisYaw:rig.legacyYaw,rootAxis:axis(rig.root,0,0,-1),chestAxis:axis(rig.chest,1,0,0),
     weaponAxis:axis(rig.weapon,1,0,0),recorded,actual,contactEvidence:evidence,gaps:[...rig.legGap]});
+   return samples.at(-1);
   };
   try{
    recorder.capture(s,true);sample(undefined,null,'planning');
@@ -74,6 +75,18 @@ try{
    }
    if(s.phase==='running')game.toggling(s);
    sample(undefined,null,'paused');
+   const archiveBefore=JSON.stringify(recorder.motion.toArchive());
+   const seek=time=>{
+    const film=recorder.sample(time,true,true);
+    if(!film?.presentation)throw Error('missing recorded replay sample');
+    applyReplayFrame(s,film);
+    return sample(undefined,null,'replay',film.presentation);
+   };
+   const first=seek(1.2);seek(2.3);seek(.25);const repeated=seek(1.2);
+   for(const key of ['root','actual','recorded','contactEvidence']){
+    if(JSON.stringify(first[key])!==JSON.stringify(repeated[key]))throw Error('replay seek changed '+key);
+   }
+   if(JSON.stringify(recorder.motion.toArchive())!==archiveBefore)throw Error('replay seek altered archived gait');
    if(!samples.some(x=>x.label==='live'))throw Error('no live samples');
    if(!samples.every(x=>x.root.every(Number.isFinite)&&x.actual.flat().every(Number.isFinite)))throw Error('non-finite visible pose');
    return {samples,frameHealth:stage.canvas.dataset.frameHealth,viewport:[innerWidth,innerHeight]};
