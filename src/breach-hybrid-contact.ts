@@ -30,8 +30,9 @@ export function hybridPhaseDurations(input:FootstepInput){
  // would otherwise pull the supporting leg out of reach.
  const swing=run?.118:pie?.235:squeeze?.21:crouch?.215:side?.17:reverse?.185:.19;
  const fast=run||pie||squeeze?0:Math.min(.035,Math.max(0,speed-34)*.001);
+ // A brisk correction reuses the existing run unload lower bound.
  const corrective=input.correctiveTransfer&&!run&&!pie&&!squeeze&&!crouch&&input.injury<2;
- return {unload:run?.028:pie?.07:corrective?.0286:.044,
+ return {unload:run?.028:pie?.07:corrective?.028:.044,
    swing:corrective?Math.max(.118,(swing-fast)*.65):swing-fast,
    landing:run?.04:pie?.07:.060,
    recovery:run?.04:pie?.09:.075};
