@@ -10,7 +10,7 @@ import {classifyLocomotion} from './breach-locomotion.ts';
 import {decideHybridStep,hybridStepThreshold} from './breach-hybrid-step-planner.ts';
 import {advanceHybridContact,beginHybridContact,hybridFootTarget} from './breach-hybrid-contact.ts';
 import {hybridLanding} from './breach-hybrid-landing.ts';
-import {plannedBootYaw,rigYawToHeading} from './breach-foot-yaw.ts';
+import {plannedBootYaw,rigYawToHeading,angleDifference} from './breach-foot-yaw.ts';
 import {supportedPivotYaw} from './breach-directional-gait.ts';
 import {supportReach} from './breach-support-zone.ts';
 
@@ -26,6 +26,7 @@ export type DistanceGaitState=FootstepScheduler&{
   accumulated:number;lastFacing:number;starvations:number;
   reachViolations:number;stepsTaken:number;lastStanceWidth:number;
   shuffleLead:number;shuffleNext:'lead'|'follow';
+  rejected?:{at:number;x:number;y:number;yaw:number;pelvis:number;index:0|1;mode:string;speed:number;travelYaw:number};
 };
 export function createDistanceGait():DistanceGaitState{
   return Object.assign(createFootstepScheduler(),{
@@ -50,7 +51,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     s.lastPosition=clone(input.position);s.lastFacing=facing;
     s.pelvisYaw=input.rootYaw;s.mode='idle';
     s.lastStepAt=-100;s.lastStepFoot=1;s.resets++;
-    s.lastStanceWidth=width;s.shuffleLead=1;s.shuffleNext='lead';
+    s.lastStanceWidth=width;s.shuffleLead=1;s.shuffleNext='lead';s.rejected=undefined;
     s.feet.forEach((f,i)=>{
       const preferred=lateral(input.position,facing,i===0?-1:1,width);
       const p=input.footAllowed&&!input.footAllowed(preferred)?safePlantPoint(input,i):preferred;
@@ -85,7 +86,13 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   input.diagnostic?.({kind:'support',time:input.time,mode:s.mode,pelvisYaw:s.pelvisYaw,
     motorYaw:input.rootYaw,reach:supportReach(s.feet,input,s.pelvisYaw),phases:s.feet.map(f=>f.phase)});
   const request=decideHybridStep(s,input,travelled,turning);
-  if(request){
+  const rejected=s.rejected;
+  const retryWait=!!request&&!!rejected&&request.index===rejected.index&&s.mode===rejected.mode&&
+    input.time-rejected.at<.12&&Math.hypot(input.position.x-rejected.x,input.position.y-rejected.y)<.25&&
+    Math.abs(angleDifference(rejected.yaw,input.rootYaw))<.02&&Math.abs(angleDifference(rejected.pelvis,s.pelvisYaw))<.02&&
+    Math.abs(input.speed-rejected.speed)<1&&Math.abs(angleDifference(rejected.travelYaw,input.travelYaw))<.03;
+  if(retryWait)input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'retry-wait'});
+  if(request&&!retryWait){
     input.diagnostic?.({kind:'request',time:input.time,mode:s.mode,index:request.index,
       reason:request.reason,accumulated:s.accumulated,threshold:request.threshold});
     s.accumulated=Math.max(0,s.accumulated-request.threshold);
@@ -104,9 +111,12 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
       }
     }
     if(!landing.valid){
-      // Keep the supporting foot and retry on the next fixed tick.
+      // No phantom touchdown. Re-evaluate when support/motor input changes
+      // or after a short bounded interval (moving doors/cover can change).
+      s.rejected={at:input.time,x:input.position.x,y:input.position.y,yaw:input.rootYaw,pelvis:s.pelvisYaw,index:request.index,mode:s.mode,speed:input.speed,travelYaw:input.travelYaw};
       s.starvations++;s.accumulated=Math.min(interval,s.accumulated+request.threshold);
     }else{
+    s.rejected=undefined;
     const target=landing.position;
     foot.swingFrom=clone(foot.plantedAt);foot.swingTo=clone(target);
     foot.fromYaw=foot.worldYaw;
