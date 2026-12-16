@@ -4,7 +4,7 @@
  */
 export type PoseLocomotionInput={
  x:number;z:number;heading:number;velocity:number;
- blocked?:boolean;down:boolean;travelYaw?:number;
+ blocked?:boolean;down:boolean;travelYaw?:number;deterministic?:boolean;
  posture:'stand'|'crouch';acceleration?:number;
  interactionCrouch?:number;
 };
@@ -15,7 +15,10 @@ export function resolvePoseLocomotionFrame(
 ){
  const physicalSpeed=p.blocked?0:p.velocity;
  const moving=p.down?0:Math.min(1,physicalSpeed/72);
- const direction=p.travelYaw??(previous?
+ // Historical/explicit deterministic samples must not infer travel from
+ // the last rendered pose: pause or backward seek is not reverse walking.
+ // Explicit recorded travel remains authoritative, including lateral/reverse.
+ const direction=p.travelYaw??(!p.deterministic&&previous?
   Math.atan2(p.z-previous.z,p.x-previous.x):p.heading);
  const travel=moving>.14?direction:p.heading;
  // Strafing/reverse locomotion must not rotate the pelvis away from

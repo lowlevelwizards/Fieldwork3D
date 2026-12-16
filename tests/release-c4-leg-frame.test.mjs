@@ -179,3 +179,20 @@ test('C4 staged ankle conversion handles pitch, roll, nonuniform scale and adapt
   }
  }
 });
+
+import {resolvePoseLocomotionFrame} from '../src/breach-pose-locomotion-frame.ts';
+test('C4 deterministic travel fallback never depends on render history; recorded direction wins',()=>{
+ const p={x:100,z:100,heading:.6,velocity:36,down:false,posture:'stand',deterministic:true};
+ const histories=[undefined,null,{x:99,z:100},{x:101,z:100},{x:100,z:100},{x:100,z:99}];
+ const expected=resolvePoseLocomotionFrame(p,undefined);
+ assert.equal(expected.direction,p.heading);
+ for(const prior of histories){
+  assert.deepEqual(resolvePoseLocomotionFrame(p,prior),expected);
+  for(const yaw of [p.heading+Math.PI,p.heading-Math.PI/2]){
+   const explicit={...p,travelYaw:yaw};
+   assert.equal(resolvePoseLocomotionFrame(explicit,prior).direction,yaw);
+   assert.equal(resolvePoseLocomotionFrame(explicit,prior).hipTarget,p.heading);
+  }
+ }
+ assert.equal(resolvePoseLocomotionFrame({...p,deterministic:false},{x:101,z:100}).direction,Math.PI);
+});
