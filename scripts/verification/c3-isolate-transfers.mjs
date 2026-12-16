@@ -19,7 +19,11 @@ const variants=[
  {name:'onset-only',files:timing},
  {name:'cadence-only',files:cadence},
  {name:'onset-cadence',files:[...timing,...cadence]},
- {name:'onset-lead',files:[...timing,...lead]}
+ {name:'onset-lead',files:[...timing,...lead]},
+ // Test only the bounded next-support reserve on the best isolated combination.
+ ...[.38,.42,.45,.51,.54,.57].map(cap=>({name:'onset-lead-cap-'+cap,files:[...timing,...lead],cap})),
+ ...[.60,.65,.85,.90].map(factor=>({name:'onset-lead-factor-'+factor,files:[...timing,...lead],factor})),
+ ...[.025,.055,.07].map(onset=>({name:'onset-lead-yaw-'+onset,files:[...timing,...lead],onset}))
 ];
 const scratch=mkdtempSync(join(tmpdir(),'c3-isolation-'));
 const baseDir=join(scratch,'c2'),workDir=join(scratch,'candidate');
@@ -40,13 +44,25 @@ try{
  const baseline=join(out,'c2.json');trace(baseDir,baseline);
  for(const variant of variants){
   for(const path of paths)writeFileSync(join(workDir,path),git(['show',(variant.files.includes(path)?trial:stable)+':'+path]));
+  if(variant.cap!==undefined||variant.factor!==undefined){
+   const p=join(workDir,lead[0]);let code=readFileSync(p,'utf8');
+   assert.ok(code.includes('horizontalLegReach()*.48,input.speed*(d.unload+d.swing)*.75'));
+   code=code.replace('horizontalLegReach()*.48,input.speed*(d.unload+d.swing)*.75',
+     'horizontalLegReach()*'+(variant.cap??.48)+',input.speed*(d.unload+d.swing)*'+(variant.factor??.75));
+   writeFileSync(p,code);
+  }
+  if(variant.onset!==undefined){
+   const p=join(workDir,timing[0]);let code=readFileSync(p,'utf8');
+   assert.ok(code.includes('headingDelta>.04'));
+   writeFileSync(p,code.replace('headingDelta>.04','headingDelta>'+variant.onset));
+  }
   const file=join(out,variant.name+'.json'),report=join(out,variant.name+'-comparison.json');
   trace(workDir,file);
   const status=run([join(root,'scripts/verification/c3-compare-stepping.mjs'),baseline,file,report],root,report+'.log',true);
   const comparison=JSON.parse(readFileSync(report,'utf8'));
   assert.equal(comparison.allPhysicalOutcomesIdentical,true);
   assert.equal(status===0,comparison.failures.length===0);
-  const result={name:variant.name,files:variant.files,pass:status===0,failures:comparison.failures,
+  const result={...variant,pass:status===0,failures:comparison.failures,invalidWindows:comparison.invalidWindows.map(({name,windows})=>({name,windows:windows.map(w=>({start:w.start,end:w.end,samples:w.samples}))})),
    cases:comparison.rows.map(row=>({name:row.name,invalid:row.after.sourceInvalidFrames,inverted:row.after.displayedAnkleCrossFrames,
     kneeInverted:row.after.displayedKneeCrossFrames,rejected:row.after.rejectedSteps,overlap:row.after.scheduledBootOverlapFrames,
     drift:row.after.supportIdentityDriftFrames,steps:row.after.acceptedSteps,settle:row.after.terminalCoherentStanceAt}))};
