@@ -4,7 +4,7 @@ import type {FootstepInput,FootstepState} from './breach-footsteps.ts';
 import {horizontalLegReach,fitLandingToHip,LEG_HIP_SIDE}
   from './breach-leg-geometry.ts';
 import {hybridPhaseDurations} from './breach-hybrid-contact.ts';
-import {plannedBootYaw,angleDifference,rigYawToHeading} from './breach-foot-yaw.ts';
+import {plannedBootYaw,angleDifference,rigYawToHeading,BOOT_CORRECTIVE_MAX_STEP_YAW} from './breach-foot-yaw.ts';
 import {classifyLocomotion,type LocomotionMode} from './breach-locomotion.ts';
 import {directionalFootPlan} from './breach-directional-gait.ts';
 import {bootOutlineClearance,BOOT_CLEARANCE}
@@ -16,7 +16,7 @@ const lateral=(p:Pt,facing:number,amount:number):Pt=>({
 const dotSide=(a:Pt,b:Pt,f:number)=>
  -(b.x-a.x)*Math.sin(f)+(b.y-a.y)*Math.cos(f);
 export type HybridLanding={position:Pt;valid:boolean;futurePelvis:Pt;
- futureHip:Pt;reason:'clear'|'blocked'};
+ futureHip:Pt;targetYaw:number;reason:'clear'|'blocked'};
 export function hybridLanding(input:FootstepInput,index:number,
  other:FootstepState,stepFoot:FootstepState,
  mode:LocomotionMode=classifyLocomotion(input.speed,
@@ -74,7 +74,11 @@ export function hybridLanding(input:FootstepInput,index:number,
    }))];
  const initialClearance=bootOutlineClearance({position:stepFoot.plantedAt,worldYaw:stepFoot.worldYaw},
    {position:other.plantedAt,worldYaw:other.worldYaw});
- const targetYaw=plannedBootYaw(stepFoot.worldYaw,input.rootYaw,undefined,input.turnSide);
+ const standardYaw=plannedBootYaw(stepFoot.worldYaw,input.rootYaw,undefined,input.turnSide);
+ // Test a purposeful larger stationary replant first, then the normal
+ // conservative increment if the physical candidate cannot accommodate it.
+ let targetYaw=mode==='pivot'&&input.speed<6&&input.gait!=='squeeze'&&input.gait!=='pie'&&input.injury<2?
+   plannedBootYaw(stepFoot.worldYaw,input.rootYaw,BOOT_CORRECTIVE_MAX_STEP_YAW,input.turnSide):standardYaw;
  const clearSwing=(p:Pt)=>{
    let prior=initialClearance;
    for(const t of [.2,.4,.6,.8,1]){
@@ -110,11 +114,13 @@ export function hybridLanding(input:FootstepInput,index:number,
    if(input.footSwingAllowed&&!input.footSwingAllowed(stepFoot.plantedAt,p))return 'environment-sweep';
    return 'accepted';
  };
- const found=candidates.find(p=>{
+ const search=()=>candidates.find(p=>{
    const veto=candidateVeto(p);
    input.diagnostic?.({kind:'candidate',time:input.time,index,mode,position:{...p},veto});
    return veto==='accepted';
  });
+ let found=search();
+ if(!found&&targetYaw!==standardYaw){targetYaw=standardYaw;found=search();}
  return {position:found??fitted,valid:!!found,
-   futurePelvis:future,futureHip,reason:found?'clear':'blocked'};
+   futurePelvis:future,futureHip,targetYaw,reason:found?'clear':'blocked'};
 }
