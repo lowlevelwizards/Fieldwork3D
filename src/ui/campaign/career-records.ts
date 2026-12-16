@@ -2,7 +2,10 @@ import {CAPABILITIES,authorizationReceiptIds} from '../../dispatch-career-author
 import {conductLabel} from '../../dispatch-operational-assessment.ts';
 import type {CampaignState,CampaignReport} from '../../campaign-state.ts';
 import {organizationHistoricalIntel} from '../../campaign-intelligence.ts';
-import {recoveredEvidenceSummary} from '../../breach-optional-intel.ts';
+import {recoveredEvidenceSummary,validRecoveredIntelReceipt} from '../../breach-optional-intel.ts';
+import {operationsForce} from '../../operations-campaign-profile.ts';
+import {commandReceiptLabel} from '../../career-command-policy.ts';
+import {continuationReceiptLabel} from '../../operations-continuity.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
 import {operationTitle,operationOutcome,filterOperationRecords,projectOperationRecord,type OperationFilter} from './career-records-summary.ts';
@@ -11,12 +14,12 @@ export type OperationRecordState={selected:string|null;filter:OperationFilter;qu
 export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{replay?:(id:string)=>void;personnel?:(id:string)=>void}){
  const p=projectOperationRecord(c,r),root=node('article','campaign-operation-record cxr-operation-report');
  if(!p)return root;
- const report=p.report;root.dataset.reportId=report.id;
- root.append(node('small','campaign-note','Day '+report.day+' · Grade '+report.grade),node('h2','',p.title));
+ const report=p.report,conventional=!!operationsForce(c);root.dataset.reportId=report.id;
+ root.append(node('small','campaign-note','Day '+report.day+' · Grade '+report.grade+(conventional&&report.operationScore!==undefined?' · '+report.operationScore+'/100':'')),node('h2','',p.title));
  const outcome=node('strong','cxr-operation-outcome',p.outcome);outcome.dataset.outcome=report.outcome;
  root.append(outcome,node('p','campaign-note',report.objective?'Objective recorded complete':'Objective recorded incomplete'));
  const metrics=node('div','cxr-career-metrics');
- for(const [label,value] of [['Duration',Math.floor(report.elapsed/60)+'m '+Math.floor(report.elapsed%60)+'s'],['Participants',String(report.participatingIds.length)],['Verified evidence',p.evidence===null?'Not recorded':String(p.evidence)],['Casualties',String(new Set(report.casualties).size)]]){
+ for(const [label,value] of [['Duration',Math.floor(report.elapsed/60)+'m '+Math.floor(report.elapsed%60)+'s'],['Participants',String(report.participatingIds.length)],conventional?['Recovered records',report.recoveredEvidence===undefined?'Not recorded':String(report.recoveredEvidence.filter(validRecoveredIntelReceipt).length)]:['Verified evidence',p.evidence===null?'Not recorded':String(p.evidence)],['Casualties',String(new Set(report.casualties).size)]]){
   const cell=node('div');cell.append(node('strong','',value),node('small','',label));metrics.append(cell);
  }
  root.append(metrics);
@@ -31,6 +34,14 @@ export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{replay
   participants.append(row);
  }
  root.append(participants);
+ if(conventional&&(report.commandReceipt||report.continuationOrder||report.routineAllocation)){
+  const consequences=node('section','cxr-record-section');consequences.append(node('h3','','Command & replenishment'));
+  if(report.commandReceipt)consequences.append(node('p','campaign-note',commandReceiptLabel(report.commandReceipt)));
+  if(report.continuationOrder)consequences.append(node('p','campaign-note',continuationReceiptLabel(report.continuationOrder)));
+  const allocation=report.routineAllocation;
+  if(allocation&&(allocation.ammo||allocation.medical||allocation.sample))consequences.append(node('p','campaign-note','Standard replenishment · '+allocation.ammo+' rounds · '+allocation.medical+' medical packs'+(allocation.sample?' · '+allocation.sample:'')));
+  root.append(consequences);
+ }
  if(p.standing||p.milestones.length||p.delivered!==null){
   const consequences=node('section','cxr-record-section');consequences.append(node('h3','','Department developments'));
   if(p.standing){const s=p.standing;consequences.append(node('p','',s.standingBefore+' → '+s.standingAfter+' standing ('+(s.standingDelta>0?'+':'')+s.standingDelta+')'),node('p','campaign-note',s.operatingSupport+' CR operating support'));for(const award of s.recognitions)consequences.append(node('p','campaign-distinction',award));}
