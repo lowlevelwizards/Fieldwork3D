@@ -1,3 +1,4 @@
+import {transportKneePole,rollContactAnkle} from './breach-coherent-anatomy.ts';
 /** Stage 11: sole consumer of authoritative footstep contact scheduling.
  * Visual IK cannot teleport planted feet, modify motor position, or decide a
  * new footfall. Replay uses recorded targets, not accumulated render state.
@@ -146,9 +147,21 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
     (i===0?authored?.kneeLeftOutward??0:authored?.kneeRightOutward??0)+
     (lowerExpression?.kneeOutward[i]??0)));
   if(casualty){pole.x+=casualty.kneeForward;pole.z+=sign*casualty.kneeOutward;}
+  // The tactical contact owner supplies stable anchors. Roll the actual
+  // sole edge through unloading, swing and landing without a phase reset.
+  // Special actions and standalone previews retain their authored frames.
+  const tacticalTimeline=!!p.contactTimeline&&!!p.replayFeet&&p.hybridSupport===true;
+  const ordinaryContact=tacticalTimeline&&!p.down&&!p.surrender&&
+    !kick&&!p.loadedTransport&&!p.transportContact&&!p.transportPatient&&!workbenchHip;
+  let soleRollFraction:number|null=null,kneeTransported=false;
+  if(ordinaryContact){
+   soleRollFraction=rollContactAnkle(relative,hipLocal,target.pitch??0,target.worldYaw-headingYaw,
+     LEG_MIN_REACH,LEG_MAX_REACH,r.visualKit.footwear.active);
+   kneeTransported=transportKneePole(pole,hipLocal,relative);
+  }
   const leg=solveTwoBone(hipLocal,relative,LEG_UPPER_LENGTH,LEG_LOWER_LENGTH,
     pole,LEG_LIMITS,foot.bend,scratch.legs[i]);
-  if(authored||lowerExpression||casualty)pole.set(4.5,0,sign*1.1);
+  pole.set(4.5,0,sign*1.1);
   foot.bend.copy(leg.bendPlane);
   foot.outOfReach=!leg.reached;
   // Never shift a scheduled foot to hide an unreachable knee. The tiny
@@ -169,7 +182,8 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
     rootScale:r.root.getWorldScale(hipLocal.clone()).toArray(),
     legacyAngles:[r.legacyPitch,r.legacyYaw,r.legacyRoll],visibleHip:r.hip.position.toArray(),
     hip:hipLocal.toArray(),ankle:relative.toArray(),worldHip:world(hipLocal),worldAnkle:world(relative),
-    requestedReach:leg.requestedReach,minimum:LEG_MIN_REACH,maximum:LEG_MAX_REACH,residual:requestedGap,reached:leg.reached});
+    requestedReach:leg.requestedReach,minimum:LEG_MIN_REACH,maximum:LEG_MAX_REACH,residual:requestedGap,reached:leg.reached,
+    ...(ordinaryContact?{anatomicalFrame:{soleRollFraction,kneeTransported}}:{})});
   }
   if(p.down)relative.copy(leg.effector);
   r.legGap[i]=p.down?0:requestedGap;

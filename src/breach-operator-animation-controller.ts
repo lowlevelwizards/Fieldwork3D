@@ -1,3 +1,4 @@
+import {boundPassiveChestYaw} from './breach-coherent-anatomy.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {initialShieldState,shieldIsHeld,shieldImpactAccent} from './breach-shield-state.ts';
 import {presentOperatorShield} from './operator-shield-presentation.ts';
@@ -816,6 +817,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   p.observePelvisRequest?.({stage:'pre-ik',time:p.seconds,hip:frame.hip.position.toArray(),
     chest:frame.chest.position.toArray(),root:frame.root.position.toArray()});
+  // Keep passive torso requests within the shared turn budget before
+  // upper-body publication. Authored actions retain their own anchors.
+  if(p.contactTimeline&&!authoredSuppressed&&!p.aiming&&!p.handlingOverride&&!p.unarmedPreview)
+    frame.chest.rotation.y=boundPassiveChestYaw(frame.chest.rotation.y);
   const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,traumaLegs,!!workbenchSample||seatWeight>0,finalPelvisEligible);
   // B3: all eight lower-body transforms are now computed off-scene.
   // Only the final B2 publication may write those visible leg nodes.

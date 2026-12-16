@@ -48,6 +48,7 @@ export type LegFrameWitness={
  visibleHip:[number,number,number];hip:[number,number,number];ankle:[number,number,number];
  worldHip:[number,number,number];worldAnkle:[number,number,number];
  requestedReach:number;minimum:number;maximum:number;residual:number;reached:boolean;
+ anatomicalFrame?:{soleRollFraction:number|null;kneeTransported:boolean};
 };
 
 /** Requested pose after existing layer boundaries, not a second pose writer. */
