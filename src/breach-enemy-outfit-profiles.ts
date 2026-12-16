@@ -39,9 +39,9 @@ export function enemySlingForProfile(kind:AiGroupKind,seed:number,person:string)
  * swatches. No gear stats, visibility, damage, or AI behavior are modified. */
 type OrganizationPalette={uniform?:HeadwearCamoId;top:readonly GarmentSolidId[];trousers:readonly GarmentSolidId[]};
 export const ORGANIZATION_PALETTES:Readonly<Record<OppositionOrganizationId,OrganizationPalette>>={
- 'ops-west-meridian':{uniform:'m81-woodland',top:['olive-drab','forest-green'],trousers:['olive-drab','khaki']},
+ 'ops-west-meridian':{uniform:'scorpion-w2',top:['olive-drab','forest-green'],trousers:['olive-drab','khaki']},
  'ops-west-cobalt':{uniform:'british-mtp',top:['khaki','coyote'],trousers:['khaki','sand']},
- 'ops-east-ironwood':{uniform:'russian-flora',top:['olive-drab','field-green'],trousers:['olive-drab','brown']},
+ 'ops-east-ironwood':{uniform:'polish-pantera',top:['olive-drab','field-green'],trousers:['olive-drab','brown']},
  'ops-east-slate':{uniform:'russian-emr',top:['slate','forest-green'],trousers:['slate','forest-green']},
  'ops-irregular-harbor':{top:['navy','slate','olive-drab'],trousers:['charcoal','navy','olive-drab']},
  'ops-irregular-crosswind':{top:['brown','khaki','forest-green'],trousers:['khaki','brown','olive-drab']},
