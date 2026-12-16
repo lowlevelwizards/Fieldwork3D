@@ -58,7 +58,7 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
    })||
    (mission==='capture'&&!spatial.actors.some(a=>a.role==='target')))
   throw new Error('no safe, mission-complete encounter population');
- const ambientPersonality=context.livingNpc===true&&!!context.oppositionScope&&context.forceContext==='military'&&!!context.operationsOpposition;
+ const ambientPersonality=context.livingNpc===true&&(context.ambientPersonality===1||!!context.oppositionScope&&context.forceContext==='military'&&!!context.operationsOpposition);
  const initialActivities=assignEncounterActivities(site,
    assignObjectiveSecurity(site,spatial.actors,mission),premise,seed);
  const routineActors=assignEncounterRoutines(site,
