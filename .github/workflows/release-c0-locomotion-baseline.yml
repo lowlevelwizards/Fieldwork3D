@@ -74,7 +74,8 @@ jobs:
           if-no-files-found: ignore
 
   browser-evidence:
-    runs-on: ubuntu-latest
+    # Match the successful C2/C3 host; Playwright 1.56.1 lacks 26.04 support.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
