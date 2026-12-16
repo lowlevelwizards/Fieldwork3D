@@ -10,7 +10,7 @@ import {classifyLocomotion} from './breach-locomotion.ts';
 import {decideHybridStep,hybridStepThreshold} from './breach-hybrid-step-planner.ts';
 import {advanceHybridContact,beginHybridContact,hybridFootTarget} from './breach-hybrid-contact.ts';
 import {hybridLanding} from './breach-hybrid-landing.ts';
-import {plannedBootYaw,rigYawToHeading,angleDifference} from './breach-foot-yaw.ts';
+import {rigYawToHeading,angleDifference} from './breach-foot-yaw.ts';
 import {supportedPivotYaw} from './breach-directional-gait.ts';
 import {supportReach} from './breach-support-zone.ts';
 
@@ -106,7 +106,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
       const alternate=(1-index) as 0|1;
       const other=hybridLanding(input,alternate,foot,s.feet[alternate],mode,s.pelvisYaw);
       if(other.valid&&(distance(other.position,s.feet[alternate].plantedAt)>.5||
-        Math.abs(plannedBootYaw(s.feet[alternate].worldYaw,input.rootYaw,undefined,input.turnSide)-s.feet[alternate].worldYaw)>.05)){
+        Math.abs(angleDifference(s.feet[alternate].worldYaw,other.targetYaw))>.05)){
         index=alternate;foot=s.feet[index];landing=other;
       }
     }
@@ -120,7 +120,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     const target=landing.position;
     foot.swingFrom=clone(foot.plantedAt);foot.swingTo=clone(target);
     foot.fromYaw=foot.worldYaw;
-    foot.targetYaw=plannedBootYaw(foot.worldYaw,input.rootYaw,undefined,input.turnSide);
+    foot.targetYaw=landing.targetYaw;
     beginHybridContact(foot,input);
     foot.lastTouchdown=-100;
     foot.reason=request.reason;
