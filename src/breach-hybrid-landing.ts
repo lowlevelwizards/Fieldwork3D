@@ -4,7 +4,7 @@ import type {FootstepInput,FootstepState} from './breach-footsteps.ts';
 import {horizontalLegReach,fitLandingToHip,LEG_HIP_SIDE}
   from './breach-leg-geometry.ts';
 import {hybridPhaseDurations} from './breach-hybrid-contact.ts';
-import {plannedBootYaw} from './breach-foot-yaw.ts';
+import {plannedBootYaw,angleDifference,rigYawToHeading} from './breach-foot-yaw.ts';
 import {classifyLocomotion,type LocomotionMode} from './breach-locomotion.ts';
 import {directionalFootPlan} from './breach-directional-gait.ts';
 import {bootOutlineClearance,BOOT_CLEARANCE}
@@ -20,8 +20,14 @@ export type HybridLanding={position:Pt;valid:boolean;futurePelvis:Pt;
 export function hybridLanding(input:FootstepInput,index:number,
  other:FootstepState,stepFoot:FootstepState,
  mode:LocomotionMode=classifyLocomotion(input.speed,
-  input.facingYaw??-input.rootYaw,input.travelYaw,input.turning)):HybridLanding{
- const facing=input.facingYaw??-input.rootYaw;
+  input.facingYaw??-input.rootYaw,input.travelYaw,input.turning),
+ supportedYaw=input.rootYaw):HybridLanding{
+ const motorFacing=input.facingYaw??-input.rootYaw;
+ const lag=angleDifference(supportedYaw,input.rootYaw);
+ // Landing is constrained in the support frame, not the motor's as-yet
+ // unsupported heading. Forecast only one bounded orientation increment.
+ const transitional=Math.abs(lag)>.35;
+ const facing=transitional?rigYawToHeading(supportedYaw+Math.max(-.35,Math.min(.35,lag))):motorFacing;
  const policy=directionalFootPlan(input,mode,index as 0|1,stepFoot.worldYaw);
  const d=hybridPhaseDurations(input);
  // Bounded motor-velocity projection for an airborne foot, never a
@@ -38,7 +44,7 @@ export function hybridLanding(input:FootstepInput,index:number,
  const projected={
    x:future.x+Math.cos(input.travelYaw)*travelLead,
    y:future.y+Math.sin(input.travelYaw)*travelLead};
- const preferred=lateral(projected,policy.landingFacing,
+ const preferred=lateral(projected,transitional?facing:policy.landingFacing,
    sign*width+policy.sideBias);
  const otherSide=dotSide(future,other.plantedAt,facing);
  const wanted=dotSide(future,preferred,facing);
