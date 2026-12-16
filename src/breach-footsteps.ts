@@ -35,6 +35,8 @@ export type FootstepInput={
   blocked?:boolean;
   /** Physical scene clearance; optional for isolated gait labs. */
   footAllowed?:(p:GroundPoint)=>boolean;
+  /** Optional session-owned clearance for an authored straight swing. */
+  footSwingAllowed?:(from:GroundPoint,to:GroundPoint)=>boolean;
   /** Travel direction in the same world X/Y plane, independent of rootYaw. */
   travelYaw:number;speed:number;turning:number;
   posture:'stand'|'crouch';injury:number;down:boolean;
