@@ -409,3 +409,35 @@ test('H9: organization records aggregate only explicit returned references, with
  assert.deepEqual(organizationHistoricalIntel(archived),rows);
  assert.deepEqual(organizationHistoricalIntel({...archived,investigationEvidence:b.investigationEvidence.map(row=>({...row,recordedDay:undefined}))}),[]);
 });
+
+test('H10: versioned Sandbox quiet-life setting is optional, saved and isolated from other modes',async()=>{
+ const {defaultCampaignDraft,validateCampaignDraft}=await import('../src/campaign-creation.ts');
+ const {createCampaignRules,readCampaignRules,campaignAmbientPersonality,campaignDeploymentSettings}=await import('../src/campaign-rules.ts');
+ const {newCampaign}=await import('../src/campaign-state.ts');
+ const draft={...defaultCampaignDraft(),seed:'812',intel:'true-blind',scale:'standard'};
+ const classic=validateCampaignDraft(draft),refined=validateCampaignDraft({...draft,ambient:'refined'});
+ assert.ok(classic.ok&&refined.ok);
+ assert.equal(classic.rules.version,1);assert.equal(refined.rules.version,2);
+ assert.deepEqual(readCampaignRules(refined.rules),refined.rules);
+ assert.equal(readCampaignRules({...refined.rules,template:'dispatch'}),null);
+ assert.equal(readCampaignRules({...refined.rules,encounter:{ambient:'refined',unbuilt:true}}),null);
+ assert.equal(validateCampaignDraft({...draft,ambient:'invalid'}).ok,false);
+ assert.throws(()=>createCampaignRules('wasteland',{},'refined'));
+ const sandbox=newCampaign(refined.seed,refined.rules,refined.name);
+ const loaded=readCampaign(JSON.stringify(sandbox));assert.ok(loaded);
+ assert.deepEqual(loaded.rules,sandbox.rules);
+ assert.deepEqual(campaignDeploymentSettings(loaded,loaded.contracts[0]),{intel:'true-blind',scale:'standard'});
+ assert.equal(campaignAmbientPersonality('mission',loaded),1);
+ assert.equal(campaignAmbientPersonality('mission',{rules:classic.rules}),undefined);
+ for(const mode of ['quick','training','replay','menu'])assert.equal(campaignAmbientPersonality(mode,loaded),undefined);
+ assert.equal(campaignAmbientPersonality('mission',loaded,true),undefined);
+});
+test('H10: explicit quiet-life option does not require or create an organization identity',()=>{
+ const c=fixture(),root=c.contracts[0];
+ const next=resolveOperation(acceptContract(c,root.id),report(c,root,{recoveredEvidence:[record]}));
+ const child=next.contracts.find(k=>k.continuity?.sourceId===root.id);assert.ok(child);
+ const options={livingNpc:true,risk:child.risk,forceContext:'military',operationsOpposition:'eastern',enableIncidentIntent:true,strictIncident:true,electricalInfrastructure:true,...assignmentGeneration(child)};
+ const s=newSession(0,child.seed,'true-blind',child.scale,child.kind,undefined,{...options,ambientPersonality:1},4);
+ assert.equal(s.site.encounter.ambientPersonality,1);
+ assert.ok(s.site.encounter.groups.every(g=>!g.organizationId));
+});
