@@ -2,11 +2,24 @@
  * Uses the shared boot articulation rather than another bob oscillator.
  */
 import {footArticulation} from './breach-foot-articulation.ts';
+import {angleDifference} from './breach-foot-yaw.ts';
+import type {LocomotionMode} from './breach-locomotion.ts';
 import type {FootstepInput,FootstepState,FootTarget,FootPhase,GroundPoint,StepReason}
   from './breach-footsteps.ts';
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 const ease=(x:number)=>{const t=clamp(x);return t*t*(3-2*t)};
+/** Reuse the bounded corrective transfer for the first lateral step of a
+ * brisk corner as well as the following forward steps. A real motor yaw
+ * change is required for the lateral case, not a standing watch strafe.
+ * headingDelta is the absolute change on this fixed tick. */
+export function needsBriskCorrectiveTransfer(input:FootstepInput,mode:LocomotionMode,
+ pelvisYaw:number,headingDelta:number){
+ if(input.down||input.speed<=34||input.posture!=='stand'||input.injury>=2||
+    (input.gait!==undefined&&input.gait!=='walk'))return false;
+ return mode==='forward'&&Math.abs(angleDifference(pelvisYaw,input.rootYaw))>.35||
+   (mode==='strafe-left'||mode==='strafe-right')&&headingDelta>.04;
+}
 export function hybridPhaseDurations(input:FootstepInput){
  const run=input.gait==='run',pie=input.gait==='pie',
    squeeze=input.gait==='squeeze',crouch=input.posture==='crouch',
@@ -17,8 +30,9 @@ export function hybridPhaseDurations(input:FootstepInput){
  // would otherwise pull the supporting leg out of reach.
  const swing=run?.118:pie?.235:squeeze?.21:crouch?.215:side?.17:reverse?.185:.19;
  const fast=run||pie||squeeze?0:Math.min(.035,Math.max(0,speed-34)*.001);
+ // A brisk correction reuses the existing run unload lower bound.
  const corrective=input.correctiveTransfer&&!run&&!pie&&!squeeze&&!crouch&&input.injury<2;
- return {unload:run?.028:pie?.07:corrective?.0286:.044,
+ return {unload:run?.028:pie?.07:corrective?.028:.044,
    swing:corrective?Math.max(.118,(swing-fast)*.65):swing-fast,
    landing:run?.04:pie?.07:.060,
    recovery:run?.04:pie?.09:.075};

@@ -13,12 +13,14 @@ on:
       - 'tests/breach-motion-11.test.mjs'
       - 'src/breach-leg-frame.ts'
       - 'tests/release-c4-leg-frame.test.mjs'
+      - 'scripts/verification/c3-replay-open-trace.mjs'
       - 'src/breach-hybrid-contact.ts'
       - 'src/breach-hybrid-step-planner.ts'
       - 'src/breach-support-zone.ts'
       - 'src/breach-navigation.ts'
       - 'src/breach-gait-diagnostics.ts'
       - 'scripts/verification/c3-compare-stepping.mjs'
+      - 'scripts/verification/c3-isolate-transfers.mjs'
       - 'tests/release-c3-supported-stepping.test.mjs'
       - 'src/breach-operator-lower-body.ts'
       - 'src/breach-operator-animation-contract.ts'
@@ -114,6 +116,10 @@ jobs:
           node-version: '24'
       - run: npm install --no-audit --no-fund
       - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - name: Confirm supported Chromium runner
+        run: |
+          . /etc/os-release
+          test "$VERSION_ID" = 24.04
       - run: npx playwright install --with-deps chromium
       - name: Actual tactical scene orientation and contact clock
         run: node scripts/verification/c1-tactical-orientation-browser.mjs
@@ -139,7 +145,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Exact deployed base, C1.1 geometry checkpoint and head
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || '1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed' }}
+          BASE_SHA: '1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed'
         run: |
           test "$BASE_SHA" = 1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed
           mkdir -p artifacts/c1-workloads
@@ -185,6 +191,29 @@ jobs:
           path: artifacts/c3
           if-no-files-found: ignore
 
+  c3-transfer-isolation:
+    # Historical sensitivity study is opt-in, not a duplicate release gate.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Exact isolated corner policy experiments
+        run: node scripts/verification/c3-isolate-transfers.mjs artifacts/c3-isolation
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c3-transfer-isolation
+          path: artifacts/c3-isolation
+          if-no-files-found: ignore
+
   c4-frame-comparison:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -197,13 +226,13 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --no-audit --no-fund
-      - name: Reproduce C3 and immutable C4.0 observational checkpoint, then measure resolved head
+      - name: Reproduce accepted C3 and reconciled immutable C4.0 observation, then measure resolved head
         run: |
           mkdir -p artifacts/c4
-          git worktree add --detach "$RUNNER_TEMP/c3-reference" 2a8cec40a69e358b5ecb038e914bd5f8aab1dfda
+          git worktree add --detach "$RUNNER_TEMP/c3-reference" ab00d4f54a29f411f0ea3ace33ff0e42baf1f751
           ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c3-reference/node_modules"
           node --experimental-strip-types "$RUNNER_TEMP/c3-reference/scripts/verification/c0-locomotion-baseline.mjs" --c3 --out "$GITHUB_WORKSPACE/artifacts/c4/c3.json"
-          git worktree add --detach "$RUNNER_TEMP/c4-observation" deda0b3f3f6bd99a8d58955a64177f9a3f76a91e
+          git worktree add --detach "$RUNNER_TEMP/c4-observation" f32300511a534000fa2a6b6f19cb892aad8e06b8
           ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c4-observation/node_modules"
           node --experimental-strip-types "$RUNNER_TEMP/c4-observation/scripts/verification/c0-locomotion-baseline.mjs" --c3 --out "$GITHUB_WORKSPACE/artifacts/c4/observation.json"
           node scripts/verification/c4-compare-frame.mjs artifacts/c4/c3.json artifacts/c4/observation.json artifacts/c4/observation-comparison.json

@@ -9,6 +9,8 @@ import {dirname} from 'node:path';
 import {performance} from 'node:perf_hooks';
 import {createHash} from 'node:crypto';
 import {Vector3} from 'three';
+import {captureAnatomy} from './c5-anatomy-witness.mjs';
+const observeAnatomy=process.argv.includes('--c5-anatomy');
 import {withTemporarySiteGeometry,activeSite,WALLS,COVER} from '../../src/breach-core.ts';
 import {sessionWorldGeometry} from '../../src/breach-world-context.ts';
 import {footAnchorReachable} from '../../src/breach-navigation.ts';
@@ -170,6 +172,7 @@ function capture(s,a,m,rig,previous,evidence){
   displayedKneeLateralGap:r(lateralGapFor(knees)),
   feet,legFrames,pelvisRequests,pelvisConstraints,gripError:r(quality.gripError),invalidSlots:quality.invalidSlots,
   unreachableLegs:quality.unreachableLegs,cpuMs:r(cpuMs)};
+ if(observeAnatomy)row.anatomy=captureAnatomy(rig,pose,quality);
  assert.equal(row.invalidSlots,0,'nonfinite pose output '+s.seconds);
  return row;
 }
