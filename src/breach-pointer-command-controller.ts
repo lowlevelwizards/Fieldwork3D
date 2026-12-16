@@ -203,8 +203,8 @@ export function dispatchTacticalPointerRelease(port:PointerCommandPort,e:Pointer
       };
       const projectStroke=(point:Pt)=>port.worldToScreen(point,8);
       const points=simplifyStrokePoints([...port.trace,pt],
-        projectStroke,5,knownShortcutClear);
-      const spaced=spaceStrokeWaypoints(points,projectStroke,8,
+        projectStroke,8,knownShortcutClear);
+      const spaced=spaceStrokeWaypoints(points,projectStroke,18,
         knownShortcutClear);
       // A stroke that starts on the operator's HERE marker REPLACES the
       // queued plan, even when it contains several waypoints. Appending

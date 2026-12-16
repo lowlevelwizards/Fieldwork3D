@@ -114,6 +114,9 @@ export function geometricallyVisible(a:TeamActor,b:TeamActor,s:Session){
   if(a.health<=0||b.health<=0||d(a.p,b.p)>sightRangeForSite(s.site))return false;
   const delta=angleDifference(a.heading,angle(a.p,b.p));
   if(Math.abs(delta)>.94)return false;
+  return actorOpticalLineClear(a,b,s);
+}
+function actorOpticalLineClear(a:TeamActor,b:TeamActor,s:Session):boolean{
   if(smokeObscures(s.smokeRegions,a.p,b.p))return false;
   let cache=perceptionBySession.get(s);
   if(!cache){cache=new PerceptionPairCache();perceptionBySession.set(s,cache);}
@@ -126,6 +129,21 @@ export function geometricallyVisible(a:TeamActor,b:TeamActor,s:Session){
         b.posture==='crouch',a.posture==='crouch',true,
         sessionWorldGeometry(s).walls,sessionWorldGeometry(s).cover,
         effectiveEyeHeight(a),effectiveAimHeight(b)).blocked);
+}
+/** Bounded, presentation-only positional awareness of an already observed
+ * contact. No acquisition progress, aiming permission or enemy AI change. */
+export function observerPeripheralContactVisible(s:Session,a:TeamActor,b:TeamActor):boolean{
+ if(a.side!=='blue'||a.health<=0||b.health<=0||b.side===a.side)return false;
+ const range=d(a.p,b.p);
+ if(range>100||range>24&&Math.abs(angleDifference(a.heading,angle(a.p,b.p)))>1.5)
+  return false;
+ if(!actorOpticalLineClear(a,b,s))return false;
+ const optic=roomAwareLighting(s)&&nvgOperational(a)?issuedNightVision(a.equipment)??false:false;
+ const level=actorLightingLevels(s).get(b.id)??1;
+ const gain=roomAwareLighting(s)?
+  roomAwarePerception(optic?nightVisionLightingLevel(s,b.id,optic,level):level,optic,range).gain:
+  observerLightVisibilityGain(level,optic);
+ return gain>=(range<=24?.20:.38);
 }
 /** Confirmed vision is acquired over simulated time; rendering never grants sight. */
 export function inSight(a:TeamActor,b:TeamActor,s:Session){

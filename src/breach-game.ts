@@ -44,9 +44,12 @@ export {setWaitDuration,setNodeControl,setStartPace,plannedControl,setMoveSprint
 import {OBJECTIVE,EXTRACTION,SCENARIOS} from './breach-scenario-defaults.ts';
 export {OBJECTIVE,EXTRACTION,SCENARIOS};
 import {createCombatFiringPipeline} from './breach-firing-pipeline.ts';
+import {recordContactPosition,reconcileContactPositions,type ContactMemory} from './breach-contact-presentation-memory.ts';
+import {observeFirearmMemory,type FirearmMemory} from './breach-firearm-observation-memory.ts';
+import {observeBloodMemory,type BloodObservationMemory} from './breach-blood-observation-memory.ts';
 import {advanceActorSightProgress,observeActorContactEvidence,unobstructed,
  geometricallyVisible,inSight,personDetected,isDetected,isSeen,
- observerPointVisible,liveVisibility} from './breach-visual-acquisition.ts';
+ observerPointVisible,observerBodyVisible,observerPeripheralContactVisible,liveVisibility} from './breach-visual-acquisition.ts';
 export {geometricallyVisible,inSight,personDetected,isDetected,isSeen,
  observerPointVisible,observerBodyVisible,liveBodyVisible,liveVisibility,
  CASUALTY_CLOSE_AWARENESS_RADIUS} from './breach-visual-acquisition.ts';
@@ -489,6 +492,8 @@ export type Session=Omit<TacticalState,'operators'> & {
   reports:TacticalReport[];nextReportId:number;
   shots:ShotEvent[];casings:EjectedCasing[];nextShotId:number;
   known:Map<string,KnownContact>;
+  /** Display-only visual memory; historical intelligence stays in known. */
+  contactMemory?:ContactMemory;
   seenGround:Set<string>;seenGroundRevision:number;
   intel:IntelState;intelObservedAt:number;
   timesPaused:number;deaths:number;
@@ -496,6 +501,9 @@ export type Session=Omit<TacticalState,'operators'> & {
   movementNoiseAt:number;site?:Site;lightingMode:LightingMode;dropped:DroppedMagazine[];
   /** Authoritative surrendered firearms, distinct from transient presentation. */
   droppedFirearms:import('./breach-suspect-weapons.ts').DroppedFirearm[];
+  /** Live-only observed snapshots; not a source of action or combat eligibility. */
+  firearmMemory?:FirearmMemory;
+  bloodMemory?:BloodObservationMemory;
   grenades:FlashGrenade[];flashBursts:FlashBurst[];flashRemaining:number;
   atmosphere?:import('./breach-atmosphere-evidence.ts').AtmosphereCue[];
   smokeRegions?:SmokeRegion[];
@@ -668,7 +676,7 @@ export function selectDeployment(s:Session,id:string,placements?:readonly Deploy
  });
  s.intel=initialIntel(s.intel.mode,s.site,s.doors,sessionWorldGeometry(s));
  bindIntelWorld(s.intel,sessionWorldGeometry(s));
- s.seenGround.clear();s.seenGroundRevision++;s.known.clear();s.intelObservedAt=-100;
+ s.seenGround.clear();s.seenGroundRevision++;s.known.clear();s.contactMemory?.clear();s.firearmMemory?.clear();s.bloodMemory?.clear();s.intelObservedAt=-100;
  s.squadEntryUndo=null;s.squadEntryRedo=null;
  observe(s);
  notify(s,'DEPLOYMENT SET — '+(choice?.id??'FRONT'));
@@ -2048,6 +2056,14 @@ function observe(s:Session){
     observeIntel(s.intel,s.site,s.doors,p=>liveVisibility(s,p),
       sessionWorldGeometry(s),s.seconds);
     s.intelObservedAt=s.seconds;
+    if(s.droppedFirearms.length||s.firearmMemory?.size){
+      observeFirearmMemory(s.firearmMemory??=new Map(),s.droppedFirearms,
+        p=>friendlies.some(a=>observerBodyVisible(s,a,p)));
+    }
+    if(s.impactMarks.length||s.bloodMemory?.size){
+      observeBloodMemory(s.bloodMemory??=new Map(),s.impactMarks,
+        p=>friendlies.some(a=>observerBodyVisible(s,a,p)));
+    }
     // For an actual rescue person, distinguish the ORIGINAL briefing spot
     // from their last genuinely observed location. A fleeing subject can
     // leave the known room; never discover them by staring at the empty
@@ -2085,8 +2101,8 @@ function observe(s:Session){
       const groundClear=(p:Pt)=>!smokeObscures(s.smokeRegions,blue.p,p)&&
         unobstructed(blue.p,p,s,lowBlocks);
       const bounds=s.site?.bounds??{minX:0,minY:0,maxX:W,maxY:H};
-      // Preserve the exact historical ordering of fine and micro samples,
-      // and keep occlusion / memory mutation in authoritative simulation.
+      // Close awareness supplements ground discovery only. The same LOS
+      // check and personal journal apply to points beside or behind us.
       forEachGroundSightCandidate(sight,bounds,20,(col,row,p)=>{
         if(!groundClear(p))return;
         const fine='fine:'+col+','+row;
@@ -2095,13 +2111,13 @@ function observe(s:Session){
         const coarse=Math.floor(p.x/40)+','+Math.floor(p.y/40);
         s.seenGround.add(coarse);
         notePersonalGround(s,blue.id,s.seconds,coarse);
-      });
+      },undefined,24);
       forEachGroundSightCandidate(sight,bounds,10,(col,row,p)=>{
         if(!groundClear(p))return;
         const micro=microKeyAt(col,row);
         s.seenGround.add(micro);
         notePersonalGround(s,blue.id,s.seconds,micro);
-      });
+      },undefined,24);
       // Distant terrain is observed at the same 20-unit spatial accuracy,
       // but only 1/16 of far cells receive a physical LOS query per
       // simulation observation. The buckets rotate deterministically;
@@ -2139,9 +2155,20 @@ function observe(s:Session){
             {action:'spot',targetId:e.id});
         }
         s.known.set(e.id,{p:clone(e.p),at:s.seconds,status:'seen'});
+        recordContactPosition(s.contactMemory??=new Map(),e.id,e.p,s.seconds);
         s.spotted.add(e.id);e.lastSpotted=clone(e.p);
       }
     }
+  }
+  if(updateGround&&s.contactMemory?.size){
+    // Only an already observed contact can be tracked by peripheral cues.
+    // This updates the board marker, never the confirmed acquisition or AI.
+    for(const e of hostiles){
+      const memory=s.contactMemory.get(e.id);
+      if(memory&&memory.at!==s.seconds&&friendlies.some(a=>observerPeripheralContactVisible(s,a,e)))
+        recordContactPosition(s.contactMemory,e.id,e.p,s.seconds);
+    }
+    reconcileContactPositions(s.contactMemory,hostiles,p=>friendlies.some(a=>observerPointVisible(s,a,p)),s.seconds);
   }
 }
 /** All physical locomotion now shares one fixed-tick motor coordinator.

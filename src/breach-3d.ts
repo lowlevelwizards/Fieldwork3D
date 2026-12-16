@@ -3,6 +3,8 @@ import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
 import {personnelPassPose} from './breach-personnel-yield.ts';
 import {presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
+import {projectLiveFirearms} from './breach-firearm-observation-memory.ts';
+import {isGroundBlood,projectGroundBlood} from './breach-blood-observation-memory.ts';
 import {syncWindowCoveringVisual,windowCoveringVisualForParent} from './rendering/window-covering-visual.ts';
 import {coveringMotion,isCoveringAction} from './breach-window-covering-interaction.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
@@ -611,7 +613,7 @@ export class TacticalScene3D{
       }
       // Known-last-position evidence only: never sample the real invisible
       // hostile location after contact is lost.
-      for(const memory of s.known.values()){
+      for(const memory of s.contactMemory?.values()??[]){
         if(memory.status!=='seen')continue;
         const age=s.seconds-memory.at;
         const strength=recentRevealWeight(age);
@@ -2770,9 +2772,17 @@ export class TacticalScene3D{
         replayDisclosurePolicy);
       this.rescueFigure.position.set(s.rescue.p.x,0,s.rescue.p.y);
     }else if(this.rescueFigure)this.rescueFigure.visible=false;
-    this.surrenderedFirearms.update(s.droppedFirearms??[],item=>
-      presentDroppedFirearm(s,item,omniscient,replayDisclosurePolicy,
-        p=>this.presentationSight.query(s,'effect','firearm:'+item.id,p)));
+    const disclosedFirearms=(s.droppedFirearms??[]);
+    if(!omniscient&&replayDisclosurePolicy?.mode==='squad'&&s.firearmMemory){
+      this.surrenderedFirearms.update([...s.firearmMemory.values()],()=>true);
+    }else if(replay||replayDisclosurePolicy||omniscient){
+      this.surrenderedFirearms.update(disclosedFirearms,item=>
+        presentDroppedFirearm(s,item,omniscient,replayDisclosurePolicy,
+          p=>this.presentationSight.query(s,'effect','firearm:'+item.id,p)));
+    }else{
+      this.surrenderedFirearms.update(projectLiveFirearms(disclosedFirearms,s.firearmMemory,item=>
+        this.presentationSight.query(s,'effect','firearm:'+item.id,item.p)),()=>true);
+    }
     this.droppedFlashlights.update(s,localLighting,owner=>!personalDisclosure&&(omniscient||this.presentationSight.query(s,'effect','flashlight:'+owner.id,owner.droppedFlashlight!.p)));
     this.markScenePhase('disclosure');
     // One history pass per drawn frame, rather than rewalking all retained
@@ -3738,8 +3748,12 @@ export class TacticalScene3D{
     // Opaque bodies already write depth. Do not hide an entire blood
     // footprint just because its owner stands or lies over its center.
     let markCount=0,markDirty=0;
-    for(let markIndex=0;markIndex<s.impactMarks.length;markIndex++){
-      const mark=s.impactMarks[markIndex];
+    const historicalBlood=!!replay||!!replayDisclosurePolicy;
+    const useBloodMemory=!personalDisclosure&&!omniscient&&(!historicalBlood||replayDisclosurePolicy?.mode==='squad'&&s.bloodMemory!==undefined);
+    const impactMarks=useBloodMemory?projectGroundBlood(s.impactMarks,s.bloodMemory,
+      historicalBlood?undefined:mark=>this.presentationSight.query(s,'impact',mark.id,mark.p)):s.impactMarks;
+    for(let markIndex=0;markIndex<impactMarks.length;markIndex++){
+      const mark=impactMarks[markIndex];
       if(replayDisclosurePolicy?.mode==='operator'&&(!isGroundImpactMark(mark)||
         !recordedEffectAllows(s,replayDisclosurePolicy.observerId,groundEffectRow(mark))))continue;
       let attached:SurfaceMarkPose|null=null;
@@ -3795,7 +3809,7 @@ export class TacticalScene3D{
         if(!attached)continue;
       }else if(!isGroundImpactMark(mark))continue;
       const markPoint=attached?{x:attached.x,y:attached.z}:mark.p;
-      if(!personalDisclosure&&!omniscient&&!this.presentationSight.query(
+      if(!personalDisclosure&&!omniscient&&!(useBloodMemory&&isGroundBlood(mark))&&!this.presentationSight.query(
         s,'impact',mark.id,markPoint))continue;
       // Blood remains floor-aligned; environmental marks follow their surface.
       // Transparent architecture may not write depth, so a blood stain

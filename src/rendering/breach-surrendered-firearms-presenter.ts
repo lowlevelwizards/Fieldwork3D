@@ -47,15 +47,24 @@ export class SurrenderedFirearmsPresenter{
   root.add(model);
   const evidence=new THREE.Group();
   evidence.name='secured-evidence-marker';
-  const plate=new THREE.Mesh(new THREE.BoxGeometry(17,.85,14),this.tag);
-  evidence.add(plate);
-  // Two sturdy bars make a readable check mark without text textures,
-  // billboards, or a second particle/render loop.
-  const short=new THREE.Mesh(new THREE.BoxGeometry(2.4,1,7),this.ink);
-  short.position.set(-3,.9,1.1);short.rotation.y=-.7;
-  const long=new THREE.Mesh(new THREE.BoxGeometry(2.4,1,13),this.ink);
-  long.position.set(2.4,.9,-1);long.rotation.y=.67;
-  evidence.add(short,long);evidence.visible=false;
+  // Fit a low, sealed evidence package to the actual dropped silhouette.
+  // Bounds include the equipped accessories, but are used only for art.
+  model.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(model);
+  const size=bounds.getSize(new THREE.Vector3());
+  const w=Math.max(9,Math.min(100,size.x+4));
+  const z=Math.max(8,Math.min(100,size.z+4));
+  const h=item.secondaryWeapon?2.5:3.5;
+  const pouch=new THREE.Mesh(new THREE.BoxGeometry(w,h,z),this.tag);
+  pouch.name='evidence-pouch';
+  pouch.position.y=h*.5-GROUND_PRIMARY_HEIGHT;
+  const seal=new THREE.Mesh(new THREE.BoxGeometry(w,.45,1.2),this.ink);
+  seal.position.set(0,h-GROUND_PRIMARY_HEIGHT+.3,z*.38);
+  const label=new THREE.Mesh(new THREE.BoxGeometry(Math.min(w*.45,9),.4,Math.min(z*.5,6)),this.ink);
+  label.position.set(0,h-GROUND_PRIMARY_HEIGHT+.3,0);
+  evidence.add(pouch,seal,label);
+  evidence.visible=false;
+  applyLocalIllumination(evidence);
   root.add(evidence);
   root.position.set(item.p.x,GROUND_PRIMARY_HEIGHT,item.p.y);
   root.rotation.y=-item.heading;
@@ -73,7 +82,7 @@ export class SurrenderedFirearmsPresenter{
    root.position.set(item.p.x,GROUND_PRIMARY_HEIGHT,item.p.y);
    root.rotation.y=-item.heading;
    // Only a loose firearm presents a pickup/rearm silhouette; a secured
-   // item leaves a visible compact checked evidence marker instead.
+   // item leaves a fitted sealed evidence pouch instead.
    root.children[0].visible=item.status==='loose';
    root.children[1].visible=item.status==='secured';
    root.visible=isDisclosed(item);

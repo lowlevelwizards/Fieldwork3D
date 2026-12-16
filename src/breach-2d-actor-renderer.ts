@@ -15,6 +15,8 @@ import {civilianPhysicalityAt} from './breach-encounter-physicality.ts';
 import {downedTransportPresentation} from './breach-capture-transport-presentation.ts';
 import {presentActor,presentCivilian,presentUnrecordedRescueMarker,presentTransientEvidence,presentDroppedFirearm}
  from './rendering/breach-3d-disclosure-presenter.ts';
+import {liveContactPresentation} from './breach-contact-presentation-memory.ts';
+import {projectLiveFirearms} from './breach-firearm-observation-memory.ts';
 import {contactFade} from './breach-presentation.ts';
 import {presentShotEvidence} from './rendering/breach-shot-disclosure.ts';
 import {recordedEffectAllows,shotEffectRow,smokeEffectRow} from './breach-replay-effect-evidence.ts';
@@ -215,8 +217,9 @@ function sprite(a:TeamActor){
     const visible=presentActor(state,a,replaying&&replayKnowledge.omniscient,
       replaying?replayKnowledge.disclosure():null);
     if(!visible){
-      const memory=lastKnown(state,a.id);
-      if(!replayKnowledge.observerId&&memory&&a.health>0&&state.seconds-memory.at<25){
+      const recordedMemory=replaying&&!replayKnowledge.observerId&&state.contactMemory!==undefined;
+      const memory=replaying&&!recordedMemory?lastKnown(state,a.id):liveContactPresentation(state,a.id);
+      if(!replayKnowledge.observerId&&memory&&(!replaying||recordedMemory||a.health>0&&state.seconds-memory.at<25)){
         draw.fillStyle=memory.status==='heard'?'#e6bb828e':'#d19d837e';
         draw.font='700 16px "Saira Condensed",sans-serif';draw.textAlign='center';
         draw.fillText(memory.status==='heard'?'~':'?',memory.p.x,memory.p.y);
@@ -404,15 +407,21 @@ function contacts(){
   }
   // Physical firearm identity comes from the same replayed Session data as
   // the 3D evidence marker. Never expose an unseen hostile's former location.
-  for(const item of state.droppedFirearms??[]){
-    if(item.status==='retrieved'||!presentDroppedFirearm(state,item,omni,
+  const recordedFirearmMemory=replaying&&!omni&&state.firearmMemory&&replayKnowledge.disclosure()?.mode==='squad'&&state.firearmMemory;
+  const firearmItems=recordedFirearmMemory?[...recordedFirearmMemory.values()]:
+    replaying||omni?(state.droppedFirearms??[]):
+    projectLiveFirearms(state.droppedFirearms??[],state.firearmMemory,item=>liveVisibility(state,item.p));
+  for(const item of firearmItems){
+    if(item.status==='retrieved'||!recordedFirearmMemory&&(replaying||omni)&&!presentDroppedFirearm(state,item,omni,
       replaying?replayKnowledge.disclosure():null,p=>liveVisibility(state,p)))continue;
     const x=item.p.x,y=item.p.y;
     if(item.status==='secured'){
-      rect(x-8,y-5,16,10,'#bca97b');
-      draw.strokeStyle='#26372f';draw.lineWidth=2.3;
-      draw.beginPath();draw.moveTo(x-5,y);
-      draw.lineTo(x-1,y+3);draw.lineTo(x+6,y-3);draw.stroke();
+      // Same low sealed-pouch language as the 3D world evidence package.
+      draw.save();draw.translate(x,y);draw.rotate(item.heading);
+      const w=item.secondaryWeapon?15:28,h=item.secondaryWeapon?10:9;
+      rect(-w/2,-h/2,w,h,'#bca97b');
+      rect(-w/2+1,h/2-2,w-2,1.5,'#695f45');
+      rect(-3,-2,6,3.5,'#26372f');draw.restore();
     }else{
       rect(x-8,y-2,16,4,'#343a35');
       rect(x+2,y,4,7,'#343a35');
