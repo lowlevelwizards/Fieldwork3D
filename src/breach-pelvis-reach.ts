@@ -70,9 +70,14 @@ export function constrainFinalPelvis(hip:Point,ankles:readonly [Point,Point],
  if(out.feasible)return out;
  const low=Math.min(hip.y,Math.max(minHeight,hip.y-Math.max(0,maxDrop)));
  const side=Math.max(0,maxSide);
- // 0 and four evenly spaced offsets on either side; no candidate arrays.
- for(let k=0;k<9;k++){
-  const dz=k===0?0:Math.ceil(k/2)*side/4*(k%2===1?-1:1);
+ // Coarse deterministic offsets, then three increasingly fine pairs
+ // around the best current result. This limits lateral quantization
+ // without extra pose history or unbounded search.
+ let refineCenter=0;
+ for(let k=0;k<15;k++){
+  if(k>=9&&(k-9)%2===0)refineCenter=out.z;
+  const dz=k<9?(k===0?0:Math.ceil(k/2)*side/4*(k%2===1?-1:1)):
+    Math.max(-side,Math.min(side,refineCenter+side/(8*2**Math.floor((k-9)/2))*((k-9)%2===0?-1:1)));
   const ha=ax*ax+(az+dz)**2,hb=bx*bx+(bz+dz)**2;
   const lowerA=a.y+Math.sqrt(Math.max(0,min2-ha));
   const lowerB=b.y+Math.sqrt(Math.max(0,min2-hb));
@@ -84,7 +89,7 @@ export function constrainFinalPelvis(hip:Point,ankles:readonly [Point,Point],
   for(let j=0;j<3;j++){
    let y=upper;
    if(j===1)y=Math.min(hip.y,leftContact?upperA:hip.y,rightContact?upperB:hip.y);
-   if(j===2)y=low;
+   if(j===2)y=lower<=hip.y?Math.min(hip.y,lower):low;
    y=Math.max(low,Math.min(hip.y,y));
    if(j===0&&lower<=upper)y=upper;
    const ra=residual(Math.hypot(ax,y-a.y,az+dz)),rb=residual(Math.hypot(bx,y-b.y,bz+dz));
