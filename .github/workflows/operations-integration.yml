@@ -1,0 +1,19 @@
+name: Operations integration
+on:
+  push:
+    branches: [release-operations-campaign-integration]
+    paths: ['.github/workflows/operations-integration.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - run: node --experimental-strip-types --test tests/operations-campaign-release-{a,b,c,d,e,f,h}.test.mjs
+      - run: npm run build
