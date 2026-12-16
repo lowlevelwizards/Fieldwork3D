@@ -292,7 +292,7 @@ const worldControls=[
  return {reference,control,sameOutcomes:a.outcomeHash===b.outcomeHash,
    sameContacts:a.contactHash===b.contactHash};
 });
-const report={schema:1,stage:'C0',baseline:'1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed',
+const report={schema:1,stage:process.argv.includes('--c3')?'C3':'C0',baseline:'1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed',
  clock:'simulation 60Hz; deterministic rig at exact tick; no interpolated scene',
  environment:{node:process.version,platform:process.platform,arch:process.arch},
  limitations:['Real motor and recorder, minimal rig adapter; not full tactical renderer or mobile GPU.',
@@ -314,6 +314,8 @@ if(worldControls.some(p=>!p.sameOutcomes||!p.sameContacts))process.exitCode=1;
 const alignedBaseline=[['corner-reversal-aligned-world','286b9cf20a38e69387963c4cf166b41241bf9ea57d3e18b5495c9d624171af36'],['corner-mirrored-aligned-world','14a9af008386dcecddea570e288452c294d0db6cdc378770dcf2a56082f06d1f'],['hinged-threshold-aligned-world','ef62bf61631039ad6a9c3bd0ebe0278e0d2163b2c72f06ac470b9a0d082c6bc7']];
 const alignedParity=alignedBaseline.map(([name,hash])=>({name,contacts:reports.find(r=>r.name===name)?.contactHash===hash}));
 console.log('C0 aligned contact parity',JSON.stringify(alignedParity));
-if(alignedParity.some(p=>!p.contacts))process.exitCode=1;
+// C3 intentionally changes authored contacts. The C2 worktree must still
+// pass the original strict aligned gate; C3 has an independent comparison.
+if(!process.argv.includes('--c3')&&alignedParity.some(p=>!p.contacts))process.exitCode=1;
 console.log('Facing evidence',JSON.stringify(reports.map(({name,facing})=>({name,ticks:facing.length,commits:facing.reduce((s,f)=>s+f.commits,0),multipleCommits:facing.filter(f=>f.commits>1).length,maxActualRate:Math.max(0,...facing.map(f=>Math.abs(f.angularRate)))}))));
 if(reports.some(r=>r.facing.some(f=>f.commits>1)))process.exitCode=1;
