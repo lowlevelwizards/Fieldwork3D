@@ -12,6 +12,8 @@ class Node {
   this.classList={add:token=>{const tokens=new Set((this.className??'').split(/\s+/).filter(Boolean));tokens.add(token);this.className=[...tokens].join(' ');}};
  }
  get parentNode(){return this.parent;}
+ get childElementCount(){return this.children.length;}
+ prepend(...children){for(const child of children.reverse()){child.remove();child.parent=this;this.children.unshift(child);}}
  append(...children){for(const child of children){child.remove();child.parent=this;this.children.push(child);}}
  insertBefore(child,before){if(before===null){this.append(child);return child;}assert.equal(before.parent,this);child.remove();child.parent=this;this.children.splice(this.children.indexOf(before),0,child);return child;}
  replaceChildren(...children){for(const child of this.children)child.parent=null;this.children=[];this.append(...children);}
