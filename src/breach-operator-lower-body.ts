@@ -160,13 +160,13 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
   if(p.observeLegFrame){
    // Use the actual staged root and legacy adapter, including scale. The
    // old IK input mapping is intentionally unchanged in this checkpoint.
-   const world=(v:typeof hipLocal)=>v.clone().applyQuaternion(r.legacyFrame.quaternion)
-    .multiply(r.root.scale).applyQuaternion(r.root.quaternion).add(r.root.position).toArray();
+   const world=(v:typeof hipLocal):[number,number,number]=>r.legacyFrame.localToWorld(v.clone()).toArray();
    const source=p.replayFeet?.[i]??target;
    p.observeLegFrame({foot:i as 0|1,time:p.seconds,
     owner:p.transportPatient&&p.down?'patient':p.down?'down':kicking?'kick':p.loadedTransport||p.transportContact?'transport':workbenchHip?'workbench':'ordinary',
     phase:target.phase,contact:target.contact,sourceAnchor:[source.position.x,source.position.y],
-    displayAnchor:[target.position.x,target.position.y],root:r.root.position.toArray(),rootScale:r.root.scale.toArray(),
+    displayAnchor:[target.position.x,target.position.y],root:r.root.getWorldPosition(hipLocal.clone()).toArray(),
+    rootScale:r.root.getWorldScale(hipLocal.clone()).toArray(),
     legacyAngles:[r.legacyPitch,r.legacyYaw,r.legacyRoll],visibleHip:r.hip.position.toArray(),
     hip:hipLocal.toArray(),ankle:relative.toArray(),worldHip:world(hipLocal),worldAnkle:world(relative),
     requestedReach:leg.requestedReach,minimum:LEG_MIN_REACH,maximum:LEG_MAX_REACH,residual:requestedGap,reached:leg.reached});
