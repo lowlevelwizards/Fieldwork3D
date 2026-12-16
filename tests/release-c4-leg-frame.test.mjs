@@ -99,3 +99,59 @@ test('C4 actual recorded rig uses one final constraint, preserves source ankle a
   assert.deepEqual(sample(pose,1),initial);
  }finally{rig.dispose();}
 });
+
+test('C4 deterministic final pelvis is sample-time driven at 30/60/120Hz, pause and seek',()=>{
+ const feet=[{position:{x:100,y:94},height:0,worldYaw:0,phase:'planted',contact:true},
+ {position:{x:109,y:106},height:0,worldYaw:0,phase:'planted',contact:true}];
+ const original=structuredClone(feet);
+ const run=hz=>{
+  const rig=createOperatorRig('c4-cadence','blue',true),samples=[];
+  const at=t=>{
+   const p={x:100+6*t,z:100,heading:0,velocity:6,seconds:t,stride:6*t,posture:'stand',injury:0,weapon:'carbine',
+    reload:0,reloadDuration:1.8,lastDoorAt:-100,lastThrowAt:-100,down:false,surrender:false,
+    aiming:false,firing:false,turning:0,deterministic:true,poseDiagnostics:false,pelvisYaw:0,hybridSupport:true,replayFeet:feet};
+   rig.root.position.set(p.x,0,p.z);poseOperator(rig,p,1/hz);
+   rig.root.updateMatrixWorld(true);
+   return {hip:rig.hip.position.toArray(),feet:rig.feet.map(f=>f.shoe.getWorldPosition(new Vector3()).toArray()),gaps:[...rig.legGap]};
+  };
+  try{
+   for(let i=0;i<=hz;i++){const s=at(i/hz);if(i%(hz/2)===0)samples.push(s);}
+   const paused=at(.5);assert.deepEqual(at(.5),paused);at(0);assert.deepEqual(at(.5),paused);
+   assert.deepEqual(feet,original);assert.equal(rig.footsteps.initialized,false);
+   return samples;
+  }finally{rig.dispose();}
+ };
+ const baseline=run(60);
+ for(const hz of [30,120]){
+  const actual=run(hz);
+  for(let i=0;i<baseline.length;i++){
+   tuple(actual[i].hip,baseline[i].hip);
+   tuple(actual[i].gaps,baseline[i].gaps);
+   for(let j=0;j<2;j++)tuple(actual[i].feet[j],baseline[i].feet[j]);
+  }
+ }
+});
+test('C4 bounded final constraint explicitly leaves invalid recorded source and action-owned poses to their existing owners',()=>{
+ const rig=createOperatorRig('c4-owners','blue',true);
+ const feet=[{position:{x:112,y:95.2},height:0,worldYaw:0,phase:'planted',contact:true},
+ {position:{x:101,y:104.8},height:0,worldYaw:0,phase:'planted',contact:true}];
+ const base={x:100,z:100,heading:0,velocity:24,seconds:2,stride:2,posture:'stand',injury:0,weapon:'carbine',
+ reload:0,reloadDuration:1.8,lastDoorAt:-100,lastThrowAt:-100,down:false,surrender:false,aiming:false,firing:false,
+ turning:0,deterministic:true,poseDiagnostics:false,pelvisYaw:0,hybridSupport:true,replayFeet:feet};
+ const cases=[
+  {label:'reload',reload:1},{label:'kick',lastDoorAt:1.7,doorMethod:'kick',kickFoot:1},
+  {label:'traversal',traversalProgress:.5},{label:'surrender',surrender:true,downProgress:1},
+  {label:'fire',firing:true},{label:'seat',labSeat:{height:12,backward:2,weight:1},velocity:0},
+  {label:'restraint',restrained:true},{label:'invalid source',replayFeet:[{...feet[0],position:{x:180,y:100}},feet[1]]}
+ ];
+ try{
+  for(const {label,...pose} of cases){
+   const w=[];const sample={...base,...pose,observePelvisConstraint:e=>w.push(e)};
+   const before=structuredClone(sample.replayFeet);
+   rig.root.position.set(base.x,0,base.z);poseOperator(rig,sample,1/60);
+   assert.equal(w.length,0,label+' was incorrectly claimed by ordinary pelvis constraint');
+   assert.deepEqual(sample.replayFeet,before);
+   assert.ok(rig.legGap.every(Number.isFinite),label+' invalid anatomy');
+  }
+ }finally{rig.dispose();}
+});
