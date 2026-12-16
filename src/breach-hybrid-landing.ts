@@ -116,7 +116,7 @@ export function hybridLanding(input:FootstepInput,index:number,
    if(!(bootOutlineClearance({position:p,worldYaw:targetYaw},
        {position:other.plantedAt,worldYaw:other.worldYaw})>=BOOT_CLEARANCE))return 'outline';
    if(!clearSwing(p))return 'swing';
-   if(input.footSwingAllowed&&!input.footSwingAllowed(stepFoot.plantedAt,p))return 'environment-sweep';
+   if(input.footSwingAllowed&&!input.footSwingAllowed(stepFoot.plantedAt,p,stepFoot.worldYaw,targetYaw))return 'environment-sweep';
    return 'accepted';
  };
  const search=()=>candidates.find(p=>{
