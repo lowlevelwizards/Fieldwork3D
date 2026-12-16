@@ -12,6 +12,7 @@ import {advanceHybridContact,beginHybridContact,hybridFootTarget} from './breach
 import {hybridLanding} from './breach-hybrid-landing.ts';
 import {plannedBootYaw,rigYawToHeading} from './breach-foot-yaw.ts';
 import {supportedPivotYaw} from './breach-directional-gait.ts';
+import {supportReach} from './breach-support-zone.ts';
 
 type Pt={x:number;y:number};
 const clone=(p:Pt)=>({x:p.x,y:p.y});
@@ -81,6 +82,8 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   for(const foot of s.feet)advanceHybridContact(foot,input.time);
   const centerHip=(footIndex:number,at:Pt)=>lateral(at,facing,
     footIndex===0?-1:1,LEG_HIP_SIDE);
+  input.diagnostic?.({kind:'support',time:input.time,mode:s.mode,pelvisYaw:s.pelvisYaw,
+    motorYaw:input.rootYaw,reach:supportReach(s.feet,input,s.pelvisYaw),phases:s.feet.map(f=>f.phase)});
   const request=decideHybridStep(s,input,travelled,turning);
   if(request){
     input.diagnostic?.({kind:'request',time:input.time,mode:s.mode,index:request.index,
