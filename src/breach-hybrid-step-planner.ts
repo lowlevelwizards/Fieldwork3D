@@ -38,17 +38,8 @@ export function decideHybridStep(
  const threshold=hybridStepThreshold(input);
  const moving=travelled>.015;
  const pivot=!moving&&turnDelta>.012;
- const supported=s.pelvisYaw??input.rootYaw;
- const transitional=moving&&Math.abs(angleDifference(supported,input.rootYaw))>.35;
- const elapsed=input.time-s.lastStepAt;
- const normalReady=elapsed>=
+ const ready=input.time-s.lastStepAt>=
     (input.gait==='run'?.125:input.gait==='pie'?.22:input.gait==='squeeze'?.20:.18);
- // Only a completed, brisk corrective transfer may release the ordinary
- // cadence floor early, and only when the next support really needs it.
- // The busy guard above retains sole ownership of unloading and swing.
- const earlyEnvelope=!normalReady&&transitional&&input.correctiveTransfer&&
-   elapsed+1e-8>=.15?supportReach(s.feet,input,supported):undefined;
- const ready=normalReady||!!earlyEnvelope?.some(f=>f.margin<1);
  if(!ready){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'cadence'});return null;}
  const side=s.mode==='strafe-left'||s.mode==='strafe-right';
  let next=(side?(s.shuffleNext==='lead'?
@@ -69,8 +60,10 @@ export function decideHybridStep(
  // Only intervene in a genuinely directional transition, not every
  // ordinary forward stride. Select the endangered hip-relative support
  // rather than alternating blindly while the pelvis trails the motor.
+ const supported=s.pelvisYaw??input.rootYaw;
+ const transitional=moving&&Math.abs(angleDifference(supported,input.rootYaw))>.35;
  if(transitional){
-  const envelope=earlyEnvelope??supportReach(s.feet,input,supported);
+  const envelope=supportReach(s.feet,input,supported);
   const endangered=envelope[1].margin<envelope[0].margin?1:0;
   if(envelope[endangered].margin<1.0){
    return {index:endangered,reason:'turn',threshold};

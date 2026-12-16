@@ -9,6 +9,7 @@ on:
       - 'src/breach-navigation.ts'
       - 'src/breach-gait-diagnostics.ts'
       - 'scripts/verification/c3-compare-stepping.mjs'
+      - 'scripts/verification/c3-isolate-transfers.mjs'
       - 'tests/release-c3-supported-stepping.test.mjs'
       - 'src/breach-operator-lower-body.ts'
       - 'src/breach-operator-animation-contract.ts'
@@ -170,4 +171,25 @@ jobs:
         with:
           name: c3-quality-comparison
           path: artifacts/c3
+          if-no-files-found: ignore
+
+  c3-transfer-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Exact isolated corner policy experiments
+        run: node scripts/verification/c3-isolate-transfers.mjs artifacts/c3-isolation
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c3-transfer-isolation
+          path: artifacts/c3-isolation
           if-no-files-found: ignore

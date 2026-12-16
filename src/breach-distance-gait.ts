@@ -8,7 +8,7 @@ import {horizontalLegReach,LEG_HIP_SIDE}
   from './breach-leg-geometry.ts';
 import {classifyLocomotion} from './breach-locomotion.ts';
 import {decideHybridStep,hybridStepThreshold} from './breach-hybrid-step-planner.ts';
-import {advanceHybridContact,beginHybridContact,hybridFootTarget,needsBriskCorrectiveTransfer} from './breach-hybrid-contact.ts';
+import {advanceHybridContact,beginHybridContact,hybridFootTarget} from './breach-hybrid-contact.ts';
 import {hybridLanding} from './breach-hybrid-landing.ts';
 import {rigYawToHeading,angleDifference} from './breach-foot-yaw.ts';
 import {supportedPivotYaw} from './breach-directional-gait.ts';
@@ -79,10 +79,14 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   const distanceStep=travelled+(travelled<.04?turning*8.5:0);
   s.accumulated=Math.min(interval*1.35,s.accumulated+distanceStep);
   if(travelled===0&&turning<.002)s.accumulated=Math.max(0,s.accumulated-dt*interval*2);
-  // Select launch timing before support forecast and landing; no retiming
-  // of an already committed step. Include the first brisk lateral corner
-  // tick before the supported pelvis has accumulated a large yaw lag.
-  if(needsBriskCorrectiveTransfer(input,s.mode,s.pelvisYaw,turning)){
+  // Catch up with brisk forward travel during a substantial heading
+  // transition. Reuse the existing run transfer lower bound, not a new
+  // oscillator or motor-speed change. Careful/loaded/wounded gaits retain
+  // their normal policy. The same immutable launch durations are used by
+  // support forecast, landing and the recorded event.
+  if(s.mode==='forward'&&input.speed>34&&input.posture==='stand'&&
+     (input.gait===undefined||input.gait==='walk')&&input.injury<2&&
+     Math.abs(angleDifference(s.pelvisYaw,input.rootYaw))>.35){
     input={...input,correctiveTransfer:true};
   }
   // Advance each physical contact phase exactly once on the fixed timeline.
