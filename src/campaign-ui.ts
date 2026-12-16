@@ -8,7 +8,7 @@ import {createCareerSupply} from './ui/campaign/supply.ts';
 import {createCampaignWorkspaceRegistry,recordCampaignMeasure,campaignPerfEnabled,type CampaignWorkspaceId} from './ui/campaign/workspace-lifecycle.ts';
 import {campaignNavIcon} from './ui/campaign/section-switcher.ts';
 import {createCareerWorkspace} from './ui/campaign/career.ts';
-import {createOperationRecord,type OperationRecordState} from './ui/campaign/career-records.ts';
+import {createOperationRecord,createOrganizationRecords,type OperationRecordState} from './ui/campaign/career-records.ts';
 import {createCaseIntelligence} from './ui/campaign/case-intelligence.ts';
 import {assignmentHistoricalReports} from './campaign-intelligence.ts';
 import {createCareerCases} from './ui/campaign/cases.ts';
@@ -1760,6 +1760,8 @@ export class CampaignScreen{
     chronicle.append(node('p','campaign-note',
      'DAY '+earned.day+' · UNIT RECOGNITION: '+earned.name));
   }
+  const organizationRecords=createOrganizationRecords(c);
+  if(organizationRecords)chronicle.append(organizationRecords);
   const highlights=c.journal.filter(e=>
    ['wounded','first-deployment','first-success','objective','intel','down','distinction',
     'operator-missing','operator-recovered','casualty-evacuated','operator-deceased',
