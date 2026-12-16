@@ -23,7 +23,7 @@ try{
  });
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto(origin+'/arsenal.html',{waitUntil:'domcontentloaded'});
- await page.locator('.arsenal-search').fill('FNC');
+ await page.getByRole('searchbox',{name:'Find weapon model',exact:true}).fill('FNC');
  await page.getByRole('button',{name:'Select FN FNC'}).click();
  await page.locator('.arsenal-hero-open').click();
  await page.locator('.arsenal-wb-category').first().waitFor({state:'visible'});
@@ -57,6 +57,13 @@ try{
  const stableParts=await page.evaluate(()=>window.__e2ChoiceRefs.every(
   row=>row.isConnected&&document.querySelector('.arsenal-wb-option-list').contains(row)));
  if(!stableParts)throw Error('E2.A compatibility refresh remounted an existing part');
+ const afterToggle=await page.evaluate(()=>
+  document.activeElement?.classList.contains('arsenal-wb-show-all')&&
+  [...document.querySelectorAll('.arsenal-wb-category')]
+   .every((el,i)=>el===window.__e1CategoryRefs[i])&&
+  [...document.querySelectorAll('.arsenal-wb-subslot')]
+   .every((el,i)=>el===window.__e1SlotRefs[i]));
+ if(!afterToggle)throw Error('Workbench refresh unnecessarily remounted navigation');
  const fitting=page.locator('.arsenal-wb-option[data-fit="fits"]').first();
  if(await fitting.count()){
   await page.evaluate(()=>{window.__e2ClickedRow=document.querySelector(
@@ -67,13 +74,12 @@ try{
    document.activeElement===window.__e2ClickedRow);
   if(!selectedRow)throw Error('E2.A part choice lost identity, fit or focus on commit');
  }
- const afterToggle=await page.evaluate(()=>
-  document.activeElement?.classList.contains('arsenal-wb-show-all')&&
+ const afterPartChoice=await page.evaluate(()=>
   [...document.querySelectorAll('.arsenal-wb-category')]
    .every((el,i)=>el===window.__e1CategoryRefs[i])&&
   [...document.querySelectorAll('.arsenal-wb-subslot')]
    .every((el,i)=>el===window.__e1SlotRefs[i]));
- if(!afterToggle)throw Error('Workbench refresh unnecessarily remounted navigation');
+ if(!afterPartChoice)throw Error('Workbench part choice unnecessarily remounted navigation');
  await page.locator('.arsenal-wb-category').filter({hasText:'Furniture'}).click();
  const acrossCategories=await page.evaluate(()=>
   [...document.querySelectorAll('.arsenal-wb-category')]
