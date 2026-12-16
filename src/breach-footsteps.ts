@@ -42,7 +42,7 @@ export type FootstepInput={
   /** Existing session index revision, for invalidating blocked candidate retries. */
   clearanceRevision?:number;
   /** Optional session-owned clearance for an authored straight swing. */
-  footSwingAllowed?:(from:GroundPoint,to:GroundPoint)=>boolean;
+  footSwingAllowed?:(from:GroundPoint,to:GroundPoint,fromYaw:number,toYaw:number)=>boolean;
   /** Travel direction in the same world X/Y plane, independent of rootYaw. */
   travelYaw:number;speed:number;turning:number;
   posture:'stand'|'crouch';injury:number;down:boolean;
