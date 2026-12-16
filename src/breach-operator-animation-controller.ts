@@ -411,7 +411,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // Only ordinary contact-driven poses transfer reach authority to C4.
   // Preserve aimed muzzle geometry and named physical/authoring owners.
   // A display substitution is not a valid source anchor; do not mask C3.
-  const finalPelvisEligible=!!p.replayFeet&&p.hybridSupport===true&&
+  // A supplied standalone/Lab film does not transfer tactical reach authority.
+  const finalPelvisEligible=p.contactTimeline!==undefined&&!!p.replayFeet&&p.hybridSupport===true&&
     targets[0]===p.replayFeet[0]&&targets[1]===p.replayFeet[1]&&
     !authoredSuppressed&&!p.aiming&&aimLevel<.01&&!p.handlingOverride&&
     !p.poseV3StrictContact&&!p.primaryGrounded&&!p.primaryPlacement&&
