@@ -75,12 +75,13 @@ import {sampleAuthoredLocomotion} from './breach-authored-locomotion.ts';
 import {composeBodyLayer} from './breach-body-choreography.ts';
 import {sampleAuthoredTransitions} from './breach-authored-transitions.ts';
 import {samplePostureTransition,feasiblePostureOffset,feasibleWorkbenchHipOffset} from './breach-authored-posture.ts';
-import {lowerBodyExpression,feasibleLowerBodyShift} from './breach-lower-body-expression.ts';
+import {lowerBodyExpression,feasibleLowerBodyShift,lowerBodyShiftRequest} from './breach-lower-body-expression.ts';
 import {npcLocomotionSupport} from './breach-npc-locomotion-support.ts';
 import {packInertia} from './breach-gear-inertia.ts';
 import {visualEquipmentLoad,loadedBodyExpression,loadedPackMotion} from './breach-authored-equipment-weight.ts';
 import {LEG_HIP_HEIGHT,legRestRise} from './breach-leg-geometry.ts';
-import {legBodyInverse,recordedAnkleLocal} from './breach-leg-frame.ts';
+import {legBodyInverse,recordedAnkleLocal,legHipLocal} from './breach-leg-frame.ts';
+import {constrainFinalPelvis,feasiblePelvisFraction} from './breach-pelvis-reach.ts';
 import {attachChestAtWaist,doorLeanAngle,doorContactInChest} from './breach-waist-anchor.ts';
 import {authoredRuntimePose} from './breach-weapon-pose.ts';
 import {resolveRuntimeContacts} from './breach-runtime-pose-library.ts';
@@ -407,7 +408,16 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // Presentation glances are layered on the clean head target, not fed
   // into next frame's approach() state.
   frame.head.rotation.y=turns.head+idleLife.glance;
+  // Only ordinary contact-driven poses transfer reach authority to C4.
+  // Preserve aimed muzzle geometry and named physical/authoring owners.
+  // A display substitution is not a valid source anchor; do not mask C3.
+  const finalPelvisEligible=!!p.replayFeet&&p.hybridSupport===true&&
+    targets[0]===p.replayFeet[0]&&targets[1]===p.replayFeet[1]&&
+    !authoredSuppressed&&!p.aiming&&aimLevel<.01&&!p.handlingOverride&&
+    !p.poseV3StrictContact&&!p.primaryGrounded&&!p.primaryPlacement&&
+    !p.labSeat&&!p.workbenchBodyPreview&&!p.restrained&&!p.custodyWalking;
   const motion=bodyFromContacts({velocity:p.down?0:physicalSpeed,
+    deferReachConstraint:finalPelvisEligible,
     heading:p.heading,travelYaw,turning:p.turning,
     injury:p.injury,posture:p.posture,feet:targets,gait:p.gait,
     down:p.down,surrender:p.surrender,
@@ -693,7 +703,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       surrender:p.surrender,kneel,custody:custodyWeight,
       interaction:p.interactionCrouch,coverDrop:p.coverStanceDrop,
       exclusiveAction:authoredSuppressed}):undefined;
-  if(postureRequest&&postureRequest.hipY!==0){
+  if(postureRequest&&postureRequest.hipY!==0&&!finalPelvisEligible){
     const inverse=legBodyInverse(scratch.bodyInverse,scratch.bodyEuler,r.legacyPitch,r.legacyYaw,r.legacyRoll);
     const ankles=scratch.relative;
     for(const i of [0,1] as const){
@@ -713,15 +723,21 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   p.observePelvisRequest?.({stage:'posture-expression',time:p.seconds,hip:frame.hip.position.toArray(),
     chest:frame.chest.position.toArray(),root:frame.root.position.toArray()});
-  if(lowerExpression||authoredTransition?.pelvisY||idleCandidate?.supportWeight||interactionCandidate?.compression||trauma?.compression||loadExpression?.compression){
-    // Same local frame and ankle locations as the existing leg solver.
+  const combinedPelvisRequest=scratch.pelvisRequest.set(0,0,0);
+  if(finalPelvisEligible){
     const inverse=legBodyInverse(scratch.bodyInverse,scratch.bodyEuler,r.legacyPitch,r.legacyYaw,r.legacyRoll);
+    for(const i of [0,1] as const)recordedAnkleLocal(scratch.relative[i],targets[i],p.x,frame.root.position.y,p.z,inverse);
+    combinedPelvisRequest.y=postureRequest?.hipY??0;
+  }
+  if(lowerExpression||authoredTransition?.pelvisY||idleCandidate?.supportWeight||interactionCandidate?.compression||trauma?.compression||loadExpression?.compression){
+    // The normal path already sampled both local ankles once. Legacy
+    // physical and Lab poses retain their original expression adapter.
     const ankles=scratch.relative;
-    for(const i of [0,1] as const){
-      const foot=targets[i];
-      recordedAnkleLocal(ankles[i],foot,p.x,frame.root.position.y,p.z,inverse);
+    if(!finalPelvisEligible){
+      const inverse=legBodyInverse(scratch.bodyInverse,scratch.bodyEuler,r.legacyPitch,r.legacyYaw,r.legacyRoll);
+      for(const i of [0,1] as const)recordedAnkleLocal(ankles[i],targets[i],p.x,frame.root.position.y,p.z,inverse);
     }
-    const shift=feasibleLowerBodyShift({
+    const shift=(finalPelvisEligible?lowerBodyShiftRequest:feasibleLowerBodyShift)({
       x:p.unarmedPreview?frame.hip.position.x:0,
       y:frame.hip.position.y,z:frame.hip.position.z},ankles,targets,{
         compression:Math.min(.36,(lowerExpression?.compression??0)-
@@ -731,8 +747,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         supportWeight:natural||pelvisEligible?0:Math.max(lowerExpression?.supportWeight??0,idleCandidate?.supportWeight??0,interactionCandidate?.supportWeight??0,trauma?.supportWeight??0),
         kneeOutward:lowerExpression?.kneeOutward??[0,0],
         kneeForward:lowerExpression?.kneeForward??[0,0],pitch:lowerExpression?.pitch??[0,0]});
-    frame.hip.position.y+=shift.y;
-    frame.hip.position.z+=shift.z;
+    if(finalPelvisEligible){combinedPelvisRequest.y+=shift.y;combinedPelvisRequest.z+=shift.z;}
+    else{frame.hip.position.y+=shift.y;frame.hip.position.z+=shift.z;}
   }
   p.observePelvisRequest?.({stage:'lower-expression',time:p.seconds,hip:frame.hip.position.toArray(),
     chest:frame.chest.position.toArray(),root:frame.root.position.toArray()});
@@ -772,9 +788,33 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     frame.chest.rotation.z-=.10*seatWeight;
     attachChestAtWaist(frame.hip,frame.chest);
   }
+  if(finalPelvisEligible){
+    // All soft offsets share one exact local-frame projection. Then the
+    // final anatomical constraint resolves the remaining extension error.
+    // No second contact advance, root edit or independent post-IK smoothing.
+    const hip=legHipLocal(scratch.hips[0],frame.hip.position,0,!!p.unarmedPreview);
+    const ankles=scratch.relative;
+    const fraction=combinedPelvisRequest.lengthSq()>0?feasiblePelvisFraction(hip,ankles,combinedPelvisRequest):1;
+    const dy=combinedPelvisRequest.y*fraction,dz=combinedPelvisRequest.z*fraction;
+    frame.hip.position.y+=dy;frame.hip.position.z+=dz;
+    frame.chest.position.y+=dy;frame.chest.position.z+=dz;
+    if(postureRequest?.coupled){
+      frame.chest.position.x+=postureRequest.chestForward*fraction;
+      frame.chest.rotation.z+=postureRequest.torsoLean*fraction;
+      frame.head.rotation.z+=postureRequest.headPitch*fraction;
+    }
+    hip.y=frame.hip.position.y;hip.z=frame.hip.position.z;
+    const request=p.observePelvisConstraint?frame.hip.position.toArray():undefined;
+    const resolved=constrainFinalPelvis(hip,ankles,targets[0].contact,targets[1].contact,
+      17.35-crouch,2.4,1.2,scratch.finalPelvis);
+    frame.hip.position.y+=resolved.y;frame.hip.position.z+=resolved.z;
+    frame.chest.position.y+=resolved.y;frame.chest.position.z+=resolved.z;
+    if(request)p.observePelvisConstraint?.({time:p.seconds,request,resolved:frame.hip.position.toArray(),
+      supportResidual:resolved.supportResidual,swingResidual:resolved.swingResidual,feasible:resolved.feasible,tested:resolved.tested});
+  }
   p.observePelvisRequest?.({stage:'pre-ik',time:p.seconds,hip:frame.hip.position.toArray(),
     chest:frame.chest.position.toArray(),root:frame.root.position.toArray()});
-  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,traumaLegs,!!workbenchSample||seatWeight>0);
+  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,traumaLegs,!!workbenchSample||seatWeight>0,finalPelvisEligible);
   // B3: all eight lower-body transforms are now computed off-scene.
   // Only the final B2 publication may write those visible leg nodes.
   stageDirectOperatorPoseOutput(r,p,'lower-body',legPose);
