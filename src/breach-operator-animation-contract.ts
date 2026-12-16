@@ -101,6 +101,7 @@ export type OperatorPose={
   /** Opt-in C4 witness from the actual final leg solver, not an estimated pose. */
   observeLegFrame?:(w:import('./breach-leg-frame.ts').LegFrameWitness)=>void;
   observePelvisRequest?:(w:import('./breach-leg-frame.ts').PelvisRequestWitness)=>void;
+  observePelvisConstraint?:(w:import('./breach-leg-frame.ts').PelvisConstraintWitness)=>void;
   /** NPC-only visual state key. On an ordinary advancing render clock the
    * atomic pose publisher blends the last fully DISPLAYED anatomy into the
    * new state, including during interruptions. Explicit seeking remains
