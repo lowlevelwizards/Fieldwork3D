@@ -236,3 +236,45 @@ test('H4/H9: organization evidence and disclosure remain typed, scoped and backw
  const child=loaded.contracts.find(k=>k.continuity?.sourceId===root.id);assert.ok(child);
  assert.equal(scopedHistoricalIntel(loaded,child)[0].organizationId,group.organizationId);
 });
+
+test('H5: organization palette changes compatible appearance, not physical issue or weapon configuration',async()=>{
+ const {enemyKitForEncounter}=await import('../src/breach-enemy-loadouts.ts');
+ const {resolvedWardrobe}=await import('../src/operator-wardrobe-data.ts');
+ const {organizationPalette,ORGANIZATION_PALETTES}=await import('../src/breach-enemy-outfit-profiles.ts');
+ const {OPPOSITION_ORGANIZATIONS}=await import('../src/opposition-organizations.ts');
+ const spec={role:'occupant',weaponProfile:'ordinary'},group={kind:'regular-force',id:'g'};
+ const options={operationsOpposition:'western'},seed=71;
+ const legacy=enemyKitForEncounter(spec,seed,0,group,options);
+ const a=enemyKitForEncounter(spec,seed,0,{...group,organizationId:'ops-west-meridian'},options);
+ const b=enemyKitForEncounter(spec,seed,0,{...group,organizationId:'ops-west-cobalt'},options);
+ assert.deepEqual(a.equipment,legacy.equipment);
+ assert.deepEqual(b.equipment,legacy.equipment);
+ assert.deepEqual(a.weaponConfiguration,legacy.weaponConfiguration);
+ assert.deepEqual(b.weaponConfiguration,legacy.weaponConfiguration);
+ assert.equal(a.armorIntegrity,b.armorIntegrity);
+ assert.deepEqual(resolvedWardrobe(a.wardrobe,a.equipment),resolvedWardrobe(b.wardrobe,b.equipment));
+ assert.equal(a.wardrobe.fabricCamo.top,'m81-woodland');
+ assert.equal(b.wardrobe.fabricCamo.top,'british-mtp');
+ assert.deepEqual(enemyKitForEncounter(spec,seed,0,{...group,organizationId:'ops-west-cobalt'},options),b);
+ assert.deepEqual(enemyKitForEncounter(spec,seed,0,{...group,organizationId:'dispatch-ash'},options),legacy);
+ assert.equal(organizationPalette(undefined,'regular-force'),undefined);
+ assert.equal(Object.keys(ORGANIZATION_PALETTES).length,OPPOSITION_ORGANIZATIONS.length);
+});
+test('H5: informal palette retains varied silhouettes and chooses only legal garment colors',async()=>{
+ const {enemyKitForEncounter}=await import('../src/breach-enemy-loadouts.ts');
+ const {resolvedWardrobe}=await import('../src/operator-wardrobe-data.ts');
+ const {solidChoicesFor}=await import('../src/operator-garment-color-policy.ts');
+ const group={kind:'armed-irregulars',id:'g',organizationId:'ops-irregular-harbor'};
+ const options={operationsOpposition:'eastern'};
+ const variants=new Set();
+ for(let i=0;i<20;i++){
+  const issue=enemyKitForEncounter({role:'occupant'},11,i,group,options);
+  const look=resolvedWardrobe(issue.wardrobe,issue.equipment);
+  variants.add(look.top+'/'+look.trousers);
+  for(const channel of ['top','trousers']){
+   const color=issue.wardrobe.fabricSolids?.[channel];
+   if(color)assert.ok(solidChoicesFor(channel,look).includes(color));
+  }
+ }
+ assert.ok(variants.size>1);
+});
