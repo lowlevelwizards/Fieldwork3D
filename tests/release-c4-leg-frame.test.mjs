@@ -155,3 +155,27 @@ test('C4 bounded final constraint explicitly leaves invalid recorded source and 
   }
  }finally{rig.dispose();}
 });
+
+import {sampleStagedLegAnkles} from '../src/breach-leg-frame.ts';
+import {canonicalRootOrientation} from '../src/operator-axis-convention.ts';
+test('C4 staged ankle conversion handles pitch, roll, nonuniform scale and adapter offset in tactical parent coordinates',()=>{
+ const parent=new Group(),root=new Group(),adapter=new Group();
+ parent.add(root);root.add(adapter);
+ parent.position.set(10,-4,3);parent.rotation.y=.4;parent.scale.set(1.1,1.1,1.1);
+ root.position.set(100,2,120);
+ root.quaternion.copy(canonicalRootOrientation(.15,-.7,-.1));
+ adapter.rotation.y=Math.PI/2;
+ const inverse=legBodyInverse(new Quaternion(),new Euler(),.15,-.7,-.1);
+ const targets=[{position:{x:106,y:114},height:.3,worldYaw:0,phase:'planted',contact:true},
+  {position:{x:97,y:127},height:2.1,worldYaw:0,phase:'swinging',contact:false}];
+ const out=[new Vector3(),new Vector3()];
+ for(const scaled of [false,true]){
+  if(scaled){root.scale.set(1.2,.9,1.1);adapter.scale.set(.9,1.3,1);adapter.position.set(.25,-.4,.2);}
+  parent.updateMatrixWorld(true);
+  sampleStagedLegAnkles(out,targets,root,adapter,inverse,new Quaternion(),new Quaternion());
+  for(let i=0;i<2;i++){
+   const p=parent.worldToLocal(adapter.localToWorld(out[i].clone()));
+   tuple(p.toArray(),[targets[i].position.x,LEG_ANKLE_HEIGHT+targets[i].height,targets[i].position.y]);
+  }
+ }
+});
