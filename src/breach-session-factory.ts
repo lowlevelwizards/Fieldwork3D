@@ -20,6 +20,7 @@ import {freshMagazineIssue} from './arsenal/live-magazine-capacity.ts';
 import {issueNpcAmbientLight} from './breach-npc-ambient-light.ts';
 import {enemyKitForEncounter} from './breach-enemy-loadouts.ts';
 import {encounterDoctrine,doctrinePersonality,doctrineInitialMorale} from './breach-ai-doctrine.ts';
+import {personalityOpeningDwell} from './breach-ai-routine-dwell.ts';
 import {npcIdentity} from './breach-ai-identity.ts';
 import {createCivilian} from './breach-civilian-types.ts';
 import {civilianRefugePoints} from './breach-civilian-refuge.ts';
@@ -134,6 +135,9 @@ export function assembleSession(index=0,siteSeed?:number,
       a.npcIdentity=npcIdentity(site.seed,a.id,purpose,spec?.role,site.encounter?.premise,
         group?.behaviorProfile,group?.competenceOverride,group?.organizationId);
       if(spec&&a.npcRoutineV2)issueNpcAmbientLight(a,site.seed);
+      if(site.encounter?.ambientPersonality===1&&spec?.role==='occupant'&&a.encounterRoutine?.length&&
+        (spec.readiness==='relaxed'||spec.readiness==='unaware')&&a.routinePauseUntil!==undefined)
+        a.routinePauseUntil=personalityOpeningDwell(a.routinePauseUntil,a.npcIdentity.patience);
       a.routineExtensionAttempted=false;
       a.personality=spec?.role==='investigator'?'aggressor':
         spec?.role==='reserve'||spec?.role==='target'?'cautious':
