@@ -80,7 +80,7 @@ jobs:
         run: node --experimental-strip-types --test tests/release-c3-supported-stepping.test.mjs tests/breach-172.test.mjs tests/breach-motion-09b.test.mjs
       - name: C4 final leg frame and observation parity
         if: success() || failure()
-        run: node --experimental-strip-types --test tests/release-c4-leg-frame.test.mjs
+        run: node --experimental-strip-types --test tests/release-c4-leg-frame.test.mjs tests/breach-motion-11.test.mjs
       - name: Existing facing, replay and locomotion contracts
         if: success() || failure()
         run: node --experimental-strip-types --test tests/release-d-facing-authority.test.mjs tests/breach-176.test.mjs tests/breach-185.test.mjs tests/breach-186.test.mjs tests/breach-157.test.mjs
