@@ -10,6 +10,7 @@ import {campaignNavIcon} from './ui/campaign/section-switcher.ts';
 import {createCareerWorkspace} from './ui/campaign/career.ts';
 import {createOperationRecord,type OperationRecordState} from './ui/campaign/career-records.ts';
 import {createCaseIntelligence} from './ui/campaign/case-intelligence.ts';
+import {historicalIntelNotes,scopedHistoricalIntel} from './campaign-intelligence.ts';
 import {createCareerCases} from './ui/campaign/cases.ts';
 import {createCareerTeam} from './ui/campaign/team.ts';
 import {createCareerHeadquarters,type HeadquartersActions} from './ui/campaign/headquarters.ts';
@@ -3546,6 +3547,10 @@ export class CampaignScreen{
       .join(' / '):'Earlier link unavailable');
    }
    // The primary intelligence already describes the reporting limits.
+  }
+  if(contract.continuity){
+   const notes=historicalIntelNotes(scopedHistoricalIntel(campaign,contract));
+   if(notes.length)add('PRIOR INTELLIGENCE · HISTORICAL',notes.join('\n'));
   }
   const window=responseWindowView(contract,campaign.day);
   const caseFacts=node('div','campaign-preflight-keyfacts');
