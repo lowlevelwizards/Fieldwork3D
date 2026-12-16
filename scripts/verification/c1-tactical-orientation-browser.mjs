@@ -59,7 +59,9 @@ try{
    if(recorder.motion.stepEventCount!==before)throw Error('render advanced recorded gait');
    samples.push({label,tick:s.seconds,alpha,time,root,expected,heading:pose.heading,
     pelvisYaw:rig.legacyYaw,rootAxis:axis(rig.root,0,0,-1),chestAxis:axis(rig.chest,1,0,0),
-    weaponAxis:axis(rig.weapon,1,0,0),recorded,actual,contactEvidence:evidence,gaps:[...rig.legGap]});
+    weaponAxis:axis(rig.weapon,1,0,0),hip:rig.hip.position.toArray(),
+    worldHip:rig.hip.getWorldPosition(v.clone()).toArray(),chest:rig.chest.position.toArray(),
+    recorded,actual,contactEvidence:evidence,gaps:[...rig.legGap]});
    return samples.at(-1);
   };
   try{
@@ -83,12 +85,12 @@ try{
     return sample(undefined,null,'replay',film.presentation);
    };
    const first=seek(1.2);seek(2.3);seek(.25);const repeated=seek(1.2);
-   for(const key of ['root','actual','recorded','contactEvidence']){
+   for(const key of ['root','actual','recorded','contactEvidence','hip','gaps']){
     if(JSON.stringify(first[key])!==JSON.stringify(repeated[key]))throw Error('replay seek changed '+key);
    }
    if(JSON.stringify(recorder.motion.toArchive())!==archiveBefore)throw Error('replay seek altered archived gait');
    if(!samples.some(x=>x.label==='live'))throw Error('no live samples');
-   if(!samples.every(x=>x.root.every(Number.isFinite)&&x.actual.flat().every(Number.isFinite)))throw Error('non-finite visible pose');
+   if(!samples.every(x=>x.root.every(Number.isFinite)&&x.actual.flat().every(Number.isFinite)&&x.hip.every(Number.isFinite)&&x.worldHip.every(Number.isFinite)&&x.gaps.every(Number.isFinite)))throw Error('non-finite visible pose');
    return {samples,frameHealth:stage.canvas.dataset.frameHealth,viewport:[innerWidth,innerHeight]};
   }finally{stage.retireRenderer();}
  });
