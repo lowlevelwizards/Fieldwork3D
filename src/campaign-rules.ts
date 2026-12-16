@@ -13,12 +13,11 @@ export type CampaignScaleRule='contract'|'standard'|'expanded';
 export type CampaignMissionRules={
  intel:CampaignIntelRule;scale:CampaignScaleRule;
 };
-export type CampaignRules={
- /** Independent of the existing CampaignState.version=1 save envelope. */
- version:1;
- template:CampaignTemplateId;
- mission:CampaignMissionRules;
-};
+export type CampaignAmbientRule='standard'|'refined';
+/** Independent of the existing CampaignState.version=1 save envelope.
+ * Version 2 is currently limited to the one proven Sandbox encounter option. */
+export type CampaignRules={version:1;template:CampaignTemplateId;mission:CampaignMissionRules}|
+ {version:2;template:'custom';mission:CampaignMissionRules;encounter:{ambient:CampaignAmbientRule}};
 type CampaignPreset={
  label:string;intent:string;
  /** These are only design profiles, not selectable finished game modes. */
@@ -50,6 +49,8 @@ export const CAMPAIGN_PRESETS:Readonly<Record<CampaignTemplateId,CampaignPreset>
 export const CAMPAIGN_FEATURES={
  missionIntel:{status:'configurable',requires:[]},
  missionScale:{status:'configurable',requires:[]},
+ ambientVariety:{status:'configurable',requires:[]},
+ organizationHistory:{status:'fixed',requires:[]},
  operatorContinuity:{status:'fixed',requires:[]},
  equipmentOwnership:{status:'fixed',requires:[]},
  weaponService:{status:'fixed',requires:['equipmentOwnership']},
@@ -74,20 +75,24 @@ const exactKeys=(value:Record<string,unknown>,keys:readonly string[]) =>
 
 /** Reject unknown/unsupported rule versions rather than silently changing play. */
 export function readCampaignRules(value:unknown):CampaignRules|null{
- if(!record(value)||!exactKeys(value,['version','template','mission'])||
-  value.version!==1||!CAMPAIGN_TEMPLATE_IDS.includes(value.template as CampaignTemplateId)||
+ if(!record(value)||(value.version!==1&&value.version!==2)||
+  !exactKeys(value,value.version===1?['version','template','mission']:['version','template','mission','encounter'])||
+  !CAMPAIGN_TEMPLATE_IDS.includes(value.template as CampaignTemplateId)||
   !record(value.mission)||!exactKeys(value.mission,['intel','scale'])||
   !intelRules.includes(value.mission.intel as CampaignIntelRule)||
   !scaleRules.includes(value.mission.scale as CampaignScaleRule))return null;
- return {version:1,template:value.template as CampaignTemplateId,
-  mission:{intel:value.mission.intel as CampaignIntelRule,
-   scale:value.mission.scale as CampaignScaleRule}};
+ const mission={intel:value.mission.intel as CampaignIntelRule,scale:value.mission.scale as CampaignScaleRule};
+ if(value.version===1)return {version:1,template:value.template as CampaignTemplateId,mission};
+ if(value.template!=='custom'||!record(value.encounter)||!exactKeys(value.encounter,['ambient'])||
+  (value.encounter.ambient!=='standard'&&value.encounter.ambient!=='refined'))return null;
+ return {version:2,template:'custom',mission,encounter:{ambient:value.encounter.ambient}};
 }
 export function createCampaignRules(template:CampaignTemplateId,
- overrides:Partial<CampaignMissionRules>={}):CampaignRules{
+ overrides:Partial<CampaignMissionRules>={},ambient?:CampaignAmbientRule):CampaignRules{
  if(!CAMPAIGN_TEMPLATE_IDS.includes(template))throw Error('Unknown campaign template');
  const rules=readCampaignRules({
-  version:1,template,mission:{...CAMPAIGN_PRESETS[template].defaults,...overrides}
+  version:ambient===undefined?1:2,template,mission:{...CAMPAIGN_PRESETS[template].defaults,...overrides},
+  ...(ambient===undefined?{}:{encounter:{ambient}})
  });
  if(!rules)throw Error('Unsupported campaign rules');
  return rules;
@@ -123,4 +128,11 @@ export function campaignEnemyContext(mode:string,campaign:{rules?:CampaignRules}
  if(mode!=='mission'||!campaign)return undefined;
  const template=effectiveCampaignRules(campaign).template;
  return template==='operations'?'military':template==='wasteland'?'survival':'civilian';
+}
+
+/** Explicit fresh-mission Sandbox option; resolved sites own replay/restart
+ * behavior. No campaign setting can leak into Quick Play or Training. */
+export function campaignAmbientPersonality(mode:string,campaign:{rules?:CampaignRules}|null,restored=false):1|undefined{
+ const rules=campaign?.rules;
+ return mode==='mission'&&!restored&&rules?.version===2&&rules.encounter.ambient==='refined'?1:undefined;
 }
