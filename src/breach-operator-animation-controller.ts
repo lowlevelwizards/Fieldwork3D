@@ -79,7 +79,8 @@ import {lowerBodyExpression,feasibleLowerBodyShift} from './breach-lower-body-ex
 import {npcLocomotionSupport} from './breach-npc-locomotion-support.ts';
 import {packInertia} from './breach-gear-inertia.ts';
 import {visualEquipmentLoad,loadedBodyExpression,loadedPackMotion} from './breach-authored-equipment-weight.ts';
-import {LEG_HIP_HEIGHT,LEG_ANKLE_HEIGHT,legRestRise} from './breach-leg-geometry.ts';
+import {LEG_HIP_HEIGHT,legRestRise} from './breach-leg-geometry.ts';
+import {legBodyInverse,recordedAnkleLocal} from './breach-leg-frame.ts';
 import {attachChestAtWaist,doorLeanAngle,doorContactInChest} from './breach-waist-anchor.ts';
 import {authoredRuntimePose} from './breach-weapon-pose.ts';
 import {resolveRuntimeContacts} from './breach-runtime-pose-library.ts';
@@ -661,11 +662,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     kneeOutward:[bodyLegs.kneeLeftOutward??0,bodyLegs.kneeRightOutward??0] as const,
     pitch:normalLowerExpression?.pitch??[0,0] as const}:normalLowerExpression;
   if(bodyLegs&&(bodyLegs.pelvisY||bodyLegs.pelvisForward||bodyLegs.pelvisSide)){
-    const inverse=scratch.bodyInverse.setFromEuler(scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
+    const inverse=legBodyInverse(scratch.bodyInverse,scratch.bodyEuler,r.legacyPitch,r.legacyYaw,r.legacyRoll);
     const ankles=scratch.relative;
     for(const i of [0,1] as const){
       const foot=targets[i];
-      ankles[i].set(foot.position.x-p.x,LEG_ANKLE_HEIGHT+foot.height-frame.root.position.y,foot.position.y-p.z).applyQuaternion(inverse);
+      recordedAnkleLocal(ankles[i],foot,p.x,frame.root.position.y,p.z,inverse);
     }
     const shift=feasibleWorkbenchHipOffset({x:frame.hip.position.x,y:frame.hip.position.y,z:frame.hip.position.z},ankles,
       {x:bodyLegs.pelvisForward??0,y:bodyLegs.pelvisY??0,z:bodyLegs.pelvisSide??0});
@@ -685,14 +686,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       interaction:p.interactionCrouch,coverDrop:p.coverStanceDrop,
       exclusiveAction:authoredSuppressed}):undefined;
   if(postureRequest&&postureRequest.hipY!==0){
-    const inverse=scratch.bodyInverse.setFromEuler(
-      scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
+    const inverse=legBodyInverse(scratch.bodyInverse,scratch.bodyEuler,r.legacyPitch,r.legacyYaw,r.legacyRoll);
     const ankles=scratch.relative;
     for(const i of [0,1] as const){
       const foot=targets[i];
-      ankles[i].set(foot.position.x-p.x,
-        LEG_ANKLE_HEIGHT+foot.height-frame.root.position.y,foot.position.y-p.z)
-        .applyQuaternion(inverse);
+      recordedAnkleLocal(ankles[i],foot,p.x,frame.root.position.y,p.z,inverse);
     }
     const dy=feasiblePostureOffset({x:p.unarmedPreview?frame.hip.position.x:0,
       y:frame.hip.position.y,z:frame.hip.position.z},ankles,postureRequest.hipY);
@@ -707,14 +705,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   if(lowerExpression||authoredTransition?.pelvisY||idleCandidate?.supportWeight||interactionCandidate?.compression||trauma?.compression||loadExpression?.compression){
     // Same local frame and ankle locations as the existing leg solver.
-    const inverse=scratch.bodyInverse.setFromEuler(
-      scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
+    const inverse=legBodyInverse(scratch.bodyInverse,scratch.bodyEuler,r.legacyPitch,r.legacyYaw,r.legacyRoll);
     const ankles=scratch.relative;
     for(const i of [0,1] as const){
       const foot=targets[i];
-      ankles[i].set(foot.position.x-p.x,
-        LEG_ANKLE_HEIGHT+foot.height-frame.root.position.y,foot.position.y-p.z)
-        .applyQuaternion(inverse);
+      recordedAnkleLocal(ankles[i],foot,p.x,frame.root.position.y,p.z,inverse);
     }
     const shift=feasibleLowerBodyShift({
       x:p.unarmedPreview?frame.hip.position.x:0,
