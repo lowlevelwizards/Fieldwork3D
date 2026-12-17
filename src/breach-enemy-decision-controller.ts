@@ -485,7 +485,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
      !a.carryingId&&a.reload<=0&&a.pace!=='run'&&
      (a.encounterReactionUntil??0)<=s.seconds){
     const reactive=a.combatChoice!=='hold'&&a.combatChoice!=='withdraw'?
-      defenderReactiveAreaResponse(a,s.seconds,p=>assessFireLane(a.p,14,p,14,[],world.walls,s.doors).blocker==='clear'):null;
+      defenderReactiveAreaResponse(a,s.seconds,()=>true):null;
     const estimate=reactive?.cue.point??rememberedAreaResponse({awareness:a.awareness,now:s.seconds,
       exhaustedAt:a.suspicion.searchExhaustedAt,personality:a.personality,
       identity:a.npcIdentity,morale:a.morale,suppression:a.suppression,

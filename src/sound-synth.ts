@@ -158,26 +158,39 @@ export type PlayOptions={level?:number;pan?:number;
  liveTactile?:boolean;variationSeed?:number;
  onSource?:(source:AudioBufferSourceNode)=>void;}
 const bufferCache=new WeakMap<AudioContext,Map<string,AudioBuffer>>();
-// Room/listener keys can change every encounter. Reuse only the identical,
-// room-independent weapon master, bounded separately per AudioContext.
+// A dry cue is deterministic across contexts with the same sample rate.
 const MAX_DRY_WEAPON_MASTERS=8;
-const dryWeaponMasters=new WeakMap<AudioContext,Map<string,Float32Array>>();
+export const MAX_DRY_WEAPON_BYTES=1_048_576;
+const dryWeaponMasters=new Map<string,Float32Array>();
+export function dryWeaponMasterKey(id:string,settings:SoundSettings,
+ sampleRate:number,tactile:boolean):string{
+ return id+'|'+sampleRate+'|'+Object.values(settings).join(',')+
+  '|body='+(tactile?'S4':'original');
+}
+export function hasDryWeaponMaster(key:string):boolean{
+ return dryWeaponMasters.has(key);
+}
+export function rememberDryWeaponMaster(key:string,samples:Float32Array):void{
+ if(!samples.length||samples.byteLength>MAX_DRY_WEAPON_BYTES||dryWeaponMasters.has(key))return;
+ if(dryWeaponMasters.size>=MAX_DRY_WEAPON_MASTERS)
+  dryWeaponMasters.delete(dryWeaponMasters.keys().next().value!);
+ dryWeaponMasters.set(key,samples);
+}
+export function usesTactileSound(id:string,liveTactile:boolean):boolean{
+ return liveTactile&&tactileProfile(id)!==null;
+}
+export function renderPlaybackMaster(id:string,settings:SoundSettings,
+ sampleRate:number,tactile:boolean):Float32Array{
+ const source=renderSound(id,settings,sampleRate);
+ return source.length&&tactile?renderTactileBody(id,source,sampleRate):source;
+}
 function playbackMaster(ctx:AudioContext,id:string,settings:SoundSettings,
  tactile:boolean,acoustic:boolean,key:string):Float32Array{
- let cache:Map<string,Float32Array>|undefined;
- if(acoustic&&id.startsWith('weapons.')){
-  cache=dryWeaponMasters.get(ctx);
-  if(!cache){cache=new Map();dryWeaponMasters.set(ctx,cache);}
-  const existing=cache.get(key);
-  if(existing)return existing;
- }
- const source=renderSound(id,settings,ctx.sampleRate);
- if(!source.length)return source;
- const dry=tactile?renderTactileBody(id,source,ctx.sampleRate):source;
- if(cache){
-  if(cache.size>=MAX_DRY_WEAPON_MASTERS)cache.delete(cache.keys().next().value!);
-  cache.set(key,dry);
- }
+ const weapon=id.startsWith('weapons.');
+ const cached=weapon?dryWeaponMasters.get(key):undefined;
+ if(cached)return cached;
+ const dry=renderPlaybackMaster(id,settings,ctx.sampleRate,tactile);
+ if(weapon&&acoustic)rememberDryWeaponMaster(key,dry);
  return dry;
 }
 
@@ -185,10 +198,9 @@ function playbackMaster(ctx:AudioContext,id:string,settings:SoundSettings,
 export function playDesignedSound(ctx:AudioContext,id:string,
  settings:SoundSettings,options:PlayOptions={}):AudioBufferSourceNode|null{
  if(ctx.state!=='running')return null;
- const tactile=options.liveTactile===true&&tactileProfile(id)!==null;
+ const tactile=usesTactileSound(id,options.liveTactile===true);
  const environment=options.acoustics;
- const masterKey=id+'|'+ctx.sampleRate+'|'+Object.values(settings).join(',')+
-  '|body='+(tactile?'S4':'original');
+ const masterKey=dryWeaponMasterKey(id,settings,ctx.sampleRate,tactile);
  const key=masterKey+'|room='+(environment?.key??'dry');
  let cache=bufferCache.get(ctx);
  if(!cache){cache=new Map();bufferCache.set(ctx,cache);}
@@ -238,23 +250,25 @@ export function playDesignedSound(ctx:AudioContext,id:string,
  source.start();
  return source;
 }
+/** The worker and audible playback use the same resolved, approved settings. */
+export function packPlaybackSettings(pack:SoundPack,id:string):SoundSettings|null{
+ const choice=pack.choices[id];
+ if(!choice?.enabled||pack.master<=0)return null;
+ const settings=resolvePlayableSoundSettings(pack,id);
+ if(!settings)return null;
+ // New exploratory sounds stay audition-only until explicitly chosen in Wave 01.
+ const playable=choice.explored===true?settings:{...settings,concept:-1};
+ return {...playable,gain:playable.gain*pack.master};
+}
 /** In-game bridge. Returns true for a recognized cue, including user-muted cues.
  * Unknown ids fall through to the previous generic tone system.
  */
 export function playPackSound(ctx:AudioContext,id:string,
  options:PlayOptions={},pack?:SoundPack):boolean{
  if(!SOUND_BY_ID.has(id))return false;
- const saved=pack??readSoundPack();
- const choice=saved.choices[id];
- if(!choice?.enabled||saved.master<=0)return true;
- const settings=resolvePlayableSoundSettings(saved,id);
+ const settings=packPlaybackSettings(pack??readSoundPack(),id);
  if(!settings)return true;
- // New exploratory sounds stay audition-only until explicitly chosen in Wave 01.
- // Older v1 packs and first-time visitors keep their established game audio.
- const approved=saved.choices[id]?.explored===true;
- const playable=approved?settings:{...settings,concept:-1};
- const source=playDesignedSound(ctx,id,{...playable,
-  gain:playable.gain*saved.master},options);
+ const source=playDesignedSound(ctx,id,settings,options);
  if(source)options.onSource?.(source);
  return true;
 }

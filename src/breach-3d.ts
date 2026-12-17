@@ -1,3 +1,4 @@
+import {ShotEffectPools} from './rendering/breach-shot-effect-pools.ts';
 import {fixtureTemplatePolicy} from './rendering/breach-fixture-template.ts';
 import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
@@ -176,11 +177,11 @@ import {IMPACT_MARK_LIMIT,impactProfile} from './breach-effects.ts';
 import {TransientLightPreview,transientVisualScale} from './rendering/breach-transient-light-preview.ts';
 import {HELD_RECOVERY_TAIL,heldRecoveryPitch,heldShotPose} from './breach-shot-pose.ts';
 import {createMuzzleFlashGeometry,muzzleFlashAspect} from './rendering/breach-muzzle-flash-art.ts';
-import {DustPuffBatch,puffCount,samplePuff,type PuffSample} from './rendering/breach-dust-puffs.ts';
+import {puffCount,samplePuff,type PuffSample} from './rendering/breach-dust-puffs.ts';
 import type {PuffKind} from './breach-atmosphere-evidence.ts';
-import {makeStainMarkBatch,makeBloodDropletBatch,BLOOD_DROPLET_CAPACITY} from './rendering/breach-blood-preview.ts';
+import {makeStainMarkBatch} from './rendering/breach-blood-preview.ts';
 import {ImpactMarkSlotCache,MARK_MATRIX_DIRTY,MARK_COLOR_DIRTY,MARK_STYLE_DIRTY} from './rendering/breach-impact-mark-cache.ts';
-import {MATERIAL_IMPACT_PROFILES,MATERIAL_IMPACT_PARTICLE_LIMIT,sampleMaterialImpact,fixtureImpactAccent,type ImpactParticleSample} from './rendering/breach-material-impact-atom.ts';
+import {MATERIAL_IMPACT_PROFILES,sampleMaterialImpact,fixtureImpactAccent,type ImpactParticleSample} from './rendering/breach-material-impact-atom.ts';
 import {presentSecondaryMuzzleFlash} from './secondary-holster-visual.ts';
 import {muzzleFlashCue,mostRecentActiveMuzzleShot,impactPulse,MAX_MUZZLE_FLASH_AGE,
  RecentMuzzleShotFrameIndex}
@@ -903,10 +904,7 @@ export class TacticalScene3D{
   private readonly bloodPreviewEnabled=this.vfxPreview.blood;
   private readonly materialImpactScratch:ImpactParticleSample={x:0,y:0,z:0,yaw:0,roll:0,pitch:0,width:0,length:0,opacity:0,color:0};
   private stainPreview:ReturnType<typeof makeStainMarkBatch>|null=null;
-  private dropletPreview:ReturnType<typeof makeBloodDropletBatch>|null=null;
   private readonly shotPulsePreviewEnabled=this.vfxPreview.pulses;
-  private tracerBatch:ReturnType<typeof makeBloodDropletBatch>|null=null;
-  private impactPulseBatch:ReturnType<typeof makeBloodDropletBatch>|null=null;
   private readonly shotPulseEuler=new THREE.Euler();
   private readonly shotPulseQuaternion=new THREE.Quaternion();
   private readonly persistentEvidencePreview=this.vfxPreview.evidence;
@@ -948,6 +946,7 @@ export class TacticalScene3D{
   private architecturalOpenings:{obj:THREE.Object3D;opening:WideOpening}[]=[];
   private wallMaterials=new Set<THREE.Material>();
   private effects=new THREE.Group();
+  private shotVfx=new ShotEffectPools(this.effects,this.tracerGeometry,this.impactGeometry,this.vfxPreview);
   private grassPreview:ReturnType<typeof buildGrassPatchMeshes>|null=null;
   private bushPreview:ReturnType<typeof createBushVisualResources>|null=null;
   private target=new THREE.Vector3(339,0,413);
@@ -1064,7 +1063,6 @@ export class TacticalScene3D{
   private readonly muzzleFlashGeometry=createMuzzleFlashGeometry();
   private readonly muzzleFlashMaterial=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:.94,depthWrite:false});
   private readonly smokePreviewEnabled=this.vfxPreview.smoke;
-  private dustPuffs:DustPuffBatch|null=null;
   private readonly puffScratch:PuffSample={x:0,y:0,z:0,size:0,alpha:0,color:0,phase:0};
   private readonly glassDebrisPreview=this.vfxPreview.glass;
   private readonly shardSlots=new WindowShardSlotCache();
@@ -1264,8 +1262,8 @@ export class TacticalScene3D{
       this.transientLights=null;
       this.fixtureLights.dispose(this.scene);this.contactShadowBatch.dispose(this.scene);
       this.combatEffects.dispose();this.surrenderedFirearms.dispose();this.droppedFlashlights.dispose();this.laserCues.dispose();
-      this.stainPreview?.dispose();this.dropletPreview?.dispose();
-      this.tracerBatch?.dispose();this.impactPulseBatch?.dispose();this.dustPuffs?.dispose();
+      this.stainPreview?.dispose();
+      this.shotVfx.dispose();
       this.grassPreview?.dispose();this.bushPreview?.dispose();
       this.staticBatches.clear();this.repeatedFixtures.clear();
       for(const lease of this.siteVisualLeases)lease.release();
@@ -1569,7 +1567,6 @@ export class TacticalScene3D{
     if(this.windowShards)this.windowShards.count=0;
     this.shardSlots.reset();this.shardColors.fill(-1);this.settledPanes.length=0;this.fractureSources.reset();
     this.transientLights?.reset();
-    this.dustPuffs?.reset();
     this.observedDoorGlass.clear();this.observedDoorBroken.clear();
     this.currentWear=[];this.objectWear=[];
     this.roofGroups.clear();
@@ -1580,8 +1577,7 @@ export class TacticalScene3D{
     this.observedDoorOpen.clear();
     if(this.impactDecalMesh)this.impactDecalMesh.count=0;
     this.impactMarkSlots.reset();
-    this.dropletPreview?.reset();
-    this.tracerBatch?.reset();this.impactPulseBatch?.reset();
+    this.shotVfx.reset();
     this.combatEffects.reset();
     for(const effect of this.effectCache.values()){
       this.effects.remove(effect.root);
@@ -2173,6 +2169,10 @@ export class TacticalScene3D{
     const contactShadows=this.contactShadowBatch.register(a.id);
     this.actors.set(a.id,{side:a.side,root,flash,pack,weapon,status,
       beam,beamLast:null,physical,contactShadows,selectionRing});
+  }
+  /** No render work before the first visible planning draw. */
+  prewarmPlanningEffects(){
+    if(!this.firstFramePending)this.shotVfx.prewarmOne();
   }
   /** Draw exactly the prepared scene without re-running poses, fog or AI. */
   drawPreparedColdFrame():boolean{
@@ -3487,9 +3487,7 @@ export class TacticalScene3D{
     // Shared geometry and bounded per-shot materials avoid frame-by-frame GC.
     const active=this.frameShotIds;active.clear();
     let visibleShots=0;
-    this.dropletPreview?.begin();
-    this.tracerBatch?.begin();this.impactPulseBatch?.begin();
-    this.dustPuffs?.begin();
+    this.shotVfx.begin();
     // Dense bursts keep their newest effects; older traces are cosmetic.
     for(let index=s.shots.length-1;index>=0;index--){
       if(visibleShots>=20)break;
@@ -3506,11 +3504,7 @@ export class TacticalScene3D{
         if(camera instanceof THREE.OrthographicCamera?
           groundMarkOccludedFromCamera(shot.end,this.bloodCameraDirection,walls,WALL_VISUAL_HEIGHT,y):
           groundMarkHiddenByWallFromCamera(shot.end,camera.position,walls,WALL_VISUAL_HEIGHT,y))continue;
-        if(!this.impactPulseBatch){
-          this.impactPulseBatch=makeBloodDropletBatch(this.impactGeometry,20,'shot-pulse-batch');
-          this.effects.add(this.impactPulseBatch.mesh);
-        }
-        this.impactPulseBatch.addPose(shot.end.x,y,shot.end.y,0,0,0,pulse.scale,pulse.scale,pulse.opacity,
+        this.shotVfx.pulses().addPose(shot.end.x,y,shot.end.y,0,0,0,pulse.scale,pulse.scale,pulse.opacity,
           shot.surface==='blood'?0xa65a4e:MATERIAL_IMPACT_PROFILES[shot.surface??'dust'].pulseColor);
         visibleShots++;continue;
       }
@@ -3569,23 +3563,15 @@ export class TacticalScene3D{
         profile.lifetime);
       if(this.shotPulsePreviewEnabled){
         if(visibility.trace&&shot.age<.19){
-          if(!this.tracerBatch){
-            this.tracerBatch=makeBloodDropletBatch(this.tracerGeometry,20,'shot-tracer-batch');
-            this.effects.add(this.tracerBatch.mesh);
-          }
           const len=flight.length(),x=start.x+flight.x*.5,y=start.y+flight.y*.5,z=start.z+flight.z*.5;
           const rot=this.shotPulseEuler.setFromQuaternion(
             this.shotPulseQuaternion.setFromUnitVectors(this.tracerAxis,flight.normalize()));
-          this.tracerBatch.addPose(x,y,z,rot.x,rot.y,rot.z,1,len,
+          this.shotVfx.tracers().addPose(x,y,z,rot.x,rot.y,rot.z,1,len,
             Math.max(0,1-shot.age/.20),shot.side==='blue'?0xffde9d:0xff9b73);
         }
         if(visibility.impact&&impact.active&&impact.opacity>0){
-          if(!this.impactPulseBatch){
-            this.impactPulseBatch=makeBloodDropletBatch(this.impactGeometry,20,'shot-pulse-batch');
-            this.effects.add(this.impactPulseBatch.mesh);
-          }
           const color=shot.surface==='blood'?0xa65a4e:MATERIAL_IMPACT_PROFILES[shot.surface??'dust'].pulseColor;
-          this.impactPulseBatch.addPose(end.x,end.y,end.z,0,0,0,
+          this.shotVfx.pulses().addPose(end.x,end.y,end.z,0,0,0,
             impact.scale,impact.scale,impact.opacity,color);
         }
       }else if(effect){
@@ -3605,20 +3591,14 @@ export class TacticalScene3D{
         for(let i=0;i<BLOOD_BURST_COUNT;i++){
           if(!sampleBloodBurst(shot.id,i,shot.age,yaw,end.x,end.y,end.z,sample))continue;
           if(!omniscient&&!this.presentationSight.query(s,'effect',shot.id+':chip:'+i,{x:sample.x,y:sample.z}))continue;
-          if(!this.dropletPreview){
-            this.dropletPreview=makeBloodDropletBatch(this.tracerGeometry,
-              this.materialImpactPreviewEnabled?MATERIAL_IMPACT_PARTICLE_LIMIT:BLOOD_DROPLET_CAPACITY);
-            this.effects.add(this.dropletPreview.mesh);
-          }
-          this.dropletPreview.addMaterial(sample);
+          this.shotVfx.particles().addMaterial(sample);
         }
       }
       if(this.smokePreviewEnabled&&visibility.flash){
         const puff=this.puffScratch;
         if(samplePuff('muzzle',shot.id,0,shot.age,start.x,start.y,start.z,puff)&&
           (omniscient||this.presentationSight.query(s,'effect','muzzle-puff:'+shot.id,{x:puff.x,y:puff.z}))){
-          if(!this.dustPuffs){this.dustPuffs=new DustPuffBatch();this.effects.add(this.dustPuffs.mesh);}
-          this.dustPuffs.add(puff);
+          this.shotVfx.puffs().add(puff);
         }
       }
       const puffSurface=shot.surface??'dust';
@@ -3628,8 +3608,7 @@ export class TacticalScene3D{
         for(let i=0;i<puffCount(puffSurface);i++){
           if(!samplePuff(puffSurface,shot.id,i,shot.age,end.x,end.y,end.z,puff))continue;
           if(!omniscient&&!this.presentationSight.query(s,'effect','puff:'+shot.id+':'+i,{x:puff.x,y:puff.z}))continue;
-          if(!this.dustPuffs){this.dustPuffs=new DustPuffBatch();this.effects.add(this.dustPuffs.mesh);}
-          this.dustPuffs.add(puff);
+          this.shotVfx.puffs().add(puff);
         }
       }
       if(this.materialImpactPreviewEnabled&&shot.surface!=='blood'&&visibility.impact&&
@@ -3638,11 +3617,7 @@ export class TacticalScene3D{
         for(let i=0;i<MATERIAL_IMPACT_PROFILES[surface].count;i++){
           if(!sampleMaterialImpact(surface,shot.id,i,shot.age,end.x,end.y,end.z,sample,shot.impactFixture,shot,shot.start.x-shot.end.x,shot.start.y-shot.end.y))continue;
           if(!omniscient&&!this.presentationSight.query(s,'effect',shot.id+':chip:'+i,{x:sample.x,y:sample.z}))continue;
-          if(!this.dropletPreview){
-            this.dropletPreview=makeBloodDropletBatch(this.tracerGeometry,MATERIAL_IMPACT_PARTICLE_LIMIT);
-            this.effects.add(this.dropletPreview.mesh);
-          }
-          this.dropletPreview.addMaterial(sample);
+          this.shotVfx.particles().addMaterial(sample);
         }
       }
       if(effect)for(let i=0;i<effect.chips.length;i++){
@@ -3674,37 +3649,26 @@ export class TacticalScene3D{
           if(!pulse.active)continue;
           count++;
           if(this.shotPulsePreviewEnabled){
-            if(!this.impactPulseBatch){
-              this.impactPulseBatch=makeBloodDropletBatch(this.impactGeometry,20,'shot-pulse-batch');
-              this.effects.add(this.impactPulseBatch.mesh);
-            }
-            this.impactPulseBatch.addPose(cue.p.x,cue.height,cue.p.y,0,0,0,pulse.scale,pulse.scale,pulse.opacity,p.pulseColor);
+            this.shotVfx.pulses().addPose(cue.p.x,cue.height,cue.p.y,0,0,0,pulse.scale,pulse.scale,pulse.opacity,p.pulseColor);
           }
           const sample=this.materialImpactScratch;
           if(!(this.smokePreviewEnabled&&surface==='dust'&&!fixtureImpactAccent(cue.fixture)))
            for(let i=0;i<p.count;i++){
             if(!sampleMaterialImpact(surface,cue.id,i,shot.age,cue.p.x,cue.height,cue.p.y,sample,cue.fixture,cue,shot.start.x-cue.p.x,shot.start.y-cue.p.y))continue;
             if(!omniscient&&!this.presentationSight.query(s,'effect','material:'+cue.id+':chip:'+i,{x:sample.x,y:sample.z}))continue;
-            if(!this.dropletPreview){
-              this.dropletPreview=makeBloodDropletBatch(this.tracerGeometry,MATERIAL_IMPACT_PARTICLE_LIMIT);
-              this.effects.add(this.dropletPreview.mesh);
-            }
-            this.dropletPreview.addMaterial(sample);
+            this.shotVfx.particles().addMaterial(sample);
            }
           if(this.smokePreviewEnabled&&(surface==='dust'||surface==='wood'||surface==='stone')){
             const puff=this.puffScratch;
             for(let i=0;i<puffCount(surface);i++){
               if(!samplePuff(surface,cue.id,i,shot.age,cue.p.x,cue.height,cue.p.y,puff))continue;
               if(!omniscient&&!this.presentationSight.query(s,'effect','material:'+cue.id+':puff:'+i,{x:puff.x,y:puff.z}))continue;
-              if(!this.dustPuffs){this.dustPuffs=new DustPuffBatch();this.effects.add(this.dustPuffs.mesh);}
-              this.dustPuffs.add(puff);
+              this.shotVfx.puffs().add(puff);
             }
           }
         }
       }
     }
-    this.dropletPreview?.finish();
-    this.tracerBatch?.finish();this.impactPulseBatch?.finish();
     if(this.smokePreviewEnabled&&!personalDisclosure){
       const puff=this.puffScratch;
       for(let n=s.flashBursts.length-1;n>=Math.max(0,s.flashBursts.length-4);n--){
@@ -3715,8 +3679,7 @@ export class TacticalScene3D{
           puff.alpha*=detonationSmokeWeight(burst.age);
           if(puff.alpha<=0)continue;
           if(!omniscient&&!this.presentationSight.query(s,'effect','puff-burst:'+burst.id+':'+i,{x:puff.x,y:puff.z}))continue;
-          if(!this.dustPuffs){this.dustPuffs=new DustPuffBatch();this.effects.add(this.dustPuffs.mesh);}
-          this.dustPuffs.add(puff);
+          this.shotVfx.puffs().add(puff);
         }
       }
     }
@@ -3731,12 +3694,11 @@ export class TacticalScene3D{
           if(!samplePuff(kind,cue.id,i,age,cue.p.x,cue.height,cue.p.y,puff))continue;
           if(cue.tint!==undefined)puff.color=cue.tint;
           if(!omniscient&&!this.presentationSight.query(s,'effect','cloud:'+cue.key+':'+i,{x:puff.x,y:puff.z}))continue;
-          if(!this.dustPuffs){this.dustPuffs=new DustPuffBatch();this.effects.add(this.dustPuffs.mesh);}
-          if(!this.dustPuffs.add(puff))break;
+          if(!this.shotVfx.puffs().add(puff))break;
         }
       }
     }
-    this.dustPuffs?.finish();
+    this.shotVfx.finish();
     // Stable cap, one render call and no individual decal meshes/materials.
     if(!this.impactDecalMesh){
       if(this.bloodPreviewEnabled){

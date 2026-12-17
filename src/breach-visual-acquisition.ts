@@ -14,14 +14,14 @@ import {addObservation,visibleObservation} from './breach-awareness.ts';
 import type {Session,TeamActor} from './breach-game.ts';
 
 import {doorBlocksSightRay,type Pt} from './breach-core.ts';
-import {exposure} from './breach-combat.ts';
+import {coverCountsForExposure} from './breach-combat.ts';
 import {segmentHitsBox} from './breach-ray.ts';
 import {smokeObscures} from './breach-utility-smoke.ts';
 import {windowCoveringsBlockSight} from './breach-window-covering-optics.ts';
 import {coverBlocksOpticalSight} from './breach-optical-occlusion.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {PerceptionPairCache} from './breach-perception-cache.ts';
-import {effectiveEyeHeight,effectiveAimHeight} from './breach-cover-height.ts';
+import {coverImpactFraction,effectiveEyeHeight,effectiveAimHeight} from './breach-cover-height.ts';
 import {groundViewCandidate} from './breach-ground-view.ts';
 import {sightRangeForSite} from './breach-visibility-range-policy.ts';
 import {cachedActorGroundView} from './breach-live-visual-candidates.ts';
@@ -123,18 +123,20 @@ export function geometricallyVisible(a:TeamActor,b:TeamActor,s:Session){
   if(a.health<=0||b.health<=0||d(a.p,b.p)>sightRangeForSite(s.site))return false;
   const delta=angleDifference(a.heading,angle(a.p,b.p));
   if(Math.abs(delta)>.94)return false;
-  if(smokeObscures(s.smokeRegions,a.p,b.p))return false;
   let cache=perceptionBySession.get(s);
   if(!cache){cache=new PerceptionPairCache();perceptionBySession.set(s,cache);}
-  // This remains exact through mid-tick door interactions, actor movement,
-  // crouching and cover damage. Neither fog nor awareness is cached.
-  return cache.get(a,b,s.seconds,
-    s.objectRevision+'/'+sessionWorldGeometry(s).revision,s.doors,()=>
-      !windowCoveringsBlockSight(s,a.p,b.p,effectiveEyeHeight(a),effectiveAimHeight(b))&&
-      !exposure(a.p,b.p,s.doors,
-        b.posture==='crouch',a.posture==='crouch',true,
-        sessionWorldGeometry(s).walls,sessionWorldGeometry(s).cover,
-        effectiveEyeHeight(a),effectiveAimHeight(b)).blocked);
+  const world=sessionWorldGeometry(s);
+  // Cache exact optics only, including smoke and both committed cover heights.
+  // On a miss the existing spatial index skips distant walls and furniture;
+  // the same leaf, aperture, slab, and height tests make the final decision.
+  return cache.get(a,b,s.seconds,s.objectRevision,s.doors,()=>{
+    const from=a.p,to=b.p,eye=effectiveEyeHeight(a),aim=effectiveAimHeight(b),ray={a:from,b:to};
+    return !smokeObscures(s.smokeRegions,from,to)&&
+      !windowCoveringsBlockSight(s,from,to,eye,aim)&&
+      !world.staticWallBlocksRay(ray)&&!doorBlocksSightRay(s.doors,ray)&&
+      !world.someCoverAlongRay(from,to,cover=>coverCountsForExposure(cover,true)&&
+        segmentHitsBox(from,to,cover)&&coverImpactFraction(from,to,eye,aim,cover)!==null);
+  },s.smokeRegions,world.revision);
 }
 /** Confirmed vision is acquired over simulated time; rendering never grants sight. */
 export function inSight(a:TeamActor,b:TeamActor,s:Session){

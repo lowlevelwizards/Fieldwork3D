@@ -38,11 +38,12 @@ test('remembered visual cue is short lived and never learned from an anonymous s
 
 function scenario(testPolicy='engage',obstacle='none',seedCue=true){
  const seed=5671;
+ const behindSurface=obstacle==='wall'||obstacle==='door';
  const wall={a:p(206,80),b:p(206,160)};
  const site={seed,name:'CONTACT IN DARK',layout:'open',training:false,rooms:[],roomCount:0,
-  walls:obstacle==='wall'?[wall]:[],doors:[],cover:[],windows:[],entrance:p(100,120),
+  walls:obstacle==='wall'?[wall]:[],doors:obstacle==='door'?[{...wall,id:'closed',kind:'hinged',open:false,openFraction:0,openedAt:0}]:[],cover:[],windows:[],entrance:p(100,120),
   spawn:[p(150,120),p(140,168),p(120,245),p(120,290)],
-  enemies:[p(266,120)],enemyHeadings:[Math.PI],objective:p(400,300),extract:p(110,300),
+  enemies:[p(behindSurface?218:266,120)],enemyHeadings:[Math.PI],objective:p(400,300),extract:p(110,300),
   bounds:{minX:0,minY:0,maxX:460,maxY:440}};
  const s=newSession(0,undefined,'full-view','standard','hold',site);
  const [lead,peer]=team(s),guard=enemies(s)[0];
@@ -72,8 +73,8 @@ test('actual combat pipeline uses ammo and draws no secret target for two aware 
  assert.ok(s.shots.every(q=>q.targetId===null&&!q.hit));
  assert.equal(guard.health,4);assert.equal(lead.targetId,null);
 });
-test('HOLD, a blocked simulated lane, and a teammate in the lane all withhold automatic shots',()=>{
- for(const [policy,wall] of [['hold','none'],['engage','wall'],['engage','friend']]){
+test('HOLD and a teammate in the lane both withhold automatic shots',()=>{
+ for(const [policy,wall] of [['hold','wall'],['engage','friend']]){
   const x=scenario(policy,wall),ammo=x.lead.magazine;
   simulate(x,[x.lead]);assert.equal(x.lead.shots,0,policy+' '+wall);
   assert.equal(x.lead.magazine,ammo);
@@ -101,4 +102,21 @@ test('defenders can use a local visual report, but not stale or unreliable evide
  assert.equal(defenderReactiveAreaResponse(a,4.1,()=>true).cue.source,'reported');
  assert.equal(defenderReactiveAreaResponse({...a,morale:.1},4.1,()=>true),null);
  assert.equal(defenderReactiveAreaResponse(a,5.2,()=>true),null);
+});
+
+test('fresh evidence allows bounded area shots to hit a closed door or wall, but not anyone behind it',()=>{
+ for(const obstacle of ['wall','door']){
+  const x=scenario('engage',obstacle),{lead,s,guard}=x;
+  simulate(x,[lead]);
+  const shots=s.shots.filter(q=>q.shooterId===lead.id);
+  assert.ok(shots.length>=1&&shots.length<=2,obstacle);
+  assert.ok(shots.every(q=>Math.abs(q.end.x-206)<.01&&!q.hit&&q.targetId===null),obstacle);
+  assert.ok(s.impactMarks.some(mark=>mark.surfaceRef?.kind===obstacle),obstacle+' impact is attached');
+  assert.equal(guard.health,4);
+  assert.equal(guard.suppression,0,'stopped shots do not apply pressure behind the surface');
+  assert.equal(lead.targetId,null);
+ }
+ const withoutCue=scenario('engage','wall',false);
+ simulate(withoutCue,[withoutCue.lead]);
+ assert.equal(withoutCue.lead.shots,0,'a surface alone is not evidence');
 });

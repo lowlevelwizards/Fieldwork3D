@@ -251,8 +251,7 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
   }
   const areaWorld=sessionWorldGeometry(s);
   const friends=collectFriendlySafetyBodies(a.side==='blue'?team(s):enemies(s),a);
-  if(automatic&&(assessFireLane(a.p,14,point,14,[],areaWorld.walls,s.doors,friends).blocker!=='clear'||
-    hardWindowCoveringsBlockRay(s,a.p,point,14)))return;
+  if(automatic&&assessFriendlyLane(a.p,14,point,14,friends).blocker==='friendly')return;
   const profile=BALLISTICS[a.weapon],range=d(a.p,point);
   const spread=shotDispersionCone(a,'ads',range,a.velocity>10,mods,
     WEAPONS[a.weapon].optimalRange,profile,condition)*.9;
@@ -267,17 +266,18 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
   const from={x:muzzle.x,y:muzzle.z};
   if(hardWindowCoveringsBlockRay(s,a.p,from,muzzle.y))return;
   const far=muzzleEndpoint(from,yaw,Math.max(40,d(from,point)));
-  if(automatic&&(assessFireLane(from,muzzle.y,far,14,[],areaWorld.walls,s.doors).blocker!=='clear'||
-    hardWindowCoveringsBlockRay(s,from,far,muzzle.y,14)))return;
   if(observedCivilianFireLane(s,a,from,muzzle.y,far,14)){
     civilianShotWithheld(s,a);return;
   }
   if(assessFriendlyLane(from,muzzle.y,far,14,friends).blocker==='friendly')return;
+  // An automatic area response may strike a solid surface rather than
+  // freeze. Stop at that first game collider: this is not a hidden shot.
   const impact=strikeSurface(from,far,s,muzzle.y,14,
-    WEAPONS[a.weapon].penetration,true);
+    automatic?0:WEAPONS[a.weapon].penetration,true);
+  const impactHeight=automatic?(impact.stoppedHit?.height??14):14;
   const victim=firstCivilianAlongRay(from,yaw,
     d(from,impact.end),s.civilians,{
-      muzzleHeight:muzzle.y,farHeight:14,farDistance:d(from,far)
+      muzzleHeight:muzzle.y,farHeight:impactHeight,farDistance:d(from,automatic?impact.end:far)
     });
   const fraction=victim?Math.min(1,victim.along/Math.max(1,d(from,far))):1;
   const reachedPanes=impact.paneHits.filter(index=>{
@@ -335,8 +335,11 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
   for(const e of a.side==='blue'?enemies(s):team(s)){
     if(e.health<=0)continue;
     if(automatic){
+      // An impact can create pressure on the shooter's side, never beyond the stop.
+      if(impact.stoppedHit&&(e.p.x-end.x)*(far.x-from.x)+(e.p.y-end.y)*(far.y-from.y)>=0)continue;
       if(shotPressureAtActor(from,end,e.p,false,(start,body)=>
-        assessFireLane(start,14,body,effectiveAimHeight(e),[],areaWorld.walls,s.doors).blocker==='clear')==='none')continue;
+        assessFireLane(impact.stoppedHit?from:start,14,body,effectiveAimHeight(e),[],areaWorld.walls,s.doors).blocker==='clear'&&
+        !hardWindowCoveringsBlockRay(s,impact.stoppedHit?from:start,body,14,effectiveAimHeight(e)))==='none')continue;
     }else if(d(e.p,impact.end)>50||areaWorld.walls.some(w=>segmentsCross({a:impact.end,b:e.p},w)))continue;
     e.suppression=Math.min(1,e.suppression+.16);
     e.morale=Math.max(0,e.morale-.025);

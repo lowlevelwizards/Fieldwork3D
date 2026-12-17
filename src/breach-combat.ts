@@ -29,6 +29,10 @@ export function woundSeverity(weapon:Weapon,range:number,protectedByCover:boolea
   return !protectedByCover&&roll<severeWoundChance(impact,range)?2:1;
 }
 const segmentBox=(a:Pt,b:Pt,box:Obstacle)=>segmentHitsBox(a,b,box);
+export function coverCountsForExposure(cover:Obstacle,visionOnly:boolean):boolean{
+ const f=cover.fixture;
+ return f!=='chain-link-fence'&&f!=='iron-fence'&&(!visionOnly||f!=='glass-barrier');
+}
 export type Exposure={blocked:boolean;soft:boolean;hard:boolean;penalty:number;
   material:'stone'|'wood'|'metal'|'dust'};
 export function exposure(from:Pt,to:Pt,doors:Door[],
@@ -41,8 +45,7 @@ export function exposure(from:Pt,to:Pt,doors:Door[],
   let hard=false,soft=false,material:Exposure['material']='dust';
   for(const cover of coverObjects){
     // Physical glass intercepts bullets but is transparent to human vision.
-    if(['chain-link-fence','iron-fence'].includes(cover.fixture??'')||
-      (visionOnly&&cover.fixture==='glass-barrier'))continue;
+    if(!coverCountsForExposure(cover,visionOnly))continue;
     if(!segmentBox(from,to,cover))continue;
     if(coverImpactFraction(from,to,shooterEyeHeight??eyeHeight(shooterCrouched),
       targetAimHeight??aimHeight(targetCrouched),cover)!==null){

@@ -1,6 +1,6 @@
 /** Deterministic CPU stress probe. These are host CI timings, NOT iPhone FPS. */
 import {performance} from 'node:perf_hooks';
-import {newSession,stepSession,toggling,team,enemies,liveVisibility}
+import {newSession,stepSession,toggling,team,enemies,liveVisibility,isDetected}
   from '../src/breach-game.ts';
 import {activateSite,WALLS,COVER} from '../src/breach-core.ts';
 import {observeIntel} from '../src/breach-intel.ts';
@@ -62,7 +62,7 @@ function probes(seed,scale){
 console.log('ENVIRONMENT',JSON.stringify({node:process.version,platform:process.platform,
  arch:process.arch}));
 
-function combatStress(){
+function combatStress(coldContact=false){
  const s=newSession(0);
  // Repeatable unobstructed exterior shootout; keep actors alive so that
  // frame costs measure sustained combat rather than only initial acquisition.
@@ -78,22 +78,35 @@ function combatStress(){
   a.stability=1;a.weapon='smg';a.magazine=60;a.reserve=180;
   a.contacted=true;a.alert='engaging';a.contact={...blues[0].p};
  }
- for(const a of s.operators)for(const b of s.operators)
+ if(!coldContact)for(const a of s.operators)for(const b of s.operators)
   if(a.side!==b.side)a.awareness.visualProgress[b.id]=1;
  toggling(s);
- const times=[],phases={};
+ const times=[],phases={},sustained=[];
+ let firstReveal=null,firstShot=null;
  const shotsBefore=s.nextShotId;
  for(let i=0;i<180;i++){
+  const tickPhases={};
   const elapsed=time(()=>stepSession(s,1/60,(name,cost)=>{
    phases[name]=(phases[name]??0)+cost;
+   tickPhases[name]=(tickPhases[name]??0)+cost;
   }));
   times.push(elapsed);
+  if(coldContact&&!firstReveal){
+   let visible=false;
+   const sightMs=time(()=>{visible=reds.some(red=>isDetected(s,red));});
+   if(visible)firstReveal={tick:i,simMs:elapsed,sightMs,phases:tickPhases};
+  }
+  if(!firstShot&&s.nextShotId>shotsBefore)firstShot={tick:i,simMs:elapsed,phases:tickPhases};
+  if(firstShot&&i>firstShot.tick)sustained.push(elapsed);
  }
- console.log('COMBAT',JSON.stringify({ticks:180,shots:s.nextShotId-shotsBefore,
+ console.log(coldContact?'CONTACT_CPU':'COMBAT',JSON.stringify({ticks:180,shots:s.nextShotId-shotsBefore,
+  ...(coldContact?{firstReveal,firstShot,sustained:stats(sustained)}:{}),
   actors:s.operators.length,sim:stats(times),
   hot:Object.entries(phases).sort((a,b)=>b[1]-a[1]).slice(0,8)
     .map(([name,cost])=>[name,+cost.toFixed(2)])}));
 }
+if(process.argv.includes('--contact-only')){combatStress(true);activateSite(null);}
+else{
 combatStress();
 for(const seed of [3,17,61]){
  probes(seed,'standard');
@@ -108,3 +121,4 @@ profile({seed:17,scale:'expanded',record:true,ticks:60});
 profile({seed:17,scale:'standard',record:true,ticks:90,civilians:true});
 profile({seed:17,scale:'expanded',record:true,ticks:60,civilians:true});
 activateSite(null);
+}
