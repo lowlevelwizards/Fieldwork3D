@@ -38,10 +38,12 @@ export function fallFreeFraction(p:Pt,heading:number,pose:FallPose,
  const offset=pose==='back'?Math.PI:
   pose==='left'?-Math.PI/2:pose==='right'?Math.PI/2:0;
  const angle=heading+offset,dx=Math.cos(angle),dy=Math.sin(angle);
- // The upper body/head spans ~42 units; 10 units protects wall thickness,
+ // The upper body/head spans ~42 units. Include wall thickness,
  // clothing and wide headgear. The first 4 units can be occupied already.
- const extent=pose==='slump'?25:42,clearance=10;
+ const extent=pose==='slump'?31:42;
  for(let d=4;d<=extent+1;d+=2){
+  // The shoulder, bent knee and pack sweep a wider arc than the head.
+  const clearance=d<=24?16:11;
   const q={x:p.x+dx*Math.min(extent,d),y:p.y+dy*Math.min(extent,d)};
   if(walls.some(wall=>groundDistanceToSegment(q,wall)<clearance))
    return Math.max(0,Math.min(1,(d-4)/Math.max(1,extent-4)));
@@ -156,4 +158,31 @@ export function groundBloodFootprintOccluded(
       groundMarkOccludedFromCamera(p,towardCamera,walls,wallHeight,.85):
       groundMarkHiddenByWallFromCamera(p,camera,walls,wallHeight,.85))||
     groundMarkHiddenByActors(p,camera,actors,14,43));
+}
+
+
+/** Resolve the grounded pose at its actual location, including after a
+ * transport release and when replaying records with no fall metadata.
+ * A close wall beside the hips can intersect a bent leg even when the
+ * head sweep is clear. Turn into available floor around the fixed pivot. */
+export function groundedFall(p:Pt,heading:number,preferred:FallPose,walls:readonly Segment[]){
+ let nx=0,ny=0;
+ for(const w of walls){
+  const u=w.b.x-w.a.x,v=w.b.y-w.a.y;
+  const t=Math.max(0,Math.min(1,((p.x-w.a.x)*u+(p.y-w.a.y)*v)/(u*u+v*v||1)));
+  const x=p.x-w.a.x-u*t,y=p.y-w.a.y-v*t,d=Math.hypot(x,y);
+  if(d>.001&&d<19){nx+=x*(19-d)/d;ny+=y*(19-d)/d;}
+ }
+ const magnitude=Math.hypot(nx,ny);
+ const tuck=Math.min(5,magnitude)/Math.max(.001,magnitude);
+ const lean={x:nx*tuck,y:ny*tuck};
+ if(magnitude>.001){
+  const angle=Math.atan2(ny,nx);
+  const back=Math.cos(angle-heading)<0;
+  const target=back?angle+Math.PI:angle;
+  const pose=back?'back':'forward';
+  const space=fallFreeFraction(p,target,pose,walls);
+  if(space>=.95)return {heading:target,pose,space,lean} as const;
+ }
+ return {heading,lean,...wallSafeFall(p,heading,preferred,walls)};
 }

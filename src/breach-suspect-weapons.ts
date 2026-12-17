@@ -1,3 +1,4 @@
+import {groundItemFit} from './breach-ground-item-fit.ts';
 /** D15.2 physically released firearm; not the render-only droppedGun
  * group and not an ejected magazine. Its identity survives a later pickup.
  */
@@ -33,10 +34,14 @@ export type DroppedFirearm={
  * Narrow spaces retain the origin; adjacent contact still handles them.
  */
 export function droppedWeaponPosition(s:Session,a:TeamActor):Pt{
+ return droppedItemPlacement(s,a).p;
+}
+export function droppedItemPlacement(s:Session,a:TeamActor,secondary=false){
+ const fit=groundItemFit(s,a,secondary);
  const world=sessionWorldGeometry(s);
  const headings=[a.heading-Math.PI/2,a.heading+Math.PI/2,
    a.heading,a.heading+Math.PI];
- for(const radius of [25,20,30]){
+ for(const radius of [25,20,29,13,8]){
   for(const heading of headings){
    const p={x:a.p.x+Math.cos(heading)*radius,
      y:a.p.y+Math.sin(heading)*radius};
@@ -44,10 +49,11 @@ export function droppedWeaponPosition(s:Session,a:TeamActor):Pt{
       !sweptBodyClear(a.p,p,s.doors,1.5,world)||
       s.operators.some(e=>e!==a&&e.health>0&&
         Math.hypot(e.p.x-p.x,e.p.y-p.y)<17))continue;
-   return p;
+   const result=fit(p);
+   if(result)return result;
   }
  }
- return {...a.p};
+ return fit({...a.p})??{p:{...a.p},heading:a.heading};
 }
 /** Publish recoverable evidence once for a real downed suspect. Previously
  * only surrender produced a world firearm; downed actors had a decorative
@@ -60,8 +66,7 @@ export function releaseDownedSuspectWeapons(s:Session,a:TeamActor):void{
  const previouslyReleased=s.droppedFirearms.find(w=>w.id===a.releasedWeaponId&&!w.secondaryWeapon);
  if(!previouslyReleased&&!released.some(w=>!w.secondaryWeapon)){
   const item:DroppedFirearm={
-   id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),p:droppedWeaponPosition(s,a),
-   heading:a.heading,at:s.seconds,weapon:a.weapon,
+   id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),...droppedItemPlacement(s,a),at:s.seconds,weapon:a.weapon,
    weaponConfiguration:a.weaponConfiguration?structuredClone(a.weaponConfiguration):undefined,
    loadedRounds:a.magazine,reserveRounds:a.reserve,magazineId:a.insertedMagazineId,
    status:'loose'
@@ -85,7 +90,7 @@ export function releaseSuspectHeldFirearm(s:Session,a:TeamActor):DroppedFirearm{
    (a.secondarySwitch.fraction??0)>=.5&&!!a.equipment?.secondary?.weapon;
  const secondary=a.equipment?.secondary;
  const item:DroppedFirearm={
-  id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,pistol?'secondary':'primary'),p:droppedWeaponPosition(s,a),heading:a.heading,at:s.seconds,
+  id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,pistol?'secondary':'primary'),...droppedItemPlacement(s,a,!!pistol),at:s.seconds,
   weapon:a.weapon,weaponConfiguration:a.weaponConfiguration?
     structuredClone(a.weaponConfiguration):undefined,
   loadedRounds:pistol?(secondary?.loadedRounds??0):a.magazine,

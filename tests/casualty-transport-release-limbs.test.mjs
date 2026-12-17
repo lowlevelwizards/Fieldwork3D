@@ -21,3 +21,34 @@ test('release and detached downed frames cannot draw stretched ankle links',()=>
   }
  }finally{rig.dispose();}
 });
+
+import {createA3Session,DEFAULT_A3_CONFIG} from '../src/a3-physicality-scenarios.ts';
+import {sessionWorldGeometry} from '../src/breach-world-context.ts';
+import {Vector3} from 'three';
+test('wall-side drag and carry release converge to the detached pose without changing the patient pivot',()=>{
+ const session=createA3Session({...DEFAULT_A3_CONFIG,scenario:'brace-wall',operators:1});
+ const poseSolids={world:sessionWorldGeometry(session),doors:session.doors};
+ const rig=createOperatorRig('release-pivot','blue',true);
+ try{
+  for(const mode of ['drag','carry']){
+   const patient={id:'p',p:{x:153,y:223},health:0,heading:0,carriedById:'c',transportMode:mode};
+   const carrier={id:'c',p:{x:130,y:223},health:4,heading:0,carryingId:'p',transportContact:{kind:'release',elapsed:0,duration:1}};
+   function sample(elapsed){
+    carrier.transportContact.elapsed=elapsed;
+    const transportPatient=elapsed>1?undefined:readTransportPatientPose(patient,[carrier]);
+    rig.root.position.set(patient.p.x,0,patient.p.y);
+    poseOperator(rig,{...base,x:patient.p.x,z:patient.p.y,poseSolids,worldWeaponReleased:true,
+     transportPatient,downPose:'forward',seconds:2+elapsed},0);
+    rig.root.updateMatrixWorld(true);
+    return [rig.root,rig.chest,rig.head].map(o=>o.getWorldPosition(new Vector3()));
+   }
+   const releasing=sample(.99),released=sample(1),detached=sample(1.01);
+   for(let i=0;i<3;i++){
+    assert.ok(releasing[i].distanceTo(detached[i])<2,mode+' release '+i+' gap '+releasing[i].distanceTo(detached[i]));
+    assert.ok(released[i].distanceTo(detached[i])<.01);
+   }
+   assert.equal(detached[0].x,153);assert.equal(detached[0].z,223);
+   assert.deepEqual(patient.p,{x:153,y:223});
+  }
+ }finally{rig.dispose();}
+});

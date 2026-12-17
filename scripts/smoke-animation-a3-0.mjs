@@ -58,7 +58,7 @@ try{
    // A3.6 and A3.7: real fixed-step anchors must be visible, not invented
    // by the browser or an independent miniature contact simulator.
    await page.locator('#scenario').selectOption('brace-wall');
-   await page.locator('#intent').selectOption('hold');
+   await page.locator('#intent').selectOption('stack');
    await page.locator('#operators').selectOption('1');
    await page.locator('#step').click();
    await page.waitForFunction(()=>document.querySelector('#contact')?.

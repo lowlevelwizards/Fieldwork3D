@@ -1,3 +1,4 @@
+import type {PoseSolids} from './breach-held-item-fit.ts';
 /** Low-cost adult civilian silhouettes. Render-only geometry and poses:
  * never alter fixed-tick movement, civilian collision, visibility or combat.
  * A model with real leg/arm length is preferable to scaling a squat model.
@@ -131,7 +132,7 @@ export function createCivilianRig(c:CivilianActor,useSharedCharacter=false):Civi
  * movement, damage, sight, rescue and replay data are untouched.
  */
 function updateSharedCivilianRig(r:UnifiedCivilianRig,c:CivilianActor,now:number,
- replayFeet?:[FootTarget,FootTarget],transportPatient?:TransportPatientPose,authoredNpc=false,npcHistory=false,authoredTransport=false){
+ replayFeet?:[FootTarget,FootTarget],transportPatient?:TransportPatientPose,authoredNpc=false,npcHistory=false,authoredTransport=false,poseSolids?:PoseSolids){
  const physical=civilianPhysicalityAt(c,now);
  const pose=physical.pose;
  const down=pose==='down'||pose==='carried'||pose==='dragged';
@@ -168,7 +169,7 @@ function updateSharedCivilianRig(r:UnifiedCivilianRig,c:CivilianActor,now:number
   posture:'stand',interactionCrouch:crouchAmount,
   injury:injured?1:down?3:0,weapon:'carbine',
   reload:0,reloadDuration:0,lastDoorAt:-100,lastThrowAt:-100,
-  transportPatient,authoredTransportPreview:authoredTransport,
+  poseSolids,transportPatient,authoredTransportPreview:authoredTransport,
   down,surrender:secured&&physical.kneel>.001,aiming:false,firing:false,
   civilianGesture:gesture,
   npcHistory,
@@ -232,9 +233,9 @@ export function disposeCivilianRig(r:CivilianRig):void{
 }
 export function updateCivilianRig(r:CivilianRig,
  c:CivilianActor,now:number,
-  replayFeet?:[FootTarget,FootTarget],transportPatient?:TransportPatientPose,authoredNpc=false,npcHistory=false,authoredTransport=false):void{
+  replayFeet?:[FootTarget,FootTarget],transportPatient?:TransportPatientPose,authoredNpc=false,npcHistory=false,authoredTransport=false,poseSolids?:PoseSolids):void{
  if('character' in r){
-  updateSharedCivilianRig(r,c,now,replayFeet,transportPatient,authoredNpc,npcHistory,authoredTransport);
+  updateSharedCivilianRig(r,c,now,replayFeet,transportPatient,authoredNpc,npcHistory,authoredTransport,poseSolids);
   return;
  }
  r.root.position.set(c.p.x,0,c.p.y);

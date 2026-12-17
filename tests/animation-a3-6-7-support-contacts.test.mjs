@@ -18,7 +18,7 @@ import {physicalContactWeight}
  from '../src/breach-physical-contact-anchor.ts';
 const setup=(scenario,operators=4)=>{
  const s=createA3Session({...DEFAULT_A3_CONFIG,scenario,operators,
-   intent:'hold'});
+   intent:scenario.startsWith('brace-')?'stack':'hold'});
  s.seconds=2;
  return {s,a:team(s)[0],squad:team(s)};
 };
@@ -63,7 +63,7 @@ test('A3.6 world occlusion veto prevents through-wall bracing',()=>{
   assert.equal(a.physicalContact,null);
  }finally{clean();}
 });
-test('A3.6 hold retains start, movement/active action releases and expires',()=>{
+test('A3.6 deliberate stack retains start, movement/active action releases and expires',()=>{
  const {s,a}=setup('brace-wall',1);
  try{
   advanceContextualSupportContacts(s);
@@ -194,4 +194,25 @@ test('A3.7 archived film with no anchor clears stale current hand on seek',()=>{
   assert.equal(a.physicalContact,null);
   assert.equal(s.seconds,historic.t);
  }finally{clean();}
+});
+
+test('idle, WATCH and casual movement never claim a wall, stack stays on near side',()=>{
+ for(const posture of ['stand','crouch'])for(const sign of [1,-1]){
+  const {s,a}=setup('brace-wall',1);
+  try{
+   a.p.x=167-sign*20;a.heading=sign===1?0:Math.PI;a.posture=posture;
+   for(const attention of [null,{mode:'fixed',angle:a.heading}]){
+    a.aimInstruction=attention;
+    advanceContextualSupportContacts(s);
+    assert.equal(a.physicalContact,null);
+   }
+   a.aimInstruction={mode:'fixed',angle:a.heading,source:'stack'};
+   a.velocity=3;advanceContextualSupportContacts(s);assert.equal(a.physicalContact,null);
+   a.velocity=0;advanceContextualSupportContacts(s);
+   assert.equal(a.physicalContact?.intent,'brace');
+   assert.ok((167-a.physicalContact.anchor.point.x)*sign>=7);
+   a.aimInstruction=null;s.seconds+=.25;advanceContextualSupportContacts(s);
+   assert.equal(a.physicalContact.releasedAt,s.seconds);
+  }finally{clean();}
+ }
 });

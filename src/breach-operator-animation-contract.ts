@@ -32,6 +32,7 @@ import type {RetentionTransitionState} from './breach-weapon-retention-transitio
 import type {RetentionPoseMode} from './breach-weapon-retention-pose.ts';
 
 export type OperatorPose={
+  poseSolids?:import('./breach-held-item-fit.ts').PoseSolids;
   /** Explicit retention audition; live action migration is WR7–WR10. */
   retentionPreview?:RetentionPoseMode;
   /** Studio-only cosmetic gesture; absent from game and replay samples. */
