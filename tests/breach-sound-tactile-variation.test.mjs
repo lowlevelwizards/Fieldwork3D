@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {tactileProfile,variationForSound,renderTactileBody,
  hashString} from '../src/sound-live-tactility.ts';
 import {renderSound,playDesignedSound} from '../src/sound-synth.ts';
+import {renderAcousticResponse} from '../src/sound-room-filter.ts';
 import {defaultSoundSettings,SOUND_BY_ID,defaultSoundPack,
  resolvePlayableSoundSettings} from '../src/sound-catalog.ts';
 import {withFieldworkLiveMix} from '../src/breach-live-sound-pack.ts';
@@ -97,4 +98,31 @@ test('S4 variations cost no additional PCM buffers and keep lab/legacy audio unt
  const unmodified=playDesignedSound(ctx,'weapons.carbine',settings);
  assert.equal(unmodified.playbackRate.value,1);
  assert.equal(ctx.builds,2,'legacy dry sound must have a separate buffer');
+});
+
+
+test('weapon room variants keep the exact PCM while sharing the dry master',()=>{
+ const id='weapons.carbine',settings=defaultSoundSettings(SOUND_BY_ID.get(id),'B');
+ const ctx=fakeAudioContext();
+ const first={key:'small',space:'small',early:.022,wet:.13,tail:.3,
+  bass:.14,damping:.52,occlusion:0};
+ const next={...first,key:'large',space:'large',early:.082,wet:.27,occlusion:.32};
+ const original=renderSound(id,settings,sampleRate);
+ const dry=renderTactileBody(id,original,sampleRate);
+ const expected=acoustics=>renderAcousticResponse(dry,sampleRate,
+  {...acoustics,bass:acoustics.bass*.52});
+ const a=playDesignedSound(ctx,id,settings,{acoustics:first,liveTactile:true});
+ assert.deepEqual(a.buffer.getChannelData(0),expected(first));
+ // The room post-process has no sin calls; starting another synth for the
+ // identical source would trigger the sentinel in renderSound/tactile DSP.
+ const sin=Math.sin;
+ let b;
+ try{
+  Math.sin=()=>{throw Error('identical weapon PCM was regenerated');};
+  b=playDesignedSound(ctx,id,settings,{acoustics:next,liveTactile:true});
+ }finally{Math.sin=sin;}
+ assert.deepEqual(b.buffer.getChannelData(0),expected(next));
+ assert.notEqual(a.buffer,b.buffer,'acoustically different rooms retain different buffers');
+ const plain=playDesignedSound(ctx,id,settings,{acoustics:next});
+ assert.deepEqual(plain.buffer.getChannelData(0),renderAcousticResponse(original,sampleRate,next));
 });

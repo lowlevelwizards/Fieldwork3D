@@ -158,21 +158,44 @@ export type PlayOptions={level?:number;pan?:number;
  liveTactile?:boolean;variationSeed?:number;
  onSource?:(source:AudioBufferSourceNode)=>void;}
 const bufferCache=new WeakMap<AudioContext,Map<string,AudioBuffer>>();
+// Room/listener keys can change every encounter. Reuse only the identical,
+// room-independent weapon master, bounded separately per AudioContext.
+const MAX_DRY_WEAPON_MASTERS=8;
+const dryWeaponMasters=new WeakMap<AudioContext,Map<string,Float32Array>>();
+function playbackMaster(ctx:AudioContext,id:string,settings:SoundSettings,
+ tactile:boolean,acoustic:boolean,key:string):Float32Array{
+ let cache:Map<string,Float32Array>|undefined;
+ if(acoustic&&id.startsWith('weapons.')){
+  cache=dryWeaponMasters.get(ctx);
+  if(!cache){cache=new Map();dryWeaponMasters.set(ctx,cache);}
+  const existing=cache.get(key);
+  if(existing)return existing;
+ }
+ const source=renderSound(id,settings,ctx.sampleRate);
+ if(!source.length)return source;
+ const dry=tactile?renderTactileBody(id,source,ctx.sampleRate):source;
+ if(cache){
+  if(cache.size>=MAX_DRY_WEAPON_MASTERS)cache.delete(cache.keys().next().value!);
+  cache.set(key,dry);
+ }
+ return dry;
+}
+
 /** No autoplay: caller must unlock AudioContext on a user gesture. */
 export function playDesignedSound(ctx:AudioContext,id:string,
  settings:SoundSettings,options:PlayOptions={}):AudioBufferSourceNode|null{
  if(ctx.state!=='running')return null;
  const tactile=options.liveTactile===true&&tactileProfile(id)!==null;
  const environment=options.acoustics;
- const key=id+'|'+Object.values(settings).join(',')+
-  '|room='+(environment?.key??'dry')+'|body='+(tactile?'S4':'original');
+ const masterKey=id+'|'+ctx.sampleRate+'|'+Object.values(settings).join(',')+
+  '|body='+(tactile?'S4':'original');
+ const key=masterKey+'|room='+(environment?.key??'dry');
  let cache=bufferCache.get(ctx);
  if(!cache){cache=new Map();bufferCache.set(ctx,cache);}
  let buffer=cache.get(key);
  if(!buffer){
-  const sourcePCM=renderSound(id,settings,ctx.sampleRate);
-  if(!sourcePCM.length)return null;
-  const dry=tactile?renderTactileBody(id,sourcePCM,ctx.sampleRate):sourcePCM;
+  const dry=playbackMaster(ctx,id,settings,tactile,!!environment,masterKey);
+  if(!dry.length)return null;
   // Room reverb still varies with space; only halve its redundant bass boost
   // when a physical low-end impulse is already added to the dry sound.
   const acoustic=environment&&tactile?
