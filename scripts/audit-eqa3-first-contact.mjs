@@ -10,6 +10,7 @@ import {newSession,availableDeployments,selectDeployment,team,enemies,
   planDoor,planMove,toggling,stepSession,inSight} from '../src/breach-game.ts';
 import {doorCenter,activateSite} from '../src/breach-core.ts';
 import {doorKnown} from '../src/breach-intel.ts';
+import {activeCombatant} from '../src/breach-suspect-operational-state.ts';
 const cases=[
  [12,'intel'],[13,'rescue'],[14,'hold'],[17,'rescue'],
  [18,'rescue'],[20,'capture'],[23,'rescue'],[25,'capture']
@@ -93,7 +94,7 @@ for(const [seed,mission] of cases){
       // normal 10 Hz route report can miss which side fired first.
       const at=round(s.seconds);
       if(!engagement.confirmed&&scout.health>0){
-        const contact=foes.find(e=>e.health>0&&inSight(scout,e,s));
+        const contact=foes.find(e=>activeCombatant(e)&&inSight(scout,e,s));
         if(contact){
           const yaw=Math.atan2(contact.p.y-scout.p.y,contact.p.x-scout.p.x);
           const delta=yaw-scout.weaponYaw;
@@ -240,7 +241,7 @@ const report={schema:'EQA3.3/actual-first-contact-v1',
 if(engageAudit){
  const rows=records.map(({seed,mission,entry,engagement:e})=>({
    seed,mission,entry,...e,
-   confirmationToShot:e.confirmed&&e.blueShot?round(e.blueShot.at-e.confirmed.at):null,
+   confirmationToShot:e.confirmed&&e.blueShot?.target===e.confirmed.target?round(e.blueShot.at-e.confirmed.at):null,
    firstSide:!e.blueShot?(e.redShot?'red only':null):!e.redShot?'blue only':
      e.blueShot.tick===e.redShot.tick?'same tick':e.blueShot.tick<e.redShot.tick?'blue':'red'
  }));
