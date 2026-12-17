@@ -43,6 +43,7 @@ import {urgentFireMode} from './breach-fire-urgency.ts';
 import {CADENCE_GROUP_WINDOW,firingRhythm} from './breach-firing-cadence.ts';
 import {resolveArmorImpact} from './equipment-armor.ts';
 import {retainImpactMark,retainActorImpactArt} from './breach-impact-evidence-buffer.ts';
+import {weaponImpactProfile} from './equipment-weapon-impact.ts';
 import {glassImpactDamage} from './breach-glass-damage.ts';
 import {emitSpentCasing} from './breach-casing-emission.ts';
 import {wallSafeFall} from './breach-ground-geometry.ts';
@@ -300,7 +301,8 @@ export function createShotResolver(ports:ShotResolverPorts){
   const region=hitRegion(shotId);
   const healthBefore=civilianHit?civilianHit.actor.health:target.health;
   const rawSeverity=hit&&s.site?woundSeverity(weapon,range,
-    nearCover(target.p,a.p),random(s)):1;
+    nearCover(target.p,a.p),random(s),
+    weaponImpactProfile(weapon,a.weaponConfiguration,!!secondaryWeapon)):1;
   const shield=resolveShieldGameImpact(target.shieldState,{hit,
     facingContact:Math.cos(yaw-target.heading)<0,region,
     busy:!!target.carryingId||!!target.treatmentActive||target.reload>0||!!target.secondaryReload||!!target.traversal});

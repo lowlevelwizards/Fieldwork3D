@@ -1,3 +1,4 @@
+import {weaponPipMeter} from '../weapon-rating-view.ts';
 import type {ProcurementProfile} from '../../equipment-procurement-profile.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {confirmFieldworkAction} from '../fieldwork-controls.ts';
@@ -55,7 +56,28 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
    detail.append(node('small','campaign-note',profile.classification.toUpperCase()),node('p','',profile.purpose),node('p','campaign-note','Tradeoff · '+profile.tradeoff));
    let prior:ProcurementProfile|null=null;
    const compare=node('select','cec-category-select');compare.setAttribute('aria-label','Compare with operator');const no=node('option','','No comparison');no.value='';compare.append(no);for(const [i,o] of (item.comparisons??[]).entries()){const opt=node('option','',o.name);opt.value=String(i);compare.append(opt);}if(item.comparisons?.length)detail.append(compare);
-   const table=node('dl','campaign-cp-unlocks');function metrics(){table.replaceChildren();for(const m of profile!.metrics){const row=node('div','campaign-cp-unlock'),old=prior?.metrics.find(v=>v.id===m.id);row.append(node('dt','',m.label),node('dd','',m.value));if(m.score!==undefined){const meter=node('progress','campaign-cp-meter');meter.max=100;meter.value=m.score;meter.setAttribute('aria-label',m.label);row.append(meter);}if(old&&old.value!==m.value)row.append(node('small','campaign-note','Currently '+old.value));table.append(row);}}metrics();compare.addEventListener('change',()=>{prior=compare.value===''?null:item.comparisons?.[Number(compare.value)]?.profile()??null;metrics();});detail.append(table);
+   const table=node('dl','campaign-cp-unlocks');
+   function metrics(){
+    table.replaceChildren();
+    for(const m of profile!.metrics){
+     const row=node('div','campaign-cp-unlock'),old=prior?.metrics.find(v=>v.id===m.id);
+     const value=node('dd','',m.value);
+     row.append(node('dt','',m.label),value);
+     if(m.pips!==undefined){
+      value.replaceChildren(weaponPipMeter(m.label,m.pips,old?.pips));
+      if(m.value)value.append(' · '+m.value);
+      if(old?.pips!==undefined&&old.pips!==m.pips)row.append(node('small','campaign-note','Currently '+old.pips+' of 5'));
+     }else if(m.score!==undefined){
+      const meter=node('progress','campaign-cp-meter');
+      meter.max=100;meter.value=m.score;meter.setAttribute('aria-label',m.label);row.append(meter);
+     }
+     if(old&&old.value&&old.value!==m.value)row.append(node('small','campaign-note','Currently '+old.value));
+     table.append(row);
+    }
+   }
+   metrics();
+   compare.addEventListener('change',()=>{prior=compare.value===''?null:item.comparisons?.[Number(compare.value)]?.profile()??null;metrics();});
+   detail.append(table);
   }
   if(item.condition!==undefined)detail.append(node('p','campaign-note','Best reserve condition · '+item.condition));
   if(item.authorized&&!item.appearanceOnly){const buy=button('Buy for reserve · '+item.price,async()=>{
@@ -87,7 +109,13 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
     selectDetail(item);if(!sheet.open)sheet.showModal();actions.paint();
    },'campaign-catalog-select');
    choose.dataset.catalogId=item.id;
-   choose.append(...Array.from(tile.children),node('span','campaign-catalog-price',item.price));
+   choose.append(...Array.from(tile.children));
+   if(item.id.startsWith('weapon:')||item.id.startsWith('sidearm:')){
+    const metrics=item.profile?.()?.metrics;
+    const ammo=metrics?.find(m=>m.id==='ammo')?.value,capacity=metrics?.find(m=>m.id==='capacity')?.value;
+    if(ammo&&capacity)choose.append(node('small','campaign-catalog-status',ammo+' · '+capacity));
+   }
+   choose.append(node('span','campaign-catalog-price',item.price));
    choose.setAttribute('aria-pressed',String(item.id===state.selected));choose.setAttribute('aria-label','Inspect '+item.name);
    tile.append(choose);cards.append(tile);
   }

@@ -1,0 +1,11 @@
+# Fieldwork G8 release verification
+
+G8 is the verification checkpoint for the G2–G7 release candidate in PR #2343. It changes no gameplay, saves, or defaults. The previous production deploy has not been superseded.
+
+- **Response time:** In the fixed-clock Operations-style fixture, a new close contact drew the first shot after 0.13 s on WATCH, 0.17 s on LOOK, and 0.20 s on routine scan. At the wider sample, times were 0.23 / 0.30 / 0.37 s. Moving WATCH was 0.28 s versus 0.45 s for routine movement. A pre-confirmed, pre-aimed contact fired on the next tick (0.017 s); its close carbine follow-up was 0.133 s later. These are controlled fixture results, not a live mission timing guarantee.
+- **Guardrails and feel:** The 36 focused contracts passed on Node 22.23.5. WATCH did not beat missing identification, a wall, HOLD, or friendly obstruction. NPC WATCH shortened readiness only in the watched sector. Close strings, pairs, bursts and distant singles remained distinct. Skill, movement and pressure stayed bounded across 50 configured profiles. Recorded shots matched the live ray, pose and outcome.
+- **Campaign encounters:** Five 14-second scripted approaches each for Operations, Dispatch and Wasteland used the game’s campaign encounter context and ordinary generated missions. All 15 accepted orders, moved, made contact and fired; no invalid film or stuck-order issue was flagged. That is a shared-engine opening-contact check, not campaign completion or a human playtest.
+- **Determinism:** Nine of ten D0 workloads had identical gameplay fingerprints to the ratings-only draft. In the sole difference, seed 32 Hold recorded identical first six shots and the same seventh shot at 1.55 s. The new impact balance made that seventh hit incapacitate rather than wound with surrender on the following tick. Both runs finished the observation window in the same mission state with intact replay.
+- **Carried forward from the unchanged G7 gameplay build:** The full Pages gate, deployable build and 390 px Workbench/Supply checks passed locally. Four unrelated older tests are outside this stage. No merge or deployment took place during G8.
+
+Re-run the campaign sample with `npm run audit:r7-firefights -- 5 14 --campaign=operations` (substitute `dispatch` or `wasteland`).

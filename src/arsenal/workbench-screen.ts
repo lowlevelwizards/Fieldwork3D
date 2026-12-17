@@ -20,7 +20,8 @@ import type {MountableSlot} from '../weapons/geometry/weapon-mount-selections.ts
 import {initialWeaponConfiguration,selectWeaponFamilyPreset}
  from '../equipment-weapon-assemblies.ts';
 import {ArsenalViewport} from './viewport.ts';
-import {arsenalHandlingStats,arsenalStatDeltas} from './handling-stats.ts';
+import {weaponRatingsForRecipe} from './weapon-ratings.ts';
+import {weaponRatingRow,weaponRatingSummary,weaponRatingDetails} from '../ui/weapon-rating-view.ts';
 import {proposeArsenalRecipeLoad,acceptArsenalRecipeLoad,arsenalRecipeDifferenceLabel,
  type ArsenalRecipeLoadProposal} from './recipe-loading.ts';
 import {ARSENAL_PLATFORMS,type ArsenalPlatformId} from './catalog.ts';
@@ -128,18 +129,18 @@ export function openArsenalWorkbench(
  const narrowStats=window.matchMedia('(max-width:760px)').matches;
  stats.classList.toggle('is-collapsed',narrowStats);
  statsToggle.setAttribute('aria-expanded',String(!narrowStats));
- statsToggle.textContent=narrowStats?'SHOW STATS':'HIDE STATS';
+ statsToggle.textContent=narrowStats?'COMPARE':'HIDE STATS';
  statsToggle.addEventListener('click',()=>{
   const collapsed=stats.classList.toggle('is-collapsed');
   statsToggle.setAttribute('aria-expanded',String(!collapsed));
-  statsToggle.textContent=collapsed?'SHOW STATS':'HIDE STATS';
+  statsToggle.textContent=collapsed?'COMPARE':'HIDE STATS';
  });
  statsHeading.append(statsToggle);
+ const statsSummary=document.createElement('p');statsSummary.className='weapon-rating-summary';
  const statsBody=document.createElement('div');
  statsBody.id='arsenal-wb-performance-grid';statsBody.className='arsenal-wb-stats-grid';
  const statsNote=document.createElement('p');statsNote.className='arsenal-wb-stats-note';
- statsNote.textContent='Relative handling · higher is better · not damage or hit chance';
- stats.append(statsHeading,statsBody,statsNote);
+ stats.append(statsHeading,statsSummary,statsBody,statsNote);
  stage.append(viewportHost,stats);
  const nav=document.createElement('nav');nav.className='arsenal-wb-nav';
  nav.setAttribute('aria-label','Weapon component categories');
@@ -568,53 +569,15 @@ export function openArsenalWorkbench(
    previewProposal=null;
   }
   const projected=previewProposal?.valid?previewProposal.nextRecipe:null;
-  const current=arsenalHandlingStats(projected??draft.working);
-  const previous=projected?arsenalHandlingStats(draft.working):
-   previousStatsRecipe?arsenalHandlingStats(previousStatsRecipe):null;
+  const current=weaponRatingsForRecipe(projected??draft.working);
+  const previous=projected?weaponRatingsForRecipe(draft.working):
+   previousStatsRecipe?weaponRatingsForRecipe(previousStatsRecipe):null;
   statsComparison.textContent=projected?'PROPOSED VS EQUIPPED':
    previous?'VS PREVIOUS BUILD':'CURRENT BUILD';
-  if(!current){statsBody.textContent='Handling data unavailable for this build.';return;}
-  const deltas=arsenalStatDeltas(current,previous);
-  const oldScores=new Map<string,number>(previous?.map(item=>
-   [item.id,item.score] as const)??[]);
-  const nodes=document.createDocumentFragment();
-  for(const stat of current){
-   const row=document.createElement('div');row.className='arsenal-wb-stat';
-   row.title=stat.explanation;
-   const heading=document.createElement('div');heading.className='arsenal-wb-stat-heading';
-   const name=document.createElement('strong');name.textContent=stat.label;
-   const value=document.createElement('span');value.className='arsenal-wb-stat-value';
-   value.textContent=String(stat.score);
-   const delta=deltas.get(stat.id)??0;
-   if(previous&&delta!==0){
-    const change=document.createElement('small');
-    change.className='arsenal-wb-stat-change';
-    change.dataset.direction=delta>0?'up':'down';
-    change.textContent=(delta>0?'▲ +':'▼ ')+String(delta);
-    value.append(' ',change);
-   }
-   heading.append(name,value);
-   const track=document.createElement('div');track.className='arsenal-wb-stat-track';
-   track.setAttribute('role','meter');
-   track.setAttribute('aria-label',stat.label);
-   track.setAttribute('aria-valuemin','0');
-   track.setAttribute('aria-valuemax','100');
-   track.setAttribute('aria-valuenow',String(stat.score));
-   track.setAttribute('aria-valuetext',stat.score+' out of 100 relative score'+
-    (previous&&delta!==0?', changed '+delta+' points since previous build':''));
-   const fill=document.createElement('span');fill.className='arsenal-wb-stat-fill';
-   fill.style.width=stat.score+'%';track.append(fill);
-   const old=oldScores.get(stat.id);
-   if(old!==undefined&&old!==stat.score){
-    const marker=document.createElement('span');
-    marker.className='arsenal-wb-stat-previous';
-    marker.style.left=old+'%';track.append(marker);
-   }
-   const detail=document.createElement('small');detail.className='arsenal-wb-stat-detail';
-   detail.textContent=stat.detail;
-   row.append(heading,track,detail);nodes.append(row);
-  }
-  statsBody.replaceChildren(nodes);
+  statsSummary.textContent=current?weaponRatingSummary(current):'Weapon ratings unavailable';
+  statsNote.textContent=current?weaponRatingDetails(current):'';
+  statsBody.replaceChildren(...(current?.rows.map(stat=>
+   weaponRatingRow(stat,previous?.rows.find(old=>old.id===stat.id)?.pips))??[]));
  }
  function renderStockPosition(){
   const allowed=alternateStockPosition(draft.working.parts.stock);
@@ -756,10 +719,9 @@ export function openArsenalWorkbench(
     // Choose a model and see the projected handling consequences before
     // committing a new draft or spending any Campaign resources.
     if(proposal.nextRecipe){
-     const proposed=arsenalHandlingStats(proposal.nextRecipe);
-     const baseline=arsenalHandlingStats(draft.working);
+     const proposed=weaponRatingsForRecipe(proposal.nextRecipe);
+     const baseline=weaponRatingsForRecipe(draft.working);
      if(proposed&&baseline){
-      const changes=arsenalStatDeltas(proposed,baseline);
       const statPreview=document.createElement('div');
       statPreview.className='arsenal-wb-load-stats';
       const heading=document.createElement('strong');
@@ -767,8 +729,8 @@ export function openArsenalWorkbench(
       const statChips=document.createElement('div');
       statChips.className='arsenal-wb-load-stat-chips';
       let differences=0;
-      for(const row of proposed){
-       const delta=changes.get(row.id)??0;
+      for(const row of proposed.rows){
+       const delta=row.pips-(baseline.rows.find(old=>old.id===row.id)?.pips??row.pips);
        if(delta===0)continue;
        differences++;
        const chip=document.createElement('span');
