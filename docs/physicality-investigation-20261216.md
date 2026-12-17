@@ -77,3 +77,11 @@ The branch has not been merged or deployed. Browser-based visual confirmation re
 Recorded lab interpolation now preserves the planted world anchor between ticks. Airborne targets continue to interpolate. Cadence and seek regressions cover 30, 60, 120 and 47 Hz across acceleration, stopping, reversal, turning and narrow passage tracks.
 
 Thirty focused tests passed. The C0 audit still exits 1 on frozen contact hashes for reversal, lateral watch, pivot and reverse watch, plus the three aligned-world contact hashes. All five frozen gameplay outcome hashes match. Paired world controls match each other. These hashes cover the entire recorded track, so they cannot establish the first differing contact without the original track data. No frozen hashes were changed. The production replay samples authored contact events directly; the interpolation correction applies to the recorded lab adapter. Full camera review and first-event comparison against the original frozen track remain open.
+
+### Step 4 implementation checkpoint
+
+The interaction branch retains a stable correction target, tries one alternative, and cancels stalled interactions while preserving the next order. In the doorway audit, the previously stalled (235,220) case now cancels at 2.22 seconds rather than reaching the 15-second deadline. Six in-range controls completed. Continuous hit interruption still uses the hard deadline.
+
+Tool work waits for the simulation contact to settle; the shared contact timestamp survives ticks and drives both hand targets. Evidence collection retains a single support contact until completion or interruption, with the same reach checks for primary and optional items. Low targets increase the bounded torso bend.
+
+Focused interaction tests and TypeScript checks passed. Camera-level verification of palm distance at collection, especially floor targets and obstructed furniture, remains open. The current reach gate uses world reach and lane checks; it does not prove a two-unit rendered palm tolerance. No production merge or deployment has been requested for this checkpoint.

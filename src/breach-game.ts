@@ -2212,7 +2212,12 @@ function mission(s:Session,dt:number){
     // support-hand reach and the same physical custody authority.
     if(s.intelGather?.automatic){
       const finder=team(s).find(a=>a.id===s.intelGather?.operatorId);
-      if(!finder||!evidenceHandAvailable(finder))s.intelGather=null;
+      if(!finder||!evidenceHandAvailable(finder,s.intelGather.itemId))s.intelGather=null;
+    }
+    if(s.intelGather){
+      const finder=team(s).find(a=>a.id===s.intelGather?.operatorId);
+      const item=s.optionalIntel.find(i=>i.id===s.intelGather?.itemId);
+      if(!finder||!item||!evidencePickupContact(s,finder,item))s.intelGather=null;
     }
     const timed=advanceOptionalIntel(s,dt,(from,_to,item,reach)=>
       evidenceReach(s,from,item,reach));
@@ -2393,13 +2398,16 @@ function mission(s:Session,dt:number){
     }
     if(s.missionType==='intel'){
       // The physical cache stays visible until the support-hand reach completes.
-      const collector=atObjective.find(a=>evidenceHandAvailable(a)&&a.id===s.primaryIntelReach?.actorId)??atObjective.find(evidenceHandAvailable);
+      const itemId=s.primaryIntel?.id;
+      const available=(a:TeamActor)=>evidenceHandAvailable(a,itemId)&&
+        (!s.primaryIntel||evidenceReach(s,a.p,s.primaryIntel));
+      const collector=atObjective.find(a=>available(a)&&a.id===s.primaryIntelReach?.actorId)??atObjective.find(available);
       if(!collector){s.primaryIntelReach=undefined;return;}
       if(s.primaryIntel){
         const prior=s.primaryIntelReach;
         if(!prior||prior.actorId!==collector.id||prior.itemId!==s.primaryIntel.id){
           if(s.intelGather?.automatic&&s.intelGather.operatorId===collector.id)s.intelGather=null;
-          evidencePickupContact(s,collector,s.primaryIntel);
+          if(!evidencePickupContact(s,collector,s.primaryIntel))return;
           s.primaryIntelReach={actorId:collector.id,itemId:s.primaryIntel.id,startedAt:s.seconds};return;
         }
         if(s.seconds-prior.startedAt<.24)return;

@@ -33,7 +33,8 @@ export function lockpickContactCandidate(s:Session,a:TeamActor,d:Door,
   anchor:{target:'door',id:d.id+':keyway',
    point:{x:handle.x,y:19,z:handle.y},
    normal:{x:nx,y:0,z:nz}},
-  startedAt:s.seconds,releasedAt:null};
+  startedAt:prior?.intent==='tool'&&prior.releasedAt===null&&
+    prior.anchor.id===d.id+':keyway'?prior.startedAt:s.seconds,releasedAt:null};
  const e={from:origin,acquireReach:reach,retainReach:retain,
    lineClear:sessionWorldGeometry(s).isClear(
     {x:origin.x,y:origin.z},target,s.doors)};
