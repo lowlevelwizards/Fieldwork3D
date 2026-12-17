@@ -10,7 +10,7 @@ import type {Session,TeamActor} from './breach-game.ts';
 import type {PlanNode} from './breach-plan.ts';
 import {doorInteraction} from './breach-interactions.ts';
 import {rememberBrokenDoor} from './breach-intel.ts';
-import {releasePrivacyLockOnOpen} from './breach-door-security.ts';
+import {doorSecuredFrom,releasePrivacyLockOnOpen} from './breach-door-security.ts';
 import {doorClosingContested} from './breach-door-pressure-frame.ts';
 import {claimOpeningIntent} from './breach-door-opening-ownership.ts';
 import {preOpenDoorCandidate} from './breach-preopen-contact.ts';
@@ -47,7 +47,11 @@ export function createDoorOrderHandler(port:OrderExecutionPort){
       if(n.method==='close'||n.method==='hold'){
         failCurrentOrder(s,a,n,'AUTOMATIC DOOR · SENSOR CONTROLLED');return true;
       }
-      if(!automaticDoorPowered(s,door)||!automaticAssemblyAvailable(operatingLeaves(s.doors,door))){
+      const leaves=operatingLeaves(s.doors,door);
+      if(leaves.some(leaf=>leaf.locked)){
+        failCurrentOrder(s,a,n,'DOOR LOCKED');return true;
+      }
+      if(!automaticDoorPowered(s,door)||!automaticAssemblyAvailable(leaves)){
         failCurrentOrder(s,a,n,'AUTOMATIC DOOR UNAVAILABLE');return true;
       }
       if(door.open&&(door.openFraction??0)>=.98){pop(a);return true;}
@@ -144,8 +148,8 @@ export function createDoorOrderHandler(port:OrderExecutionPort){
        }
      }
      if(!interaction.allowed&&a.actionTimer===0){
-      failCurrentOrder(s,a,n,'DOOR BLOCKED · '+
-        (interaction.reason??'UNAVAILABLE').toUpperCase());
+      failCurrentOrder(s,a,n,interaction.reason==='locked'?'DOOR LOCKED':
+        'DOOR BLOCKED · '+(interaction.reason??'UNAVAILABLE').toUpperCase());
       return true;
     }
     // Before a closed panel swings, clear the opener's *real body* out of
@@ -358,10 +362,12 @@ export function createDoorOrderHandler(port:OrderExecutionPort){
         battleEvent(s,'door',a,doorCenter(door),door.id+' CLOSING',
           {action:'door-close',objectId:door.id});
       }else{
-        if(manualAssemblyBlocked(pairedLeaves(s,door),a.p)){
-          failCurrentOrder(s,a,n,'DOOR ASSEMBLY BLOCKED');return true;
+        const leaves=pairedLeaves(s,door);
+        if(manualAssemblyBlocked(leaves,a.p)){
+          failCurrentOrder(s,a,n,leaves.some(leaf=>doorSecuredFrom(leaf,a.p))?
+            'DOOR LOCKED':'DOOR ASSEMBLY BLOCKED');return true;
         }
-        for(const leaf of pairedLeaves(s,door)){
+        for(const leaf of leaves){
           const wasOpening=leaf.open;
           releasePrivacyLockOnOpen(leaf,a.p);
           leaf.open=true;leaf.openedAt=s.seconds;
