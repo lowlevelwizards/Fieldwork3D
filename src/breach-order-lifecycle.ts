@@ -6,7 +6,7 @@ import type {Session,TeamActor} from './breach-game.ts';
 import {snapshotDoorInterruption,interruptedDoorApproachSide}
  from './breach-door-interruption.ts';
 import type {PlanNode} from './breach-plan.ts';
-import {copyPoint,targetAngle,interruptsWatch,clearsWatch} from './breach-plan.ts';
+import {copyPoint,targetAngle,angleDifference,interruptsWatch,clearsWatch} from './breach-plan.ts';
 import {bodyClear} from './breach-navigation.ts';
 import {pathFor} from './breach-plan-authoring.ts';
 import type {Door,Pt} from './breach-core.ts';
@@ -35,6 +35,19 @@ export function authoredAttentionHeading(s:Session,a:TeamActor,observedDanger=fa
  if(n&&interruptsWatch(n,a.pace))return null;
  if(a.aimInstruction.source==='look'&&n?.kind==='move')return null;
  return aimHeading(a);
+}
+export const AUTHORED_ATTENTION_SECTOR=.65;
+/** Being assigned a sector is not the same as already looking at it. */
+export function settledAttention(a:TeamActor,heading:number|null,bearing:number):'look'|'watch'|null{
+ if(heading===null||Math.abs(angleDifference(a.heading,heading))>.38||
+    Math.abs(angleDifference(heading,bearing))>=AUTHORED_ATTENTION_SECTOR)return null;
+ const n=a.plan[0];
+ if(n?.kind==='look'&&d(a.p,n.p)<5){
+  if(n.aimLabel==='look')return 'look';
+  if(n.aimMode==='track')return n.stackDoorId&&n.aimLabel==='pie'?null:'watch';
+ }
+ if(!a.aimInstruction||a.aimInstruction.source==='stack')return null;
+ return a.aimInstruction.mode==='track'?'watch':'look';
 }
 export function applyAimNode(a:TeamActor,n:PlanNode){
   // The clearing angle belongs to the OPTIONAL generated entry template.

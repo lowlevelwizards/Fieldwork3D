@@ -29,7 +29,7 @@ import {createShotEnvironmentCommitter} from './breach-shot-environment.ts';
  */
 import type {Session,TeamActor} from './breach-game.ts';
 import type {BattleEvent} from './breach-combat.ts';
-import {rotate,authoredAttentionHeading} from './breach-order-lifecycle.ts';
+import {rotate,authoredAttentionHeading,settledAttention,AUTHORED_ATTENTION_SECTOR} from './breach-order-lifecycle.ts';
 import {segmentImpact,strikeSurface} from './breach-ballistic-resolution.ts';
 import {incomingHitFacing,hitFacingInterrupted,choosePhysicalCorrection} from './breach-combat-reactions.ts';
 
@@ -679,7 +679,7 @@ function fire(s:Session,a:TeamActor,dt:number){
    for(const enemy of enemiesOf){
     if(!activeCombatant(enemy))continue;
     const bearing=angle(a.p,enemy.p);
-    const sectorAllowed=attention===null||Math.abs(angleDifference(attention,bearing))<.65||
+    const sectorAllowed=attention===null||Math.abs(angleDifference(attention,bearing))<AUTHORED_ATTENTION_SECTOR||
       a.side==='blue'&&a.firePolicy==='engage'&&
       closeAlignedEngage(d(a.p,enemy.p),a.weaponYaw,bearing,a.aim);
     const progress=a.awareness.visualProgress[enemy.id]??0;
@@ -919,9 +919,10 @@ function fire(s:Session,a:TeamActor,dt:number){
     cautious:a.personality==='cautious'
   });
   const urgency=fireUrgency({confirmed:true,suspicious:false});
-  a.aim=Math.min(1,a.aim+dt/
-    (acquisition*contactAcquisitionScale(urgency)));
   const desiredYaw=angle(a.p,target.p);
+  const focus=settledAttention(a,attention,desiredYaw);
+  a.aim=Math.min(1,a.aim+dt/
+    (acquisition*contactAcquisitionScale(urgency,focus)));
   a.weaponYaw=approachAngle(a.weaponYaw,desiredYaw,dt*profile.turnSpeed*mods.turn*
     (a.suppression>.6?.75:1)*contactTurnScale(urgency));
   if(a.fireCd>0)return;

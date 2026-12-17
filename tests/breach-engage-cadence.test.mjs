@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newSession,team,enemies,inSight,stepSession} from '../src/breach-game.ts';
+import {newSession,team,enemies,inSight,stepSession,planWatch,planLook,planMove} from '../src/breach-game.ts';
 import {activateSite} from '../src/breach-core.ts';
 import {MissionRecorder,applyReplayFrame} from '../src/breach-replay.ts';
 import {heldShotPose} from '../src/breach-shot-pose.ts';
 
 const dt=1/60;
 const p=(x,y)=>({x,y});
-function scene({range=48,confidence=1,watch=false,ally=false}={}){
+function scene({range=48,confidence=1,watch=false,ally=false,wall=false}={}){
  const spawn=p(150,110),contact=p(spawn.x+range,spawn.y);
  const site={seed:31061,name:'Engage cadence fixture',layout:'open',training:false,
-  rooms:[],roomCount:0,walls:[],doors:[],cover:[],windows:[],entrance:p(140,110),
+  rooms:[],roomCount:0,walls:wall?[{a:p(175,80),b:p(175,145)}]:[],doors:[],cover:[],windows:[],entrance:p(140,110),
   spawn:[spawn,p(90,160),p(90,200),p(90,240)],enemies:[contact],enemyHeadings:[0],
   objective:p(300,300),extract:p(100,300),
   bounds:{minX:0,minY:0,maxX:520,maxY:380}};
@@ -115,4 +115,78 @@ test('losing the target during the cooldown never queues a follow-up round',()=>
   const shots=advance(s,35);
   assert.ok(!shots.some(shot=>shot.shooterId===lead.id&&shot.id!==first.id));
  }finally{activateSite(null);}
+});
+
+
+function firstContact(order,{range=48,bearing=0,policy='engage',wall=false,walking=false}={}){
+ const {s,lead,guard}=scene({range,confidence:0,wall});
+ const point=p(lead.p.x+115,lead.p.y);
+ try{
+  // Let the actual HERE order settle on an empty lane before contact.
+  const hidden=p(lead.p.x-75,lead.p.y);
+  Object.assign(guard,{p:hidden,priorP:hidden,heading:Math.PI,weaponYaw:Math.PI,firePolicy:'hold'});
+  Object.assign(lead,{aim:0,firePolicy:policy});
+  s.phase='planning';
+  if(order==='watch')assert.ok(planWatch(s,lead.id,point,undefined,'here'));
+  if(order==='look')assert.ok(planLook(s,lead.id,point));
+  s.phase='running';
+  advance(s,40);
+  if(order==='watch')assert.equal(lead.aimInstruction?.mode,'track');
+  if(order==='look')assert.equal(lead.aimInstruction?.source,'look');
+  const before=lead.aim;
+  if(walking){
+   s.phase='planning';
+   assert.ok(planMove(s,lead.id,p(lead.p.x+55,lead.p.y)));
+   s.phase='running';
+   advance(s,6);
+   assert.ok(lead.velocity>10);
+   if(order==='watch')assert.equal(lead.aimInstruction?.mode,'track');
+  }
+  const contact=p(lead.p.x+range*Math.cos(bearing),lead.p.y+range*Math.sin(bearing));
+  Object.assign(guard,{p:contact,priorP:contact,heading:bearing,weaponYaw:bearing});
+  const start=s.seconds;
+  let confirmed=Infinity,shot=Infinity;
+  for(let i=0;i<48;i++){
+   const events=advance(s,1);
+   if(confirmed===Infinity&&inSight(lead,guard,s))confirmed=s.seconds-start;
+   const first=events.find(event=>event.shooterId===lead.id);
+   if(first){shot=first.firedAt-start;break;}
+  }
+  return {before,confirmed,shot};
+ }finally{activateSite(null);}
+}
+
+test('authored WATCH recognizes and engages new contact sooner than LOOK or routine scanning',t=>{
+ for(const range of [48,110]){
+  const routine=firstContact(null,{range});
+  const look=firstContact('look',{range});
+  const watch=firstContact('watch',{range});
+  t.diagnostic(JSON.stringify({range,routine,look,watch}));
+  assert.ok(routine.before<look.before&&look.before<watch.before);
+  assert.ok(watch.confirmed<=routine.confirmed-3*dt);
+  assert.ok(watch.shot<=routine.shot-3*dt);
+  assert.ok(watch.shot<look.shot&&look.shot<routine.shot);
+  assert.ok(watch.shot>=watch.confirmed-dt/2);
+ }
+});
+test('WATCH cannot speed identification outside the authored sector or override HOLD',()=>{
+ const outside={bearing:.77,range:110};
+ const routine=firstContact(null,outside);
+ const watch=firstContact('watch',outside);
+ assert.ok(Number.isFinite(routine.confirmed));
+ assert.equal(watch.confirmed,routine.confirmed);
+ assert.equal(watch.shot,Infinity);
+ const hold=firstContact('watch',{policy:'hold'});
+ assert.ok(Number.isFinite(hold.confirmed));
+ assert.equal(hold.shot,Infinity);
+ const occluded=firstContact('watch',{wall:true});
+ assert.equal(occluded.confirmed,Infinity);
+ assert.equal(occluded.shot,Infinity);
+});
+test('a walking WATCH operator still responds before routine movement',t=>{
+ const routine=firstContact(null,{range:110,walking:true});
+ const watch=firstContact('watch',{range:110,walking:true});
+ t.diagnostic(JSON.stringify({routine,watch}));
+ assert.ok(watch.confirmed<routine.confirmed);
+ assert.ok(watch.shot<routine.shot);
 });
