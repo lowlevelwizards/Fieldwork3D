@@ -5,7 +5,7 @@ import {newSession,team,enemies,planMove,type Session} from './breach-game.ts';
 export type A3Scene='clear'|'rear-stack'|'offset-left'|'offset-right'|
  'mixed-crouch'|'crossing'|'doorway'|'furniture'|
  'brace-wall'|'brace-cover'|'brace-frame'|'stack-shoulder';
-export type A3Intent='hold'|'look'|'watch'|'engage';
+export type A3Intent='stack'|'hold'|'look'|'watch'|'engage';
 export type A3Weapon='carbine'|'rifle'|'smg'|'shotgun';
 export type A3Config={scenario:A3Scene;seed:number;operators:1|2|3|4;
  posture:'stand'|'crouch';intent:A3Intent;weapon:A3Weapon;
@@ -88,7 +88,7 @@ export function createA3Session(config:A3Config):Session{
   a.firePolicy=i===0&&config.intent==='engage'?'engage':'hold';
   a.aim=i===0&&config.intent==='engage'?.92:0;
   a.weapon=config.weapon;a.weaponConfiguration=undefined;
-  a.aimInstruction=config.intent==='watch'||config.intent==='look'?
+  a.aimInstruction=config.intent==='stack'?{mode:'fixed',angle:a.heading,source:'stack'}:config.intent==='watch'||config.intent==='look'?
    {mode:'fixed',angle:a.heading}:null;
   a.nav=[];a.plan=[];a.targetId=null;
   a.priorP={...a.p};

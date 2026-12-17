@@ -1,3 +1,4 @@
+import {sessionWorldGeometry} from '../breach-world-context.ts';
 /** Reconcile visible actor/civilian scene ownership from one authoritative frame.
  * Never creates collision objects, discovers hidden actors, or mutates the Session.
  */
@@ -66,6 +67,7 @@ export function reconcileSceneActorLifetimes<T extends FrameActorVisual>(
    // Hidden rigs have no draw/physics effect; re-pose on the very first
    // visible frame (including replay seeks) rather than every hidden RAF.
    rig.root.visible=visible;
-   if(visible)updateCivilianRig(rig,civil,s.seconds,undefined,readTransportPatientPose(civil,s.operators),host.authoredNpc,host.npcHistory,host.authoredTransport);
+   if(visible)updateCivilianRig(rig,civil,s.seconds,undefined,readTransportPatientPose(civil,s.operators),host.authoredNpc,host.npcHistory,host.authoredTransport,
+    civil.health<=0?{world:sessionWorldGeometry(s),doors:s.doors}:undefined);
  }
 }

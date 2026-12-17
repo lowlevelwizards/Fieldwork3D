@@ -1,3 +1,5 @@
+import {handheldLightHeld} from './equipment-weapon-light-operations.ts';
+import {shieldIsHeld} from './breach-shield-state.ts';
 import {isCoveringAction} from './breach-window-covering-interaction.ts';
 /** A3.6–A3.7 fixed-tick physical support contacts.
  * World/actor geometry selects contacts. Existing pose IK renders them;
@@ -109,15 +111,22 @@ function contactForSurface(
  f:Pt,l:Pt
 ):ContactClaim|null{
  if(!actorFacingSurface(a,surface.point,f,l))return null;
+ // Surface geometry is a wall centerline or the outer cover face.
+ // Keep the glove center on the near side and below low cover edges.
+ const inset=surface.kind==='cover'?2.75:7.25;
+ const point={x:surface.point.x+surface.normal.x*inset,
+   y:Math.min(surface.kind==='cover'?surface.height-1.5:23,origin.y+3),
+   z:surface.point.y+surface.normal.y*inset};
+ if((origin.x-point.x)*surface.normal.x+(origin.z-point.z)*surface.normal.y<0)return null;
  const contact:PhysicalContact={intent:'brace',limb:'support-hand',
   anchor:{target:'surface',id:surface.id,
-    point:{x:surface.point.x,y:surface.height,z:surface.point.y},
+    point,
     normal:{x:surface.normal.x,y:0,z:surface.normal.y}},
   startedAt:s.seconds,releasedAt:null};
  // Do not perform world raycasts until the anchor is truly within the
  // physical hand envelope. No candidate that passed before is rejected.
- const evidence={from:origin,acquireReach:SUPPORT_ACQUIRE_REACH,
-  retainReach:SUPPORT_RELEASE_REACH,lineClear:true};
+ const evidence={from:origin,acquireReach:15.5,
+  retainReach:16.5,lineClear:true};
  if(!contactWithinReach(contact,evidence,retaining))return null;
  evidence.lineClear=faceVisible(s,world,origin,surface.point,surface.normal);
  return evidence.lineClear?{contact,reach:evidence}:null;
@@ -286,7 +295,8 @@ export function contextualSupportAllowed(
  s:Session,a:TeamActor,owners:ContactOwners):boolean{
  if((a.side!=='blue'&&!hostileIdleSupportAllowed(a))||a.health<=0||a.surrendered||
   a.traversal||a.traversalPending||a.squeeze||
-  a.pace==='run'||a.reload>0||a.treatmentActive||
+  a.pace==='run'||a.reload>0||a.secondaryReload||a.treatmentActive||
+  shieldIsHeld(a.shieldState??undefined)||handheldLightHeld(a,s.seconds)||
   a.targetId!==null||a.aim>.24||a.velocity>7||
   a.doorHandContact||a.carryingId||a.carriedById||
   a.flashUntil>s.seconds||a.plan[0]?.kind==='tool'||
@@ -389,7 +399,12 @@ export function advanceContextualSupportContacts(s:Session):void{
   // otherwise prefer retaining the current surface to prevent twitching.
   const currentWorld=geometry();
   const team=a.side==='blue'?chooseTeammateSupport(s,a,currentWorld,current):null;
-  const surface=team?null:chooseEnvironmentSupport(s,a,currentWorld,current);
+  // A stack assignment or a deliberate NPC rest supplies intent.
+  // Merely stopping beside a wall must leave the support hand free.
+  const bracing=a.velocity<=1&&(a.side==='red'?hostileIdleSupportAllowed(a):
+    a.aimInstruction?.source==='stack'||!!order?.stackDoorId||
+    order?.kind==='wait'&&!!order.doorId);
+  const surface=team||!bracing?null:chooseEnvironmentSupport(s,a,currentWorld,current);
   const candidate=team??surface;
   const choice=candidate?selectSinglePhysicalContact(
     candidate,owners,s.seconds,current):null;

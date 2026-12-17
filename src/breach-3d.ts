@@ -3190,8 +3190,9 @@ export class TacticalScene3D{
       if(this.profileSceneUpdate)
         this.actorPhaseCosts.posePrepMs+=poseStart-posePrepStart;
       poseOperator(object.physical,{
+        poseSolids:{world:sessionWorldGeometry(s),doors:s.doors},
         x:drawActor.x,z:drawActor.z,
-        heading:transport?.heading??(previewPreOpen?
+        heading:transportPatientPose?.release?drawActor.heading:transport?.heading??(previewPreOpen?
           doorFacing:loadedHeading??drawActor.heading),
         handlingOverride:previewPreOpen?'high':undefined,
         velocity:actor.traversal?0:interpolatedPoseScalar(actor,renderFrame,'velocity'),

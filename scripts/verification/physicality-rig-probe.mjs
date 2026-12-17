@@ -1,0 +1,4 @@
+import {Box3,Vector3} from 'three';
+import {createOperatorRig,poseOperator} from '../../src/breach-operator-rig.ts';
+const p={x:153,z:223,heading:0,velocity:0,seconds:4,stride:0,posture:'stand',injury:3,weapon:'carbine',reload:0,reloadDuration:1.8,lastThrowAt:-100,lastDoorAt:-100,down:true,surrender:false,aiming:false,firing:false,aimBlend:0,turning:0,deterministic:true,gait:'walk',hitAge:4};
+const r=createOperatorRig('probe','blue',true);r.root.position.set(p.x,0,p.z);poseOperator(r,p,0);r.root.updateMatrixWorld(true);const parts=[];r.root.traverse(o=>{if(!o.isMesh||!o.visible)return;let active=true;for(let x=o.parent;x;x=x.parent)if(!x.visible)active=false;if(!active)return;let b=new Box3().setFromObject(o);if(b.max.x>167&&Number.isFinite(b.max.x))parts.push({name:o.name||o.parent?.name||o.type,min:b.min.toArray(),max:b.max.toArray()});});console.log(JSON.stringify({parts:parts.slice(0,20),count:parts.length}));

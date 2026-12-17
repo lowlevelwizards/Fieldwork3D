@@ -53,7 +53,9 @@ export function resolveOperatorActionState(
    throwActive:throwActive||equipmentActive,pushActive,woundedGuard,
    doorActive:doorActive&&!equipmentActive
  });
- const physicalContact=resolvePhysicalContactPose(
+ const optionalSupport=p.physicalContact?.intent==='brace'||p.physicalContact?.intent==='teammate';
+ const occupied=p.handheldLightHeld||shieldIsHeld(p.shieldState??undefined)||equipmentActive;
+ const physicalContact=optionalSupport&&occupied?null:resolvePhysicalContactPose(
    p.physicalContact,originalOwners,p.seconds);
  // Existing authored/medical/weapon actions outrank new surface contacts.
  // Only a valid, action-free support contact can borrow the support hand.

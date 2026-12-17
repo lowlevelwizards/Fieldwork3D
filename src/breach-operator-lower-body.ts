@@ -56,7 +56,7 @@ export function sampleOperatorFootContacts(
 export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
  scratch:OperatorPoseScratch,targets:[FootTarget,FootTarget],
  kick:ReturnType<typeof kickMotion>|null,headingYaw:number,
- smooth:(t:number)=>number,authored?:BodyPose,lowerExpression?:LowerBodyExpression,workbenchHip=false,preparedAnkles=false){
+ smooth:(t:number)=>number,authored?:BodyPose,lowerExpression?:LowerBodyExpression,workbenchHip=false,preparedAnkles=false,tuck?:{x:number;y:number;z:number}){
  // Keep the published B3 call contract; kick phases are already eased.
  void smooth;
  const output=scratch.legOutput;
@@ -88,7 +88,7 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
   // x=0 while displaying a forward-shifted pelvis tears the anatomy.
   // Armed rigs retain their original calibrated leg origin.
   const hipLocal=legHipLocal(scratch.hips[i],r.hip.position,sign,
-    !!(p.unarmedPreview||p.transportPatient||workbenchHip));
+    !!(p.unarmedPreview||p.transportPatient||workbenchHip||tuck));
   const anchor=target.position;
   foot.anchor.set(anchor.x,LEG_ANKLE_HEIGHT,anchor.y);
   // These flags are diagnostics/IK continuity, not scene transforms.
@@ -125,9 +125,11 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
   }
   const relative=preparedAnkles&&!kicking?scratch.relative[i]:legPointToLocal(scratch.relative[i],targetWorld,
     scratch.rootPoint.set(p.x,r.root.position.y,p.z),bodyInverse);
+  if(tuck)relative.set(relative.x+tuck.x,relative.y+tuck.y,relative.z+tuck.z);
   if(p.transportPatient&&p.down){
    const offset=patientAnkleOffset(p.transportPatient,sign);
-   relative.set(hipLocal.x+offset.x,hipLocal.y+offset.y,hipLocal.z+offset.z);
+   const weight=1-smooth(p.transportPatient.release);
+   relative.lerp(scratch.kickContact.set(hipLocal.x+offset.x,hipLocal.y+offset.y,hipLocal.z+offset.z),weight);
   }
   if(kicking){
    // Bound the *boot*, not only the knee solver. Otherwise solveTwoBone

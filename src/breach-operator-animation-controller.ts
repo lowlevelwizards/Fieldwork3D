@@ -1,3 +1,8 @@
+import {groundedFall,groundDistanceToSegment} from './breach-ground-geometry.ts';
+import {doorLeafSegment} from './breach-core.ts';
+import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
+import type {Segment} from './breach-core.ts';
+import {clearHeldFit} from './breach-held-item-fit.ts';
 import {boundPassiveChestYaw} from './breach-coherent-anatomy.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {initialShieldState,shieldIsHeld,shieldImpactAccent} from './breach-shield-state.ts';
@@ -128,6 +133,39 @@ function approach(v:number,target:number,rate:number,dt:number){
 }
 const P=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z);
 const EQUIPMENT_LOCAL_Z=new THREE.Vector3(0,0,1);
+// The wall set is immutable for a session. Cache by actual ground location,
+// never by clock, so a seek or a drag release resolves the same pose.
+const groundPoses=new WeakMap<OperatorRig,{
+ walls:readonly Segment[];revision:number;doorKey:string;x:number;z:number;heading:number;
+ preferred:OperatorPose['downPose'];result:ReturnType<typeof groundedFall>
+}>();
+function resolvedGroundPose(r:OperatorRig,p:OperatorPose){
+ const world=p.poseSolids!.world;
+ const origin={x:p.x,y:p.z};
+ const doors:Segment[]=[];
+ for(const door of p.poseSolids!.doors){
+  const leaf=doorLeafSegment(door);
+  if(groundDistanceToSegment(origin,leaf)<55)doors.push(leaf);
+ }
+ const doorKey=doors.map(d=>[d.a.x,d.a.y,d.b.x,d.b.y].join(',')).join('|');
+ const revision=world.revision;
+ const old=groundPoses.get(r);
+ if(old&&old.walls===world.walls&&old.revision===revision&&old.doorKey===doorKey&&old.x===p.x&&old.z===p.z&&
+    old.heading===p.heading&&old.preferred===p.downPose)return old.result;
+ const near:Segment[]=[...doors];
+ world.someWallNearPoint(origin,55,w=>{near.push(w);return false;});
+ world.someCoverNearPoint(origin,55,c=>{
+  if(c.destroyed||c.toppled||!isFootstepObstacle(c))return false;
+  const x=c.x-Math.abs(c.w)/2,y=c.y-Math.abs(c.h)/2;
+  const x2=c.x+Math.abs(c.w)/2,y2=c.y+Math.abs(c.h)/2;
+  near.push({a:{x,y},b:{x:x2,y}},{a:{x:x2,y},b:{x:x2,y:y2}},
+    {a:{x:x2,y:y2},b:{x,y:y2}},{a:{x,y:y2},b:{x,y}});
+  return false;
+ });
+ const result=groundedFall(origin,p.heading,p.downPose??'forward',near);
+ groundPoses.set(r,{walls:world.walls,revision,doorKey,x:p.x,z:p.z,heading:p.heading,preferred:p.downPose,result});
+ return result;
+}
 export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const groundWeight=p.down||p.surrender?0:groundActionWeight(p.primaryPlacement);
   // A low rest is a grounded squat, not fabricated chair contact. It is
@@ -171,6 +209,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   if(profilePose)appearanceMs=performance.now()-appearanceStart;
   const downProgress=clamp(p.downProgress??(p.down?1:0),0,1);
   const smooth=(t:number)=>{const v=clamp(t,0,1);return v*v*(3-2*v)};
+  // Converge to the recorded ground pivot before custody detaches.
+  const release=p.transportPatient?.release??0;
+  if(release>=1)p={...p,transportPatient:undefined,transportedMode:undefined};
+  const ground=p.down&&(!p.transportPatient||release>0)&&p.poseSolids?resolvedGroundPose(r,p):null;
+  if(ground)p={...p,downPose:ground.pose,downClearance:ground.space};
   const buckle=p.down&&!p.surrender?smooth(downProgress/.48):0;
   // Blend pelvis/chest/root BEFORE leg IK so boots remain planted when
   // custody changes from kneeling to standing or back. No leg after-pass.
@@ -269,6 +312,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // Resolve the explicit physical frame before any dependent body or limb yaw.
   r.legacyYaw=patientFrame?-patientFrame.heading:p.loadedTransport?.mode==='drag'?-p.heading:scheduledYaw??(p.deterministic||discontinuity||!r.lastPose?
     motorYaw:approach(r.legacyYaw,motorYaw,3.8,dt));
+  if(ground&&!patientFrame){
+    const delta=-ground.heading-r.legacyYaw;
+    r.legacyYaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*smooth(downProgress/.52);
+  }
   const headingYaw=r.legacyYaw;
   const aimLevel=clamp(p.aimBlend??(p.aiming?1:0),0,1);
   // Physical bob fades out before firing: live muzzle geometry remains the
@@ -662,9 +709,16 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   if(patientFrame&&patientRoot){
     const patient=patientFrame;
     frame.root.position.copy(patientRoot.position);
-    frame.hip.position.set(patientHipOffset(patient),TRANSPORT_PATIENT_HIP_Y,0);
+    if(ground&&release>0){
+      const settle=smooth(release);
+      const rest=fallAngles(ground.pose,1,ground.space);
+      frame.root.position.lerp(P(p.x,rest.y,p.z),settle);
+      frame.root.quaternion.slerp(canonicalRootOrientation(rest.x,-ground.heading,rest.z),settle);
+    }
+    const resting=ground?smooth(release):0;
+    frame.hip.position.lerp(P(patientHipOffset(patient),TRANSPORT_PATIENT_HIP_Y,0),1-resting);
     frame.hip.rotation.set(0,0,-.18*patientDrape(patient));
-    frame.chest.position.set(0,TRANSPORT_PATIENT_CHEST_Y,0);frame.chest.rotation.set(0,0,patientChestTilt(patient));
+    frame.chest.position.lerp(P(0,TRANSPORT_PATIENT_CHEST_Y,0),1-resting);frame.chest.rotation.set(0,0,patientChestTilt(patient));
     frame.head.rotation.set(patientAccent?.headRoll??0,0,
       .25*patientDrape(patient)+(patientAccent?.headPitch??0));
   }
@@ -821,7 +875,15 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // upper-body publication. Authored actions retain their own anchors.
   if(p.contactTimeline&&!authoredSuppressed&&!p.aiming&&!p.handlingOverride&&!p.unarmedPreview)
     frame.chest.rotation.y=boundPassiveChestYaw(frame.chest.rotation.y);
-  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,traumaLegs,!!workbenchSample||seatWeight>0,finalPelvisEligible);
+  // Shift the folding hip, knees and shoulders together in local space,
+  // keeping the motor pivot stationary throughout the fall.
+  const tuck=ground&&!patientFrame&&downProgress<.65?
+    P(ground.lean.x,0,ground.lean.y)
+      .multiplyScalar(1-smooth((downProgress-.32)/.33))
+      .applyQuaternion(new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(r.legacyPitch,r.legacyYaw,r.legacyRoll)).invert()):undefined;
+  if(tuck)frame.hip.position.add(tuck);
+  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,traumaLegs,!!workbenchSample||seatWeight>0,finalPelvisEligible,tuck);
   // B3: all eight lower-body transforms are now computed off-scene.
   // Only the final B2 publication may write those visible leg nodes.
   stageDirectOperatorPoseOutput(r,p,'lower-body',legPose);
@@ -847,8 +909,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     r.weaponBody.userData.retentionSockets=model.userData.retentionSockets??null;
     const retentionBounds=new THREE.Box3().setFromObject(model);
     // Capture before reparenting so cached samples use weapon-art coordinates.
-    const compileRetention=readSlingKind(config?.slots.sling)!=='none';
-    const retentionPoints=compileRetention?[...retentionShape([model],retentionBounds)]:[];
+
+    const retentionPoints=[...retentionShape([model],retentionBounds)];
     // Preserve source geometry for the shape compiler without traversing the
     // animated weapon parent in world space. Reparent after collecting below.
     while(model.children.length)r.weaponBody.add(model.children[0]);
@@ -869,7 +931,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       const accessories=buildWeaponAccessories(config,r.weaponSteel,r.weaponDark,
        r.weaponLensMaterial);
       const accessoryBounds=new THREE.Box3().setFromObject(accessories);
-      if(compileRetention)retentionPoints.push(...retentionShape([accessories],accessoryBounds));
+      retentionPoints.push(...retentionShape([accessories],accessoryBounds));
       retentionBounds.union(accessoryBounds);
       while(accessories.children.length)
        r.weaponAccessories.add(accessories.children[0]);
@@ -1225,6 +1287,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const physical=cohesiveCarryContacts(p.weapon,config);
     if(physical){const shoulder=shoulderFor(0);const near=physical.support.near;const preferred=fit.support.clone();const close=new THREE.Vector3(near.x*physical.scale,near.y,near.z).applyEuler(fit.rotation).add(fit.origin);fit=cohesiveSupportFit({...fit,support:preferred.lerp(close,.65)},physical,shoulder);}
   }
+  if(p.poseSolids&&(!p.down&&!p.surrender||downProgress<.30)&&!p.primaryGrounded&&!p.unarmedPreview){
+    fit=clearHeldFit(fit,r.weaponBody.userData.retentionShape,data.lengthScale,
+      p.poseSolids,p.x,p.z,r.legacyPitch,r.legacyYaw,r.legacyRoll,frame.chest,frame.root.position.y);
+  }
   const carryTransitionActive=carryTransition.active;
   const carryTransitionAlpha=carryTransition.alpha;
   const carryTransitionBends=carryTransition.bends;
@@ -1345,6 +1411,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     frame.chest.position.y+=v3LeanParentY;
     frame.chest.position.z+=v3LeanParentZ;
   }
+  if(tuck)frame.chest.position.add(tuck);
   if(authoredLabSwitch&&activeTransition?.authoredChest){
     const phase=lowReadyBlendPhase(activeTransition.alpha);
     if(phase<1){
@@ -1698,7 +1765,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     heldWeapon.quaternion.copy(retention.quaternion);
   }
   if(shieldHeld&&!retention)heldWeapon.visible=false;
-  if(p.transportPatient&&p.down){
+  if(p.transportPatient&&p.down&&!release){
     frame.chest.position.set(0,TRANSPORT_PATIENT_CHEST_Y,0);frame.chest.rotation.set(0,0,patientChestTilt(p.transportPatient));
   }
   const pairContacts=p.loadedTransport?.patientPose&&!p.down&&!p.surrender?
@@ -1814,7 +1881,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(p.transportPatient&&p.down){
       const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
       const shoulder=P(base.x,base.y,base.z),wrist=patientWrist(p.transportPatient,sign);
-      const solved=solveTwoBone(shoulder,P(wrist.x,wrist.y,wrist.z),10,10,P(-4,-6-(patientAccent?.elbowDrop??0),sign*4+(patientAccent?.elbowSway??0)),ARM_LIMITS);
+      const target=P(wrist.x,wrist.y,wrist.z).lerp(i===0?leftGrip:rightGrip,smooth(release));
+      const solved=solveTwoBone(shoulder,target,10,10,P(-4,-6-(patientAccent?.elbowDrop??0),sign*4+(patientAccent?.elbowSway??0)),ARM_LIMITS);
       arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;
       r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
       setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);

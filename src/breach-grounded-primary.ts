@@ -1,3 +1,4 @@
+import {groundItemFit} from './breach-ground-item-fit.ts';
 import {GROUND_CONTACT_SECONDS,GROUND_RISE_SECONDS} from './breach-ground-action-pose.ts';
 import {firearmIdentity} from './breach-firearm-identity.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
@@ -7,7 +8,7 @@ import {shieldIsHeld} from './breach-shield-state.ts';
  * existing Session firearm registry; no duplicate inventory or evidence. */
 import type {Session,TeamActor} from './breach-game.ts';
 import {readSlingKind} from './breach-weapon-retention.ts';
-import {droppedWeaponPosition,type DroppedFirearm} from './breach-suspect-weapons.ts';
+import {droppedItemPlacement,type DroppedFirearm} from './breach-suspect-weapons.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
 export const GROUNDED_PRIMARY_REACH=30;
@@ -62,15 +63,22 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberat
  const prior=a.primaryPlacement;
  let elapsed=(prior?.order===order&&prior.kind==='place'?prior.elapsed:0)+dt;
  const world=sessionWorldGeometry(s);
- const closePoint=[13,10,7].flatMap(radius=>[0,-Math.PI/4,Math.PI/4,-Math.PI/2,Math.PI/2].map(angle=>({
-  x:a.p.x+Math.cos(a.heading+angle)*radius,y:a.p.y+Math.sin(a.heading+angle)*radius
- }))).find(p=>world.passable(p,7)&&sweptBodyClear(a.p,p,s.doors,1.5,world)&&
-  !s.operators.some(o=>o!==a&&o.health>0&&Math.hypot(o.p.x-p.x,o.p.y-p.y)<17));
- const point=prior?.order===order&&prior.kind==='place'&&prior.point&&world.passable(prior.point,1.5)&&sweptBodyClear(a.p,prior.point,s.doors,1.5,world)?
-  prior.point:closePoint;
+ const fit=groundItemFit(s,a);
+ const reachable=(p:TeamActor['p'])=>Math.hypot(a.p.x-p.x,a.p.y-p.y)<=GROUNDED_CONTACT_REACH&&
+   world.passable(p,7)&&sweptBodyClear(a.p,p,s.doors,1.5,world)&&
+   !s.operators.some(o=>o!==a&&o.health>0&&Math.hypot(o.p.x-p.x,o.p.y-p.y)<17);
+ let chosen=prior?.order===order&&prior.kind==='place'&&prior.point&&reachable(prior.point)?
+   fit(prior.point,prior.heading):null;
+ if(!chosen){
+  search:for(const radius of [13,10,7])for(const angle of [0,-Math.PI/4,Math.PI/4,-Math.PI/2,Math.PI/2,Math.PI]){
+   const p={x:a.p.x+Math.cos(a.heading+angle)*radius,y:a.p.y+Math.sin(a.heading+angle)*radius};
+   if(reachable(p)&&(chosen=fit(p)))break search;
+  }
+ }
+ const point=chosen?.p;
  if(!point){a.velocity=0;a.aim=0;a.primaryPlacement={order,kind:'place',elapsed};return false;}
- if(!prior?.point||prior.point.x!==point.x||prior.point.y!==point.y)elapsed=dt;
- a.velocity=0;a.aim=0;a.primaryPlacement={order,kind:'place',elapsed,point,heading:prior?.point===point?prior.heading??a.heading:a.heading};
+ if(!prior?.point||prior.point.x!==point.x||prior.point.y!==point.y||prior.heading!==chosen?.heading)elapsed=dt;
+ a.velocity=0;a.aim=0;a.primaryPlacement={order,kind:'place',elapsed,point,heading:chosen?.heading};
  if(elapsed<GROUND_CONTACT_SECONDS)return false;
  if(!sessionWorldGeometry(s).passable(point,1.5)||
     !sweptBodyClear(a.p,point,s.doors,1.5,sessionWorldGeometry(s)))return false;
@@ -129,7 +137,7 @@ export function releaseCasualtyPrimary(s:Session,a:TeamActor):boolean{
  if(a.health>0||!hasIssuedPrimary(a.equipment)||readSlingKind(a.weaponConfiguration?.slots.sling)!=='none')return false;
  if(hasGroundedPrimary(a)||s.droppedFirearms.some(w=>w.status!=='retrieved'&&!w.secondaryWeapon&&(w.physicalId===firearmIdentity(a,'primary')||w.ownerId===a.id&&!w.physicalId)))return false;
  const item:DroppedFirearm={id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),originOwnerId:a.primaryFirearmOriginId??a.id,
-  p:droppedWeaponPosition(s,a),heading:a.heading,at:s.seconds,weapon:a.weapon,
+  ...droppedItemPlacement(s,a),at:s.seconds,weapon:a.weapon,
   weaponConfiguration:a.weaponConfiguration?structuredClone(a.weaponConfiguration):undefined,
   loadedRounds:a.magazine,reserveRounds:0,reserveWithCarrier:true,magazineId:a.insertedMagazineId,
   status:'loose',temporaryPlacement:true,deliberatePlacement:true};

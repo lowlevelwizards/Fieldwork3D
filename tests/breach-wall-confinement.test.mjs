@@ -44,3 +44,15 @@ test('correct fall axes, tight-space folding, and taller shared portal',()=>{
  assert.ok(DOOR_CLEAR_VISUAL_HEIGHT>=50);
  assert.ok(DOOR_LEAF_VISUAL_HEIGHT>=DOOR_CLEAR_VISUAL_HEIGHT-3);
 });
+
+test('grounded fall redirects away from a nearby obstruction and keeps the same pivot', async()=>{
+ const {groundedFall}=await import('../src/breach-ground-geometry.ts');
+ const pivot={x:153,y:223};
+ const face=vertical(167,180,265);
+ const result=groundedFall(pivot,0,'forward',[face]);
+ assert.deepEqual(pivot,{x:153,y:223});
+ assert.equal(result.pose,'back');
+ assert.ok(Math.cos(result.heading+Math.PI)<-.99);
+ assert.ok(result.lean.x<0);
+ assert.deepEqual(groundedFall(pivot,0,'forward',[face]),result);
+});

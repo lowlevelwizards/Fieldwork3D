@@ -1,3 +1,4 @@
+import {itemCorrection} from './breach-held-item-fit.ts';
 /** B5: presentation-only direct firearm/attachment transform handoff.
  * Legacy rig nodes remain readable for morphology and world parent spaces,
  * but their registered transforms are not mutated until the B2 final commit.
@@ -93,10 +94,16 @@ export function solveOperatorDroppedWeapon(r:OperatorRig,p:OperatorPose,
   return;
  }
  const location=worldHeld.lerp(rest,t);
- drop.position.copy(r.legacyFrame.worldToLocal(location));
  const flat=scratch.flat.setFromAxisAngle(scratch.vertical,
   -p.heading+side*.18);
  orientation.slerp(flat,t);
+ const shape=r.weaponBody.userData.retentionShape;
+ if(p.poseSolids&&shape?.length){
+  const correction=itemCorrection(shape,drop.scale.x,p.poseSolids,p.x,p.z,
+    ()=>({base:location.clone().sub(origin).setY(location.y),rotation:orientation.clone()}));
+  location.x+=correction.dx;location.z+=correction.dz;
+ }
+ drop.position.copy(r.legacyFrame.worldToLocal(location));
  const inverse=r.legacyFrame.getWorldQuaternion(scratch.inverse).invert();
  drop.quaternion.copy(inverse.multiply(orientation));
 }
