@@ -1378,7 +1378,7 @@ html,body{font-family:var(--fw-font-menu)}
   .bar .unit{min-height:43px}
 }
 
-/* Quick Play startup: Map Lab's measured-checkpoint progress language. */
+/* Mission startup: one checkpoint display for Campaign and Quick Play. */
 .quick-play-progress[hidden]{display:none}
 .quick-play-progress{position:fixed;inset:0;z-index:14000;
  display:grid;place-items:center;padding:calc(16px + env(safe-area-inset-top))
