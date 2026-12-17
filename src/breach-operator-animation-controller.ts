@@ -827,7 +827,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       const target=physicalContact.contact.anchor.point;
       const forward=(target.x-p.x)*Math.cos(p.heading)+(target.z-p.z)*Math.sin(p.heading);
       // A bounded hinge rotation, never a chest translation off the pelvis.
-      frame.chest.rotation.z-=clamp((forward-9)*.008,.035,.12)*physicalContact.weight;
+      const lowReach=clamp((16-target.y)/14,0,1);
+      frame.chest.rotation.z-=(clamp((forward-9)*.008,.035,.12)+
+        (physicalContact.contact.intent==='environment'?.38*lowReach:0))*physicalContact.weight;
     }
     attachChestAtWaist(frame.hip,frame.chest);
   }
@@ -2098,6 +2100,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     }
     if(p.primaryGrounded&&!freeContactArm&&!p.down&&!p.surrender&&!treatmentActive&&!equipmentActive&&!doorActive&&!throwActive){
       desired=P(3,-8.6,sign*9);
+    }
+    if(p.lockpickActive&&physicalContact?.contact.intent==='tool'&&i===1){
+      // Both hands reference the same sampled tool target. The second
+      // wrist stays beside the support wrist throughout the work phase.
+      desired=leftGrip.clone().add(P(-1,0,3.2));
     }
     if(transportContact&&p.transportContact&&!p.down&&!p.surrender&&(!armedTransport||i===0)){
       const target=transportContactHands(p.transportContact,p.heading)[i as 0|1];

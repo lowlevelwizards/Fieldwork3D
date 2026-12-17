@@ -64,10 +64,13 @@ test('successful picking unlocks but never opens or moves the door',()=>{
  try{
   const door=fixture();s.doors=[door];a.p={x:231,y:272};
   const pick={id:90005,kind:'tool',p:{...a.p},doorId:door.id,toolMethod:'pick'};
-  a.plan=[pick];a.actionTimer=5.45;a.lastHitAt=-100;
+  a.plan=[pick];a.actionTimer=0;a.lastHitAt=-100;
   a.equipment=undefined;
   const handle=createEntryOrderHandler(hooks(messages));
-  assert.equal(handle(s,a,pick,.1),true);
+  for(let i=0;i<600&&a.plan[0]===pick;i++){
+   s.seconds+=1/60;
+   assert.equal(handle(s,a,pick,1/60),true);
+  }
   assert.equal(door.locked,false);
   assert.equal(door.open,false);
   assert.equal(door.openFraction,0);

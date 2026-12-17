@@ -188,7 +188,7 @@ export function lockpickReachable(p:Pt,d:Door):boolean{
  * Never move an actor instantly or cross the closed panel.
  */
 export function lockpickApproach(from:Pt,d:Door,world?:SessionWorldGeometry,
- allDoors:Door[]=[d]):Pt|null{
+ allDoors:Door[]=[d],exclude?:Pt):Pt|null{
   const handle=handlePoint(d),center=doorCenter(d);
   const length=dist(d.a,d.b)||1;
   const t={x:(d.b.x-d.a.x)/length,y:(d.b.y-d.a.y)/length};
@@ -201,7 +201,7 @@ export function lockpickApproach(from:Pt,d:Door,world?:SessionWorldGeometry,
       positions.push({x:handle.x+normal.x*depth*side+t.x*along,
         y:handle.y+normal.y*depth*side+t.y*along});
   const reachable=positions.flatMap((point,index)=>{
-    if(!lockpickReachable(point,d)||
+    if(exclude&&dist(point,exclude)<4||!lockpickReachable(point,d)||
        !bodyClear(point,allDoors,OPERATOR_RADIUS,world))return [];
     const waypoints=route(from,point,p=>bodyClear(p,allDoors,OPERATOR_RADIUS,world));
     if(!waypoints.length||

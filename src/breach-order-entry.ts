@@ -1,5 +1,7 @@
 import {prepareHandsFree} from './breach-weapon-retention-live.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
+import {lockpickContactCandidate} from './breach-lockpick-contact.ts';
+import {releasePhysicalContact} from './breach-physical-contact-anchor.ts';
 /** Stage 8: authored door-tool use and access/lock/latch timings.
  * This consumes a node only on real successful completion.
  */
@@ -35,14 +37,15 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
  const {approach,notify,hear,battleEvent}=port;
  // Fixed-time, actor/order-scoped guard. Preparation or correction can
  // fail without consuming subsequent orders or falsely unlocking the door.
- const pickDeadline=new WeakMap<TeamActor,{id:number;elapsed:number}>();
+ const pickDeadline=new WeakMap<TeamActor,{id:number;elapsed:number;
+   target?:Pt;best:number;stalled:number;retried:boolean}>();
  const failCurrentOrder=(s:Session,a:TeamActor,n:PlanNode,reason:string)=>
   failOrder(s,a,n,reason,port.notify);
  return function executeEntryOrder(s:Session,a:TeamActor,n:PlanNode,dt:number):boolean{
   if(n.kind==='tool'){
     if(n.toolMethod==='pick'){
       let attempt=pickDeadline.get(a);
-      if(!attempt||attempt.id!==n.id){attempt={id:n.id,elapsed:0};pickDeadline.set(a,attempt);}
+      if(!attempt||attempt.id!==n.id){attempt={id:n.id,elapsed:0,best:Infinity,stalled:0,retried:false};pickDeadline.set(a,attempt);}
       attempt.elapsed+=dt;
       if(attempt.elapsed>15){pickDeadline.delete(a);failCurrentOrder(s,a,n,'LOCKPICK INTERRUPTED — RETRY');return true;}
     }else pickDeadline.delete(a);
@@ -70,10 +73,31 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
     // Pick the actual handle from a reachable stance; a position near
     // the hinge can reach the panel but not the lock. Make a short,
     // fully collision-checked correction without changing authored nodes.
-    if(!doorReachable(a.p,door)||
+    const correction=pickDeadline.get(a);
+    const pendingTarget=method==='pick'&&correction?.target&&
+      Math.hypot(a.p.x-correction.target.x,a.p.y-correction.target.y)>2;
+    if(pendingTarget||!doorReachable(a.p,door)||
        (method==='pick'&&!lockpickReachable(a.p,door))){
       const world=sessionWorldGeometry(s);
-      const approachPoint=method==='pick'?lockpickApproach(a.p,door,world,s.doors):
+      let attempt=pickDeadline.get(a);
+      if(method==='pick'&&attempt){
+        if(!attempt.target){
+          attempt.target=lockpickApproach(a.p,door,world,s.doors)??undefined;
+          attempt.best=Infinity;
+        }
+        if(attempt.target){
+          const distance=Math.hypot(a.p.x-attempt.target.x,a.p.y-attempt.target.y);
+          if(distance<attempt.best-.25){attempt.best=distance;attempt.stalled=0;}
+          else attempt.stalled+=dt;
+          if(attempt.stalled>=.85){
+            const alternative=attempt.retried?null:
+              lockpickApproach(a.p,door,world,s.doors,attempt.target);
+            if(!alternative){pickDeadline.delete(a);failCurrentOrder(s,a,n,'INTERACTION APPROACH STALLED');return true;}
+            attempt.target=alternative;attempt.retried=true;attempt.stalled=0;attempt.best=Infinity;
+          }
+        }
+      }
+      const approachPoint=method==='pick'?attempt?.target:
         doorApproach(a.p,door,world,[],0,s.doors);
       if(approachPoint&&entryCorrectionEligible(a,a.p,approachPoint)){
         clearCurrentOrderIssue(a);
@@ -96,7 +120,29 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
     if((a.unifiedCarry||method==='inspect')&&!Number.isFinite(access)){failCurrentOrder(s,a,n,'ENTRY TOOL STORAGE UNAVAILABLE');return true;}
     // A hit interrupts fine hand manipulation without consuming a tool.
     if((method==='pick'||method==='prepare-charge'||method==='activate-charge'||method==='inspect')&&s.seconds-a.lastHitAt<.35){
+      if(method==='pick'&&a.physicalContact?.intent==='tool'&&a.physicalContact.releasedAt===null)
+        a.physicalContact=releasePhysicalContact(a.physicalContact,s.seconds);
       a.actionTimer=0;return true;
+    }
+    if(method==='pick'){
+      const contact=lockpickContactCandidate(s,a,door,a.physicalContact);
+      if(!contact){
+        a.actionTimer=0;
+        const attempt=pickDeadline.get(a)!;
+        attempt.stalled+=dt;
+        if(attempt.stalled>=.85){
+          const alternative=attempt.retried?null:
+            lockpickApproach(a.p,door,sessionWorldGeometry(s),s.doors,attempt.target??a.p);
+          if(!alternative){pickDeadline.delete(a);failCurrentOrder(s,a,n,'INTERACTION CONTACT UNAVAILABLE');return true;}
+          attempt.target=alternative;attempt.retried=true;attempt.stalled=0;attempt.best=Infinity;
+        }
+        return true;
+      }
+      pickDeadline.get(a)!.stalled=0;
+      a.physicalContact=contact;
+      // Acquisition is simulation time too. Work begins only after the
+      // support contact has settled, independently of render cadence.
+      if(s.seconds-contact.startedAt<.24)return true;
     }
     a.actionTimer+=dt;
     if(a.actionTimer<verdict.seconds+(Number.isFinite(access)?access:0))return true;
