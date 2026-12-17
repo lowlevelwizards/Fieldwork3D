@@ -40,7 +40,7 @@ import {weaponClearance} from './breach-weapon-clearance.ts';
 import {matchingShotSight,nearShotLane,type ShotSightPreflight}
  from './breach-fire-preflight.ts';
 import {urgentFireMode} from './breach-fire-urgency.ts';
-import {CADENCE_GROUP_WINDOW,followupSeconds} from './breach-firing-cadence.ts';
+import {CADENCE_GROUP_WINDOW,firingRhythm} from './breach-firing-cadence.ts';
 import {resolveArmorImpact} from './equipment-armor.ts';
 import {retainImpactMark,retainActorImpactArt} from './breach-impact-evidence-buffer.ts';
 import {glassImpactDamage} from './breach-glass-damage.ts';
@@ -291,12 +291,14 @@ export function createShotResolver(ports:ShotResolverPorts){
   a.stability=Math.max(0,a.stability-
     (mode==='point'?.23:.16)*
     (2-skillMultiplier(a.skills.composure,.38))-a.recoil*.10);
-  a.fireCd=followupSeconds({
+  const next=firingRhythm({
    base:weapon.interval,range,optimalRange:weapon.optimalRange,mode,
    platform:secondaryWeapon?'pistol':a.weapon,handling:a.skills.handling,
    recoilControl:a.skills.recoilControl,recoil:a.recoil,stability:a.stability,
-   burstCount:a.burstCount,moving,enemy:a.side==='red'
+   burstCount:a.burstCount,moving,suppression:a.suppression,enemy:a.side==='red'
   });
+  a.fireCd=next.seconds;
+  if(next.rhythm==='single')a.burstCount=0;
   const shotId=s.nextShotId++;
   const region=hitRegion(shotId);
   const healthBefore=civilianHit?civilianHit.actor.health:target.health;

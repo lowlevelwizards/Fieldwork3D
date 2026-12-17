@@ -5,12 +5,16 @@ on:
       - 'src/breach-order-executor.ts'
       - 'src/breach-target-selection.ts'
       - 'src/breach-firing-pipeline.ts'
+      - 'src/breach-firing-cadence.ts'
+      - 'tests/breach-firing-cadence.test.mjs'
+      - 'tests/breach-engage-cadence.test.mjs'
       - 'src/breach-weapon-clearance.ts'
       - 'src/breach-combat-reactions.ts'
       - 'src/breach-combat-cost-counters.ts'
       - 'src/breach-runtime-loop.ts'
       - 'tests/release-d2-1-combat-hotpaths.test.mjs'
       - 'scripts/verify-g23-intent-delta.mjs'
+      - 'scripts/verify-g4-rhythm-delta.mjs'
       - '.github/workflows/release-d2-1-combat.yml'
   workflow_dispatch:
 permissions:
@@ -36,6 +40,8 @@ jobs:
             tests/animation-a3-2-micro-aim.test.mjs \
             tests/animation-a3-3-contextual-crouch.test.mjs \
             tests/animation-a3-10-close-stack-fire.test.mjs \
+            tests/breach-firing-cadence.test.mjs \
+            tests/breach-engage-cadence.test.mjs \
             tests/animation-a3-11-progressive-urgency.test.mjs \
             tests/gameplay-g3-target-stability.test.mjs \
             tests/tactical-integration-17-firefight-b1.test.mjs \
@@ -88,7 +94,8 @@ jobs:
             node scripts/verify-d15-8-surrender-attention-delta.mjs d2-1-current-base.json d2-1-after.json || \
             node scripts/verify-gameplay-step7-intent-delta.mjs d2-1-current-base.json d2-1-after.json || \
             node scripts/verify-release-go-intent-delta.mjs d2-1-current-base.json d2-1-after.json || \
-            node scripts/verify-g23-intent-delta.mjs d2-1-current-base.json d2-1-after.json
+            node scripts/verify-g23-intent-delta.mjs d2-1-current-base.json d2-1-after.json || \
+            node scripts/verify-g4-rhythm-delta.mjs d2-1-current-base.json d2-1-after.json
       # Original D1 baseline stays pinned for historical signal, but the
       # forward safety gate must use current production and explicit deltas.
       - name: Historical D1 and H1 comparisons (advisory)

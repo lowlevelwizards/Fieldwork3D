@@ -288,7 +288,7 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
   const materialImpacts=emitMaterialEvents(s,from,far,impact.materialHits,fraction,a.weapon==='shotgun'?'shotgun':undefined);
   const ignitionEvidence=captureIgnitionEvidence(a,d(a.p,point),a.velocity>10,false);
   a.fireCd=WEAPONS[a.weapon].interval*1.6;
-  a.magazine--;a.shots++;a.lastShotAt=s.seconds;
+  a.magazine--;a.shots++;a.lastShotAt=s.seconds;a.burstCount=0;
   if(a.side==='blue')refreshCarriedBurden(a);
   a.recoil=Math.min(.9,a.recoil+BALLISTICS[a.weapon].recoilKick*mods.recoilKick);
   a.stability=Math.max(0,a.stability-.13);
@@ -571,7 +571,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   // unheld pistol. A completed draw now follows the SAME firing pipeline.
   if(((a.secondarySwitch?.fraction??0)>0||
       a.secondarySwitch?.desired==='secondary')&&!sidearm){
-    a.aimSideTarget=0;return;
+    a.aimSideTarget=0;a.burstCount=0;return;
   }
   if(sidearm){
     a.aimSideTarget=0;a.aimSideOffset=0;
@@ -635,6 +635,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(a.squeeze){a.aim=Math.max(0,a.aim-dt*2);return;}
   // Sprinting is a traversal decision, not free accurate fire on the move.
   if(a.pace==='run'||a.plan[0]?.moveMode==='sprint'){
+    a.burstCount=0;
     a.aim=Math.max(0,a.aim-dt*2.2);
     settlePassiveBearing(a,dt);
     return;
@@ -665,7 +666,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   }
   if(a.side==='blue'){
     if(a.firePolicy==='hold'){
-      a.targetId=null;
+      a.targetId=null;a.burstCount=0;
       settlePassiveAim(s,a,dt);settlePassiveBearing(a,dt);return;
     }
     if(a.firePolicy==='suppress'){
@@ -949,9 +950,11 @@ function fire(s:Session,a:TeamActor,dt:number){
   const mode=urgentFireMode(readyMode(range,a.aim,sidearm?'smg':a.weapon),
     a.aim,muzzle,desiredYaw);
   if(!mode){
-    if(muzzle.blocked)status('OBSTRUCTED · '+muzzle.blocker.toUpperCase());
-    if(muzzle.blocked)requestClearFireStep(s,a,target,
-      muzzle.blocker==='friendly'?'friendly':'muzzle');
+    if(muzzle.blocked){
+      a.burstCount=0;
+      status('OBSTRUCTED · '+muzzle.blocker.toUpperCase());
+      requestClearFireStep(s,a,target,muzzle.blocker==='friendly'?'friendly':'muzzle');
+    }
     return;
   }
   if(Math.abs(angleDifference(a.heading,a.weaponYaw))>.87){
@@ -966,7 +969,10 @@ function fire(s:Session,a:TeamActor,dt:number){
     secondaryWeapon:sidearmKit?.weapon??undefined,
     preflight:shotPreflight});
    if(a.shots>shotsBefore)status('ENGAGING');
-   else if(a.lastFireBlock!=='clear')status(a.lastFireBlock==='friendly'?'FIRE WITHHELD':'OBSTRUCTED · '+a.lastFireBlock.toUpperCase(),a.lastFireBlock==='friendly'?'Protected-person safety check withheld fire':undefined);
+   else if(a.lastFireBlock!=='clear'){
+    a.burstCount=0;
+    status(a.lastFireBlock==='friendly'?'FIRE WITHHELD':'OBSTRUCTED · '+a.lastFireBlock.toUpperCase(),a.lastFireBlock==='friendly'?'Protected-person safety check withheld fire':undefined);
+   }
 }
 
  return {fire,requestClearFireStep};
