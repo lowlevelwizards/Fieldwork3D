@@ -15,7 +15,8 @@ export type TeamInspectorActions={
  sections:Map<string,string>;kitSections:Map<string,string>;
 };
 export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator,a:TeamInspectorActions){
- const h=a.handlers,condition=projectOperatorCondition(p),team=projectCareerTeam(c),slot=c.squadIds.indexOf(p.id);
+ const dispatch=c.rules?.template==='dispatch';
+ const h=a.handlers,condition=projectOperatorCondition(p,dispatch),team=projectCareerTeam(c),slot=c.squadIds.indexOf(p.id);
  const personal=personnelProfile(p),competencies=personnelCompetencies(p);
  const card=node('article','campaign-person cxr-team-inspector');card.dataset.operatorId=p.id;
  const identity=node('header','cxr-team-identity');
@@ -24,7 +25,7 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
   node('small','',p.background+' · '+personal.experience),
   node('span','cxr-team-trait',p.trait));
  const status=node('span','cxr-team-status',condition.label);status.dataset.duty=condition.duty;
- copy.append(status,node('small','',slot>=0?'Deployment slot '+(slot+1):'Department reserve'));
+ copy.append(status,node('small','',slot>=0?'Deployment slot '+(slot+1):dispatch?'Department reserve':'Unit reserve'));
  if(condition.duty==='unavailable'&&condition.deployableDays!==null)copy.append(node('small','','Eligible in '+condition.deployableDays+' day'+(condition.deployableDays===1?'':'s')));
  const studio=button('Edit appearance in Studio',()=>h.openStudio(p.id),'cxr-team-appearance');studio.disabled=team.locked;
  studio.setAttribute('aria-label','Edit '+p.callsign+' appearance in Operator Studio');
@@ -58,7 +59,14 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
    const price=effectiveDispatchSetup(c).economy==='unlimited'?0:90;
    const treat=button('Follow-up care · '+(price?price+' CR':'No charge')+' · −1 day',()=>h.treat(p.id),'campaign-primary');
    treat.disabled=team.locked||c.funds<price;care.append(treat);
-  }else if(p.aftercare?.followUpUsed&&p.recoveryDays)care.append(node('p','campaign-note','Follow-up completed; remaining recovery advances with duty days.'));
+  }else if(dispatch&&p.aftercare?.followUpUsed&&p.recoveryDays)care.append(node('p','campaign-note','Follow-up completed; remaining recovery advances with duty days.'));
+  if(!dispatch&&p.recoveryDays>0){
+   const treat=button('Treat · 1 medical kit · up to 2 days',()=>h.treat(p.id),'campaign-primary');
+   treat.setAttribute('aria-label','Treat '+p.callsign);
+   treat.disabled=team.locked||c.supplies.medical<1;
+   if(treat.disabled)treat.title=team.locked?'Finish the current deployment before treatment':'Buy medical kits in Supply to treat this operator';
+   care.append(treat);
+  }
   }
   pane.append(care);
   const assignment=node('section','campaign-inspector-section');
