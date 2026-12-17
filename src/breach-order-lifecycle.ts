@@ -64,6 +64,16 @@ export function settledAttention(a:TeamActor,heading:number|null,bearing:number)
  if(!a.aimInstruction||a.aimInstruction.source==='stack')return null;
  return a.aimInstruction.mode==='track'?'watch':'look';
 }
+/** Only called for settled WATCH on a directly visible contact. Use the
+ * actual world point, so contacts on the same bearing can differ in priority.
+ * Keep part of the preparedness bonus for the rest of the watched sector. */
+export function watchContactProximity(a:TeamActor,contact:Pt):number{
+ const n=a.plan[0];
+ const point=a.side==='red'?a.watch:
+  n?.kind==='look'&&n.aimMode==='track'&&n.aimPoint&&d(a.p,n.p)<5?
+   n.aimPoint:a.aimInstruction?.point;
+ return point ? .5+.5*Math.max(0,1-d(point,contact)/120) : 1;
+}
 export function applyAimNode(a:TeamActor,n:PlanNode){
   // The clearing angle belongs to the OPTIONAL generated entry template.
   // A player's explicit persistent WATCH on the stack takes precedence

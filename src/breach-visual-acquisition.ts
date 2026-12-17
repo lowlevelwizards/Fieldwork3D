@@ -26,7 +26,7 @@ import {groundViewCandidate} from './breach-ground-view.ts';
 import {sightRangeForSite} from './breach-visibility-range-policy.ts';
 import {cachedActorGroundView} from './breach-live-visual-candidates.ts';
 import {sightDiagnosticsEnabled,sightDiagnosticCounts} from './breach-sight-cost-counters.ts';
-import {authoredAttentionHeading,npcAttentionHeading,settledAttention} from './breach-order-lifecycle.ts';
+import {authoredAttentionHeading,npcAttentionHeading,settledAttention,watchContactProximity} from './breach-order-lifecycle.ts';
 import {team} from './breach-session-selectors.ts';
 import {detectedSight,confirmedSight} from './breach-visual-perception.ts';
 const perceptionBySession=new WeakMap<Session,PerceptionPairCache>();
@@ -59,7 +59,8 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
    const focus=visible?settledAttention(observer,attention,bearing):null;
    // A settled order improves the response to an actual visual sample,
    // not the sight cone, available light, or evidence threshold.
-   const attentionGain=focus==='watch'?1.60:focus==='look'?1.25:1;
+   const attentionGain=focus==='watch'?1.25+.35*watchContactProximity(observer,subject.p):
+    focus==='look'?1.25:1;
    const readinessGain=observer.side==='red'?perceptualReadiness(
      observer.encounterReadiness??'attentive'):1;
    const signal=visible?visualGain(range,

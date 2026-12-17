@@ -32,7 +32,7 @@ import {createShotEnvironmentCommitter} from './breach-shot-environment.ts';
  */
 import type {Session,TeamActor} from './breach-game.ts';
 import type {BattleEvent} from './breach-combat.ts';
-import {rotate,authoredAttentionHeading,npcAttentionHeading,settledAttention,AUTHORED_ATTENTION_SECTOR} from './breach-order-lifecycle.ts';
+import {rotate,authoredAttentionHeading,npcAttentionHeading,settledAttention,watchContactProximity,AUTHORED_ATTENTION_SECTOR} from './breach-order-lifecycle.ts';
 import {segmentImpact,strikeSurface} from './breach-ballistic-resolution.ts';
 import {incomingHitFacing,hitFacingInterrupted,choosePhysicalCorrection,type FireCorrectionRequest,type PhysicalCorrectionKind} from './breach-combat-reactions.ts';
 
@@ -995,8 +995,9 @@ function fire(s:Session,a:TeamActor,dt:number){
   const urgency=fireUrgency({confirmed:true,suspicious:false});
   const desiredYaw=angle(a.p,target.p);
   const focus=settledAttention(a,a.side==='red'?npcAttentionHeading(s,a):attention,desiredYaw);
+  const watchProximity=focus==='watch'?watchContactProximity(a,target.p):1;
   a.aim=Math.min(1,a.aim+dt/
-    (acquisition*contactAcquisitionScale(urgency,focus)));
+    (acquisition*contactAcquisitionScale(urgency,focus,watchProximity)));
   a.weaponYaw=approachAngle(a.weaponYaw,desiredYaw,dt*profile.turnSpeed*mods.turn*
     contactTurnScale(urgency));
   if(a.fireCd>0)return;

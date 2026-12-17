@@ -33,8 +33,9 @@ export function passiveAimReadiness(urgency:FireUrgency):number{
 export function contactAimOnAcquisition(previous:number):number{
  return Math.max(.36,Math.min(.52,Math.max(0,previous)));
 }
-export function contactAcquisitionScale(urgency:FireUrgency,focus:'look'|'watch'|null=null):number{
- return urgency==='contact'?.74*(focus==='watch'?.75:focus==='look'?.90:1):1;
+export function contactAcquisitionScale(urgency:FireUrgency,focus:'look'|'watch'|null=null,
+ watchProximity=1):number{
+ return urgency==='contact'?.74*(focus==='watch'?.90-.15*watchProximity:focus==='look'?.90:1):1;
 }
 export function contactTurnScale(urgency:FireUrgency):number{
  return urgency==='contact'?1.25:1;

@@ -120,9 +120,9 @@ test('losing the target during the cooldown never queues a follow-up round',()=>
 });
 
 
-function firstContact(order,{range=48,bearing=0,policy='engage',wall=false,walking=false}={}){
+function firstContact(order,{range=48,bearing=0,policy='engage',wall=false,walking=false,watchRange=115}={}){
  const {s,lead,guard}=scene({range,confidence:0,wall});
- const point=p(lead.p.x+115,lead.p.y);
+ const point=p(lead.p.x+watchRange,lead.p.y);
  try{
   // Let the actual HERE order settle on an empty lane before contact.
   const hidden=p(lead.p.x-75,lead.p.y);
@@ -170,6 +170,14 @@ test('authored WATCH recognizes and engages new contact sooner than LOOK or rout
   assert.ok(watch.shot<look.shot&&look.shot<routine.shot);
   assert.ok(watch.shot>=watch.confirmed-dt/2);
  }
+});
+test('WATCH acquires faster near the actual marker, even at the same range and bearing',t=>{
+ const near=firstContact('watch',{range:155,watchRange:155});
+ const middle=firstContact('watch',{range:155,watchRange:95});
+ const far=firstContact('watch',{range:155,watchRange:35});
+ t.diagnostic(JSON.stringify({near,middle,far}));
+ assert.ok(near.confirmed<middle.confirmed&&middle.confirmed<=far.confirmed);
+ assert.ok(near.shot<middle.shot&&middle.shot<far.shot);
 });
 test('WATCH cannot speed identification outside the authored sector or override HOLD',()=>{
  const outside={bearing:.77,range:110};
