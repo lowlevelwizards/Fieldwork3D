@@ -266,6 +266,20 @@ test('Operations tabs show only real open-case and recorded-operation counters',
  assert.match(tabs,/trigger\.tabIndex=this\.homeTab===tab\?0:-1/);
 });
 
+test('Dispatch and Operations share career navigation presentation without changing labels',()=>{
+ const ui=source('campaign-ui.ts');
+ const tabs=ui.slice(ui.indexOf("const nav=priorNav??node('nav','campaign-tabs')"),
+  ui.indexOf('main.insertBefore(nav,grid)'));
+ assert.match(tabs,/sharedCareerNavigation=!!c\.dispatchCareerProfile\|\|isOperationsCareer\(c\)/);
+ assert.match(tabs,/nav\.classList\.toggle\('campaign-career-tabs',sharedCareerNavigation\)/);
+ assert.match(tabs,/if\(!existing&&sharedCareerNavigation\)trigger\.prepend\(campaignNavIcon\(tab\)\)/);
+ assert.match(tabs,/isOperationsCareer\(c\)\?'Orders':'Cases'/);
+ assert.match(tabs,/dispatchHQ\?'Career':'Records'/);
+ const css=source('ui/campaign-uxr-workspaces.css');
+ assert.match(css,/\.campaign-career-tabs \.campaign-tab\{[^}]*flex-direction:column/);
+ assert.match(css,/\.campaign-career-tabs \.campaign-tab\[aria-selected=true\]/);
+});
+
 test('Counter layout preserves five evenly fitting phone tabs and selected contrast',()=>{
  const css=source('campaign-style.css');
  const layout=css.slice(css.indexOf('/* UI R19: contextual tab counters'));

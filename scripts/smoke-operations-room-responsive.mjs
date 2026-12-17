@@ -644,6 +644,54 @@ async function assess(browser,{name,width,height,mobile}){
   console.log(name+' passed: main menu, five Operations panels, responsive layout, navigation');
  }finally{await context.close();}
 }
+// Use the actual Operations slot, not the legacy Dispatch fixture above.
+async function assessOperationsTeam(browser){
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ try{
+  const page=await context.newPage();
+  await page.goto(origin+'/index.html',{waitUntil:'domcontentloaded'});
+  const fixture=await page.evaluate(async()=>{
+   const {newOperationsCampaign,hireRecruit}=await import('/src/campaign-state.ts');
+   const {commitCampaignToSlot}=await import('/src/campaign-save-slots.ts');
+   const before=newOperationsCampaign(503,'western');
+   const recruited=hireRecruit(before);
+   const reserve=recruited.operators.find(o=>!before.operators.some(p=>p.id===o.id));
+   if(!reserve)throw Error('Operations Team fixture could not hire a reserve');
+   const injured=recruited.squadIds[0],medical=Math.max(recruited.supplies.medical,1);
+   const saved={...recruited,supplies:{...recruited.supplies,medical},
+    operators:recruited.operators.map(o=>o.id===injured?{...o,injuries:1,recoveryDays:2}:o)};
+   if(!commitCampaignToSlot(saved,'operations'))throw Error('Operations Team fixture failed save validation');
+   return {injured,reserve:reserve.id,medical,funds:saved.funds};
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'Continue OPERATIONS CAMPAIGN',exact:true}).click();
+  await page.locator('#campaign-tab-personnel').click();
+  const team=page.locator('#campaign-panel-personnel .cxr-touch-team');
+  await team.waitFor({state:'visible'});
+  check(await team.getByRole('button',{name:'Stand down · advance one day'}).isEnabled(),'Operations stand-down missing');
+  check(await team.locator('.cxr-touch-recruit summary').isVisible(),'Operations recruitment missing');
+  const assigned=team.locator('.cxr-team-deployment .cxr-touch-tile[data-operator-id="'+fixture.injured+'"] .campaign-uxr-slot-main');
+  check(await assigned.getAttribute('data-readiness')==='recovering','Operations injury incorrectly shown as deployable');
+  await team.locator('.cxr-touch-reserves .cxr-touch-tile[data-operator-id="'+fixture.reserve+'"] .campaign-uxr-slot-main').click();
+  await assigned.click();
+  const replacement=team.locator('.cxr-team-deployment .cxr-touch-tile[data-operator-id="'+fixture.reserve+'"]');
+  await replacement.waitFor({state:'visible'});
+  await team.locator('.cxr-touch-reserves .cxr-touch-tile[data-operator-id="'+fixture.injured+'"] .campaign-uxr-slot-main').click();
+  await team.locator('.cxr-touch-controls').getByRole('button',{name:'Profile',exact:true}).click();
+  await team.getByRole('button',{name:/^Treat /}).click();
+  const after=await page.evaluate(async({injured})=>{
+   const {loadCampaignSlot}=await import('/src/campaign-save-slots.ts');
+   const saved=loadCampaignSlot('operations');
+   return {first:saved?.squadIds[0],funds:saved?.funds,medical:saved?.supplies.medical,
+    recovery:saved?.operators.find(o=>o.id===injured)?.recoveryDays};
+  },fixture);
+  check(after.first===fixture.reserve,'Operations portrait swap did not persist');
+  check(after.medical===fixture.medical-1&&after.funds===fixture.funds&&after.recovery===0,
+   'Operations treatment must spend a kit, not Dispatch credits');
+  await page.screenshot({path:out+'/operations-shared-team-phone.png',animations:'disabled'});
+ }finally{await context.close();}
+}
+
 try{
  let ready=false;
  for(let i=0;i<90;i++){
@@ -656,5 +704,6 @@ try{
   await assess(browser,{name:'desktop',width:1440,height:900,mobile:false});
   await assess(browser,{name:'phone',width:390,height:844,mobile:true});
   await assess(browser,{name:'large-phone',width:430,height:932,mobile:true});
+  await assessOperationsTeam(browser);
  }finally{await browser.close();}
 }finally{server.kill('SIGTERM');}

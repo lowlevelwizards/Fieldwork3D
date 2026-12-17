@@ -717,7 +717,7 @@ backButton.addEventListener('click',()=>{
 
  return {screen:campaignScreen,operationHistory,recordCompletedOperation,
    getIncident:currentIncident,syncExtractionPrompt,
-   resetOutcome:()=>{recordedOperation=null;},showHome:showCampaignHome,
+   resetOutcome:()=>{recordedOperation=null;},showHome:showCampaignHome,showMenu:campaignMenu,
    deployContract:deployCampaignContract,
    returnAfterMission:returnAfterCampaignMission};
 }

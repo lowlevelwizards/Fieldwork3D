@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newDispatchPilotCampaign} from '../src/dispatch-campaign-starter.ts';
-import {acceptContract,resolveOperation,campaignSquadPresent,readCampaign,standDownCampaignDay,treatOperator,assignOperatorToSlot,removeDeploymentMember,hireRecruit,campaignRecruitBlock} from '../src/campaign-state.ts';
+import {acceptContract,resolveOperation,campaignSquadPresent,readCampaign,standDownCampaignDay,treatOperator,assignOperatorToSlot,removeDeploymentMember,hireRecruit,campaignRecruitBlock,newOperationsCampaign,campaignRecruitCost} from '../src/campaign-state.ts';
+import {projectCareerTeam,projectOperatorCondition} from '../src/ui/campaign/team-summary.ts';
 import {personnelReadiness,restrictedInjuryStage,updatedAftercare,validPersonnelAftercare,rosterCapacity} from '../src/campaign-personnel-readiness.ts';
 import {newSession,team} from '../src/breach-game.ts';
 import {applyCampaignRosterToSession} from '../src/breach-campaign-deployment.ts';
@@ -75,4 +76,19 @@ test('OD-D legacy unknown recovery, missing and retired personnel remain unavail
  assert.equal(personnelReadiness({...o,recoveryDays:1,injuries:1}),'unavailable');
  for(const status of ['lost','retired'])assert.equal(personnelReadiness({...o,status}),'unavailable');
  assert.equal(validPersonnelAftercare({version:1,operationId:'bad',category:'fit',initialDays:0,severeEpisodes:0,lasting:true,followUpUsed:false}),false);
+});
+
+test('the shared Team projection preserves Operations readiness and recruit rules',()=>{
+ for(const force of [undefined,'western','eastern']){
+  const c=newOperationsCampaign(503,force);
+  const operator={...c.operators.find(o=>o.id===c.squadIds[0]),recoveryDays:1,
+   aftercare:{version:1,operationId:'fixture',category:'injured',initialDays:2,severeEpisodes:0,lasting:false,followUpUsed:false}};
+  const injured={...c,operators:c.operators.map(o=>o.id===operator.id?operator:o)};
+  assert.equal(projectOperatorCondition(operator,true).duty,'restricted');
+  assert.equal(projectOperatorCondition(operator,false).duty,'unavailable');
+  assert.equal(projectOperatorCondition(operator,false).deployableDays,1);
+  assert.equal(projectCareerTeam(injured).ready,projectCareerTeam(c).ready-1);
+  assert.equal(projectCareerTeam(injured).recruitCost,campaignRecruitCost(injured));
+  assert.equal(projectCareerTeam({...injured,activeContractId:'fixture'}).locked,true);
+ }
 });

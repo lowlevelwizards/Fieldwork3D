@@ -27,7 +27,7 @@ try{
    await page.getByRole('button',{name:'OPEN HEADQUARTERS',exact:true}).click();
    const progression=page.getByRole('region',{name:'Department career progression'});
    await progression.waitFor({timeout:45000});
-   assert.match(await progression.innerText(),/Patrol/);
+   assert.match(await progression.innerText(),/Department development/);
    assert.match(await progression.innerText(),/NEXT AUTHORIZATION/);
    const hq=page.locator('.cxr-hq');
    assert.equal(await hq.getAttribute('data-decision'),'assignment');
