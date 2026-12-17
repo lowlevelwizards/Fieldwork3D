@@ -15,25 +15,34 @@ const cases=[
  [18,'rescue'],[20,'capture'],[23,'rescue'],[25,'capture']
 ];
 const sec=process.argv.includes('--quick')?7:18;
+// Opt-in diagnostic; leave the existing CI cohort and gate unchanged.
+const engageAudit=process.argv.includes('--engage');
+const context={enableCivilians:true,...(engageAudit?{
+ forceContext:'military',operationsOpposition:'eastern',enableIncidentIntent:true
+}:{})};
 const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const center=r=>({x:r.x+r.w/2,y:r.y+r.h/2});
 const round=n=>Math.round(n*100)/100;
 const records=[],errors=[];
 for(const [seed,mission] of cases){
  const site=generateSite(seed,'small',undefined,
-   {mission,enableIncidentIntent:true});
+   {...(engageAudit?context:{}),mission,enableIncidentIntent:true});
  const discovery=newSession(0,seed,'floor-plan','small',mission,site,
-   {enableCivilians:true});
+   context);
  const alternate=availableDeployments(discovery).find(x=>
    x.id!=='FRONT'&&x.kind!=='window');
  activateSite(null);
  for(const entry of ['FRONT',alternate?.id].filter(Boolean)){
   const s=newSession(0,seed,'floor-plan','small',mission,site,
-   {enableCivilians:true});
+   context);
   try{
    if(entry!=='FRONT'&&!selectDeployment(s,entry))
      throw Error('rejected deployment '+entry);
    const scout=team(s)[0],foes=enemies(s);
+   if(engageAudit)for(const a of team(s))a.firePolicy='engage';
+   const engagement={confirmed:null,acquired:null,blueShot:null,squadShot:null,redShot:null,redShotAtLead:null,statuses:[]};
+   const shotRecord=event=>({at:round(event.firedAt??s.seconds),
+     tick:Math.round((event.firedAt??s.seconds)*60),actor:event.shooterId,target:event.targetId});
    const origin={...scout.p};
    const chosenRooms=[...site.rooms.filter(r=>r.kind==='room')]
      .sort((a,b)=>d(origin,center(a))-d(origin,center(b))||
@@ -79,6 +88,38 @@ for(const [seed,mission] of cases){
    else toggling(s);
    for(let tick=0;tick<sec*60&&s.phase==='running';tick++){
     stepSession(s,1/60);
+    if(engageAudit){
+      // Exact fixed-tick sampling of decisions and committed shots. The
+      // normal 10 Hz route report can miss which side fired first.
+      const at=round(s.seconds);
+      if(!engagement.confirmed&&scout.health>0){
+        const contact=foes.find(e=>e.health>0&&inSight(scout,e,s));
+        if(contact){
+          const yaw=Math.atan2(contact.p.y-scout.p.y,contact.p.x-scout.p.x);
+          const delta=yaw-scout.weaponYaw;
+          engagement.confirmed={at,target:contact.id,aim:round(scout.aim),
+            headingError:round(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))),
+            cooldownAfterTick:round(scout.fireCd)};
+        }
+      }
+      if(!engagement.acquired&&scout.targetId)
+        engagement.acquired={at,target:scout.targetId};
+      const label=scout.engagementStatus?.label;
+      if(label&&engagement.confirmed&&!engagement.blueShot&&
+         label!==engagement.statuses.at(-1)?.label)
+        engagement.statuses.push({at,label});
+      for(const shot of s.shots){
+        if(shot.side==='blue'&&shot.shooterId===scout.id&&!engagement.blueShot)
+          engagement.blueShot=shotRecord(shot);
+        if(shot.side==='blue'&&!engagement.squadShot)
+          engagement.squadShot=shotRecord(shot);
+        if(shot.side==='red'){
+          if(!engagement.redShot)engagement.redShot=shotRecord(shot);
+          if(shot.targetId===scout.id&&!engagement.redShotAtLead)
+            engagement.redShotAtLead=shotRecord(shot);
+        }
+      }
+    }
     if(tick%6!==0)continue;
     const nearDoor=s.doors.find(x=>x.id===doorAuthored);
     if(doorAuthored&&!doorOpensAt&&nearDoor&&
@@ -145,6 +186,7 @@ for(const [seed,mission] of cases){
       initialSquadPosition:origin,
       doorAuthored,doorOpensAt,roomOrderAccepted,
       firstContact,firstPlayerSight,firstEnemySight,
+      ...(engageAudit?{engagement}:{}),
       firstShot,firstCivilianSight,roomProbes,
       currentStage:s.mission,phase:s.phase,
       duration:round(s.seconds),
@@ -195,6 +237,18 @@ const report={schema:'EQA3.3/actual-first-contact-v1',
  method:'18s existing real 60Hz Session, actual player-legal physical OPEN + first briefed room center, frozen paired entrances, no hidden target route and no forced gunshot; not a human full mission',
  base:'0490bba3177e4792e39ab32f6e946ac053cd613f',
  summary,pairs,records,errors};
+if(engageAudit){
+ const rows=records.map(({seed,mission,entry,engagement:e})=>({
+   seed,mission,entry,...e,
+   confirmationToShot:e.confirmed&&e.blueShot?round(e.blueShot.at-e.confirmed.at):null,
+   firstSide:!e.blueShot?(e.redShot?'red only':null):!e.redShot?'blue only':
+     e.blueShot.tick===e.redShot.tick?'same tick':e.blueShot.tick<e.redShot.tick?'blue':'red'
+ }));
+ console.log(JSON.stringify({cohort:'Operations-style military encounters; scripted legal orders',
+   compared:'lead operator versus first red shot (not necessarily at the lead)',
+   seconds:sec,summary,rows,errors},null,2));
+ if(errors.length)process.exitCode=1;
+}else{
 if(process.env.EQA3_OUTPUT){
  mkdirSync('artifacts/eqa3',{recursive:true});
  writeFileSync(process.env.EQA3_OUTPUT,JSON.stringify(report,null,2)+'\n');
@@ -217,3 +271,4 @@ console.log(JSON.stringify({summary,pairs,
     summary.doorsOpened!==summary.doorsAuthored||
     summary.unreasonablyStationary>0||
     summary.paired<6)process.exitCode=1;
+}
