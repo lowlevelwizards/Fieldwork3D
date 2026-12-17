@@ -1,3 +1,4 @@
+import {createFailureDebriefDelay} from './breach-failure-debrief-delay.ts';
 import {investigationScope} from './campaign-intelligence.ts';
 import {assignmentGeneration} from './campaign-assignment-policy.ts';
 import {operationsForce} from './operations-campaign-profile.ts';
@@ -271,8 +272,14 @@ function refreshDeployment():void{
 const operationHistory=()=>campaignFlow.operationHistory();
 const recordCompletedOperation=()=>campaignFlow.recordCompletedOperation();
 let replaying=false;
+const failureDebriefDelay=createFailureDebriefDelay({
+ getSession:()=>state,isReplaying:()=>replaying,
+ isSquadLost:session=>team(session).every(operator=>operator.health<=0),
+ canShowDebrief:()=>appFlow.surface==='tactical',
+ showPhase:phase=>appFlow.observePhase(phase),onReady:()=>refreshTacticalUi()
+});
 const sessionLifecycleObserver=createBreachSessionLifecycleObserver({
- observePhase:phase=>appFlow.observePhase(phase),recordCompletedOperation
+ observePhase:phase=>failureDebriefDelay.observePhase(phase),recordCompletedOperation
 });
 function observeSessionLifecycle():void{
  sessionLifecycleObserver.observe({session:state,recorder,replaying});
@@ -899,7 +906,7 @@ function updateHud(){
   replayLibrary.syncSavedButtons();
   updateQuickStates();
   hudController.renderSession({
-    state,mode:appFlow.mode,replaying,selected,selectedNode,selectedActiveWatch,
+    state,mode:appFlow.mode,replaying,debriefVisible:appFlow.surface==='debrief',selected,selectedNode,selectedActiveWatch,
     ui,siteIdentityOutput,rangeTelemetry,lastRangeTrial,
     medicalCandidate:()=>medicalCandidate(selected),casualty:casualtyCandidate(selected),
     paletteTether:paletteController.tether,paintOperatorAccent,colorFor,
