@@ -6,6 +6,10 @@ on:
       - 'src/breach-target-selection.ts'
       - 'src/breach-firing-pipeline.ts'
       - 'src/breach-firing-cadence.ts'
+      - 'src/breach-combat-handling.ts'
+      - 'src/breach-skills.ts'
+      - 'src/breach-shot-ignition.ts'
+      - 'tests/breach-g5-weapon-control.test.mjs'
       - 'tests/breach-firing-cadence.test.mjs'
       - 'tests/breach-engage-cadence.test.mjs'
       - 'src/breach-weapon-clearance.ts'
@@ -41,6 +45,8 @@ jobs:
             tests/animation-a3-3-contextual-crouch.test.mjs \
             tests/animation-a3-10-close-stack-fire.test.mjs \
             tests/breach-firing-cadence.test.mjs \
+            tests/breach-g5-weapon-control.test.mjs \
+            tests/breach-roadmap3-shot-ignition.test.mjs \
             tests/breach-engage-cadence.test.mjs \
             tests/animation-a3-11-progressive-urgency.test.mjs \
             tests/gameplay-g3-target-stability.test.mjs \

@@ -53,9 +53,11 @@ import {recordCivilianHarm} from './breach-civilian-harm.ts';
 import {contactTactic} from './breach-ai-tactical-response.ts';
 import {rememberedAreaResponse} from './breach-ai-combat.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
-import {weaponHandlingModifiers,sightAcquisitionScale,sightSpreadScale} from './equipment-weapon-handling.ts';
+import {weaponHandlingModifiers,sightAcquisitionScale,type WeaponHandlingModifiers} from './equipment-weapon-handling.ts';
 import {acquisitionSkillFactor} from './breach-skills.ts';
-import {BALLISTICS,approachAngle,readyMode,dispersion,shotYaw,muzzleEndpoint,recoverWeapon} from './breach-ballistics.ts';
+import {advanceWeaponControl,shotControlImpulse,weaponControlCondition,type WeaponCondition} from './breach-combat-handling.ts';
+import {shotDispersionCone} from './breach-shot-ignition.ts';
+import {BALLISTICS,approachAngle,readyMode,shotYaw,muzzleEndpoint} from './breach-ballistics.ts';
 
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {prepareShotSight,nearShotLane} from './breach-fire-preflight.ts';
@@ -235,12 +237,9 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
 /** Suppression is an authored area instruction: deliberate misses consume
  * real ammunition and can unsettle defenders, but never inflict an
  * omniscient hit on an unseen actor. */
-function fireSuppression(s:Session,a:TeamActor,dt:number){
-  return fireAreaSuppression(s,a,dt,a.suppressPoint);
-}
-function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
+function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
+ condition:WeaponCondition,mods:WeaponHandlingModifiers){
   if(!point||a.fireCd>0)return;
-  const mods=weaponHandlingModifiers(a.weaponConfiguration);
   a.weaponYaw=approachAngle(a.weaponYaw,angle(a.p,point),dt*4.5*mods.turn);
   a.aim=Math.min(1,a.aim+dt*1.3);
   if(a.aim<.65||Math.abs(angleDifference(a.weaponYaw,
@@ -248,9 +247,9 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
   if(Math.abs(angleDifference(a.heading,a.weaponYaw))>.87){
     rotate(a,a.weaponYaw,dt,s,'combat');return;
   }
-  const spread=dispersion(a.weapon,'ads',a.stability,a.velocity>10,
-    a.suppression,a.injuryStage,a.recoil)*.9*
-    sightSpreadScale(mods,'ads',d(a.p,point));
+  const profile=BALLISTICS[a.weapon],range=d(a.p,point);
+  const spread=shotDispersionCone(a,'ads',range,a.velocity>10,mods,
+    WEAPONS[a.weapon].optimalRange,profile,condition)*.9;
   const proposedYaw=shotYaw(a.weaponYaw,spread,random(s),random(s));
   const clearance=weaponClearance({x:a.p.x,z:a.p.y,
     heading:a.heading,weaponYaw:proposedYaw,shoulderOffset:a.aimSideOffset??0,sampleEjection:true,
@@ -290,8 +289,8 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
   a.fireCd=WEAPONS[a.weapon].interval*1.6;
   a.magazine--;a.shots++;a.lastShotAt=s.seconds;a.burstCount=0;
   if(a.side==='blue')refreshCarriedBurden(a);
-  a.recoil=Math.min(.9,a.recoil+BALLISTICS[a.weapon].recoilKick*mods.recoilKick);
-  a.stability=Math.max(0,a.stability-.13);
+  const control=shotControlImpulse(a,'area',profile,mods.recoilKick,false);
+  a.recoil=control.recoil;a.stability=control.stability;
   const shotId=s.nextShotId++;
   const hit=!!victim;
   const end=victim?clone(victim.actor.p):impact.end;
@@ -643,13 +642,9 @@ function fire(s:Session,a:TeamActor,dt:number){
   const profile=sidearm?GLOCK_9MM_BALLISTICS:BALLISTICS[a.weapon];
   const baseMods=weaponHandlingModifiers(sidearm?undefined:a.weaponConfiguration);
   const mods=sidearm&&handheldLightHeld(a,s.seconds)?{...baseMods,acquisition:baseMods.acquisition*1.15,recovery:baseMods.recovery*.82,recoilKick:baseMods.recoilKick*1.10,stable:baseMods.stable*1.12}:baseMods;
-  const recovering=recoverWeapon(a.recoil,a.stability,dt*mods.recovery,
-   profile,a.velocity>10);
+  const condition=weaponControlCondition(a);
+  const recovering=advanceWeaponControl(a,dt,profile,mods.recovery,condition);
   a.recoil=recovering.recoil;a.stability=recovering.stability;
-  // An abrupt turn disturbs the actual weapon state, even if movement
-  // speed is zero. It takes time to settle the sights again.
-  if(a.turning>.12)a.stability=Math.max(0,a.stability-
-    dt*Math.min(1.6,a.turning*.30));
 
   if(a.flashUntil>s.seconds){a.aim=0;return;}
   // R8B: tactical HOLD/WITHDRAW must actually cease shooting. These
@@ -673,7 +668,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       // Area suppression requires a long-gun plan. Never fall back to an
       // invisible primary or fabricate pistol suppressive fire.
       if(sidearm){settlePassiveAim(s,a,dt);settlePassiveBearing(a,dt);return;}
-      fireSuppression(s,a,dt);return;
+      fireAreaSuppression(s,a,dt,a.suppressPoint,condition,mods);return;
     }
   }
   const enemiesOf=a.side==='blue'?enemies(s):team(s);
@@ -725,7 +720,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       identity:a.npcIdentity,morale:a.morale,suppression:a.suppression,
       activeRole:a.coordinationUntil>s.seconds?a.coordinationRole:null,
       ammunition:a.magazine,visible:false});
-    if(estimate){a.targetId=null;fireAreaSuppression(s,a,dt,estimate);return;}
+    if(estimate){a.targetId=null;fireAreaSuppression(s,a,dt,estimate,condition,mods);return;}
   }
   // Legacy FOCUS saves use ordinary acquisition rather than an
   // inaccessible exclusive lock after FOCUS is removed from the interface.
@@ -920,7 +915,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   const weapon=sidearm?GLOCK_9MM_WEAPON:WEAPONS[a.weapon];
   const range=d(a.p,target.p);
   const acquisition=acquisitionSeconds({
-    base:weapon.acquisition,moving,
+    base:weapon.acquisition,moving,condition,
     skillFactor:acquisitionSkillFactor(a.skills.handling),
     enemy:a.side==='red',range,attachmentFactor:sightAcquisitionScale(mods,range)*gameLaserAcquisitionScale(a,sidearm),
     cautious:a.personality==='cautious'
@@ -931,7 +926,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   a.aim=Math.min(1,a.aim+dt/
     (acquisition*contactAcquisitionScale(urgency,focus)));
   a.weaponYaw=approachAngle(a.weaponYaw,desiredYaw,dt*profile.turnSpeed*mods.turn*
-    (a.suppression>.6?.75:1)*contactTurnScale(urgency));
+    contactTurnScale(urgency));
   if(a.fireCd>0)return;
   // A short-stock remains an *actual* shooting pose when its muzzle points
   // toward a confirmed threat, not just a blocked animation state.
@@ -965,7 +960,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     Math.cos(desiredYaw-a.weaponYaw)))>.38)return;
   a.fireMode=mode;
   const shotsBefore=a.shots;
-   commitShot(s,a,target,{mode,range,moving,mods,weapon,profile,
+   commitShot(s,a,target,{mode,range,moving,mods,weapon,profile,condition,
     secondaryWeapon:sidearmKit?.weapon??undefined,
     preflight:shotPreflight});
    if(a.shots>shotsBefore)status('ENGAGING');

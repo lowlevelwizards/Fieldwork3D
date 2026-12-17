@@ -4,8 +4,8 @@
  */
 import type {TeamActor} from './breach-game.ts';
 import type {FiringMode} from './breach-ballistics.ts';
-import {dispersion,handlingInstability,type BallisticProfile} from './breach-ballistics.ts';
-import {skillMultiplier} from './breach-skills.ts';
+import {BALLISTICS,type BallisticProfile} from './breach-ballistics.ts';
+import {weaponControlCondition,weaponControlCone,type WeaponCondition} from './breach-combat-handling.ts';
 import {sightSpreadScale,type WeaponHandlingModifiers}
  from './equipment-weapon-handling.ts';
 /** Long-range fire retains physical angular spread, with modest added
@@ -22,12 +22,9 @@ export function shotDispersionCone(a:Pick<TeamActor,
  'weapon'|'stability'|'suppression'|'injuryStage'|'recoil'|'turning'|
  'velocity'|'skills'>,mode:FiringMode,range:number,moving:boolean,
  mods:WeaponHandlingModifiers,optimalRange:number,
- profileOverride?:BallisticProfile):number{
- return (dispersion(a.weapon,mode,a.stability,moving,
-   a.suppression,a.injuryStage,a.recoil,profileOverride)+
-  handlingInstability(a.turning,a.velocity,a.recoil,a.stability))*
-  (2-skillMultiplier(mode==='point'?a.skills.pointShooting:
-    range>optimalRange?a.skills.longRange:a.skills.precision,.28))*
+ profileOverride?:BallisticProfile,condition?:WeaponCondition):number{
+ return weaponControlCone(a,mode,profileOverride??BALLISTICS[a.weapon],
+   condition??weaponControlCondition({...a,velocity:moving?a.velocity:0}),range,optimalRange)*
   sightSpreadScale(mods,mode,range)*
   rangeSpreadScale(range,optimalRange);
 }

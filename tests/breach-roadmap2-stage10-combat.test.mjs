@@ -16,7 +16,7 @@ test('one firing controller is invoked from the authoritative 60 Hz session',()=
  assert.doesNotMatch(game,/function (?:fire|fireSuppression|requestClearFireStep|damageStruckCover)\(/);
  assert.match(pipeline,/export function createCombatFiringPipeline\(/);
  assert.match(pipeline,/function fire\(s:Session,a:TeamActor,dt:number\)/);
- assert.match(pipeline,/function fireSuppression\(s:Session,a:TeamActor,dt:number\)/);
+ assert.match(pipeline,/function fireAreaSuppression\(s:Session,a:TeamActor,dt:number,point:Pt\|null,/);
  assert.match(pipeline,/return \{fire,requestClearFireStep\}/);
  for(const banned of [/\bstepSession\s*\(/,/requestAnimationFrame\(/,/Math\.random\s*\(/,
   /Date\.now\s*\(/,/setInterval\s*\(/,/from ['"]three(?:\/|['"])/]){
@@ -64,7 +64,7 @@ test('physical bullet effects commit health, cover, doors, glass, suppression an
  // D15.7: an actual down is no longer a recorded fatality.
  assert.doesNotMatch(resolution,/s\.deaths\+\+/);
  assert.match(src('breach-simulation-medical-door-phase.ts'),/s\.deaths\+\+/);
- assert.match(pipeline,/commitShot\(s,a,target,\{mode,range,moving,mods,weapon,profile,\s*secondaryWeapon:sidearmKit\?\.weapon\?\?undefined,\s*preflight:shotPreflight\}\)/);
+ assert.match(pipeline,/commitShot\(s,a,target,\{mode,range,moving,mods,weapon,profile,condition,\s*secondaryWeapon:sidearmKit\?\.weapon\?\?undefined,\s*preflight:shotPreflight\}\)/);
  assert.match(environment,/function damageStruckCover\(/);
  assert.match(environment,/function shatterStruckWindows\(/);
 });

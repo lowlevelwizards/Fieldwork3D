@@ -1,16 +1,21 @@
+import {normalizedShootingSkill} from './breach-skills.ts';
+import {clampUnit,type WeaponCondition} from './breach-combat-handling.ts';
+
 /** Single auditable acquisition clock for ballistic truth and presentation.
  * Pure: aim readiness still accumulates in fixed-step simulation time.
  */
 export function acquisitionSeconds(input:{
  base:number;moving:boolean;skillFactor:number;enemy:boolean;
- attachmentFactor:number;cautious:boolean;range?:number;
+ attachmentFactor:number;cautious:boolean;range?:number;condition?:WeaponCondition;
 }):number{
  const {base,moving,skillFactor,enemy,attachmentFactor,cautious}=input;
  // Independent of whether the observer can see the subject. Longer-range
  // target alignment needs a steadier sight picture, without a new LOS cap.
  const excess=Math.max(0,(input.range??0)-140);
  const rangeScale=1+Math.min(.85,excess/660*.34);
- return Math.max(.05,base*(moving?1.8:1)*skillFactor*
+ const conditionScale=input.condition?
+   1+Math.min(.78,input.condition.disturbance*1.07):(moving?1.8:1);
+ return Math.max(.05,base*conditionScale*skillFactor*
    (enemy?1.65:1)*attachmentFactor*rangeScale+(cautious?.12:0));
 }
 
@@ -19,36 +24,36 @@ export function acquisitionSeconds(input:{
  * classification stable when the cooldown lands between fixed ticks. */
 export const CADENCE_GROUP_WINDOW=.48;
 const RESET_GAP=CADENCE_GROUP_WINDOW+.025;
-const unit=(x:number)=>Math.max(0,Math.min(1,x));
+const unit=clampUnit;
 
 export type FiringRhythm='single'|'pair'|'burst'|'sustained';
 type FollowupInput={
  base:number;range:number;optimalRange:number;mode:'point'|'ads';
  platform:'pistol'|'carbine'|'smg'|'rifle'|'shotgun';
  handling:number;recoilControl:number;recoil:number;stability:number;
- burstCount:number;moving:boolean;enemy:boolean;suppression?:number;
+ burstCount:number;enemy:boolean;condition:WeaponCondition;
 };
 
 export function firingRhythm(input:FollowupInput):{rhythm:FiringRhythm;seconds:number}{
- const {base,range,optimalRange,platform,mode,burstCount,moving,enemy}=input;
- const skill=.35*unit(input.handling)+.65*unit(input.recoilControl);
+ const {base,range,optimalRange,platform,mode,burstCount,enemy,condition}=input;
+ const skill=.35*normalizedShootingSkill(input.handling)+.65*normalizedShootingSkill(input.recoilControl);
  const recoil=unit(input.recoil),settled=unit(input.stability);
  const minBase=base*(enemy?1.30:1);
- const pressure=unit(input.suppression??0);
  const near=unit(1-range/Math.min(110,optimalRange*.62));
- const strain=recoil*(1.12-skill*.45)+(1-settled)*.10+
-   (moving?.10:0)+pressure*.16;
+ // The shared state already carries prior disturbance. Use the larger of
+ // present disturbance or accumulated instability; don't add both again.
+ const strain=Math.max(recoil*.87+(1-settled)*.12,condition.disturbance*.38);
  if(platform==='shotgun')return {rhythm:'single',
    seconds:minBase*(1+Math.max(0,strain-.17)*.32)};
 
  const automatic=platform==='carbine'||platform==='smg';
- const allowCloseGroup=mode==='point'&&near>.25&&strain<.36&&pressure<.68;
+ const allowCloseGroup=mode==='point'&&near>.25&&strain<.36&&condition.disturbance<.72;
  // Fast strings need both a compact automatic profile and a stable enough
  // firing position. Re-evaluate after every round: strain can end it early.
- const sustained=allowCloseGroup&&automatic&&!moving&&near>.52&&skill>=.72&&
-   strain<.24&&pressure<.30;
- const pair=allowCloseGroup||(!moving&&range<=optimalRange*.78&&
-   skill>=.55&&strain<.19&&pressure<.55);
+ const sustained=allowCloseGroup&&automatic&&near>.52&&skill>=.72&&
+   strain<.24&&condition.disturbance<.20;
+ const pair=allowCloseGroup||(range<=optimalRange*.78&&
+   skill>=.55&&strain<.19&&condition.disturbance<.29);
  const rhythm:FiringRhythm=sustained?'sustained':
    (allowCloseGroup&&automatic?'burst':pair?'pair':'single');
  const limit=rhythm==='sustained'?5:rhythm==='burst'?3:rhythm==='pair'?2:1;
