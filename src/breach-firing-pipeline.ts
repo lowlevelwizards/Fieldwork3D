@@ -1,3 +1,4 @@
+import {observerBodyVisible} from './breach-visual-acquisition.ts';
 import {shotPressureAtActor} from './breach-shot-pressure.ts';
 import {reactiveAreaResponse,consumeReactiveAreaRound,defenderReactiveAreaResponse} from './breach-reactive-area.ts';
 import {captureIgnitionEvidence} from './breach-shot-evidence.ts';
@@ -731,8 +732,18 @@ function fire(s:Session,a:TeamActor,dt:number){
      !['door','tool','treat','reload','flash'].includes(a.plan[0]?.kind??'')&&
      (a.side==='blue'&&(a.firePolicy==='engage'||a.firePolicy==='return')||
       a.side==='red'&&!doorArea&&a.alert!=='retreat'&&!a.retreatPoint)){
-    const accepts=(point:Pt)=>attention===null||
-      Math.abs(angleDifference(attention,angle(a.p,point)))<AUTHORED_ATTENTION_SECTOR;
+    const accepts=(point:Pt)=>{
+      if(attention!==null&&Math.abs(angleDifference(attention,angle(a.p,point)))>=
+        AUTHORED_ATTENTION_SECTOR)return false;
+      // A coarse cue can outlive a contact. For operators, withhold automatic
+      // fire at an observed surrender or the visible body of a known contact.
+      // A resolved actor behind a door or wall does not invalidate the cue.
+      const resolvedCueRadius=56;
+      return a.side!=='blue'||!enemiesOf.some(enemy=>!activeCombatant(enemy)&&
+        d(enemy.p,point)<=resolvedCueRadius&&
+        (enemy.health>0?inSight(a,enemy,s):
+          a.awareness.contacts[enemy.id]?.lastSeenAt!=null&&observerBodyVisible(s,a,enemy.p)));
+    };
     const area=a.side==='red'?defenderReactiveAreaResponse(a,s.seconds,accepts):
       reactiveAreaResponse(a.awareness,s.seconds,accepts,a.firePolicy==='engage');
     if(area){
