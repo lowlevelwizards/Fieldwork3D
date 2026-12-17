@@ -1,17 +1,17 @@
 /* One workspace; portraits are the assignment surface, not navigation links. */
-.campaign-release-c .cxr-touch-team{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+:is(.campaign-release-c,.campaign-shared-team) .cxr-touch-team{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .cxr-touch-team .cec-team-overview{min-width:0;grid-column:1;grid-row:1;gap:12px}
 .cxr-touch-team .cxr-team-inspector-host{grid-column:1;grid-row:auto}
 .cxr-touch-team .cxr-team-deployment,.cxr-touch-team .cxr-team-management{grid-column:auto;grid-row:auto}
-.campaign-release-c .cxr-touch-team .cxr-team-tiles{grid-template-columns:repeat(var(--cxr-team-columns,2),minmax(0,1fr));gap:6px}
+:is(.campaign-release-c,.campaign-shared-team) .cxr-touch-team .cxr-team-tiles{grid-template-columns:repeat(var(--cxr-team-columns,2),minmax(0,1fr));gap:6px}
 .cxr-touch-team .cxr-touch-tile{position:relative;overflow:visible;min-width:0}
-.campaign-release-c .cxr-touch-team .campaign-uxr-slot-main{min-height:112px;padding:7px 5px;align-content:start;gap:4px;touch-action:pan-y}
+:is(.campaign-release-c,.campaign-shared-team) .cxr-touch-team .campaign-uxr-slot-main{min-height:112px;padding:7px 5px;align-content:start;gap:4px;touch-action:pan-y}
 .cxr-touch-team .campaign-uxr-slot-top{font-size:10px;align-items:start}
 .cxr-touch-team .campaign-uxr-slot-top span:last-child{max-width:76%}
 .cxr-touch-team .campaign-uxr-slot-avatar{user-select:none;-webkit-user-select:none}
 .cxr-touch-team .cxr-touch-drag{touch-action:none;cursor:grab}
 .cxr-touch-team .cxr-touch-drag>*{pointer-events:none;-webkit-user-drag:none}
-.campaign-release-c .cxr-touch-team .cxr-touch-remove{position:absolute;top:0;right:0;z-index:1;width:44px;height:44px;min-width:44px;min-height:44px;margin:0;padding:0;border:0;background:transparent;box-shadow:none;color:var(--cx-muted);font-size:23px;line-height:1;display:grid;place-items:center}
+:is(.campaign-release-c,.campaign-shared-team) .cxr-touch-team .cxr-touch-remove{position:absolute;top:0;right:0;z-index:1;width:44px;height:44px;min-width:44px;min-height:44px;margin:0;padding:0;border:0;background:transparent;box-shadow:none;color:var(--cx-muted);font-size:23px;line-height:1;display:grid;place-items:center}
 .cxr-touch-team .cxr-touch-remove:disabled{opacity:.25}
 .cxr-touch-team .cxr-touch-remove:not(:disabled):hover{color:var(--cx-attention)}
 .cxr-touch-team .cxr-touch-tile[data-selected=true] .campaign-uxr-slot-main{border-color:var(--cx-action);box-shadow:inset 0 0 0 1px var(--cx-action)}
@@ -21,7 +21,7 @@
 .cxr-touch-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px;background:var(--fw-panel);border-radius:var(--fw-radius-sm)}
 .cxr-touch-controls[hidden]{display:none!important}
 .cxr-touch-controls>strong{flex:1;min-width:60px;padding:0 4px}
-.campaign-release-c .cxr-touch-controls>button{min-height:44px;width:auto;flex:0 1 auto;margin:0;padding:6px 10px}
+:is(.campaign-release-c,.campaign-shared-team) .cxr-touch-controls>button{min-height:44px;width:auto;flex:0 1 auto;margin:0;padding:6px 10px}
 .cxr-touch-team .cxr-touch-hint{margin:0;min-height:2.5em}
 .cxr-touch-team .cxr-touch-recruit{min-width:0}
 .cxr-touch-team .cxr-touch-recruit>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:650}
@@ -29,12 +29,12 @@
 .cxr-touch-team .cxr-touch-recruit .cxr-team-recruit-actions{display:flex;flex-wrap:wrap;max-width:none}
 .cxr-touch-team .cxr-touch-recruit .cxr-team-recruit-actions>button{flex:1 1 auto}
 @media(max-width:420px){
- .campaign-release-c .cxr-touch-team .cxr-team-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :is(.campaign-release-c,.campaign-shared-team) .cxr-touch-team .cxr-team-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
  .cxr-touch-team .cxr-touch-recruit .cxr-team-copy{flex-basis:100%}
  .cxr-touch-team .cxr-touch-recruit .cxr-team-recruit-actions{width:100%}
 }
 @media(min-width:900px){
- .campaign-release-c .cxr-touch-team{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ :is(.campaign-release-c,.campaign-shared-team) .cxr-touch-team{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .cxr-touch-team .cxr-team-inspector-host{grid-column:2;grid-row:1}
  .cxr-touch-team:not(:has(.cxr-team-inspector-host:not([hidden]))) .cec-team-overview{grid-column:1/-1}
 }
@@ -42,8 +42,8 @@
 .cxr-touch-team .cxr-touch-controls{position:sticky;bottom:0;z-index:4;align-self:end}
 
 /* Consistent four-column portrait footprint: do not grow two-person teams. */
-.campaign-release-c .cxr-touch-team .cxr-team-tiles,.cxr-touch-candidate-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.campaign-release-c .cxr-touch-team .campaign-uxr-slot-main{min-height:108px}
+:is(.campaign-release-c,.campaign-shared-team) .cxr-touch-team .cxr-team-tiles,.cxr-touch-candidate-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+:is(.campaign-release-c,.campaign-shared-team) .cxr-touch-team .campaign-uxr-slot-main{min-height:108px}
 .cxr-touch-team .campaign-uxr-slot-avatar{width:100%;max-width:100%;height:clamp(50px,8dvh,80px)}
 .cxr-touch-team .campaign-uxr-slot-main[data-readiness=empty]{color:var(--cx-muted);border-color:var(--cx-line)}
 .cxr-touch-team .campaign-uxr-slot-main[data-readiness=empty] .campaign-uxr-slot-top{color:var(--cx-muted)}
@@ -56,7 +56,7 @@
 .cxr-touch-recruit-controls[hidden]{display:none!important}
 .cxr-touch-recruit-controls button{min-height:44px;flex:1 1 auto}
 .cxr-touch-archive summary{min-height:44px;cursor:pointer}
-@media(max-width:340px){.campaign-release-c .cxr-touch-team .cxr-team-tiles,.cxr-touch-candidate-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:340px){:is(.campaign-release-c,.campaign-shared-team) .cxr-touch-team .cxr-team-tiles,.cxr-touch-candidate-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .cxr-touch-team .cxr-touch-controls{position:sticky;top:0;bottom:auto;z-index:4}
 .cxr-touch-team .cxr-touch-recruit-avatar{position:relative;overflow:hidden}

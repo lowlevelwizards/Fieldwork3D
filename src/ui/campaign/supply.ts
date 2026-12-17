@@ -1,3 +1,4 @@
+import {isOperationsCareer} from '../../operations-campaign-profile.ts';
 import {quoteRequisition} from '../../campaign-logistics.ts';
 import {quoteCampaignWorkshop} from '../../campaign-workshop.ts';
 import {catalogWeaponOfferings} from '../../campaign-weapon-procurement.ts';
@@ -93,6 +94,12 @@ export function createCareerSupply(c:CampaignState,h:CampaignHandlers,a:{state:C
   }else requests.append(node('p','campaign-note','No eligible advance requests at present.'));
   if(c.logistics.receipts.length){const last=c.logistics.receipts.at(-1)!;requests.append(node('p','campaign-note','Last request '+last.event+' · '+last.item+' × '+last.quantity+' · day '+last.day));}
   root.append(requests);
+ }
+ if(isOperationsCareer(c)&&!c.equipmentEconomy&&h.enableGearEconomy){
+  const setup=node('section','campaign-section');
+  setup.append(node('h3','','Equipment ownership'),node('p','campaign-note','Existing issue is retained. Returned equipment can be reissued without charge.'));
+  const enable=button('Enable equipment economy',h.enableGearEconomy);
+  enable.disabled=!!c.activeContractId;setup.append(enable);root.append(setup);
  }
  const armory=node('details','campaign-uxr-procurement cxr-supply-armory');armory.dataset.campaignDetail='weapon-procurement';
  armory.append(node('summary','','Armory & equipment inventory'));

@@ -1191,8 +1191,7 @@ const replayLibrary=createBreachReplayLibraryController({
   onLibraryClose:restore=>appFlow.closeLibrary(restore),
   returnToCampaignMenu:()=>{
     if(replayReturnsToCareer){replayReturnsToCareer=false;showCampaignHome();return;}
-    appFlow.setMode('menu');campaignScreen.entry(!!campaignInSlot('legacy'),!!campaignInSlot('sandbox'),
-     campaignSlot,!!campaignInSlot('dispatch'));
+    appFlow.setMode('menu');campaignFlow.showMenu();
   }
 });
 bindAfterActionReplayNavigation({
@@ -1582,8 +1581,7 @@ const trainingScreen=createBreachTrainingScreen({
  },
  onReturnToMenu:()=>{
   trainingScreen.setActive(false);
-  appFlow.setMode('menu');campaignScreen.entry(!!campaignInSlot('legacy'),!!campaignInSlot('sandbox'),
-     campaignSlot,!!campaignInSlot('dispatch'));
+  appFlow.setMode('menu');campaignFlow.showMenu();
  }
 });
 const campaignFlow=createBreachCampaignFlow({
@@ -1653,8 +1651,7 @@ missionScreens.bindMissionActions({
  resetMission:variant=>reset(variant),restartMission,
  setMode:mode=>{if(mode==='menu')trainingScreen.setActive(false);
   appFlow.setMode(mode);},
- campaignEntry:()=>campaignScreen.entry(!!campaignInSlot('legacy'),!!campaignInSlot('sandbox'),
-     campaignSlot,!!campaignInSlot('dispatch')),
+ campaignEntry:()=>campaignFlow.showMenu(),
  audio:audioController,resetTargeting:()=>targeting.reset(),
  captureBeforeExecution:()=>missionController.captureBeforeExecution(state,recorder),
  toggleExecution:()=>toggling(state)
@@ -1956,8 +1953,7 @@ syncLiveProfilerControl(runtimeLoop.isProfilerVisible(),
  runtimeLoop.isProfilerRecording());
 if(stage)bindTacticalContextEvents(stage);
 layout();cameraMode(viewMode);refreshTacticalUi();
-if(appFlow.mode==='menu')campaignScreen.entry(!!campaignInSlot('legacy'),!!campaignInSlot('sandbox'),
-     campaignSlot,!!campaignInSlot('dispatch'));
+if(appFlow.mode==='menu')campaignFlow.showMenu();
 runtimeLoop.start();
 // Only the completed bootstrap, not static HTML placeholders, claims readiness.
 document.documentElement.dataset.fieldworkAppReady='1';

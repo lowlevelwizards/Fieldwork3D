@@ -1,3 +1,4 @@
+import {contractEnvironment} from '../../campaign-assignment-policy.ts';
 import {recommendedDeploymentStrength} from '../../campaign-deployment-readiness.ts';
 import {quoteIncidentFunding,projectedCareerFunding} from '../../dispatch-career-economy.ts';
 import type {CampaignState,Contract} from '../../campaign-state.ts';
@@ -6,7 +7,7 @@ import {publicNarrativeFacts} from '../../briefing/dispatch-narrative.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 import {calendarProjection,responseIsDeferred,responseTiming,responseScheduleLabel,canReopenResponse,responseWindowView} from '../../dispatch-response-calendar.ts';
 import {graphCaseLabel,graphSourceNarrative,validDispatchGraphCase} from '../../dispatch-campaign-graph.ts';
-import {campaignEnvironment,operationEnvironmentLabel} from '../../equipment-operation-environment.ts';
+import {operationEnvironmentLabel} from '../../equipment-operation-environment.ts';
 import {validRecoveredIntelReceipt} from '../../breach-optional-intel.ts';
 import {campaignEnemyContext} from '../../campaign-rules.ts';
 export const CASE_FILTERS=[['all','All'],['urgent','Priority'],['planned','Planned'],['related','Linked']] as const;
@@ -24,7 +25,7 @@ export function summarizeCareerCase(c:CampaignState,k:Contract){
  const narrative=publicNarrativeFacts(k);
  const title=campaignIncidentView(c,k).title;
  const window=responseWindowView(k,c.day);
- const environment=campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand,k.dispatchCase?.environmentPolicy,k.dispatchCase?.pressure);
+ const environment=contractEnvironment(k,campaignEnemyContext('mission',c));
  return {id:k.id,title,location:k.region,lead:narrative?.report.lead??k.description,
   site:narrative?.place.label??k.dispatchCase?.archetype.replace(/-/g,' ')??'Site',scale:k.scale,
   conditions:operationEnvironmentLabel(environment),exceptionalConditions:environment.mode!=='day'||environment.power!=='supplied',

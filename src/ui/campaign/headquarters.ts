@@ -1,3 +1,10 @@
+import {commandReceiptLabel,commandProgress,commandConfidenceLabel} from '../../career-command-policy.ts';
+import {operationsSuccessful,operationsProgressLabel} from '../../operations-content-policy.ts';
+import {operationsForce,OPERATIONS_FORCES} from '../../operations-campaign-profile.ts';
+import {operationalLinkLabel} from '../../operations-continuity.ts';
+import {campaignIncidentView} from '../../dispatch-incident-view.ts';
+import {incidentFundingLabel} from '../../dispatch-career-economy.ts';
+import {projectOperationsSummary} from './operations-summary.ts';
 import {projectAuthorizations} from '../../dispatch-career-authorizations.ts';
 import type {CampaignState,Contract} from '../../campaign-state.ts';
 import {responseWindowView} from '../../dispatch-response-calendar.ts';
@@ -11,16 +18,12 @@ export type HeadquartersActions=HeadquartersDetailActions&{
  resume:()=>void;recoveryBreak?:()=>void;
  management:()=>HTMLElement;
 };
-export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersActions){
- const p=projectHeadquarters(c);if(!p)throw Error('Department Career HQ requires a valid career');
+function createHeadquartersLayout(){
  const root=node('section','campaign-section campaign-overview cxr-hq');
- root.dataset.decision=p.action;
  const primary=node('section','cxr-hq-decision');
  primary.setAttribute('aria-label','Current decision');
  const links=node('div','cxr-hq-links');
  const support=node('div','cxr-hq-support');
- const calendar=createDutyCalendar(c,actions,true,p.calendar);
- const openCalendar=()=>{calendar.open=true;};
  function row(label:string,detail:string,run:()=>void,glyph?:string){
   const b=button('',run,'cxr-hq-row');
   if(glyph)b.append(campaignNavIcon(glyph));
@@ -35,6 +38,75 @@ export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersAct
   primary.append(node('div','cxr-hq-kicker',label),node('h2','cxr-hq-title',title));
   if(detail)primary.append(node('p','cxr-hq-description',detail));
  };
+ return {root,primary,links,support,row,action,heading};
+}
+export function createOperationsCommandSummary(c:CampaignState){
+ const conventional=operationsForce(c);
+ const commandSummary=node('div','campaign-overview-command');
+ if(conventional){
+  commandSummary.append(node('p','campaign-note',OPERATIONS_FORCES[conventional].label.toUpperCase()+' · '+(c.command?'TIER '+c.command.tier+' · '+commandProgress(c.command,operationsSuccessful(c)).current.label:operationsProgressLabel(c))));
+  if(c.command){
+   const p=commandProgress(c.command,operationsSuccessful(c)),progress=node('details','campaign-command-progress');
+   progress.append(node('summary','','COMMAND · '+commandConfidenceLabel(p.confidence).toUpperCase()+' · '+p.confidence+'/100'));
+   if(p.next)progress.append(node('p','campaign-note','NEXT AUTHORIZATION · '+p.next.label),
+    node('p','campaign-note','MERIT '+p.merit+'/'+p.next.merit+' · SERVICE '+p.successful+'/'+p.next.successful+' · CONFIDENCE '+p.confidence+'/'+p.next.standing),
+    node('p','campaign-note',p.next.deployment+' FIELD / '+p.next.roster+' ROSTER CAPACITY'));
+   else progress.append(node('p','campaign-note','All equipment tiers authorized.'));
+   if(p.underReview)progress.append(node('p','campaign-note','New authorizations paused. Earn confidence through successful operations; existing capabilities retained.'));
+   const latest=c.history.at(-1)?.commandReceipt;
+   if(latest)progress.append(node('p','campaign-note',commandReceiptLabel(latest)));
+   commandSummary.append(progress);
+  }
+ }
+ return commandSummary.childElementCount?commandSummary:null;
+}
+export function createOperationsHeadquarters(c:CampaignState,actions:HeadquartersActions){
+ const {root,primary,links,support,row,action,heading}=createHeadquartersLayout();
+ const operations=projectOperationsSummary(c);
+ const accepted=c.contracts.find(k=>k.id===c.activeContractId&&k.status==='accepted');
+ const lead=operations.leadCase;
+ const readiness=operations.attention.filter(a=>a.destination==='personnel');
+ const team=operations.ready+' / '+c.squadIds.length+' deployable';
+ const orderDetail=(job:Contract)=>job.region+' · '+incidentFundingLabel(c,job)+' · Due day '+job.deadline;
+ root.dataset.decision=accepted?'resume':readiness.length?'prepare':lead?'assignment':'standby';
+ if(accepted){
+  heading('Committed order',campaignIncidentView(c,accepted).title,accepted.region+' · Return to mission planning');
+  action('Continue deployment',actions.resume);
+ }else if(readiness.length){
+  heading('Team needs attention',team,readiness.map(a=>a.label).join(' · '));
+  primary.dataset.state='attention';
+  action('Prepare team',actions.team);
+  if(lead)links.append(row('Review order · '+campaignIncidentView(c,lead).title,orderDetail(lead),()=>actions.review(lead),'contracts'));
+ }else if(lead){
+  heading('Next order',campaignIncidentView(c,lead).title,orderDetail(lead));
+  if(lead.continuity)primary.append(node('p','cxr-hq-description',operationalLinkLabel(lead.continuity)));
+  action('Review order',()=>actions.review(lead));
+ }else{
+  heading('On standby','No open orders','Prepare the team, check supplies, or advance to the next day.');
+  if(actions.standDown)action('Stand down · advance one day',actions.standDown);
+  else action('Prepare team',actions.team);
+ }
+ if(root.dataset.decision!=='prepare')links.append(row('Deployment team · '+team,readiness.map(a=>a.label).join(' · '),actions.team,'personnel'));
+ if(!accepted&&operations.cases.length)links.append(row('All orders · '+operations.cases.length,'Browse the order board',actions.cases,'contracts'));
+ const reserves=operations.attention.filter(a=>a.destination==='logistics');
+ const supply=row(reserves.length?'Supply needs attention':'HQ supplies',c.supplies.ammo+' rounds · '+c.supplies.medical+' medical packs',actions.supply,'logistics');
+ if(reserves.length)supply.dataset.state='attention';
+ links.append(supply);
+ const command=createOperationsCommandSummary(c);
+ if(command) support.append(command);
+ if(c.history.length&&!accepted){
+  const report=c.history.at(-1)!;
+  links.append(row('Latest operation · Day '+report.day,report.outcome+' · Grade '+report.grade,()=>actions.record(report.id),'chronicle'));
+ }
+ support.append(actions.management());
+ root.append(primary,links,support);return root;
+}
+export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersActions){
+ const p=projectHeadquarters(c);if(!p)throw Error('Department Career HQ requires a valid career');
+ const {root,primary,links,support,row,action,heading}=createHeadquartersLayout();
+ root.dataset.decision=p.action;
+ const calendar=createDutyCalendar(c,actions,true,p.calendar);
+ const openCalendar=()=>{calendar.open=true;};
  const teamText=p.operations.ready+' / '+c.squadIds.length+' deployable';
  const readiness=p.blockers.length||!p.assigned.length?'attention':p.restricted.length?'restricted':'ready';
  const teamCondition=p.blockers.length?p.blockers.length+' unavailable':!p.assigned.length?'No operators assigned':p.restricted.length?p.restricted.length+' on restricted duty':'Ready for assignment';

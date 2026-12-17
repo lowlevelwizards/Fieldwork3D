@@ -13,6 +13,7 @@ export function createCareerTeam(c:CampaignState,a:{
  handlers:CampaignHandlers;selected:string|null;onSelect:(id:string|null)=>void;paint:(scope?:HTMLElement)=>void;
  sections:Map<string,string>;kitSections:Map<string,string>;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;
 }){
+ const dispatch=c.rules?.template==='dispatch';
  const p=projectCareerTeam(c),root=node('section','campaign-section cxr-team cxr-touch-team');
  const overview=node('div','cec-team-overview');
  const deployment=node('section','cxr-team-deployment');
@@ -141,7 +142,7 @@ export function createCareerTeam(c:CampaignState,a:{
  function portraitTile(o:CampaignOperator|null,target:Target,index?:number){
   const tile=node('div','campaign-uxr-slot cxr-touch-tile');
   const active=!!o&&p.active.some(x=>x.id===o.id);
-  const condition=o?projectOperatorCondition(o):null;
+  const condition=o?projectOperatorCondition(o,dispatch):null;
   const inspect=button('',()=>{if(performance.now()>=suppressUntil)tap(active?o!.id:null,target);},'campaign-uxr-slot-main');
   inspect.setAttribute('aria-label',active?'Select '+o!.callsign+(index===undefined?' · reserve':' · squad slot '+(index+1)):index===c.squadIds.length?'Add operator':'Replace unavailable operator in squad slot '+((index??0)+1));
   inspect.setAttribute('aria-pressed','false');
@@ -196,11 +197,14 @@ export function createCareerTeam(c:CampaignState,a:{
  const archived=c.operators.filter(o=>o.status==='lost'||o.status==='retired');
  if(archived.length){
   const archive=node('details','cxr-touch-archive');archive.append(node('summary','','Personnel archive · '+archived.length));
-  for(const o of archived)archive.append(node('p','campaign-note',o.callsign+' · '+projectOperatorCondition(o).label));
+  for(const o of archived)archive.append(node('p','campaign-note',o.callsign+' · '+projectOperatorCondition(o,dispatch).label));
   management.append(archive);
  }
  management.append(reserves,recruitment);
- if(!p.locked&&!p.ready&&!p.readyReserves&&a.handlers.recoveryBreak)management.append(button('Review recovery break',a.handlers.recoveryBreak,'cxr-team-text-action'));
+ if(!dispatch&&a.handlers.standDown){
+  const standDown=button('Stand down · advance one day',a.handlers.standDown,'cxr-team-text-action');
+  standDown.disabled=p.locked;management.append(standDown);
+ }else if(dispatch&&!p.locked&&!p.ready&&!p.readyReserves&&a.handlers.recoveryBreak)management.append(button('Review recovery break',a.handlers.recoveryBreak,'cxr-team-text-action'));
  overview.append(deployment,controls,management);root.append(overview,inspector);
  refresh();
  return {root,select:(id:string)=>openProfile(id)};
