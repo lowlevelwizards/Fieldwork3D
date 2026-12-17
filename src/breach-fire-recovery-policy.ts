@@ -6,9 +6,21 @@
  * previous correction only owns a transient waypoint until a higher-priority
  * authored/physical need, target change, or its existing lease interrupts.
  */
-import type {TeamActor} from './breach-game.ts';
+import type {Session,TeamActor} from './breach-game.ts';
+import {OPERATOR_RADIUS,pointToSegment,segmentsCross,type Door,type Pt} from './breach-core.ts';
+import {sweptBodyClear} from './breach-navigation.ts';
+import type {SessionWorldGeometry} from './breach-world-context.ts';
 import {defensiveContactEvidence} from './breach-fire-urgency.ts';
 
+/** Optional stance steps do not commit the avatar across a door portal,
+ * even when the current leaf is open. This is not a movement-order rewrite. */
+export function correctionStaysOnDoorSide(from:Pt,to:Pt,doors:readonly Door[]):boolean{
+ return !doors.some(door=>segmentsCross({a:from,b:to},door)||pointToSegment(to,door)<.01);
+}
+export function correctionMotorClear(a:TeamActor,goal:Pt,s:Session,world:SessionWorldGeometry):boolean{
+ return (!(a.fireRetreatPosture||a.fireRetreatReason==='forward')||
+   correctionStaysOnDoorSide(a.p,goal,s.doors))&&sweptBodyClear(a.p,goal,s.doors,OPERATOR_RADIUS,world);
+}
 export type FireCorrectionStop='incapacitated'|'physical-action'|
  'authored-action'|'plan-changed'|'fire-policy'|'defensive-alarm'|
  'no-ammo'|'expired';
@@ -50,6 +62,7 @@ export function fireCorrectionStopReason(a:TeamActor,now:number,
 export function cancelFireCorrection(a:TeamActor):void{
  a.fireRetreatTarget=null;
  a.fireRetreatReason=null;
+ a.fireRetreatPosture=false;
  a.fireRetreatPlanId=null;
  a.fireRetreatContactId=null;
  a.fireRetreatPlanPoint=null;

@@ -22,7 +22,7 @@ import {chooseMicroAimOffset,approachMicroAimOffset,allowMicroAim}
 import {canContextuallyCrouch,validRearStack,contextualCrouchRecovery}
  from './breach-contextual-crouch.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
-import {cancelFireCorrection,correctionContactChanged}
+import {cancelFireCorrection,correctionContactChanged,correctionStaysOnDoorSide}
  from './breach-fire-recovery-policy.ts';
 import {createShotResolver} from './breach-shot-resolution.ts';
 import {createShotEnvironmentCommitter} from './breach-shot-environment.ts';
@@ -34,7 +34,7 @@ import type {Session,TeamActor} from './breach-game.ts';
 import type {BattleEvent} from './breach-combat.ts';
 import {rotate,authoredAttentionHeading,npcAttentionHeading,settledAttention,AUTHORED_ATTENTION_SECTOR} from './breach-order-lifecycle.ts';
 import {segmentImpact,strikeSurface} from './breach-ballistic-resolution.ts';
-import {incomingHitFacing,hitFacingInterrupted,choosePhysicalCorrection} from './breach-combat-reactions.ts';
+import {incomingHitFacing,hitFacingInterrupted,choosePhysicalCorrection,type FireCorrectionRequest,type PhysicalCorrectionKind} from './breach-combat-reactions.ts';
 
 import {type Pt,segmentsCross,pointToSegment} from './breach-core.ts';
 import {length,targetAngle,angleDifference} from './breach-plan.ts';
@@ -145,7 +145,7 @@ function civilianShotWithheld(s:Session,a:TeamActor):void{
  * obstruction. Blue may also sidestep an allied line of fire.
  */
 function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
- kind:'muzzle'|'friendly'):boolean{
+ kind:FireCorrectionRequest):boolean{
  // The stock/arms are still traveling toward a verified smaller solution:
  // allow that real movement to finish before asking the feet to sidestep.
  if(kind==='friendly'&&Math.abs((a.aimSideOffset??0)-
@@ -163,8 +163,16 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
      a.firePolicy==='return'&&!defensiveContactEvidence(s.seconds,a,target)))return false;
  if(kind==='friendly'&&a.side!=='blue')return false;
  const n=a.plan[0];
- if(a.side==='blue'&&n&&n.kind!=='move'&&n.kind!=='look'&&
-   n.kind!=='wait')return false;
+ const sidearm=a.secondarySwitch?.active==='secondary'&&
+   a.secondarySwitch.desired==='secondary'&&a.secondarySwitch.fraction>=1?
+   a.equipment?.secondary:undefined;
+ if(kind==='posture'&&(a.lastPostureStepContactId===target.id||
+   sidearm||a.magazine<=0||n&&n.kind!=='look'||a.velocity>2))return false;
+ if(a.side==='blue'&&n&&(n.moveMode==='sprint'||
+   n.kind!=='move'&&n.kind!=='look'&&n.kind!=='wait'))return false;
+ // An optional improvement is sampled once for this continuing contact.
+ // This does not consume the existing hard-block recovery cooldown.
+ if(kind==='posture')a.lastPostureStepContactId=target.id;
  // One live roster scan replaces three filter/map/spread passes. Keep
  // original operator-then-civilian ordering and every real body as a blocker.
  const friends:ReturnType<typeof safetyBodyFor>[]=[];
@@ -177,7 +185,11 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
  for(const civil of s.civilians)if(civil.health>0)people.push(civil.p);
  const world=sessionWorldGeometry(s);
  const aimYaw=angle(a.p,target.p);
- const clearBody=(candidate:Pt)=>{
+ const clearBody=(candidate:Pt,direction:PhysicalCorrectionKind)=>{
+   if((kind==='posture'||direction==='forward')&&
+      !correctionStaysOnDoorSide(a.p,candidate,s.doors))return false;
+   if(direction==='forward'&&n?.kind==='move'&&
+      d(candidate,n.p)>d(a.p,n.p)+2)return false;
    if(!sweptBodyClear(a.p,candidate,s.doors,8,world))return false;
    // Avoid creating an Array.every closure per bounded candidate while
    // keeping the exact separation constraints and iteration order.
@@ -192,19 +204,24 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
    }
    return true;
  };
- const legalShot=(candidate:Pt)=>{
+ const legalShot=(candidate:Pt,direction:PhysicalCorrectionKind)=>{
    const candidateYaw=angle(candidate,target.p);
    const candidateRange=d(candidate,target.p);
    const clearance=weaponClearance({
      x:candidate.x,z:candidate.y,heading:a.heading,weaponYaw:candidateYaw,
-     shoulderOffset:a.aimSideOffset??0,weapon:a.weapon,weaponConfiguration:a.weaponConfiguration,equipment:a.equipment,
+     shoulderOffset:a.aimSideOffset??0,weapon:a.weapon,
+     secondaryWeapon:direction==='forward'?sidearm?.weapon??undefined:undefined,
+     weaponConfiguration:a.weaponConfiguration,equipment:a.equipment,
      aim:a.aim,posture:a.posture,coverStanceDrop:a.coverStanceDrop??0,velocity:0,recoil:a.recoil,
      threatRange:candidateRange
    },s.doors,world.cover,world.walls,
      friends);
-   if(clearance.blocked)return false;
+   if(clearance.blocked||kind==='posture'&&clearance.carryOverride==='short')return false;
    const from={x:clearance.muzzle.x,y:clearance.muzzle.z};
    const height=effectiveAimHeight(target);
+   if((kind==='posture'||direction==='forward')&&
+      (hardWindowCoveringsBlockRay(s,candidate,from,clearance.muzzle.y)||
+       hardWindowCoveringsBlockRay(s,from,target.p,clearance.muzzle.y,height)))return false;
    const far=muzzleEndpoint(from,clearance.muzzle.yaw,
      Math.max(170,d(from,target.p)+38));
    const farHeight=clearance.muzzle.y+(height-clearance.muzzle.y)*
@@ -217,11 +234,12 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
       world.cover,world.walls,s.doors,friends).blocker==='clear';
  };
  const correction=choosePhysicalCorrection(a.p,aimYaw,kind,
-   clearBody,legalShot);
+   clearBody,legalShot,true);
  if(!correction)return false;
  const next=correction.point;
  a.fireRetreatTarget=next;
  a.fireRetreatReason=correction.kind;
+ a.fireRetreatPosture=kind==='posture';
  // A correction belongs only to the authored node and confirmed contact
  // that justified it; no per-tick target searches or plan-array signatures.
  a.fireRetreatPlanId=a.plan[0]?.id??null;
@@ -815,7 +833,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     // contact ends an optional footstep without another LOS scan.
     if(a.fireRetreatTarget)cancelFireCorrection(a);
     a.aimSideTarget=0;
-    a.targetId=null;a.burstCount=0;
+    a.targetId=null;a.burstCount=0;a.lastPostureStepContactId=undefined;
     // LOOK/WATCH/suspicion prepare the actual rifle even if no enemy can
     // currently be seen. They never fabricate or authorize a shot.
     settlePassiveAim(s,a,dt);
@@ -938,7 +956,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     }
   }
   if(a.targetId!==target.id){
-    a.targetId=target.id;a.burstCount=0;
+    a.targetId=target.id;a.burstCount=0;a.lastPostureStepContactId=undefined;
     // Real visual confirmation upgrades an existing LOOK/WATCH posture
     // without discarding its prior readiness. No hidden-intel head start.
     a.aim=contactAimOnAcquisition(a.aim);
@@ -989,12 +1007,15 @@ function fire(s:Session,a:TeamActor,dt:number){
   const muzzle=shotPreflight.clearance;
   const mode=urgentFireMode(readyMode(range,a.aim,sidearm?'smg':a.weapon),
     a.aim,muzzle,desiredYaw);
+  const canImproveTuck=!sidearm&&!muzzle.blocked&&muzzle.carryOverride==='short'&&
+    muzzle.compression>=.50&&a.aim>=.34&&
+    Math.abs(angleDifference(desiredYaw,a.weaponYaw))<=.38;
   if(!mode){
     if(muzzle.blocked){
       a.burstCount=0;
       status('OBSTRUCTED · '+muzzle.blocker.toUpperCase());
       requestClearFireStep(s,a,target,muzzle.blocker==='friendly'?'friendly':'muzzle');
-    }
+    }else if(canImproveTuck)requestClearFireStep(s,a,target,'posture');
     return;
   }
   if(Math.abs(angleDifference(a.heading,a.weaponYaw))>.87){
@@ -1008,7 +1029,12 @@ function fire(s:Session,a:TeamActor,dt:number){
    commitShot(s,a,target,{mode,range,moving,mods,weapon,profile,condition,
     secondaryWeapon:sidearmKit?.weapon??undefined,
     preflight:shotPreflight});
-   if(a.shots>shotsBefore)status('ENGAGING');
+   if(a.shots>shotsBefore){
+    status('ENGAGING');
+    // A clear shot is never held to seek a nicer stance. Only after the
+    // normal shot was committed may a useful short adjustment be queued.
+    if(canImproveTuck&&activeCombatant(target))requestClearFireStep(s,a,target,'posture');
+   }
    else if(a.lastFireBlock!=='clear'){
     a.burstCount=0;
     status(a.lastFireBlock==='friendly'?'FIRE WITHHELD':'OBSTRUCTED · '+a.lastFireBlock.toUpperCase(),a.lastFireBlock==='friendly'?'Protected-person safety check withheld fire':undefined);

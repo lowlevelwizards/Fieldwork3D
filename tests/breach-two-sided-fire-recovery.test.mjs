@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chooseMuzzleRecoveryStep,chooseFriendlyLaneStep}
+import {chooseMuzzleRecoveryStep,chooseFriendlyLaneStep,choosePhysicalCorrection}
  from '../src/breach-combat-reactions.ts';
 import {assessFireLane,assessFriendlyLane} from '../src/breach-fire-safety.ts';
 import {safetyBodyFor} from '../src/breach-friendly-safety-volume.ts';
@@ -8,6 +8,7 @@ import {weaponClearance} from '../src/breach-weapon-clearance.ts';
 import {sessionWorldGeometry} from '../src/breach-world-context.ts';
 import {newSession,team,enemies,stepSession,inSight}
  from '../src/breach-game.ts';
+import {correctionStaysOnDoorSide} from '../src/breach-fire-recovery-policy.ts';
 import {activateSite} from '../src/breach-core.ts';
 
 const p=(x,y)=>({x,y});
@@ -209,4 +210,45 @@ test('WH6: production fixed-clock event journal is repeatable and records commit
   }finally{activateSite(null);}
  };
  assert.deepEqual(run(),run());
+});
+
+
+test('a forward correction is short, respects the doorway and never advances on an ally',()=>{
+ const origin=p(0,0),forward=q=>q.x>0&&Math.abs(q.y)<1e-9;
+ assert.equal(choosePhysicalCorrection(origin,0,'muzzle',()=>true,forward),null);
+ const step=choosePhysicalCorrection(origin,0,'muzzle',()=>true,forward,true);
+ assert.deepEqual(step.point,p(4,0));
+ assert.equal(step.kind,'forward');
+ assert.equal(choosePhysicalCorrection(origin,0,'muzzle',()=>true,q=>forward(q)&&q.x>10,true),null);
+ const doorway={id:'portal',a:p(3,-14),b:p(3,14),open:true};
+ assert.equal(correctionStaysOnDoorSide(origin,p(3,0),[doorway]),false);
+ assert.equal(correctionStaysOnDoorSide(origin,step.point,[doorway]),false);
+ assert.equal(correctionStaysOnDoorSide(origin,p(0,7),[doorway]),true);
+ assert.equal(choosePhysicalCorrection(origin,0,'muzzle',
+  q=>correctionStaysOnDoorSide(origin,q,[doorway]),forward,true),null);
+ assert.equal(choosePhysicalCorrection(origin,0,'friendly',()=>true,forward,true),null);
+});
+
+test('a tucked operator can take a small stance-improving step without losing WATCH',()=>{
+ const fixture={...baseSite,seed:31059,walls:[{a:p(167,111.6),b:p(179,115.4)}]};
+ const {s,lead,guard}=prepared(fixture);
+ try{
+  lead.weapon='rifle';lead.weaponConfiguration=undefined;lead.aim=.7;
+  lead.firePolicy='engage';
+  lead.aimInstruction={mode:'track',point:p(235,110)};
+  lead.targetId=guard.id;
+  guard.npcRoutineV3=false;guard.fireCd=60;guard.health=100;
+  const watch=structuredClone(lead.aimInstruction),initial={...lead.p};
+  assert.ok(inSight(lead,guard,s),'visible to the operator, not just the player');
+  for(let tick=0;tick<12&&!lead.fireRetreatPosture;tick++)stepSession(s,1/30);
+  assert.equal(lead.fireRetreatPosture,true,'better pose selected by the live firing path');
+  const goal=lead.fireRetreatTarget;
+  assert.ok(near(initial,goal)<=10&&near(initial,goal)>=4);
+  assert.equal(lead.shots,1,'the clear tucked shot is fired before the improvement');
+  assert.deepEqual(lead.aimInstruction,watch);
+  for(let tick=0;tick<25&&lead.fireRetreatTarget;tick++)stepSession(s,1/30);
+  assert.ok(near(initial,lead.p)>2,'the real motor executes the correction');
+  assert.ok(near(lead.p,goal)<1.5);
+  assert.deepEqual(lead.aimInstruction,watch);
+ }finally{activateSite(null);}
 });
