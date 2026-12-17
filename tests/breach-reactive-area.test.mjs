@@ -36,7 +36,7 @@ test('remembered visual cue is short lived and never learned from an anonymous s
  assert.equal(reactiveAreaResponse(m,7.4,()=>true,true),null);
 });
 
-function scenario(testPolicy='engage',obstacle='none',seedCue=true){
+function scenario(testPolicy='engage',obstacle='none',seedCue=true,observed=()=>false){
  const seed=5671;
  const behindSurface=obstacle==='wall'||obstacle==='door';
  const wall={a:p(206,80),b:p(206,160)};
@@ -52,7 +52,7 @@ function scenario(testPolicy='engage',obstacle='none',seedCue=true){
  if(obstacle==='friend'){peer.p=p(200,120);peer.priorP={...peer.p};}
  for(const other of team(s).slice(2))other.health=0;
  s.civilians=[];s.phase='running';s.seconds=3;
- const run=createCombatFiringPipeline({team,enemies,inSight:(a,b)=>!seedCue&&a===guard&&b===lead,isSeen:()=>false,
+ const run=createCombatFiringPipeline({team,enemies,inSight:(a,b)=>observed(a,b)||!seedCue&&a===guard&&b===lead,isSeen:()=>false,
   liveVisibility:()=>false,unobstructed:()=>true,beginReload(){},advanceReload(){},
   notify(){},hear(){},battleEvent(){}});
  if(seedCue)recordReactiveArea(guard.p,lead.p,lead,'hit',s.seconds,[peer],()=>true);
@@ -119,4 +119,25 @@ test('fresh evidence allows bounded area shots to hit a closed door or wall, but
  const withoutCue=scenario('engage','wall',false);
  simulate(withoutCue,[withoutCue.lead]);
  assert.equal(withoutCue.lead.shots,0,'a surface alone is not evidence');
+});
+
+test('an observed surrender or visible body of a known contact stops automatic area fire',()=>{
+ for(const outcome of ['surrender','down']){
+  const x=scenario('engage','none',true,(a,b)=>a===x.lead&&b===x.guard&&outcome==='surrender');
+  const {s,lead,guard}=x;
+  addObservation(lead.awareness,visibleObservation(lead.id,guard.id,guard.p,s.seconds-.2));
+  if(outcome==='surrender')guard.surrendered=true;
+  else guard.health=0;
+  simulate(x,[lead]);
+  assert.equal(lead.shots,0,outcome+' must not be treated as lost contact');
+ }
+});
+
+test('an unobserved down behind a closed barrier does not invalidate the local cue',()=>{
+ const x=scenario('engage','wall'),{s,lead,guard}=x;
+ addObservation(lead.awareness,visibleObservation(lead.id,guard.id,guard.p,s.seconds-.2));
+ guard.health=0;
+ simulate(x,[lead]);
+ assert.ok(lead.shots>0,'the concealed state must not leak into fire decisions');
+ assert.ok(s.shots.every(shot=>!shot.hit&&shot.targetId===null));
 });
