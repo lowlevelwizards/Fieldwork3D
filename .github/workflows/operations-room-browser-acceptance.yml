@@ -13,6 +13,7 @@ on:
       - 'src/ui/campaign-uxr-workspaces.css'
       - 'src/equipment-campaign-quick-prep.ts'
       - 'scripts/smoke-operations-room-responsive.mjs'
+      - 'scripts/smoke-operations-workspace-parity.mjs'
       - '.github/workflows/operations-room-browser-acceptance.yml'
   workflow_dispatch:
 permissions:
@@ -36,6 +37,8 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
           npx playwright install --with-deps chromium
+      - name: Operations HQ, Orders, Supply and Records on phone
+        run: node scripts/smoke-operations-workspace-parity.mjs
       - name: Desktop and phone main-menu / Operations acceptance
         run: node scripts/smoke-operations-room-responsive.mjs
       - name: Patrol career creator and HQ acceptance
