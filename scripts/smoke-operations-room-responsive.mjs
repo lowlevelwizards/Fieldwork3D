@@ -666,7 +666,7 @@ async function assessOperationsTeam(browser){
   await page.reload({waitUntil:'domcontentloaded'});
   await page.getByRole('button',{name:'Continue OPERATIONS CAMPAIGN',exact:true}).click();
   await page.locator('#campaign-tab-personnel').click();
-  const team=page.locator('#campaign-panel-personnel .cxr-touch-team');
+  const team=page.locator('#campaign-panel-personnel.cxr-touch-team');
   await team.waitFor({state:'visible'});
   check(await team.getByRole('button',{name:'Stand down · advance one day'}).isEnabled(),'Operations stand-down missing');
   check(await team.locator('.cxr-touch-recruit summary').isVisible(),'Operations recruitment missing');
