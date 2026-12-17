@@ -174,7 +174,7 @@ import {hostilePhysicalityAt} from './breach-hostile-physicality.ts';
 import {WEAPONS} from './breach-combat.ts';
 import {IMPACT_MARK_LIMIT,impactProfile} from './breach-effects.ts';
 import {TransientLightPreview,transientVisualScale} from './rendering/breach-transient-light-preview.ts';
-import {primaryShotPose} from './breach-shot-pose.ts';
+import {heldShotPose} from './breach-shot-pose.ts';
 import {createMuzzleFlashGeometry,muzzleFlashAspect} from './rendering/breach-muzzle-flash-art.ts';
 import {DustPuffBatch,puffCount,samplePuff,type PuffSample} from './rendering/breach-dust-puffs.ts';
 import type {PuffKind} from './breach-atmosphere-evidence.ts';
@@ -3339,8 +3339,9 @@ export class TacticalScene3D{
         turning:interpolatedPoseScalar(actor,renderFrame,'turning'),firing:!!firing&&!actor.traversal,
         aimBlend:firing?actor.aim:activeAim?interpolatedPoseScalar(actor,renderFrame,'aim'):0,recoil:actor.recoil*6,
         shotHeading:previewPreOpen?doorFacing:drawActor.weaponYaw,
-        primaryShotPose:!actor.traversal&&!drawnPistol&&firing?.weapon===actor.weapon?
-          primaryShotPose(firing,flashCue.duration):undefined,
+        heldShotPose:!actor.traversal&&firing&&(drawnPistol?
+          firing.secondaryWeapon===actor.equipment?.secondary?.weapon:firing.weapon===actor.weapon)?
+          heldShotPose(firing,flashCue.duration):undefined,
         shoulderOffset:actor.aimSideOffset??0,
         shoulderPullback:clearance.shoulderPullback,
         hitAge,hitFade,downProgress,

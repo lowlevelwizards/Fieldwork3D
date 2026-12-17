@@ -3,33 +3,114 @@
 import {Euler,Quaternion,Vector3,type Object3D} from 'three';
 import {doorLeafSegment,type Segment,type Door,type Obstacle} from './breach-core.ts';
 import type {SessionWorldGeometry} from './breach-world-context.ts';
+import type {HeldShotPose} from './breach-shot-pose.ts';
 import type {WeaponFit} from './breach-weapon-pose.ts';
 import {coverHeight} from './breach-cover-height.ts';
 import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
 
-export type PoseSolids={world:SessionWorldGeometry;doors:readonly Door[]};
-export function clearHeldFit(fit:WeaponFit,shape:readonly Vector3[],scale:number,
- solids:PoseSolids,x:number,z:number,pitch:number,yaw:number,roll:number,
- chest:Object3D,elevation:number,preciseCover=false):WeaponFit{
- if(!shape?.length)return fit;
- let body:Quaternion;
- const {dx,dz}=itemCorrection(shape,scale,solids,x,z,()=>{
-  const root=new Quaternion().setFromEuler(new Euler(pitch,yaw,roll));
-  body=root.clone().multiply(chest.quaternion);
-  const base=fit.origin.clone().applyQuaternion(body).add(chest.position.clone().applyQuaternion(root));
-  base.y+=elevation;
-  return {base,rotation:body.clone().multiply(new Quaternion().setFromEuler(fit.rotation))};
- },preciseCover);
- if(!dx&&!dz)return fit;
- // Keep the accommodation within the arms' workspace even in invalid spawns.
- const delta=new Vector3(dx,0,dz).clampLength(0,9).applyQuaternion(body!.invert());
+export type HeldFit=Pick<WeaponFit,'origin'|'rotation'|'stock'|'primary'|'support'>;
+export type HeldFitConstraints<T extends HeldFit>=Readonly<{
+ shoulders:readonly [Vector3,Vector3];
+ seated:boolean;
+ /** Optional solid correction of the whole item and its hand contacts. */
+ clear?:(fit:T)=>T;
+}>;
+
+export function translateHeldFit<T extends HeldFit>(fit:T,delta:Vector3):T{
  return {...fit,origin:fit.origin.clone().add(delta),stock:fit.stock.clone().add(delta),
   primary:fit.primary.clone().add(delta),support:fit.support.clone().add(delta)};
 }
 
+const HOLD_REACH=19.90;
+function fitsBothArms(fit:HeldFit,left:Vector3,right:Vector3):boolean{
+ return fit.primary.distanceTo(right)<=HOLD_REACH&&fit.support.distanceTo(left)<=HOLD_REACH;
+}
+
+/** Bring the item inside the shared arm workspace before either hand IK.
+ * Always leave the solid correction last, even for an invalid spawn. */
+export function settleHeldFit<T extends HeldFit>(fit:T,limits:HeldFitConstraints<T>):T{
+ const [left,right]=limits.shoulders;
+ for(let i=0;i<6&&!fitsBothArms(fit,left,right);i++){
+  const palm=i%2===0?fit.support:fit.primary,shoulder=i%2===0?left:right;
+  const delta=palm.clone().sub(shoulder);
+  if(delta.length()>HOLD_REACH)
+   fit=translateHeldFit(fit,delta.setLength(HOLD_REACH-.01).add(shoulder).sub(palm));
+ }
+ return limits.clear?.(fit)??fit;
+}
+
+/** Fit one rigid visible weapon and both wrists to recorded presentation
+ * evidence. Rotate about the existing seat (or dominant grip when there
+ * is no stock), then take only as much muzzle correction as reach and
+ * clearance allow. An impossible ray is still rendered as recorded. */
+export function fitHeldShot<T extends HeldFit>(fit:T,chest:Object3D,shot:HeldShotPose,
+ muzzle:Vector3,limits:HeldFitConstraints<T>):T{
+ const {shoulders:[left,right],seated}=limits;
+ const pivot=seated?fit.stock:fit.primary;
+ const worldDirection=new Vector3(Math.cos(shot.yaw)*Math.cos(shot.pitch),
+   Math.sin(shot.pitch),Math.sin(shot.yaw)*Math.cos(shot.pitch));
+ const direction=worldDirection.applyQuaternion(chest.getWorldQuaternion(new Quaternion()).invert());
+ const orientation=new Quaternion().setFromEuler(fit.rotation);
+ const correction=new Quaternion().setFromUnitVectors(
+   new Vector3(1,0,0).applyQuaternion(orientation),direction);
+ const goal=chest.worldToLocal(new Vector3(shot.x,shot.y,shot.z));
+ const reachable=(f:T)=>fitsBothArms(f,left,right);
+ const baseline=settleHeldFit(fit,limits);
+ // Clearance and reach outrank stock travel, which outranks exact tip
+ // alignment. Only the existing seat gets a small translation allowance.
+ const seatRadius=1+Math.max(baseline.stock.distanceTo(right),fit.stock.distanceTo(right));
+ const usable=(f:T)=>reachable(f)&&(!seated||f.stock.distanceTo(right)<=seatRadius+1e-6);
+ for(const fraction of [1,.75,.5,.25,0]){
+   const turn=new Quaternion().slerp(correction,shot.weight*fraction);
+   const q=turn.clone().multiply(orientation);
+   const contact=(v:Vector3)=>v.clone().sub(pivot).applyQuaternion(turn).add(pivot);
+   const rigid={...fit,origin:contact(fit.origin),primary:contact(fit.primary),
+     support:contact(fit.support),stock:contact(fit.stock),
+     rotation:new Euler().setFromQuaternion(q,'XYZ')};
+   const tip=muzzle.clone().applyQuaternion(q).add(rigid.origin);
+   const axis=new Vector3(1,0,0).applyQuaternion(q);
+   const budget=6;
+   const delta=goal.clone().sub(tip);
+   const along=delta.dot(axis);
+   // When the seat can't reach the recorded start, prioritize putting
+   // the barrel on the visible ray over sliding the stock toward its tip.
+   delta.addScaledVector(axis,-along).clampLength(0,budget);
+   const longitudinal=Math.sqrt(Math.max(0,budget*budget-delta.lengthSq()));
+   delta.addScaledVector(axis,Math.max(-longitudinal,Math.min(longitudinal,along)))
+     .multiplyScalar(shot.weight);
+   if(seated){
+     // A grip can move farther if it brings the stock INTO its shoulder
+     // seat instead of pulling it away. Keep the shift fully rigid.
+     delta.add(rigid.stock).sub(right).clampLength(0,seatRadius)
+       .add(right).sub(rigid.stock);
+   }
+   for(const share of [1,.5,0]){
+     const candidate=settleHeldFit(translateHeldFit(rigid,delta.clone().multiplyScalar(share)),limits);
+     if(usable(candidate))return candidate;
+   }
+ }
+ return baseline;
+}
+
+export type PoseSolids={world:SessionWorldGeometry;doors:readonly Door[]};
+/** Tactical rig coordinates, after chest finalization. The same shape
+ * projection serves every handheld model, including a stockless sidearm. */
+export function heldSolidCorrection<T extends HeldFit>(shape:readonly Vector3[],scale:number,
+ solids:PoseSolids,x:number,z:number,chest:Object3D):(fit:T)=>T{
+ let body:Quaternion|undefined,inverse:Quaternion|undefined;
+ return fit=>{
+  const {dx,dz}=itemCorrection(shape,scale,solids,x,z,()=>{
+   body??=chest.getWorldQuaternion(new Quaternion());
+   const base=chest.localToWorld(fit.origin.clone());base.x-=x;base.z-=z;
+   return {base,rotation:body.clone().multiply(new Quaternion().setFromEuler(fit.rotation))};
+  },true,56);
+  return dx||dz?translateHeldFit(fit,new Vector3(dx,0,dz).applyQuaternion(inverse??=body!.clone().invert())):fit;
+ };
+}
+
 export function itemCorrection(shape:readonly Vector3[],scale:number,solids:PoseSolids,
- x:number,z:number,transform:()=>{base:Vector3;rotation:Quaternion},preciseCover=false){
- const p={x,y:z},reach=44;
+ x:number,z:number,transform:()=>{base:Vector3;rotation:Quaternion},preciseCover=false,reach=44){
+ const p={x,y:z};
  let dx=0,dz=0;
  // Construct the transform lazily. Empty rooms need no support projections.
  let base:Vector3,orientation:Quaternion,axis:Vector3,up:Vector3;

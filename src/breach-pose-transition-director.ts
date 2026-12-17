@@ -64,6 +64,7 @@ export function sampleHandlingTransition(
 type CarryBlendState={
  lastCoupled:boolean;lastFit:WeaponFit|null;lastWeapon:string|null;
  lastExplicitHandling:Handling|null;
+ lastContactMode:string|null;
  lastConfiguration:OperatorPose['weaponConfiguration'];
  from:WeaponFit|null;fromBends:[THREE.Vector3,THREE.Vector3]|null;
  fromHands:[THREE.Vector3,THREE.Vector3]|null;
@@ -77,10 +78,13 @@ export type CarryTransitionSample={
 };
 export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
  fit:WeaponFit,coupled:boolean):CarryTransitionSample{
+ const field=!!p.poseSolids&&!p.handlingOverride;
+ const contactMode=field?(p.reload>0?'reload':p.clearanceCarry??'free'):null;
  let active=false,alpha=1;
  let bends:[THREE.Vector3,THREE.Vector3]|null=null;
  let hands:[THREE.Vector3,THREE.Vector3]|null=null;
- if(p.deterministic||p.down||p.surrender||p.firing||p.reload>0||p.handlingTransition||
+ if(p.deterministic||p.down||p.surrender||p.firing||(!field&&p.reload>0)||
+    p.handlingTransition||p.physicalContact||p.treatmentActive||p.equipmentInteraction||
     p.primaryGrounded||p.unarmedPreview||p.secondaryReload||
     (p.secondarySwitch?.fraction??0)>0||p.transportContact||p.loadedTransport){
    // A deterministic seek or exclusive pose cannot resume a pre-replay or
@@ -93,7 +97,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
    let bridge=carryStates.get(r);
    if(!bridge){
      bridge={lastCoupled:coupled,lastFit:null,lastWeapon:null,
-       lastExplicitHandling:p.handlingOverride??null,lastConfiguration:p.weaponConfiguration,
+       lastExplicitHandling:p.handlingOverride??null,lastContactMode:contactMode,lastConfiguration:p.weaponConfiguration,
        from:null,fromBends:null,fromHands:null,
        started:visualSeconds,duration:.25,lastSeconds:p.seconds,lastVisualSeconds:visualSeconds};
      carryStates.set(r,bridge);
@@ -104,6 +108,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
      bridge.from=null;bridge.fromBends=null;bridge.fromHands=null;
      bridge.lastFit=null;bridge.lastCoupled=coupled;
      bridge.lastExplicitHandling=p.handlingOverride??null;
+     bridge.lastContactMode=contactMode;
    }
    // Preserve the actual last presented weapon and both hands when the
    // Lab directly changes its named mode. Live automatic selection uses
@@ -111,14 +116,18 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
    const directSwitch=!!p.handlingOverride&&!p.handlingTransition&&
      bridge.lastExplicitHandling!==null&&
      bridge.lastExplicitHandling!==p.handlingOverride;
-   if(bridge.lastFit&&(bridge.lastCoupled!==coupled||directSwitch)){
+   // In the field, bridge the rigid fit before IK rather than blending
+   // independently solved limbs at a clearance or reload handoff.
+   const contactHandoff=contactMode!==bridge.lastContactMode;
+   if(bridge.lastFit&&(bridge.lastCoupled!==coupled||directSwitch||contactHandoff)){
      bridge.from=bridge.lastFit;
      bridge.fromBends=[r.arms[0].bend.clone(),r.arms[1].bend.clone()];
-     bridge.fromHands=[r.arms[0].hand.position.clone(),
+     bridge.fromHands=field?null:[r.arms[0].hand.position.clone(),
        r.arms[1].hand.position.clone()];
      bridge.started=visualSeconds;
-     bridge.duration=coupled?.34:.24;
+     bridge.duration=contactHandoff?.14:coupled?.34:.24;
    }
+   bridge.lastContactMode=contactMode;
    bridge.lastCoupled=coupled;
    bridge.lastExplicitHandling=p.handlingOverride??null;
    bridge.lastWeapon=p.weapon;bridge.lastConfiguration=p.weaponConfiguration;

@@ -201,6 +201,8 @@ export type FallbackArmRequest={
  firing:boolean;sourceContinuity:boolean;
  /** Live strafe uses previous rendered bend, replay always uses pose time. */
  liveContinuity?:boolean;
+ /** Live arm-plane rate limit, not a wrist or action-clock filter. */
+ jointContinuityDt?:number;
  /** HA18 rest reference is a pure bend direction, not previous-frame state. */
  steadyBend?:THREE.Vector3|null;
  cohesiveCarry?:boolean;
@@ -234,12 +236,13 @@ export function solveUnifiedFallbackArm(req:FallbackArmRequest):
  // move an already solved elbow independently of the wrist.
  const finish=(solution:LimbSolution,dynamic:DynamicArmFit|null,
    used:FallbackArmResult['used']):FallbackArmResult=>{
-   if(req.neutral||req.down||req.surrender||
-      (req.mode!=='carry'&&req.mode!=='aim'))
-     return {solution,dynamic,used};
+   const result=(target:LimbSolution)=>({solution:stabilizeHeldElbow(shoulder,
+     target,previousBend,side,req.jointContinuityDt??0,req.legacyFront,envelope??undefined),dynamic,used});
+   if(req.neutral||req.down||req.surrender)return {solution,dynamic,used};
+   if(req.mode!=='carry'&&req.mode!=='aim')return result(solution);
    const measure=(limb:LimbSolution)=>
      carryElbowViolation(shoulder,limb.joint,side);
-   if(measure(solution)<.001)return {solution,dynamic,used};
+   if(measure(solution)<.001)return result(solution);
    let best=solution,bestScore=measure(solution)*100+
      anatomicalElbowCost(shoulder,solution.joint,solution.effector,
        side,req.outboardFiring);
@@ -258,7 +261,7 @@ export function solveUnifiedFallbackArm(req:FallbackArmRequest):
          req.legacyFront)*.08;
      if(score<bestScore-.001){best=candidate;bestScore=score;}
    }
-   return {solution:best,dynamic,used};
+   return result(best);
  };
  // Lab-only authored retargets must not snap between discrete
  // finite candidate families halfway through a pose. Use one smooth pole
@@ -394,6 +397,47 @@ export function solveUnifiedFallbackArm(req:FallbackArmRequest):
    }
  }
  return finish(solved,dynamic,'generic');
+}
+
+/** Keep the wrist fixed on its owner while changing elbow planes.
+ * If the gradual route would add hard clipping, use the valid solve. */
+export function stabilizeHeldElbow(shoulder:THREE.Vector3,target:LimbSolution,
+ previousBend:THREE.Vector3,side:-1|1,dt:number,armorFront:number,
+ envelope?:PoseClearanceEnvelope):LimbSolution{
+ if(dt<=0)return target;
+ const from=solveTwoBone(shoulder,target.effector,10,10,previousBend,ARM_LIMITS);
+ const angle=from.bendPlane.angleTo(target.bendPlane);
+ const weight=Math.min(1,8*dt/Math.max(1e-6,angle));
+ if(weight>=1)return target;
+ const intrusion=(limb:LimbSolution)=>armorArmIntrusion(shoulder,limb.joint,limb.effector,armorFront)+
+   (intersectsTorso(limb.joint,.25)?2.5:0);
+ const hardDepth=(limb:LimbSolution)=>envelope?
+   evaluateSleeveArmorContact(shoulder,limb.joint,limb.effector,envelope).contacts
+    .reduce((depth,c)=>c.material==='rigid'?Math.max(depth,c.upperExcess,c.lowerExcess):depth,0):0;
+ // The proxy's soft margin is a preference, not a hard wall. A small
+ // difference here must not telegraph an elbow-family switch.
+ const maxIntrusion=intrusion(target)+.75;
+ const maxHardDepth=hardDepth(target)+.015;
+ // Check both arcs on the same elbow circle. The outgoing pole
+ // sometimes meets armor on the direct route while the opposite side
+ // is clear. Prefer the smallest safe move that also improves alignment.
+ const axis=target.effector.clone().sub(shoulder).normalize();
+ const signedAngle=Math.atan2(axis.dot(from.bendPlane.clone().cross(target.bendPlane)),
+   from.bendPlane.dot(target.bendPlane));
+ const direction=Math.sign(signedAngle)||side;
+ const clear=(candidate:LimbSolution)=>candidate.reached&&
+   intrusion(candidate)<=maxIntrusion&&hardDepth(candidate)<=maxHardDepth&&
+   (!intersectsTorso(candidate.joint,.25)||intersectsTorso(target.joint,.25));
+ for(const advance of [weight,weight+(1-weight)*.18,weight+(1-weight)*.36,
+   weight+(1-weight)*.54,weight+(1-weight)*.72,weight+(1-weight)*.90]){
+   const turn=angle*advance;
+   for(const sideOfArc of [direction,-direction]){
+     const guide=from.bendPlane.clone().applyAxisAngle(axis,turn*sideOfArc);
+     const candidate=solveTwoBone(shoulder,target.effector,10,10,guide,ARM_LIMITS);
+     if(clear(candidate))return candidate;
+   }
+ }
+ return target;
 }
 
 /** Smooth a bend direction ON the 10+10 arm's shoulder-to-wrist circle.

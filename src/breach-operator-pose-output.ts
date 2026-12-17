@@ -256,7 +256,9 @@ export function captureOperatorPoseOutput(r:OperatorRig,p:OperatorPose):
  */
 function blendCompletePoseOutput(output:MutableOutput,p:OperatorPose,
  renderedHandling:string|null):void{
- if(!output.valid||p.deterministic||p.replayFeet||p.firing||p.down||p.surrender||p.loadedTransport||p.transportContact)
+ // Tactical rigs blend their rigid fit before IK and solid clearance.
+ // A second output blend would move the mesh back into a wall.
+ if(!output.valid||p.deterministic||p.replayFeet||p.poseSolids||p.firing||p.down||p.surrender||p.loadedTransport||p.transportContact)
   return;
  const visualSeconds=p.idleLifeSeconds??p.seconds;
  const elapsed=output.lastVisualSeconds===null?0:
