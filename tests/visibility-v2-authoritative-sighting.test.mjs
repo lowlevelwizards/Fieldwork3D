@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newSession,team,enemies,personDetected,isDetected,isSeen,
+import {newSession,notify,team,enemies,personDetected,isDetected,isSeen,
  inSight,geometricallyVisible} from '../src/breach-game.ts';
 import {stage1ContactSite} from './fixtures/breach-stage1-contract-runner.mjs';
 import {presentActor} from '../src/rendering/breach-3d-disclosure-presenter.ts';
@@ -42,4 +42,20 @@ test('V2 enemy sees a silhouette without fabricating confirmed contact',()=>{
  assert.equal(guard.suspicion.stage,'curious');
  assert.equal(guard.suspicion.pressure<.3,true,
   'an unknown silhouette cannot trigger confirmed target-level alert');
+});
+
+import {commitSuspectSurrender} from '../src/breach-suspect-compliance.ts';
+
+test('surrender reaches the live HUD/audio only with a current identified friendly witness',()=>{
+ for(const observed of [false,true]){
+  const s=newSession(0,undefined,'full-view','small','hold',stage1ContactSite());
+  const friendly=team(s)[0],hostile=enemies(s)[0],telemetry=[];
+  friendly.heading=Math.atan2(hostile.p.y-friendly.p.y,hostile.p.x-friendly.p.x);
+  friendly.awareness.visualProgress[hostile.id]=observed?1:.20;
+  assert.equal(inSight(friendly,hostile,s),observed);
+  assert.equal(commitSuspectSurrender(s,hostile,notify,(_s,kind)=>telemetry.push(kind)),true);
+  assert.equal(s.events.some(message=>message.includes('SURRENDERED')),observed);
+  assert.equal(s.semanticAudioEvents.some(event=>event.text.includes('SURRENDERED')),observed);
+  assert.deepEqual(telemetry,['surrender']);
+ }
 });
