@@ -185,6 +185,13 @@ export function interpolateGaitFeet(a:readonly [FootTarget,FootTarget],
      return {...f,position:{...f.position}};
    }
    const lerp=(x:number,y:number)=>x+(y-x)*w;
+   // A planted sole owns a fixed world anchor. A different anchor is a
+   // touchdown on the next tick, and blending between them slides the shoe.
+   if(f.contact){
+     return {...f,position:{...f.position},
+       pitch:lerp(f.pitch??0,next.pitch??0),
+       progress:lerp(f.progress??0,next.progress??0)};
+   }
    return {...f,position:{x:lerp(f.position.x,next.position.x),
      y:lerp(f.position.y,next.position.y)},
      height:lerp(f.height,next.height),

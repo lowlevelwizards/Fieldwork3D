@@ -71,3 +71,9 @@ Stages 2A–2C are implemented on this branch. Fall resolution accounts for near
 On the final revision, 89 focused tests passed. The Step 2 geometry harness passed its assertions for 80 wall-side fall combinations and seven intermediate samples per combination, along with held and grounded item checks. The harness uses deterministic CPU poses and does not replace visual review at gameplay zoom. The general solution has limits in tightly enclosed spaces. A forced firearm release with no valid footprint keeps the unique item at the owner's position so it remains recoverable, which can still overlap geometry. The runtime held-item adjustment is capped to protect the arms and cannot guarantee clearance from every impossible starting position.
 
 The branch has not been merged or deployed. Browser-based visual confirmation remains outstanding because this environment lacks a usable local browser. Step 3 locomotion, Step 4 interactions, Step 5 LOOK and the final cross-release verification remain outside Step 2.
+
+### Step 3 continuity checkpoint
+
+Recorded lab interpolation now preserves the planted world anchor between ticks. Airborne targets continue to interpolate. Cadence and seek regressions cover 30, 60, 120 and 47 Hz across acceleration, stopping, reversal, turning and narrow passage tracks.
+
+Thirty focused tests passed. The C0 audit still exits 1 on frozen contact hashes for reversal, lateral watch, pivot and reverse watch, plus the three aligned-world contact hashes. All five frozen gameplay outcome hashes match. Paired world controls match each other. These hashes cover the entire recorded track, so they cannot establish the first differing contact without the original track data. No frozen hashes were changed. The production replay samples authored contact events directly; the interpolation correction applies to the recorded lab adapter. Full camera review and first-event comparison against the original frozen track remain open.
