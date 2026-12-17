@@ -31,7 +31,7 @@ export function authoredAttentionHeading(s:Session,a:TeamActor,observedDanger=fa
  const n=a.plan[0];
  if(n?.kind==='look'&&n.aimLabel==='look'&&n.facing!==undefined&&d(a.p,n.p)<5)return n.facing;
  if(n?.kind==='look'&&n.aimMode==='track'&&n.aimPoint&&d(a.p,n.p)<5)return angle(a.p,n.aimPoint);
- if(a.aimInstruction?.source==='stack'||!a.aimInstruction||!s.manualCloseout&&a.aimInstruction.mode!=='track')return null;
+ if(a.aimInstruction?.source==='stack'||!a.aimInstruction||!s.manualCloseout&&a.aimInstruction.mode!=='track'&&a.aimInstruction.source!=='look')return null;
  if(n&&interruptsWatch(n,a.pace))return null;
  if(a.aimInstruction.source==='look'&&n?.kind==='move')return null;
  return aimHeading(a);
