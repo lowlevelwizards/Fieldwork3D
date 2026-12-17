@@ -8,12 +8,12 @@
 
 ## Efficient execution
 
-- Read the relevant code, direct dependencies and existing release plan first. Expand investigation when evidence points outside that area.
+- Start with the release handoff and the relevant owners in the [architecture map](docs/release-a-current-architecture-ownership.md). Read the affected code and direct dependencies first. Expand only when evidence points outside that area.
 - Reuse verified findings and test results. Repeat checks when subsequent changes invalidate them.
-- Batch related edits and use existing tests and tools. Run focused regressions during development and required release checks at integration.
+- To find existing regressions, run `node scripts/verification/ci-regression-plan.mjs --list --files path/to/changed-file.ts` from the repo root. Replace the example path with the actual changed paths (space-separated for multiple files). This lists CI coverage without running tests. Pick the closest regression for local verification; required PR and Pages checks still apply.
 - Avoid unrelated refactoring, speculative abstractions and repeated repository-wide audits. Resolve material blockers within scope.
 - Implement approved work in logical stages on a feature branch. Stop when acceptance criteria are met and requested integration is complete.
-- Keep a concise release handoff for active work using [the template](docs/templates/release-state.md). Update it at meaningful checkpoints and retire it when the release is complete.
+- Keep a concise release handoff for active work using [the template](docs/templates/release-state.md). Keep one current copy linked from the PR, update it at checkpoints, and retire it when the release is complete.
 
 ## Integration and reporting
 

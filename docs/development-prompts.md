@@ -8,11 +8,11 @@ Inspect relevant code and existing plans. Define scope, affected systems, depend
 
 ## Rolling implementation
 
-Implement the approved scope in logical stages. Resume from the branch and release handoff. Inspect affected code and dependencies, batch edits, run targeted tests and commit logical stages. Update the handoff at checkpoints. Continue until acceptance criteria are met.
+Implement [one player-visible outcome] on [branch/PR]. Done when [observable behavior] passes [focused check]. Start from the handoff. Batch related edits, commit logical stages, and update the handoff. Stop at the verified commit unless merge or deploy was requested.
 
 ## Resume
 
-Resume from the last verified checkpoint. Complete remaining approved work and update the handoff. Recheck earlier results only when changes invalidate them.
+Resume [PR/branch] from [handoff link]. Start with its next action and compare the current head with the last verified SHA. Reuse prior findings and results unless the diff, new evidence, or a required CI check calls for fresh verification. Do not restart the audit by default.
 
 ## Bug fix
 
@@ -24,6 +24,6 @@ Verify acceptance criteria against the diff and existing results. Resolve blocki
 
 ## Status
 
-Read the current branch, PR, CI, deployment status and release handoff. Report completed work, remaining scope and blockers. Read-only.
+Read-only. Check the handoff, PR, existing CI and deployment status as relevant. Report the verified SHA, what remains and the next blocker or action. Do not rerun checks, edit files, merge or deploy.
 
 These practices can reduce redundant work. Actual usage depends on task complexity, model behavior and product limits.

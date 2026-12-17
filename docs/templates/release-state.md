@@ -1,25 +1,12 @@
 # Release handoff template
 
-Copy this template for an active release when work spans sessions. Keep the handoff concise and link to the PR or plan for detail. Remove or archive it when no longer useful.
+Keep one current handoff per active release. Use the PR description or link there to a single handoff file. Update it at meaningful checkpoints; retire temporary handoff files when the release is complete.
 
-## Release
-
-- Scope and acceptance criteria
-- Branch and PR
-- Relevant code and architecture references
-
-## Progress
-
-- Completed stages and verified results
-- Remaining stages and acceptance criteria
-- Known blockers or decisions
-
-## Validation and integration
-
-- Checks run and results, including the revision tested
-- Outstanding checks
-- Merge and deployment status, including served build stamp when applicable
-
-## Next action
-
-- One concrete action to resume from the latest verified checkpoint
+- **Next action:** [One concrete step and how to tell it is done.]
+- **Branch / PR:** [Branch and PR link.]
+- **Last verified SHA:** [Exact commit tested; note if the branch has advanced.]
+- **Open first:** [1–3 code or test paths; link the architecture contract if needed.]
+- **Scope and progress:** [Player-visible goal, acceptance criteria, what's done and what remains.]
+- **Verification:** [Exact test command or CI run link, result, and any pending required check.]
+- **Baseline failure / blocker:** [Symptom, evidence at the baseline SHA, and whether it blocks this release. Omit if none.]
+- **Release status:** [Not requested, awaiting checks, merged, or served build verified with its stamp.]
