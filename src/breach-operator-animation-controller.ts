@@ -2,7 +2,8 @@ import {groundedFall,groundDistanceToSegment} from './breach-ground-geometry.ts'
 import {doorLeafSegment} from './breach-core.ts';
 import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
 import type {Segment} from './breach-core.ts';
-import {clearHeldFit} from './breach-held-item-fit.ts';
+import {chooseCarry} from './breach-carry-policy.ts';
+import {fitHeldShot,heldSolidCorrection,settleHeldFit,type HeldFit} from './breach-held-item-fit.ts';
 import {boundPassiveChestYaw} from './breach-coherent-anatomy.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {initialShieldState,shieldIsHeld,shieldImpactAccent} from './breach-shield-state.ts';
@@ -22,7 +23,7 @@ import {updateOperatorAppearance} from './breach-operator-appearance.ts';
 import {handheldLightPhase} from './breach-handheld-light-gesture.ts';
 import {groundActionWeight,groundWeaponWeight,groundGripWeight,GROUND_PRIMARY_HEIGHT} from './breach-ground-action-pose.ts';
 import {presentHandheldFlashlight} from './rendering/breach-handheld-flashlight-presenter.ts';
-import {presentSecondaryDraw,presentSecondaryReload} from './secondary-holster-visual.ts';
+import {presentSecondaryDraw,presentSecondaryReload,secondaryHeldShape} from './secondary-holster-visual.ts';
 import {secondaryUpperBodyTargets,secondaryCarryPitch,LAB_CLOSE_RETENTION}
  from './secondary-upper-body-pose.ts';
 /** Roadmap 2 Stage 11: presentation-only operator pose orchestrator.
@@ -106,7 +107,7 @@ import {choreographV4ReloadHand} from './breach-reload-v4-hand.ts';
 import {prepareOperatorPoseDecision,resolveOperatorPoseDecision}
  from './breach-pose-decision.ts';
 import {chooseTorsoAssist} from './breach-pose-v3-body-assist.ts';
-import {cachedCoupledUpperBody,cachedCoordinatedUpperBody,cachedSupportUpperBody,solveUnifiedFallbackArm,solveUnifiedRetentionArm,continuousElbowPole,steadyCarryBends,settledPassiveFit} from './breach-unified-upper-body.ts';
+import {cachedCoupledUpperBody,cachedCoordinatedUpperBody,cachedSupportUpperBody,solveUnifiedFallbackArm,solveUnifiedRetentionArm,continuousElbowPole,stabilizeHeldElbow,steadyCarryBends,settledPassiveFit} from './breach-unified-upper-body.ts';
 import type {solveV3CoordinatedPose} from './breach-pose-v3-coordinated.ts';
 import {ANATOMY,elbowCorridor,equipmentStockPush} from './breach-anatomy.ts';
 import {handlingProfile} from './breach-handling-profiles.ts';
@@ -121,7 +122,7 @@ import {selectedReloadPouchSlot,v4MagazineInHand,v4SelectedPouchVisible,v4Author
  from './breach-reload-v4-magazine-handoff.ts';
 import {buildWeaponSilhouette,clearWeaponSilhouette} from './breach-weapon-geometry.ts';
 import {buildWeaponAccessories} from './breach-weapon-accessories.ts';
-import {weaponPresentationSockets} from './breach-weapon-presentation.ts';
+import {weaponLandmarks} from './breach-weapon-presentation.ts';
 import {resolveWeaponAssembly,sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {weaponGrips,clampReach,shortStockSourceHandling,fitWeaponPose,liveShortStockPose,liveReadyCarryPose,type WeaponFit}
   from './breach-weapon-pose.ts';
@@ -919,7 +920,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     r.droppedWeaponBody.userData.visibleStockContact=null;
     // Detachable geometry is copied from precisely the same named AR/AK
     // magazine slot. No extra placeholder or alternate silhouette exists.
-    const magazineSocket=weaponPresentationSockets(p.weapon,config).magazine;
+    const mounting=weaponLandmarks(p.weapon,config);
+    const magazineSocket=mounting.magazine;
     // Shotguns feed individual shells through a permanent tube. Never clone
     // its named Arsenal magazine *body slot* into the detachable-hand rig.
     for(const mesh of p.weapon==='shotgun'?[]:r.weaponBody.children){
@@ -940,6 +942,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     }
     r.weaponBody.userData.retentionBounds=retentionBounds;
     r.weaponBody.userData.retentionShape=retentionPoints;
+    const tip=mounting.muzzle;
+    r.weaponBody.userData.heldShape=[...retentionPoints,P(tip.x,tip.y,tip.z)];
     r.weaponLightLens=r.weaponAccessories.getObjectByName('weapon-light-lens')??null;
     r.droppedLightLens=null;
     const slingMaterial=r.slingStraps[0]?.material;
@@ -951,6 +955,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   if(r.weaponLightLens)r.weaponLightLens.visible=(p.mountedLightEmitting??!!p.weaponLightOn)&&
     !p.down&&!p.surrender;
   if(r.droppedLightLens)r.droppedLightLens.visible=false;
+  const landmarks=weaponLandmarks(p.weapon,config);
   const data=weaponGrips(p.weapon,p.weaponConfiguration,
     handling,relaxedLowReady);
   const recoil=p.recoil??(p.firing?1.5:0);
@@ -1185,7 +1190,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     'canonical';
    if(!authoredOwner&&!consolidated&&!coupled&&upperBodyPlan.coordinatedEligible&&coupledConfig?.build){
     const activeReloadSocket=reloadActive?
-      weaponPresentationSockets(p.weapon,p.weaponConfiguration):null;
+      landmarks:null;
     const envelope=poseEnvelope!;
     if(reloadActive)v3ReloadClearanceFront=envelope.front;
     const releaseInputs=reloadActive?{
@@ -1279,7 +1284,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   if(authoredBridge)
     fit=interpolateWeaponCarry(activeTransition!.authoredFrom!,fit,
       activeTransition!.alpha);
-  const carryTransition=manualShort?
+  const carryTransition=manualShort&&!p.poseSolids?
     {fit,active:false,alpha:1,bends:null,hands:null}:
     sampleCarryTransition(r,p,fit,!!coupled);
   fit=carryTransition.fit;
@@ -1289,10 +1294,43 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const physical=cohesiveCarryContacts(p.weapon,config);
     if(physical){const shoulder=shoulderFor(0);const near=physical.support.near;const preferred=fit.support.clone();const close=new THREE.Vector3(near.x*physical.scale,near.y,near.z).applyEuler(fit.rotation).add(fit.origin);fit=cohesiveSupportFit({...fit,support:preferred.lerp(close,.65)},physical,shoulder);}
   }
-  if(p.poseSolids&&(!p.down&&!p.surrender||downProgress<.30)&&!p.primaryGrounded&&!p.unarmedPreview){
-    fit=clearHeldFit(fit,r.weaponBody.userData.retentionShape,data.lengthScale,
-      p.poseSolids,p.x,p.z,r.legacyPitch,r.legacyYaw,r.legacyRoll,frame.chest,frame.root.position.y);
-  }
+  // Refit gun and both hand targets together; leave the motor, fire path
+  // and environmental clearance owners alone.
+  const alignFiringPose=!!p.heldShotPose&&(p.secondarySwitch?.fraction??0)<1&&p.firing&&!p.down&&!p.surrender&&
+    !p.primaryGrounded&&!p.unarmedPreview&&!p.worldWeaponReleased&&!loaded&&
+    !reloadActive&&!doorActive&&handOwners.left==='weapon'&&handOwners.right==='weapon';
+  const finalizeWeaponChest=()=>{
+    // Body-assisted V3 preview keeps the firearm world-fixed by applying
+    // the matching parent-space chest lean after the usual door/bashing reset.
+    if(!anchoredAction){
+      frame.chest.position.x=bash.reach*.18+v3LeanParentX;
+      frame.chest.position.y+=v3LeanParentY;
+      frame.chest.position.z+=v3LeanParentZ;
+    }
+    if(tuck)frame.chest.position.add(tuck);
+    if(authoredLabSwitch&&activeTransition?.authoredChest){
+      const phase=lowReadyBlendPhase(activeTransition.alpha);
+      if(phase<1){
+        const from=activeTransition.authoredChest;
+        const q0=scratch.poseBlendFrom.setFromEuler(from.rotation);
+        const q1=scratch.poseBlendTo.setFromEuler(frame.chest.rotation);
+        frame.chest.rotation.setFromQuaternion(q0.slerp(q1,phase),'XYZ');
+        frame.chest.position.lerpVectors(from.position,frame.chest.position,phase);
+      }
+    }
+  };
+  // Fit against the chest that will be published, including crouch, hip
+  // and torso offsets. One geometry clearance path for carry and shots.
+  finalizeWeaponChest();
+  const beforeSolids=fit;
+  const clearPrimary=p.poseSolids&&(!p.down&&!p.surrender||downProgress<.30)&&!p.primaryGrounded&&!p.unarmedPreview?
+    heldSolidCorrection<WeaponFit>(r.weaponBody.userData.heldShape??[],data.lengthScale,
+      p.poseSolids,p.x,p.z,frame.chest):undefined;
+  if(alignFiringPose){
+    fit=fitHeldShot(fit,frame.chest,p.heldShotPose!,
+      P(landmarks.muzzle.x*landmarks.lengthScale,landmarks.muzzle.y,landmarks.muzzle.z),
+      {shoulders:[shoulderFor(0),shoulderFor(1)],seated:!!landmarks.shoulderContact,clear:clearPrimary});
+  }else if(clearPrimary)fit=clearPrimary(fit);
   const carryTransitionActive=carryTransition.active;
   const carryTransitionAlpha=carryTransition.alpha;
   const carryTransitionBends=carryTransition.bends;
@@ -1323,7 +1361,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const reloadControl=attachments[EAI.control];
   reloadControl.visible=!!v4Control?.visible&&!p.down&&!p.surrender;
   if(reloadControl.visible&&v4Control){
-    const sock=weaponPresentationSockets(p.weapon,p.weaponConfiguration)
+    const sock=landmarks
       .reloadControl;
     reloadControl.position.set(sock.x+v4Control.travel,sock.y,
       sock.z+v4Control.press);
@@ -1341,8 +1379,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const eye=P(ANATOMY.eyeRight.x,
       frame.head.position.y+ANATOMY.eyeRight.y-ANATOMY.headRest.y,
       ANATOMY.eyeRight.z);
-    const sight=P(-1*data.lengthScale,
-      p.weaponConfiguration?resolveWeaponAssembly(p.weaponConfiguration).sightHeight:2.6,0)
+    const sight=P(landmarks.sight.x*landmarks.lengthScale,landmarks.sight.y,landmarks.sight.z)
       .applyEuler(fit.rotation).add(fit.origin);
     const ray=P(1,0,0).applyEuler(fit.rotation).normalize();
     const nearest=sight.addScaledVector(ray,
@@ -1365,8 +1402,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const eye=P(ANATOMY.eyeRight.x,
     frame.head.position.y+ANATOMY.eyeRight.y-ANATOMY.headRest.y,
     ANATOMY.eyeRight.z+frame.head.position.z);
-  const sight=P(-1*data.lengthScale,
-    p.weaponConfiguration?resolveWeaponAssembly(p.weaponConfiguration).sightHeight:2.6,0)
+  const sight=P(landmarks.sight.x*landmarks.lengthScale,landmarks.sight.y,landmarks.sight.z)
     .applyEuler(fit.rotation).add(fit.origin);
   const axis=P(1,0,0).applyEuler(fit.rotation).normalize();
   const delta=eye.sub(sight);
@@ -1406,24 +1442,6 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   attachments[EAI.hand].scale.set(
     p.weapon==='shotgun'?.48:1,p.weapon==='shotgun'?.55:1,1);
-  // Body-assisted V3 preview keeps the firearm world-fixed by applying
-  // the matching parent-space chest lean after the usual door/bashing reset.
-  if(!anchoredAction){
-    frame.chest.position.x=bash.reach*.18+v3LeanParentX;
-    frame.chest.position.y+=v3LeanParentY;
-    frame.chest.position.z+=v3LeanParentZ;
-  }
-  if(tuck)frame.chest.position.add(tuck);
-  if(authoredLabSwitch&&activeTransition?.authoredChest){
-    const phase=lowReadyBlendPhase(activeTransition.alpha);
-    if(phase<1){
-      const from=activeTransition.authoredChest;
-      const q0=scratch.poseBlendFrom.setFromEuler(from.rotation);
-      const q1=scratch.poseBlendTo.setFromEuler(frame.chest.rotation);
-      frame.chest.rotation.setFromQuaternion(q0.slerp(q1,phase),'XYZ');
-      frame.chest.position.lerpVectors(from.position,frame.chest.position,phase);
-    }
-  }
   r.reachRequest=null;
   const slingKind=readSlingKind(config?.slots.sling);
   const measuredSeats=r.weaponBody.userData.retentionSockets;
@@ -1498,7 +1516,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     attachments[EAI.medical].position.copy(left);
   }else if(reloadActive){
     
-    const sockets=weaponPresentationSockets(p.weapon,p.weaponConfiguration);
+    const sockets=landmarks;
     const hand=reloadHandKey(reloadProgress,reloadMode,
       data.supportX,data.supportY,data.primaryX,
       sockets.magazinePart?sockets.magazine:undefined);
@@ -1746,7 +1764,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       balanceX:retentionAssembly?.balanceX??0,armorPush:p.equipment?.slots.armor==='armor-carrier'?1.2:
         p.equipment?.slots.armor==='armor-soft'?.6:0,
       pack:r.pack.visible,chestHeight:frame.chest.position.y,
-      muzzleX:retentionAssembly?.muzzleX??19.5,stockX:retentionAssembly?.stockX??-13.5,
+      muzzleX:landmarks.muzzle.x,stockX:landmarks.stock.x,
       sockets:r.weaponBody.userData.retentionSockets,
       bounds:r.weaponBody.userData.retentionBounds,
       shape:r.weaponBody.userData.retentionShape,
@@ -1796,15 +1814,26 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // S6.2: single upper-body IK owner. Draw fraction, aim and reload clocks
   // are fixed-step facts; this pure pose is never a second combat state.
   // Keep dedicated door/medical/flash gestures in charge when hands are busy.
-  const livePistolStance=p.handlingIntent&&(handling==='low'||handling==='high'||handling==='ready')?handling:undefined;
-   const secondaryTarget=p.equipment?.secondary?.weapon&&
+  const sidearmId=p.equipment?.secondary?.weapon;
+  const sidearmShape=sidearmId&&p.poseSolids?secondaryHeldShape(r.hip):undefined;
+  // In tactical play, actual solids continuously retract the pistol, not
+  // a binary swap of the two wrists to an unrelated retention pose.
+  const physicalSidearm=!!sidearmId&&!p.labPistolContacts&&!shieldHeld&&!transportStow&&
+    !p.secondaryReload&&(!!sidearmShape||!!p.heldShotPose)&&switchPose.pistol>=1;
+  const pistolHandling=physicalSidearm?chooseCarry({
+    aim:aimLevel,moving,obstruction:false,friendlyNear:!!p.friendlyNear,
+    friendlyAhead:p.friendlyAhead,intent:p.handlingIntent,threatRange:p.threatRange
+  }).handling:handling;
+  const livePistolStance=p.handlingIntent&&
+    (pistolHandling==='low'||pistolHandling==='high'||pistolHandling==='ready')?pistolHandling:undefined;
+   const secondaryTarget=sidearmId&&
     switchPose.pistol>.08&&
     !p.unarmedPreview&&!p.down&&!p.surrender&&!treatmentActive&&
     !equipmentActive&&!doorActive&&!throwActive?
     secondaryUpperBodyTargets({
       fraction:switchPose.pistol,
       aim:p.aimBlend??(p.aiming?1:0),moving:physicalSpeed>3,
-      obstructed:!!p.obstruction||!!p.clearanceBlocked,
+      obstructed:!physicalSidearm&&(!!p.obstruction||!!p.clearanceBlocked),
       authoredManipulation:manipulationAccent,
       reloadProgress:p.secondaryReload?
         p.secondaryReload.elapsed/Math.max(.001,p.secondaryReload.duration):null,
@@ -1814,6 +1843,39 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       labSlideRack:p.labPistolSlideRack,
       labPitch:p.labPistolPitch
     }):null;
+  let sidearmFit:HeldFit|undefined;
+  let sidearmPresentation:Parameters<typeof presentSecondaryDraw>[9];
+  if(physicalSidearm&&sidearmId&&secondaryTarget){
+    const lm=weaponLandmarks(sidearmId);
+    const {pivot,scale}=lm;
+    const relative=(pt:{x:number;y:number;z:number})=>
+      P(pt.x-pivot.x,pt.y-pivot.y,pt.z-pivot.z).multiplyScalar(scale);
+    const grip=relative(lm.primary);
+    const chestWorld=frame.chest.getWorldQuaternion(new THREE.Quaternion());
+    const rotation=chestWorld.clone().invert()
+      .multiply(new THREE.Quaternion().setFromAxisAngle(P(0,1,0),-alignedCarryHeading))
+      .multiply(new THREE.Quaternion().setFromAxisAngle(P(0,0,1),secondaryCarryPitch(livePistolStance)));
+    const f=secondaryTarget.firing;
+    // The carry recipe historically places the art pivot at the wrist.
+    // Keep that visual starting point, but solve both true artwork grips.
+    const origin=P(f.x,f.y,f.z);
+    sidearmFit={origin,stock:origin,rotation:new THREE.Euler().setFromQuaternion(rotation),
+      primary:grip.clone().applyQuaternion(rotation).add(origin),
+      support:relative(lm.support).applyQuaternion(rotation).add(origin)};
+    const shoulders:[THREE.Vector3,THREE.Vector3]=[shoulderFor(0),shoulderFor(1)];
+    const clear=sidearmShape&&p.poseSolids?
+      heldSolidCorrection<HeldFit>(sidearmShape,1,p.poseSolids,p.x,p.z,frame.chest):undefined;
+    sidearmFit=p.firing&&p.heldShotPose?
+      fitHeldShot(sidearmFit,frame.chest,p.heldShotPose!,relative(lm.muzzle),{shoulders,seated:false,clear}):
+      settleHeldFit(sidearmFit,{shoulders,seated:false,clear});
+    sidearmPresentation={rotation:chestWorld.multiply(new THREE.Quaternion().setFromEuler(sidearmFit.rotation)),
+      gripFromPivot:grip};
+  }
+  const jointContinuityDt=p.poseSolids&&!p.deterministic&&!discontinuity&&r.lastPose&&
+    !p.down&&!p.surrender&&!physicalContact&&!doorActive&&!throwActive&&!treatmentActive&&
+    !equipmentActive&&!transportContact?dt:0;
+  const legacyArmorFront=p.equipment?.slots.armor==='armor-carrier'?9.8:
+    p.equipment?.slots.armor==='armor-soft'?8.8:7.1;
   const handlingContinuity=!!p.authoredHandlingPreview&&handlingContinuityAllowed({
     firing:p.firing,aiming:p.aiming||aimLevel>.01,down:p.down,surrender:p.surrender,
     actionOwned:reloadActive||treatmentActive||doorActive||throwActive||equipmentActive||
@@ -1981,7 +2043,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       const source=p.primaryGrounded||!hasIssuedPrimary(p.equipment)?neutralMannequinWrist(sign as -1|1):
         switchingSlung&&retention?(i===0?retention.left:retention.right):
         actualSource?actualSource[i].effector:i===0?fit.support:fit.primary;
-      const target=i===0?secondaryTarget.support:secondaryTarget.firing;
+      const target=sidearmFit?(i===0?sidearmFit.support:sidearmFit.primary):
+        i===0?secondaryTarget.support:secondaryTarget.firing;
       const requested=source.clone().lerp(P(target.x,target.y,target.z),
         secondaryTarget.weight);
       // Lab close retention has its own elbow bend poles. The ordinary
@@ -2005,7 +2068,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
           actualSource?.[i]?.bendPlane??P(corridor.x,corridor.y,corridor.z).sub(shoulder);
         guide=handlingBendGuide(shoulder,requested,sourcePole,guide,sign as -1|1,phase);
       }
-      const solved=solveTwoBone(shoulder,requested,10,10,guide,ARM_LIMITS);
+      const solved=stabilizeHeldElbow(shoulder,solveTwoBone(shoulder,requested,10,10,guide,ARM_LIMITS),
+        arm.bend,sign as -1|1,jointContinuityDt,legacyArmorFront);
       arm.bend.copy(solved.bendPlane);
       arm.outOfReach=!solved.reached;
       r.elbowSpread[i]=Math.max(0,
@@ -2020,7 +2084,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         p.labPistolPitch??0,p.labPistolStance==='retention',handoff?secondaryTarget.weight:1);
       continue;
     }
-    if(!authoredOwner&&!transportContact&&!p.primaryGrounded&&!retention&&(manualShort||manualCarry)&&manualSourceFit&&!equipmentActive){
+    if(!authoredOwner&&!transportContact&&!p.primaryGrounded&&!retention&&(manualShort||manualCarry)&&manualSourceFit&&!equipmentActive&&!p.poseSolids){
       const startShoulder=shoulderFor(i);
       const targetShoulder=new THREE.Vector3(
         ...manualPose!.targets[
@@ -2030,7 +2094,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         carryTransitionHands[i]:
         i===0?manualSourceFit.support:manualSourceFit.primary;
       const requested=authoredPoint(i===0?'supportHand':'firingHand');
-      const wrist=oldWrist.clone().lerp(requested,manualPhase);
+      const wrist=alignFiringPose?(i===0?fit.support:fit.primary):
+        oldWrist.clone().lerp(requested,manualPhase);
       const normalProfile=handlingProfile(manualSource,p.weapon);
       const natural=elbowCorridor(manualSource,
         sign as -1|1,normalProfile);
@@ -2145,7 +2210,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     // V3 arms. Only when neither owns the pair does generic IK run.
     // No second IK pass may undo a validated elbow/armor solution.
     const destinationArms=coupled?.arms??coordinatedDynamic?.arms??null;
-    const pairedArms=!transportContact&&!p.primaryGrounded&&!retention&&!carryTransitionActive&&!authoredBridge&&
+    const pairedArms=beforeSolids===fit&&!transportContact&&!p.primaryGrounded&&!retention&&!carryTransitionActive&&!authoredBridge&&
       !reaching&&!p.unarmedPreview&&contactReach<.001&&!equipmentActive?destinationArms:null;
     if(pairedArms){
       const limb=pairedArms[i];
@@ -2287,7 +2352,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       wanted.y-=interactionCandidate.elbowDrop;
       wanted.z+=sign*interactionCandidate.elbowOutward;
     }
-    const armFit=freeContactArm?{solution:solveTwoBone(shoulder,wrist,10,10,P(3,-8,sign*3),ARM_LIMITS),dynamic:null}:authoredOwner&&!referenceAim&&!retention&&!secondaryTarget&&!reaching?{solution:solveTwoBone(shoulder,desired,10,10,wanted,ARM_LIMITS),dynamic:null}:solveUnifiedFallbackArm({
+    const armFit=freeContactArm?{solution:solveTwoBone(shoulder,wrist,10,10,P(3,-8,sign*3),ARM_LIMITS),dynamic:null}:authoredOwner&&!referenceAim&&!retention&&!secondaryTarget&&!reaching&&!p.poseSolids?{solution:solveTwoBone(shoulder,desired,10,10,wanted,ARM_LIMITS),dynamic:null}:solveUnifiedFallbackArm({
       shoulder,wrist,desired,preferredPole:wanted,
       previousBend:sourceArm?.bend??arm.bend,
       side:sign as -1|1,
@@ -2298,7 +2363,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       transitionPhase:activeTransition?.alpha,
       steadyBend:authoredOwner&&runtimePose?wanted:steadyBends?.[i],
       cohesiveCarry:cohesiveGrip||consolidated,
-      carryContinuityDt:natural&&!p.deterministic&&!discontinuity&&r.lastPose&&r.lastHandling===handling&&!activeTransition&&!carryTransitionActive?dt:undefined,
+      carryContinuityDt:!p.poseSolids&&natural&&!p.deterministic&&!discontinuity&&r.lastPose&&r.lastHandling===handling&&!activeTransition&&!carryTransitionActive?dt:undefined,
+      jointContinuityDt:reaching?0:jointContinuityDt,
       liveContinuity:!p.deterministic&&!discontinuity&&!!r.lastPose&&
         !reloadActive&&!reaching&&!p.firing,
       outboardFiring:handling==='short'&&i===1,
@@ -2438,7 +2504,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   presentSecondaryDraw(r.hip,r.arms[1].hand,p.equipment?.secondary,
     restraintActive?0:switchPose.pistol,!p.down&&!p.surrender,
     alignedCarryHeading,p.labPistolPitch??secondaryCarryPitch(livePistolStance),p.labPistolScale,
-    p.labPistolContacts?.primaryFromPivot);
+    p.labPistolContacts?.primaryFromPivot,sidearmPresentation);
   presentSecondaryReload(r.hip,r.arms[0].hand,p.equipment?.secondary,
     !p.down&&!p.surrender?p.secondaryReload:null,
     !!p.labPistolContacts);

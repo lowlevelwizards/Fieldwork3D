@@ -42,7 +42,7 @@ export function shotScreenHit(
   for(const shot of shots){
     if(shot.recordedAt>time+1e-6||
       shot.recordedAt<time-3||!allowed(shot))continue;
-    const end=project(shot.end,shot.impactHeight??7);
+    const end=project(shot.traceEnd??shot.end,shot.traceEnd?.height??shot.impactHeight??7);
     const d=Math.hypot(end.x-screen.x,end.y-screen.y);
     if(d<bestDist){bestDist=d;best=shot;}
   }

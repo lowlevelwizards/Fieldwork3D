@@ -1,3 +1,4 @@
+import {weaponLandmarks} from './breach-weapon-presentation.ts';
 /** V3: time-independent, bounded coordinated torso + rifle contact search.
  * A compensating chest-local rigid transform keeps the rifle IDENTICAL in
  * world space as the chest rotates: no shot direction or muzzle translation.
@@ -11,7 +12,7 @@ import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import type {PoseClearanceEnvelope} from './breach-pose-clearance-envelope.ts';
 import type {PoseConstraintMode,ArmConstraintReport} from './breach-pose-v3-constraints.ts';
 import type {LimbSolution} from './breach-ik.ts';
-import {riflePoseContacts,supportContactAt}
+import {supportContactAt}
  from './breach-weapon-contact-zones.ts';
 import {solveV3DynamicArm} from './breach-pose-v3-dynamic-arm.ts';
 
@@ -85,7 +86,7 @@ export function weaponFitInTurnedChest(
   support:rotate(fit.support)};
 }
 export function solveV3CoordinatedPose(req:CoordinatedRequest):CoordinatedResult{
- const contacts=riflePoseContacts(req.weapon,req.configuration);
+ const contacts=weaponLandmarks(req.weapon,req.configuration).poseContacts;
  const original=req.fit;
  let winning:CoordinatedResult|null=null;
  let best=Infinity,candidates=0,validCandidates=0;

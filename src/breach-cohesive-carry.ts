@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import type {BodyMotion} from './breach-body-motion.ts';
 import type {WeaponFit} from './breach-weapon-pose.ts';
-import {riflePoseContacts,type RiflePoseContacts} from './breach-weapon-contact-zones.ts';
+import type {RiflePoseContacts} from './breach-weapon-contact-zones.ts';
 import {defaultCatalogReference,initialWeaponFamilyBuild} from './equipment-weapon-families.ts';
 import {initialWeaponConfiguration,type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {weaponGrips} from './breach-weapon-pose.ts';
+import {weaponLandmarks} from './breach-weapon-presentation.ts';
 import type {WeaponId} from './breach-combat.ts';
 const classicContacts=new Map<WeaponId,RiflePoseContacts|null>();
 const configContacts=new WeakMap<WeaponConfiguration,RiflePoseContacts|null>();
@@ -18,8 +18,9 @@ export function cohesiveCarryContacts(weapon:WeaponId,configuration?:WeaponConfi
  if(cached!==undefined)return cached;
  const base=config??initialWeaponConfiguration(weapon);
  const build=base.build??initialWeaponFamilyBuild(defaultCatalogReference(weapon).id);
- const range=build?riflePoseContacts(weapon,base.build?base:{...base,build}):null;
- const result=range?{...range,scale:weaponGrips(weapon,config,'ready').lengthScale}:null;
+ const landmarks=weaponLandmarks(weapon,config);
+ const range=landmarks.poseContacts??(build?weaponLandmarks(weapon,{...base,build}).poseContacts:null);
+ const result=range?{...range,scale:landmarks.lengthScale}:null;
  if(config)configContacts.set(config,result);else classicContacts.set(weapon,result);
  return result;
 }

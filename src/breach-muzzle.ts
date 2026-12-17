@@ -3,13 +3,14 @@
  * This function is pure with respect to rendering and only runs on firing.
  */
 import * as THREE from 'three';
-import {casingPort,type CasingPort} from './breach-casing-sockets.ts';
+import type {CasingPort} from './breach-casing-sockets.ts';
 import type {WeaponId} from './breach-combat.ts';
 import type {GlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
 import {secondaryMuzzleAtShot} from './secondary-shot-geometry.ts';
 import type {Handling,HandlingIntent} from './breach-weapon-pose.ts';
-import {resolveWeaponAssembly,type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {fitWeaponPose,handlingPose,weaponGrips,
+import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
+import {weaponLandmarks} from './breach-weapon-presentation.ts';
+import {fitWeaponPose,handlingPose,
   shortStockSourceHandling} from './breach-weapon-pose.ts';
 import {equipmentStockPush} from './breach-anatomy.ts';
 import {legRestRise} from './breach-leg-geometry.ts';
@@ -53,21 +54,20 @@ export function muzzleAtShot(p:MuzzleInput):MuzzleSample{
     blendFrom:p.carryOverride==='low'&&p.carryBlend!==undefined?
       'ready':undefined,
     blendAlpha:p.carryOverride==='low'?p.carryBlend:undefined});
-  const grip=weaponGrips(p.weapon,configuration);
-  const assembly=configuration?resolveWeaponAssembly(configuration):null;
-  const tip=assembly?.muzzleX??MUZZLE_TIP;
-  const local=new THREE.Vector3(tip*grip.lengthScale,assembly?.muzzleY??0,0)
+  const art=weaponLandmarks(p.weapon,configuration);
+  const tip=art.muzzle;
+  const local=new THREE.Vector3(tip.x*art.lengthScale,tip.y,tip.z)
     .applyEuler(fit.rotation).add(fit.origin);
   const worldUp=new THREE.Vector3(0,1,0);
   const chest=26+legRestRise(p.velocity,p.posture??'stand')-
     (p.posture==='crouch'?8:0)-(p.coverStanceDrop??0);
   const ejection=p.sampleEjection?(()=>{
-    const socket=casingPort(p.weapon,configuration);
-    const v=new THREE.Vector3(socket.x*grip.lengthScale,socket.y,socket.z)
+    const socket=art.ejection;
+    const v=new THREE.Vector3(socket.x*art.lengthScale,socket.y,socket.z)
       .applyEuler(fit.rotation).add(fit.origin).applyAxisAngle(worldUp,-p.heading);
     return {x:p.x+v.x,y:chest+v.y,z:p.z+v.z};
   })():undefined;
-  const axis=new THREE.Vector3(1,0,0).applyEuler(fit.rotation)
+  const axis=new THREE.Vector3(art.forward.x,art.forward.y,art.forward.z).applyEuler(fit.rotation)
     .applyAxisAngle(worldUp,-p.heading).normalize();
   local.applyAxisAngle(worldUp,-p.heading);
   // Must agree with the visible neutral chest: no render-time history.

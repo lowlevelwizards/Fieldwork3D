@@ -9,6 +9,7 @@ Living map of currently authoritative contracts (2026-11-13). Prior historical i
 | Physical pathing/collision | `src/breach-navigation.ts`, motor | Swept full-body legality; never fake teleports or broad-phase as authority |
 | Passage/door entry | `src/breach-passage.ts`, `src/breach-order-door.ts`, `src/breach-door.ts` | GO-time priority, real body threshold, hinge sweep and authored orders |
 | Fire, safety and pose | `src/breach-firing-pipeline.ts`, `src/breach-friendly-safety-volume.ts`, `src/breach-fire-urgency.ts` | Real muzzle origin, friendly/civilian veto and observed-target requirement |
+| Weapon artwork landmarks | `src/breach-weapon-presentation.ts` | One cached assembly view for model sockets, hand contacts, flash, and deterministic muzzle projection; the actor rig still owns shoulders and posing, and replay still uses recorded shots. |
 | Knowledge and fog | `src/breach-fog-mask.ts`, `src/breach-fog-domain.ts`, `src/rendering/breach-fog-mesh-composition.ts` | Knowledge from simulation only; 2D and 3D share display footprint |
 | Frame / GPU resource lifecycle | `src/breach-runtime-loop.ts`, `src/breach-3d.ts`, site and batching presenters | No accumulating per-round scene objects, double-disposals or stale batches |
 | Studio save authority | `src/operator-studio-bridge.ts`, `src/operator-studio-batch-save.ts` | Host owns Quick Play/Campaign saves; draft iframe cannot mutate mission on its own |

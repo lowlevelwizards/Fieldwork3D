@@ -3,20 +3,23 @@
  * these contacts to presentation. Per-model sockets preserve the authored
  * G26/G19X and Beretta grip/slide differences.
  */
-import {isGlockAppearanceId,glockArtSockets}
+import {isGlockAppearanceId}
  from './weapons/geometry/glock-family-silhouettes.ts';
 import {isM9AppearanceId,m9ArtSockets}
  from './weapons/geometry/beretta-m9-silhouettes.ts';
 import type {SidearmPreviewId} from './weapons/geometry/sidearm-preview.ts';
 import type {LabPistolContacts} from './secondary-upper-body-pose.ts';
+import {weaponLandmarks} from './breach-weapon-presentation.ts';
 import {LAB_PISTOL_PREVIEW_SCALE} from './operator-lab-pistol-tracks.ts';
 
 const cached=new Map<SidearmPreviewId,LabPistolContacts>();
 export function labPistolContacts(id:SidearmPreviewId):LabPistolContacts{
  const saved=cached.get(id);
  if(saved)return saved;
- const sockets=isGlockAppearanceId(id)?glockArtSockets(id):
-  isM9AppearanceId(id)?m9ArtSockets(id):null;
+ const sockets=isGlockAppearanceId(id)?(()=>{
+  const art=weaponLandmarks(id);
+  return {primaryGrip:art.primary,supportGrip:art.support,slideGrip:art.reloadControl,holsterPivot:art.pivot};
+ })():isM9AppearanceId(id)?m9ArtSockets(id):null;
  if(!sockets)throw Error('No authored pistol sockets: '+id);
  const grip=sockets.primaryGrip;
  const scale=LAB_PISTOL_PREVIEW_SCALE;

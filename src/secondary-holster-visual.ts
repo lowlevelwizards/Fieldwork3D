@@ -7,13 +7,14 @@ import {attachmentFootprint} from './operator-attachment-catalog.ts';
  * world-space floating inventory. S5 owns visibility while drawing.
  */
 import * as THREE from 'three';
-import {buildGlockAppearance,glockArtSockets,
+import {buildGlockAppearance,
  type GlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
 import type {SecondaryEquipment,SecondaryMagazineLocation}
  from './secondary-equipment.ts';
 import type {SecondaryTimedReload} from './secondary-timed-reload.ts';
 import type {Anchor3} from './breach-anatomy.ts';
-import {HELD_GLOCK_SCALE} from './secondary-shot-geometry.ts';
+import {retentionShape,type RetentionShape} from './operator-retention-shape.ts';
+import {weaponLandmarks} from './breach-weapon-presentation.ts';
 
 type Mounted={signature:string;root:THREE.Group;ownedRoots:THREE.Group[];
  holster:THREE.Group;cradle:THREE.Group;
@@ -27,7 +28,7 @@ type Mounted={signature:string;root:THREE.Group;ownedRoots:THREE.Group[];
  gripWorld:THREE.Vector3;targetLocal:THREE.Vector3;
  targetWorldRotation:THREE.Quaternion;parentWorldRotation:THREE.Quaternion;
  flashWorld:THREE.Vector3;pouchRest:THREE.Vector3;
- labPitchRotation:THREE.Quaternion;labGripOffset:THREE.Vector3;
+ labPitchRotation:THREE.Quaternion;labGripOffset:THREE.Vector3;heldShape:RetentionShape;
 };
 const mounted=new WeakMap<THREE.Group,Mounted>();
 const WORLD_UP=new THREE.Vector3(0,1,0);
@@ -190,13 +191,18 @@ export function syncHipSecondaryVisual(hip:THREE.Group,
   customization:state!.customization
  });
  copyPaletteMaterials(pistol);
- const socket=glockArtSockets(valid as GlockAppearanceId).holsterPivot;
+ const art=weaponLandmarks(valid as GlockAppearanceId),socket=art.pivot;
  const cradle=new THREE.Group();
  cradle.name='secondary-holstered-pistol';
  cradle.userData.secondaryWeaponVisual=true;
  cradle.scale.setScalar(.37);
  cradle.rotation.z=-Math.PI/2;
  pistol.position.set(-socket.x,-socket.y,-socket.z);
+ const heldScale=art.scale;
+ const heldShape=retentionShape([pistol],new THREE.Box3().setFromObject(pistol))
+  .map(point=>point.multiplyScalar(heldScale));
+ const tip=art.muzzleFromPivot;
+ heldShape.push(new THREE.Vector3(tip.x,tip.y,tip.z).multiplyScalar(heldScale));
  cradle.add(pistol);
  if(unifiedSocket){
   const bounds=new THREE.Box3().setFromObject(cradle),f=attachmentFootprint('rigid-holster');
@@ -219,7 +225,7 @@ export function syncHipSecondaryVisual(hip:THREE.Group,
     });
     return floor;
   })(),
-  stowedPosition:cradle.position.clone(),
+  heldShape,stowedPosition:cradle.position.clone(),
   stowedQuaternion:cradle.quaternion.clone(),
   gripWorld:new THREE.Vector3(),targetLocal:new THREE.Vector3(),
   targetWorldRotation:new THREE.Quaternion(),parentWorldRotation:new THREE.Quaternion(),
@@ -237,10 +243,15 @@ export function syncHipSecondaryVisual(hip:THREE.Group,
  * Motion derives exclusively from the recorded fixed-step switch fraction,
  * making replay seeking/reversal deterministic.
  */
+export function secondaryHeldShape(hip:THREE.Group):RetentionShape|undefined{
+ return mounted.get(hip)?.heldShape;
+}
+
 export function presentSecondaryDraw(hip:THREE.Group,
  firingHand:THREE.Object3D,secondary:SecondaryEquipment|undefined,
  fraction:number,operational=true,shotHeading?:number,
- labPitch=0,labScale?:number,labPrimaryFromPivot?:Anchor3):boolean{
+ labPitch=0,labScale?:number,labPrimaryFromPivot?:Anchor3,
+ resolved?:Readonly<{rotation:THREE.Quaternion;gripFromPivot:THREE.Vector3}>):boolean{
  const mount=mounted.get(hip);
  if(!mount||!secondary?.weapon||mount.root.userData.secondaryWeaponId!==secondary.weapon){
   return false;
@@ -250,7 +261,7 @@ export function presentSecondaryDraw(hip:THREE.Group,
  // Preserve holster fit while making the drawn miniature legible. The
  // fully drawn scale is shared with the simulation's muzzle projection.
  const drawnScale=labScale!==undefined&&Number.isFinite(labScale)?
-  Math.max(.37,Math.min(.8,labScale)):HELD_GLOCK_SCALE;
+  Math.max(.37,Math.min(.8,labScale)):weaponLandmarks(secondary.weapon as GlockAppearanceId).scale;
  const scale=labScale!==undefined?drawnScale:.37+(drawnScale-.37)*weight;
  if(mount.cradle.scale.x!==scale)mount.cradle.scale.setScalar(scale);
  if(weight===0){
@@ -276,13 +287,15 @@ export function presentSecondaryDraw(hip:THREE.Group,
   chest.getWorldQuaternion(mount.targetWorldRotation);
  // Laboratory display only: pitch the model for high/low-ready and recoil.
  // Gameplay shot-time geometry and firing authority are unchanged.
- if(Number.isFinite(labPitch)&&labPitch!==0)
+ if(resolved)targetWorldRotation.copy(resolved.rotation);
+ else if(Number.isFinite(labPitch)&&labPitch!==0)
   targetWorldRotation.multiply(mount.labPitchRotation.setFromAxisAngle(
    LAB_PITCH_AXIS,Math.max(-.9,Math.min(.9,labPitch))));
  // Only the Lab corrects from the art's holster pivot to the *trigger
  // grip*; live issued pistols retain their shared shot-origin pivot.
  const worldPivot=mount.targetLocal.copy(gripWorld);
- if(labPrimaryFromPivot&&labScale!==undefined){
+ if(resolved)worldPivot.sub(mount.labGripOffset.copy(resolved.gripFromPivot).applyQuaternion(targetWorldRotation));
+ else if(labPrimaryFromPivot&&labScale!==undefined){
   mount.labGripOffset.set(labPrimaryFromPivot.x,labPrimaryFromPivot.y,
    labPrimaryFromPivot.z).multiplyScalar(scale).applyQuaternion(targetWorldRotation);
   worldPivot.sub(mount.labGripOffset);
@@ -317,12 +330,12 @@ export function presentSecondaryMuzzleFlash(
   flash.position.set(primaryTipX,primaryTipY,0);
   return;
  }
- const sockets=glockArtSockets(sidearm!.weapon as GlockAppearanceId);
+ const {muzzleFromPivot}=weaponLandmarks(sidearm!.weapon as GlockAppearanceId);
  // The pistol is already moved to its solved wrist by poseOperator().
  const point=mount!.flashWorld.set(
-  sockets.muzzle.x-sockets.holsterPivot.x,
-  sockets.muzzle.y-sockets.holsterPivot.y,
-  sockets.muzzle.z-sockets.holsterPivot.z);
+  muzzleFromPivot.x,
+  muzzleFromPivot.y,
+  muzzleFromPivot.z);
  mount!.cradle.updateWorldMatrix(true,false);
  mount!.cradle.localToWorld(point);
  if(flash.parent!==root)root.add(flash);

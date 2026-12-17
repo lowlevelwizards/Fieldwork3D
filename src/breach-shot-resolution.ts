@@ -277,6 +277,14 @@ export function createShotResolver(ports:ShotResolverPorts){
   const materialImpacts=emitMaterialEvents(s,muzzlePoint,far,strike.materialHits,stopFraction,!secondaryWeapon&&a.weapon==='shotgun'?'shotgun':undefined);
   const end=civilianHit?clone(civilianHit.actor.p):
     hit?clone(target.p):strike.end;
+  // Preserve the existing hit/impact anchor and outcome. A tracer stops
+  // along the actual ray, not at the center used by the outcome marker.
+  const traceFraction=Math.min(stopFraction,blockerDist/d(muzzlePoint,far));
+  const traceEnd=hit||civilianHit?Object.freeze({
+    x:muzzlePoint.x+(far.x-muzzlePoint.x)*traceFraction,
+    y:muzzlePoint.y+(far.y-muzzlePoint.y)*traceFraction,
+    height:muzzle.y+(strikeHeight-muzzle.y)*traceFraction
+  }):undefined;
   a.recoil=Math.min(.9,a.recoil+profile.recoilKick*mods.recoilKick*
     (a.burstCount>2?1.20:1)*
     (2-skillMultiplier(a.skills.recoilControl,.42)));
@@ -336,8 +344,10 @@ export function createShotResolver(ports:ShotResolverPorts){
     weapon:secondaryWeapon??a.weapon,secondaryWeapon,
     targetId:civilianHit?.actor.id??target.id,
     start:muzzlePoint,end,age:0,hit:hit||!!civilianHit,side:a.side,
-    shotYaw:yaw,mode,spread:cone,ignitionEvidence,
+    shotYaw:yaw,rayPitch:Math.atan2(strikeHeight-muzzle.y,d(muzzlePoint,far)),
+    mode,spread:cone,ignitionEvidence,
     muzzleHeight:muzzle.y,firedAt:s.seconds,impactHeight,
+    ...(traceEnd?{traceEnd}:{}),
     hitRegion:civilianHit?'torso':hit&&!shield.stopped?region:undefined,
     // Evidence-only shadow observation of the ALREADY resolved hit.
     // Does not affect RNG, armor, collision, wound severity or damage.

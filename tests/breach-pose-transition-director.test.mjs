@@ -94,3 +94,13 @@ test('carry history cannot cross reload, firing, authored blend or changed same-
  }
 });
 
+
+test('a committed shot clears the live carry-to-aim bridge without disabling ordinary aim easing',()=>{
+ const r=rig();
+ assert.ok(sampleHandlingTransition(r,pose(4,{aiming:true}),'ready').active);
+ assert.equal(sampleHandlingTransition(r,pose(4.016,{aiming:true,firing:true}),'ads').active,undefined);
+ assert.equal(r.autoHandling,null);
+ assert.equal(r.lastHandling,'ads');
+ assert.equal(sampleHandlingTransition(r,pose(4.12,{aiming:true}),'ads').active,undefined);
+ assert.equal(sampleHandlingTransition(r,pose(4.2),'low').active?.from,'ads');
+});

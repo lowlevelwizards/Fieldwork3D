@@ -130,7 +130,7 @@ import {W,H,WALLS,doorCenter,doorLeafSegment,activeSite,type Pt,type Segment} fr
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
-import {resolveWeaponAssembly} from './equipment-weapon-assemblies.ts';
+import {weaponLandmarks} from './breach-weapon-presentation.ts';
 import {LaserCuePresenter} from './rendering/breach-laser-cue-presenter.ts';
 import {visibleLaserMode} from './equipment-laser-device.ts';
 import {laserGameTrace} from './rendering/breach-laser-game-trace.ts';
@@ -174,6 +174,7 @@ import {hostilePhysicalityAt} from './breach-hostile-physicality.ts';
 import {WEAPONS} from './breach-combat.ts';
 import {IMPACT_MARK_LIMIT,impactProfile} from './breach-effects.ts';
 import {TransientLightPreview,transientVisualScale} from './rendering/breach-transient-light-preview.ts';
+import {heldShotPose} from './breach-shot-pose.ts';
 import {createMuzzleFlashGeometry,muzzleFlashAspect} from './rendering/breach-muzzle-flash-art.ts';
 import {DustPuffBatch,puffCount,samplePuff,type PuffSample} from './rendering/breach-dust-puffs.ts';
 import type {PuffKind} from './breach-atmosphere-evidence.ts';
@@ -2126,7 +2127,8 @@ export class TacticalScene3D{
      weapon.userData.fieldworkWeaponPresentation=true;
     const flash=new THREE.Mesh(this.muzzleFlashGeometry,this.muzzleFlashMaterial);
     // Flash belongs to the firearm, not an independent actor-root guess.
-    flash.position.set(19.5,0,0);flash.visible=false;weapon.add(flash);
+    const muzzle=weaponLandmarks(a.weapon,a.weaponConfiguration).muzzle;
+    flash.position.set(muzzle.x,muzzle.y,muzzle.z);flash.visible=false;weapon.add(flash);
     // One fixed-size buffer per soldier. Only filled when muzzle/door state moves.
     const beamPositions=new Float32Array((11-1)*9);
     const beamGeometry=new THREE.BufferGeometry();
@@ -2912,10 +2914,8 @@ export class TacticalScene3D{
         (omniscient||this.presentationSight.query(s,'effect','muzzle-light:'+firing.id,firing.start)))
         this.transientLights.offer('muzzle',firing.id,firing.start.x,firing.muzzleHeight??15,
           firing.start.y,firing.age,flashCue.lightStrength*transientVisualScale(undefined,this.reducedFlashMedia.matches));
-      const gunTip=actor.weaponConfiguration?
-       resolveWeaponAssembly(actor.weaponConfiguration):null;
-      object.flash.position.x=gunTip?.muzzleX??19.5;
-      object.flash.position.y=gunTip?.muzzleY??0;
+      const gunTip=weaponLandmarks(actor.weapon,actor.weaponConfiguration).muzzle;
+      object.flash.position.set(gunTip.x,gunTip.y,gunTip.z);
       if(flashCue.active){
         const aspect=muzzleFlashAspect(flashWeapon,drawnPistol,flashAttachment);
         object.flash.scale.set(flashCue.scale*aspect.x,flashCue.scale*aspect.y,flashCue.scale*aspect.z);
@@ -3339,6 +3339,9 @@ export class TacticalScene3D{
         turning:interpolatedPoseScalar(actor,renderFrame,'turning'),firing:!!firing&&!actor.traversal,
         aimBlend:firing?actor.aim:activeAim?interpolatedPoseScalar(actor,renderFrame,'aim'):0,recoil:actor.recoil*6,
         shotHeading:previewPreOpen?doorFacing:drawActor.weaponYaw,
+        heldShotPose:!actor.traversal&&firing&&(drawnPistol?
+          firing.secondaryWeapon===actor.equipment?.secondary?.weapon:firing.weapon===actor.weapon)?
+          heldShotPose(firing,flashCue.duration):undefined,
         shoulderOffset:actor.aimSideOffset??0,
         shoulderPullback:clearance.shoulderPullback,
         hitAge,hitFade,downProgress,
@@ -3372,7 +3375,7 @@ export class TacticalScene3D{
         object.physical.weapon,object.flash,object.physical.hip,
         actor.equipment?.secondary,
         drawnPistol?actor.secondarySwitch!.fraction:0,
-        gunTip?.muzzleX??19.5,gunTip?.muzzleY??0);
+        gunTip.x,gunTip.y);
       // Read-only, evidence-scoped head-only investigation. Apply AFTER
       // the existing weapon/IK owner resolves its pose; never rotate the
       // root or weapon, or grant an unseen source position in replay.
@@ -3540,7 +3543,9 @@ export class TacticalScene3D{
         shot.start.x,shot.muzzleHeight??15,shot.start.y);
       const end=this.shotEnd.set(
         shot.end.x,shot.impactHeight??12,shot.end.y);
-      const flight=this.shotFlight.copy(end).sub(start);
+      const trace=shot.traceEnd;
+      const flight=trace?this.shotFlight.set(trace.x,trace.height,trace.y).sub(start):
+        this.shotFlight.copy(end).sub(start);
       const profile=impactProfile(shot.surface??'dust');
       const impact=impactPulse(shot.surface??'dust',shot.age,
         profile.lifetime);

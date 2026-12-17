@@ -458,7 +458,7 @@ function contacts(){
     const fade=contactFade(shot.age,.40);
     draw.globalAlpha=fade;
     if(visibility.trace&&shot.age<.23)
-      line(shot.start,shot.end,
+      line(shot.start,shot.traceEnd??shot.end,
         shot.side==='blue'?'#f6db9d':'#f2a087',2.3);
     if(visibility.flash&&shot.age<.12)
       circle(shot.start.x,shot.start.y,4+fade*4,'#f4dbb0');
