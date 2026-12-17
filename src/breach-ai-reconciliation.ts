@@ -9,7 +9,7 @@ import {chooseCombatAction} from './breach-ai-combat.ts';
 import {directionalCoverFrom} from './breach-cover-direction.ts';
 import {settledEnemyPosture} from './breach-ai-posture.ts';
 import {assessFireLane} from './breach-fire-safety.ts';
-import {aimHeight} from './breach-cover-height.ts';
+import {aimHeight,eyeHeight,coverImpactFraction} from './breach-cover-height.ts';
 export function reconcileEnemyIntent(s:Session,a:TeamActor,visibleCount:number):void{
  // An inspected area is still remembered, but exhausted evidence cannot
  // restart the same task. A newer observation can legitimately reopen it.
@@ -51,7 +51,8 @@ export function reconcileEnemyIntent(s:Session,a:TeamActor,visibleCount:number):
 export function reconcileEnemyPosture(s:Session,a:TeamActor,
  visible:readonly TeamActor[]):void{
  const threat=visible[0]?.p??a.heard??a.contact??a.watch;
- const {walls,cover}=sessionWorldGeometry(s);
+ const world=sessionWorldGeometry(s);
+ const {walls,cover}=world;
   let desiredPosture=a.posture;
   if(threat&&a.velocity<15&&
     directionalCoverFrom(threat,a.p,cover).crouched&&
@@ -60,6 +61,16 @@ export function reconcileEnemyPosture(s:Session,a:TeamActor,
     desiredPosture='crouch';
   else if(a.velocity>20||a.suppression<.12||a.alert==='engaging')
     desiredPosture='stand';
+  // An unsuppressed observer should not duck below the very approach
+  // their position was selected to see. Real pressure can still pin them.
+  if(desiredPosture==='crouch'&&!visible.length&&a.alert==='cover'&&
+     a.defense&&a.watch&&a.suppression<.26&&a.velocity<10&&
+     Math.hypot(a.p.x-a.defense.x,a.p.y-a.defense.y)<=10){
+    const watch=a.watch;
+    const obscured=(eye:number)=>world.someCoverAlongRay(a.p,watch,
+      fixture=>coverImpactFraction(a.p,watch,eye,eyeHeight(false),fixture)!==null);
+    if(obscured(eyeHeight(true))&&!obscured(eyeHeight(false)))desiredPosture='stand';
+  }
   const settled=settledEnemyPosture(a.posture,desiredPosture,
     s.seconds,a.postureChangedAt??-100);
   if(settled!==a.posture){a.posture=settled;a.postureChangedAt=s.seconds;}

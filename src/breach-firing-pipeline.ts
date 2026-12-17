@@ -29,7 +29,7 @@ import {createShotEnvironmentCommitter} from './breach-shot-environment.ts';
  */
 import type {Session,TeamActor} from './breach-game.ts';
 import type {BattleEvent} from './breach-combat.ts';
-import {rotate,authoredAttentionHeading,settledAttention,AUTHORED_ATTENTION_SECTOR} from './breach-order-lifecycle.ts';
+import {rotate,authoredAttentionHeading,npcAttentionHeading,settledAttention,AUTHORED_ATTENTION_SECTOR} from './breach-order-lifecycle.ts';
 import {segmentImpact,strikeSurface} from './breach-ballistic-resolution.ts';
 import {incomingHitFacing,hitFacingInterrupted,choosePhysicalCorrection} from './breach-combat-reactions.ts';
 
@@ -471,9 +471,11 @@ function settlePassiveBearing(a:TeamActor,dt:number):void{
 }
 /** Passive readiness remains useful under HOLD/RETURN orders; shot policy
  * stays authoritative and never grants a target or actual fire permission. */
-function settlePassiveAim(a:TeamActor,dt:number):void{
+function settlePassiveAim(s:Session,a:TeamActor,dt:number):void{
  const watch=a.aimInstruction;
- const urgency=fireUrgency({
+ const npcHeading=a.side==='red'?npcAttentionHeading(s,a):null;
+ const focus=npcHeading===null?null:settledAttention(a,npcHeading,npcHeading);
+ const urgency=focus??fireUrgency({
   confirmed:false,
   suspicious:a.suspicion.stage==='curious'||
     a.suspicion.stage==='suspicious'||
@@ -617,7 +619,9 @@ function fire(s:Session,a:TeamActor,dt:number){
   // Encounter actors cannot fire during their first perceptual reaction.
   // Infinity means they have not yet received evidence of a threat.
   if(a.side==='red'&&(a.encounterReactionUntil??0)>s.seconds){
-    a.aim=Math.max(0,a.aim-dt*2);settlePassiveBearing(a,dt);return;
+    if(npcAttentionHeading(s,a)!==null)settlePassiveAim(s,a,dt);
+    else a.aim=Math.max(0,a.aim-dt*2);
+    settlePassiveBearing(a,dt);return;
   }
   // Medical intervention occupies both hands; no free shots while treating.
   if(a.plan[0]?.kind==='treat'||a.treatmentActive){
@@ -655,17 +659,19 @@ function fire(s:Session,a:TeamActor,dt:number){
   const doorArea=doorReaction?.kind==='area'?doorReaction.point:null;
   if(a.side==='red'&&contactTactic(a.combatChoice,false).holdFire&&
      !(doorArea&&a.combatChoice==='hold')){
-    a.aim=Math.max(0,a.aim-dt*.25);settlePassiveBearing(a,dt);return;
+    if(npcAttentionHeading(s,a)!==null)settlePassiveAim(s,a,dt);
+    else a.aim=Math.max(0,a.aim-dt*.25);
+    settlePassiveBearing(a,dt);return;
   }
   if(a.side==='blue'){
     if(a.firePolicy==='hold'){
       a.targetId=null;
-      settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
+      settlePassiveAim(s,a,dt);settlePassiveBearing(a,dt);return;
     }
     if(a.firePolicy==='suppress'){
       // Area suppression requires a long-gun plan. Never fall back to an
       // invisible primary or fabricate pistol suppressive fire.
-      if(sidearm){settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;}
+      if(sidearm){settlePassiveAim(s,a,dt);settlePassiveBearing(a,dt);return;}
       fireSuppression(s,a,dt);return;
     }
   }
@@ -706,7 +712,7 @@ function fire(s:Session,a:TeamActor,dt:number){
    // A spoken order retains presentation ownership without an eligible contact.
   // It cannot reimpose RETURN FIRE on an explicitly ENGAGE operator.
   if(challenging&&!visible.length){
-    a.targetId=null;settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
+    a.targetId=null;settlePassiveAim(s,a,dt);settlePassiveBearing(a,dt);return;
   }
   // Use the same area-fire path for red; an actual visual contact always
   // takes precedence. No hidden coordinates, new aim order or player policy.
@@ -771,7 +777,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     a.targetId=null;a.burstCount=0;
     // LOOK/WATCH/suspicion prepare the actual rifle even if no enemy can
     // currently be seen. They never fabricate or authorize a shot.
-    settlePassiveAim(a,dt);
+    settlePassiveAim(s,a,dt);
     const canPreferClearLook=a.velocity<6&&!a.aimInstruction&&
       a.side==='blue'&&!a.traversal&&!a.squeeze&&
       !['look','door','tool','treat','reload','flash'].includes(
@@ -920,7 +926,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   });
   const urgency=fireUrgency({confirmed:true,suspicious:false});
   const desiredYaw=angle(a.p,target.p);
-  const focus=settledAttention(a,attention,desiredYaw);
+  const focus=settledAttention(a,a.side==='red'?npcAttentionHeading(s,a):attention,desiredYaw);
   a.aim=Math.min(1,a.aim+dt/
     (acquisition*contactAcquisitionScale(urgency,focus)));
   a.weaponYaw=approachAngle(a.weaponYaw,desiredYaw,dt*profile.turnSpeed*mods.turn*

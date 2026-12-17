@@ -1,7 +1,7 @@
 import {fireCorrectionStopReason,cancelFireCorrection}
  from './breach-fire-recovery-policy.ts';
 import {safetyBodyFor} from './breach-friendly-safety-volume.ts';
-import {sessionWorldGeometry} from './breach-world-context.ts';
+import {sessionWorldGeometry,type SessionWorldGeometry} from './breach-world-context.ts';
 /** Roadmap 2 / Stage 9 — authoritative enemy AI decisions and report delivery.
  * Only enemy observation evidence can produce an AI contact. All navigation,
  * shot clearance, cover and events still use the game's physical authority.
@@ -19,7 +19,7 @@ import {doorInteraction} from './breach-interactions.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {effectiveAimHeight,effectiveEyeHeight} from './breach-cover-height.ts';
 import {assessFireLane} from './breach-fire-safety.ts';
-import {chooseDefense,chooseFiringDefense,watchPoint,probeInvestigationRoute} from './breach-defense.ts';
+import {chooseDefense,chooseFiringDefense,watchPoint,suspectedApproach,probeInvestigationRoute} from './breach-defense.ts';
 import {scanEnemyVisualEvidence} from './breach-ai-visual-evidence.ts';
 import {scanEnemySoundEvidence} from './breach-ai-acoustic-perception.ts';
 import {npcSoundResponse} from './breach-ai-identity.ts';
@@ -93,6 +93,15 @@ function defensivePosition(a:TeamActor,from:Pt,s:Session,purpose:'observe'|'shel
   const others=enemies(s).map(other=>({id:other.id,p:other.p,
     health:other.health,defense:activeCombatant(other)?other.defense:null,posture:other.posture}));
   return chooseDefense(a.p,from,s.doors,others,a.id,{purpose},sessionWorldGeometry(s));
+}
+/** Commit once for new evidence; use the ordinary cover motor and expiry. */
+function commitApproachWatch(s:Session,a:TeamActor,estimate:Pt,world:SessionWorldGeometry):void{
+  a.watch=suspectedApproach(a.p,estimate,s.doors,world);
+  const defenders=enemies(s).filter(activeCombatant);
+  a.defense=chooseDefense(a.p,a.watch,s.doors,defenders,a.id,
+    {requireFiringLane:true,requireCover:true},world);
+  a.alert='cover';a.nav=[];a.retreatPoint=null;
+  a.defenseUntil=a.defense?coverMoveDeadline(s.seconds,d(a.p,a.defense)):s.seconds+3;
 }
 /** Firing reposition differs from a safe withdrawal. It must actually
  * expose a legal muzzle lane to the confirmed visible opponent. */
@@ -369,6 +378,11 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       // Stay near the assigned person/area, watching the heard approach.
       a.alert='cover';a.nav=[];a.defense=null;a.retreatPoint=null;
       a.defenseUntil=s.seconds+3;
+    }else if(noiseDisposition==='alarm'&&a.personality!=='aggressor'&&
+       a.encounterRole!=='investigator'&&a.encounterRole!=='target'&&
+       (a.personality==='guard'||a.encounterRole==='sentry'||
+        a.encounterRole==='lookout'||a.encounterReadiness==='prepared')){
+      commitApproachWatch(s,a,heard,world);
     }else if(needsCover){
       const safe=defensivePosition(a,heard,s,'shelter');
       if(safe)commitNpcWithdrawal(a,safe,s.seconds);
@@ -671,7 +685,8 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
         if(!a.defense&&a.coordinationCandidates.length){a.velocity=0;return;}
       }
       a.coordinationPending=false;a.coordinationCandidates=undefined;
-      if(!a.defense&&estimate)a.defense=defensivePosition(a,estimate,s);
+      if(a.coordinationRole==='watch'&&estimate)commitApproachWatch(s,a,estimate,world);
+      else if(!a.defense&&estimate)a.defense=defensivePosition(a,estimate,s);
       a.coordinationOwnsDefense=!!a.defense;
       a.defenseUntil=Math.min(a.coordinationUntil,s.seconds+9);
     }
@@ -706,7 +721,8 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     }
   }
   if(a.contact){
-    rotate(a,angle(a.p,a.contact),dt,s,'attention','npc');
+    const focus=!visible.length&&a.alert==='cover'?a.watch??a.contact:a.contact;
+    rotate(a,angle(a.p,focus),dt,s,'attention','npc');
     if(a.alert==='investigating'&&d(a.p,a.contact)>=35){
       // Noise gives a region to investigate, never a magic target.
       if(!a.nav.length){
@@ -808,6 +824,9 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       if(a.nav.length)approach(a,a.defense,dt,s,.7);
       else{a.defense=null;a.defenseUntil=s.seconds+.8;}
     }
+  }
+  if(!visible.length&&a.alert==='cover'&&(!a.defense||d(a.p,a.defense)<=10)){
+    a.velocity=0;a.nav=[];
   }
   if(!a.contact&&a.watch)rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');
 }

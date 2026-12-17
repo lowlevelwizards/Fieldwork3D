@@ -36,11 +36,26 @@ export function authoredAttentionHeading(s:Session,a:TeamActor,observedDanger=fa
  if(a.aimInstruction.source==='look'&&n?.kind==='move')return null;
  return aimHeading(a);
 }
+/** Read the direction the NPC controller already owns. A generic alert
+ * or a cached watch point during travel is not a settled watch order. */
+export function npcAttentionHeading(s:Session,a:TeamActor):number|null{
+ const watch=a.watch;
+ if(!watch||d(a.p,watch)<2||a.velocity>=10||a.pace==='run'||a.reload>0||
+    a.traversal||a.traversalPending||a.squeeze||a.flashUntil>s.seconds||
+    (a.doorStunUntil??0)>s.seconds||a.carryingId||a.fireRetreatTarget||
+    (a.enemyDoorReaction?.until??0)>s.seconds)return null;
+ const covering=a.alert==='cover'&&(!a.defense||d(a.p,a.defense)<=10);
+ const posted=a.alert==='idle'&&a.encounterActivity==='watching'&&
+   (a.encounterReadiness==='alerted'||a.encounterReadiness==='prepared');
+ const orienting=a.alert==='suspicious'&&!!a.heard&&!a.contacted;
+ return covering||posted||orienting?angle(a.p,orienting?a.heard!:watch):null;
+}
 export const AUTHORED_ATTENTION_SECTOR=.65;
 /** Being assigned a sector is not the same as already looking at it. */
 export function settledAttention(a:TeamActor,heading:number|null,bearing:number):'look'|'watch'|null{
  if(heading===null||Math.abs(angleDifference(a.heading,heading))>.38||
     Math.abs(angleDifference(heading,bearing))>=AUTHORED_ATTENTION_SECTOR)return null;
+ if(a.side==='red')return a.alert==='suspicious'?'look':'watch';
  const n=a.plan[0];
  if(n?.kind==='look'&&d(a.p,n.p)<5){
   if(n.aimLabel==='look')return 'look';
