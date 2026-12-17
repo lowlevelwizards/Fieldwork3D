@@ -33,14 +33,14 @@ import {firstCivilianAlongRay,applyCivilianBulletHit} from './breach-civilian-ba
 import {recordCivilianHarm} from './breach-civilian-harm.ts';
 import {civilianNearMiss} from './breach-civilian-fire-safety.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
-import {skillMultiplier} from './breach-skills.ts';
+import {shotControlImpulse,type WeaponCondition} from './breach-combat-handling.ts';
 import {shotYaw,rayHitsActor,muzzleEndpoint} from './breach-ballistics.ts';
 import {shotDispersionCone} from './breach-shot-ignition.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {matchingShotSight,nearShotLane,type ShotSightPreflight}
  from './breach-fire-preflight.ts';
 import {urgentFireMode} from './breach-fire-urgency.ts';
-import {CADENCE_GROUP_WINDOW,followupSeconds} from './breach-firing-cadence.ts';
+import {CADENCE_GROUP_WINDOW,firingRhythm} from './breach-firing-cadence.ts';
 import {resolveArmorImpact} from './equipment-armor.ts';
 import {retainImpactMark,retainActorImpactArt} from './breach-impact-evidence-buffer.ts';
 import {glassImpactDamage} from './breach-glass-damage.ts';
@@ -60,6 +60,7 @@ export type ShotCommitContext={
  mods:ReturnType<typeof weaponHandlingModifiers>;
  weapon:(typeof WEAPONS)[keyof typeof WEAPONS];
  profile:(typeof BALLISTICS)[keyof typeof BALLISTICS];
+ condition:WeaponCondition;
  /** Call-local sight result from the SAME fire() invocation; never a shot permit. */
  preflight?:ShotSightPreflight;
  /** Real issued Glock selection; primary weapon and magazines stay separate. */
@@ -93,7 +94,7 @@ export function createShotResolver(ports:ShotResolverPorts){
  function commitShot(s:Session,a:TeamActor,target:TeamActor,
   ctx:ShotCommitContext):void{
   if(!activeCombatant(a)||!activeCombatant(target))return;
-  const {mode,range,moving,mods,weapon,profile,secondaryWeapon}=ctx;
+  const {mode,range,moving,mods,weapon,profile,condition,secondaryWeapon}=ctx;
   // An unissued, half-drawn or reloading pistol cannot fire.
   const pistol=secondaryWeapon?a.equipment?.secondary:undefined;
   if(secondaryWeapon&&(!pistol||pistol.weapon!==secondaryWeapon||
@@ -167,7 +168,7 @@ export function createShotResolver(ports:ShotResolverPorts){
   // Roll ordering is authoritative. The pure ignition policy never calls RNG.
   const optic=roomAwareLighting(s)&&nvgOperational(a)?issuedNightVision(a.equipment)??false:false;
   const cone=shotDispersionCone(a,mode,range,moving,mods,
-    weapon.optimalRange,secondaryWeapon?profile:undefined)*
+    weapon.optimalRange,profile,condition)*
     (sightClearance.carryOverride==='short'?
       1.30+Math.max(0,sightClearance.compression)*.38:1)*
     (roomAwareLighting(s)?lowLightDispersion(nightVisionLightingLevel(s,target.id,optic),optic,range):1);
@@ -285,18 +286,16 @@ export function createShotResolver(ports:ShotResolverPorts){
     y:muzzlePoint.y+(far.y-muzzlePoint.y)*traceFraction,
     height:muzzle.y+(strikeHeight-muzzle.y)*traceFraction
   }):undefined;
-  a.recoil=Math.min(.9,a.recoil+profile.recoilKick*mods.recoilKick*
-    (a.burstCount>2?1.20:1)*
-    (2-skillMultiplier(a.skills.recoilControl,.42)));
-  a.stability=Math.max(0,a.stability-
-    (mode==='point'?.23:.16)*
-    (2-skillMultiplier(a.skills.composure,.38))-a.recoil*.10);
-  a.fireCd=followupSeconds({
+  const handling=shotControlImpulse(a,mode,profile,mods.recoilKick,a.burstCount>2);
+  a.recoil=handling.recoil;a.stability=handling.stability;
+  const next=firingRhythm({
    base:weapon.interval,range,optimalRange:weapon.optimalRange,mode,
    platform:secondaryWeapon?'pistol':a.weapon,handling:a.skills.handling,
    recoilControl:a.skills.recoilControl,recoil:a.recoil,stability:a.stability,
-   burstCount:a.burstCount,moving,enemy:a.side==='red'
+   burstCount:a.burstCount,condition,enemy:a.side==='red'
   });
+  a.fireCd=next.seconds;
+  if(next.rhythm==='single')a.burstCount=0;
   const shotId=s.nextShotId++;
   const region=hitRegion(shotId);
   const healthBefore=civilianHit?civilianHit.actor.health:target.health;

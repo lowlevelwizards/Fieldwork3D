@@ -4,6 +4,8 @@ import {newSession,team,enemies,inSight,stepSession,planWatch,planLook,planMove}
 import {activateSite} from '../src/breach-core.ts';
 import {MissionRecorder,applyReplayFrame} from '../src/breach-replay.ts';
 import {heldShotPose} from '../src/breach-shot-pose.ts';
+import {initialSecondaryEquipment} from '../src/secondary-equipment.ts';
+import {initialEquipmentLoadout} from '../src/equipment-loadouts.ts';
 
 const dt=1/60;
 const p=(x,y)=>({x,y});
@@ -189,4 +191,63 @@ test('a walking WATCH operator still responds before routine movement',t=>{
  t.diagnostic(JSON.stringify({routine,watch}));
  assert.ok(watch.confirmed<routine.confirmed);
  assert.ok(watch.shot<routine.shot);
+});
+
+function cadenceTrace({range,sidearm=false,platform='carbine',skill=.92,interrupt,ticks=175}){
+ const {s,lead,guard}=scene({range});
+ try{
+  lead.weapon=platform;
+  lead.skills={...lead.skills,handling:skill,recoilControl:skill};
+  Object.assign(lead,{aim:1,stability:1,magazine:12});
+  if(sidearm)Object.assign(lead,{
+   secondarySwitch:{...lead.secondarySwitch,active:'secondary',desired:'secondary',fraction:1},
+   equipment:{...(lead.equipment??initialEquipmentLoadout()),secondary:initialSecondaryEquipment(lead.id,'glock-g19x')}
+  });
+  const shots=new Map(),targetPosition={...guard.p};
+  for(let i=0;i<ticks&&s.phase==='running';i++){
+   // Hold one repeatable, approved sight picture. Restore the target
+   // between ticks so casualties and retreat don't censor the rhythm.
+   Object.assign(guard,{p:{...targetPosition},priorP:{...targetPosition},heading:0,
+    health:100,injuryStage:0,encounterReactionUntil:Infinity});
+   stepSession(s,dt);
+   for(const event of s.shots)if(event.shooterId===lead.id)shots.set(event.id,event);
+   if(shots.size===1)interrupt?.(s,lead,guard,i);
+   if(shots.size>=7)break;
+  }
+  const events=[...shots.values()];
+  return {events,gaps:events.slice(1).map((shot,i)=>shot.firedAt-events[i].firedAt)};
+ }finally{activateSite(null);}
+}
+
+test('live game cadence distinguishes sustained fire, bursts, pairs and singles',t=>{
+ const cases=[
+  ['sustained carbine',{range:28},5],
+  ['short carbine burst',{range:52},3],
+  ['aimed carbine pair',{range:105},2],
+  ['distant carbine singles',{range:235},1],
+  ['Glock close pair',{range:30,sidearm:true},2],
+  ['shotgun singles',{range:35,platform:'shotgun'},1]
+ ];
+ for(const [label,options,count] of cases){
+  const {events,gaps}=cadenceTrace(options);
+  t.diagnostic(label+' '+gaps.map(n=>n.toFixed(3)).join(', '));
+  assert.ok(gaps.length>=count,label+' needs a full group and the next shot');
+  for(const gap of gaps.slice(0,count-1))assert.ok(gap<.44,label+' grouped round');
+  assert.ok(gaps[count-1]>.48,label+' reset');
+  if(options.sidearm)assert.ok(events.every(e=>e.secondaryWeapon==='glock-g19x'));
+ }
+});
+
+test('a HOLD order interrupts a carbine string without consuming another round',()=>{
+ const {events}=cadenceTrace({range:28,interrupt:(_s,lead)=>{lead.firePolicy='hold';}});
+ assert.equal(events.length,1);
+});
+
+test('a teammate entering the lane after ignition vetoes the rest of a string',()=>{
+ const {events}=cadenceTrace({range:35,ticks:24,interrupt:(s,lead)=>{
+  const ally=team(s)[1];
+  ally.p=p(lead.p.x+18,lead.p.y);
+  ally.priorP={...ally.p};
+ }});
+ assert.equal(events.length,1);
 });

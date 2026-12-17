@@ -1,0 +1,7 @@
+# Fieldwork gunplay G2–G6 release checkpoint
+
+- **Scope:** G2/G3 readiness, watch and observed-contact fixes, with recorded recovery enabled for every held game weapon. G4 auto-selects singles, pairs, bursts or short sustained strings within the shared readiness and safety checks. G5 uses bounded movement, suppression and injury plus existing roster proficiency for each platform.
+- **G6:** Author the distant sighted tradeoff in the existing family handling resolver. Barrel length layers onto the family response. Existing validated sights, stocks and grips retain their roles; a magnified sight no longer bypasses support in point mode. The four issued pistol appearances intentionally share one gameplay profile. Add no new weapon-specific pipeline, ammo or damage rules.
+- **Opposition:** At session assembly, NPCs with existing configured profiles or explicit competence inherit rank and seeded personality into the same shooting skills as the roster. Equipment, hit points, knowledge and faction labels don't change. Old unconfigured encounters retain neutral skills. No additional RNG draws or persistent fields.
+- **Verification:** Targeted handling, class-wide G5, G6 live opposition, physical firing and build checks. The deterministic D0 corpus against G2/G3 preserves nine exact workloads and the same already-reviewed G4/G5 shot and surrender change in the tenth. G4 default recovery was previously checked in Chromium on five representative held profiles.
+- **Next:** G7 Arsenal/UI and campaign/replay integration. G8 final verification.

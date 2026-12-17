@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
-import {handlingInstability} from '../src/breach-ballistics.ts';
+import {BALLISTICS} from '../src/breach-ballistics.ts';
+import {weaponControlCondition,weaponControlCone} from '../src/breach-combat-handling.ts';
 import {createOperatorRig,poseOperator} from '../src/breach-operator-rig.ts';
 test('139: turn/recoil and travel increase physically visible dispersion',()=>{
- const steady=handlingInstability(0,0,0,1);
- assert.equal(steady,0);
- assert.ok(handlingInstability(2,0,.2,.4)>handlingInstability(0,0,.2,.4));
- assert.ok(handlingInstability(0,60,.4,.4)>handlingInstability(0,0,0,1));
+ const cone=(turning,velocity,recoil,stability)=>weaponControlCone({recoil,stability},
+  'ads',BALLISTICS.carbine,weaponControlCondition({turning,velocity,suppression:0,injuryStage:0}),100,165);
+ assert.ok(cone(0,0,0,1)>0);
+ assert.ok(cone(2,0,.2,.4)>cone(0,0,.2,.4));
+ assert.ok(cone(0,60,.4,.4)>cone(0,0,0,1));
 });
 test('139: falling operator releases grip and a separate gun settles to ground',()=>{
  const r=createOperatorRig('rook','blue');

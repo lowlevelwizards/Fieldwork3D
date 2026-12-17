@@ -175,7 +175,6 @@ import {WEAPONS} from './breach-combat.ts';
 import {IMPACT_MARK_LIMIT,impactProfile} from './breach-effects.ts';
 import {TransientLightPreview,transientVisualScale} from './rendering/breach-transient-light-preview.ts';
 import {HELD_RECOVERY_TAIL,heldRecoveryPitch,heldShotPose} from './breach-shot-pose.ts';
-import {matchingFamilyPreset} from './equipment-weapon-families.ts';
 import {createMuzzleFlashGeometry,muzzleFlashAspect} from './rendering/breach-muzzle-flash-art.ts';
 import {DustPuffBatch,puffCount,samplePuff,type PuffSample} from './rendering/breach-dust-puffs.ts';
 import type {PuffKind} from './breach-atmosphere-evidence.ts';
@@ -247,10 +246,9 @@ export class TacticalScene3D{
   private readonly occupiedRoofRoomIds=new Set<string>();
   /** Render-only: a single history scan for all actors' overlapping muzzle
    * flashes; shot visibility stays evaluated by the original resolver. */
-  private readonly heldRecoveryPilot=new URLSearchParams(location.search).get('g23')==='1';
   private readonly recentMuzzleShots=
    new RecentMuzzleShotFrameIndex<Session['shots'][number]>(
-     MAX_MUZZLE_FLASH_AGE+(this.heldRecoveryPilot?HELD_RECOVERY_TAIL:0));
+     MAX_MUZZLE_FLASH_AGE+HELD_RECOVERY_TAIL);
   /** Same first-match references as Array.find, built once per 3D frame. */
   private readonly frameActorsById=new Map<string,Session['operators'][number]>();
   private readonly frameDoorsById=new Map<string,Session['doors'][number]>();
@@ -2905,25 +2903,21 @@ export class TacticalScene3D{
       const flashAttachment=drawnPistol?null:muzzleAttachment;
       const recentShots=this.recentMuzzleShots.forShooter(actor.id);
       const disclosed=(shot:Session['shots'][number])=>
-        !personalDisclosure&&!!shot.secondaryWeapon===drawnPistol&&
+        !personalDisclosure&&(drawnPistol?shot.secondaryWeapon===actor.equipment?.secondary?.weapon:
+          !shot.secondaryWeapon&&shot.weapon===actor.weapon)&&
         this.frameShotDisclosure.forShot(s,shot,omniscient,personalDisclosure,
           p=>this.presentationSight.query(s,'effect',shot.id,p)).flash;
       const firing=mostRecentActiveMuzzleShot(
-        this.recentMuzzleShots.forShooter(actor.id),actor.id,
+        recentShots,actor.id,
         flashWeapon,flashAttachment,disclosed);
       const flashCue=muzzleFlashCue(flashWeapon,
         firing?.age??Infinity,flashAttachment);
       let followThrough=0;
-      if(this.heldRecoveryPilot&&recentShots.length&&!firing&&!actor.traversal&&
-         !actor.squeeze&&actor.pace!=='run'&&
-         actor.health>0&&!actor.surrendered&&actor.reload<=0&&!actor.secondaryReload){
-        const build=actor.weaponConfiguration?.build;
-        const pilot=drawnPistol?actor.equipment?.secondary?.weapon==='glock-g19-gen3':
-          actor.weapon==='carbine'&&!!build&&matchingFamilyPreset(build)?.id==='ar-m4a1';
-        if(pilot)for(let i=recentShots.length-1;i>=0;i--){
+      if(recentShots.length&&!firing&&!actor.traversal&&!actor.squeeze&&
+         actor.pace!=='run'&&actor.health>0&&!actor.surrendered&&
+         actor.reload<=0&&!actor.secondaryReload){
+        for(let i=recentShots.length-1;i>=0;i--){
           const shot=recentShots[i];
-          if(drawnPistol?shot.secondaryWeapon!==actor.equipment?.secondary?.weapon:
-            !!shot.secondaryWeapon||shot.weapon!==actor.weapon)continue;
           // Do not restart from another shot's recovery if the newest
           // matching cue is visible but still on its ignition frame.
           if(!disclosed(shot))continue;

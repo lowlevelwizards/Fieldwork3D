@@ -4,7 +4,7 @@ import {auditShots,summarizeShots} from '../src/breach-shot-audit.ts';
 import {selectFireableContact} from '../src/breach-target-selection.ts';
 import {acquisitionSeconds} from '../src/breach-firing-cadence.ts';
 import {assessFireLane} from '../src/breach-fire-safety.ts';
-import {shotYaw,rayHitsActor,dispersion,readyMode,handlingInstability}
+import {shotYaw,rayHitsActor,dispersion,readyMode}
  from '../src/breach-ballistics.ts';
 
 test('B0 a shot audit reflects immutable muzzle, yaw, outcome and shot ID',()=>{
@@ -55,8 +55,6 @@ test('B2 final spread uses the barrel trajectory, not invisible hit rolls',()=>{
  const running=dispersion('carbine','ads',1,true,0,0,0);
  const shaken=dispersion('carbine','ads',.4,true,.7,1,.4);
  assert.ok(rested<running&&running<shaken);
- assert.ok(handlingInstability(.6,42,.2,.5)>
-   handlingInstability(0,0,0,1));
  assert.equal(readyMode(40,.4,'carbine'),'point');
  assert.equal(readyMode(180,.4,'carbine'),null);
  const yaw=shotYaw(0,.2,.5,.5);

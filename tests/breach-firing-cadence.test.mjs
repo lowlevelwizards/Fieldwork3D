@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CADENCE_GROUP_WINDOW,followupSeconds} from '../src/breach-firing-cadence.ts';
+import {CADENCE_GROUP_WINDOW,firingRhythm} from '../src/breach-firing-cadence.ts';
 
+import {weaponControlCondition} from '../src/breach-combat-handling.ts';
+const condition=(overrides={})=>weaponControlCondition({velocity:0,turning:0,suppression:0,injuryStage:0,...overrides});
 const base={base:.33,range:28,optimalRange:165,mode:'point',platform:'carbine',
- handling:.88,recoilControl:.88,recoil:.08,stability:.76,burstCount:1,moving:false,enemy:false};
-const space=overrides=>followupSeconds({...base,...overrides});
+ handling:.88,recoilControl:.88,recoil:.08,stability:.76,burstCount:1,condition:condition(),enemy:false};
+const space=overrides=>firingRhythm({...base,...overrides}).seconds;
 
 test('close-range skill buys a shorter opening gap, recoil ends the group',()=>{
  assert.ok(space({})<space({handling:.4,recoilControl:.4}));
  assert.ok(space({})<space({recoil:.24}));
- assert.ok(space({})<space({moving:true}));
+ assert.ok(space({})<space({condition:condition({velocity:33})}));
  assert.ok(space({recoil:.55})>CADENCE_GROUP_WINDOW);
  assert.ok(space({burstCount:5})>CADENCE_GROUP_WINDOW);
  assert.ok(space({enemy:true})>space({}));
@@ -21,4 +23,17 @@ test('medium controlled pairs, distant singles and shotgun tempo stay distinct',
  assert.ok(space({...middle,burstCount:2})>CADENCE_GROUP_WINDOW);
  assert.ok(space({platform:'shotgun',base:.70})>=.70);
  assert.ok(space({platform:'pistol',burstCount:3})>CADENCE_GROUP_WINDOW);
+});
+
+test('movement, pressure and recoil can end a sustained string without another timer',()=>{
+ const close={...base,range:24,burstCount:3};
+ assert.equal(firingRhythm(close).rhythm,'sustained');
+ assert.ok(firingRhythm(close).seconds<CADENCE_GROUP_WINDOW);
+ for(const overrides of [{condition:condition({velocity:33})},{condition:condition({suppression:.8})},{recoil:.6}]){
+  const result=firingRhythm({...close,...overrides});
+  assert.notEqual(result.rhythm,'sustained');
+  assert.ok(result.seconds>CADENCE_GROUP_WINDOW);
+ }
+ assert.equal(firingRhythm({...close,platform:'pistol'}).rhythm,'pair');
+ assert.equal(firingRhythm({...close,platform:'smg'}).rhythm,'sustained');
 });
