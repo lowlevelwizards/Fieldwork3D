@@ -1,3 +1,4 @@
+import {placeGroundedBodyOnFloor} from './breach-grounded-body-presentation.ts';
 import {ShotEffectPools} from './rendering/breach-shot-effect-pools.ts';
 import {fixtureTemplatePolicy} from './rendering/breach-fixture-template.ts';
 import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
@@ -3404,6 +3405,8 @@ export class TacticalScene3D{
         // physical motor remain exclusively owned by the combat pose solver.
         object.physical.head.rotation.x+=attention.headPitch;
       }
+      if(down&&!actor.traversal&&object.root.visible)
+        placeGroundedBodyOnFloor(object.physical,transportPatientPose);
       if(this.profileSceneUpdate){
        this.actorPhaseCosts.poseMs+=performance.now()-poseStart;
        this.actorPhaseCosts.poseCount++;

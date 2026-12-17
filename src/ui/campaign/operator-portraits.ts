@@ -23,37 +23,57 @@ export function campaignGearThumbnailTarget(p:CampaignOperator,id:string):Equipm
 const targetFor=(p:CampaignOperator,full:boolean):OperatorThumbnailTarget=>({kind:'operator',...(full?{campaignFull:true as const}:{portrait:true as const}),
  weapon:p.weapon,appearanceSeed:p.appearanceSeed,equipment:p.loadout,
  weaponConfiguration:p.weaponConfiguration,wardrobe:p.wardrobe,magazines:p.magazines??[]});
+type PortraitPreview=Pick<CampaignKitPreview,'isReady'|'renderModelThumbnailAsync'|'dispose'>;
+function createPortraitPreview(host:HTMLElement,p:CampaignOperator):PortraitPreview{
+ return new CampaignKitPreview(host,p.id,p.weapon,p.appearanceSeed,p.loadout,
+  p.weaponConfiguration,p.magazines??[],p.wardrobe,'full',.72,'studio');
+}
 /** Static portraits from committed wardrobe and equipment, not fictional faces.
  * One transient Studio preview per batch, one sequential readback queue.
  * No renderer per card. Cache remains local to this CampaignScreen. */
-export function createCampaignPortraits(){
+export function createCampaignPortraits(createPreview=createPortraitPreview){
  const cache=new Map<string,string>();
  let revision=0,tail:Promise<void>=Promise.resolve();
- let frame:number|null=null,pending:{root:HTMLElement;c:CampaignState}|null=null;
+ let frame:number|null=null;
+ const pending=new Map<HTMLElement,CampaignState>();
  const mountedKeys=new WeakMap<HTMLElement,string>();
- function cancel(){revision++;pending=null;if(frame!==null){cancelAnimationFrame(frame);frame=null;}}
+ const requestedKeys=new WeakMap<HTMLElement,string>();
+ const usable=(host:HTMLElement)=>host.isConnected&&!host.closest('[hidden]')&&host.getClientRects().length>0;
+ function cancel(){revision++;pending.clear();if(frame!==null){cancelAnimationFrame(frame);frame=null;}}
  function paint(root:HTMLElement,c:CampaignState){
-  pending={root,c};
+  pending.set(root,c);
   if(frame!==null)return;
-  frame=requestAnimationFrame(()=>{frame=null;const job=pending;pending=null;if(job)paintNow(job.root,job.c);});
+  frame=requestAnimationFrame(()=>{
+   frame=null;
+   const jobs=[...pending];pending.clear();
+   for(const [scope,next] of jobs){
+    // A details toggle can enqueue Recruitment at the same time as Team.
+    // The full scan subsumes it, but unrelated visible roots still paint.
+    if(jobs.some(([parent,campaign])=>parent!==scope&&campaign===next&&parent.contains(scope)))continue;
+    paintNow(scope,next);
+   }
+  });
  }
  function paintNow(root:HTMLElement,c:CampaignState){
-  if(!root.isConnected||root.hidden)return;
+  if(!usable(root))return;
   const started=performance.now();
   const measure=campaignPerfEnabled();
   let hits=0,retained=0;
-  const token=++revision;
-  const current=()=>token===revision&&root.isConnected&&!root.hidden;
+  // Retiring the screen invalidates every capture. Painting a subtree does
+  // not: publish only to visible hosts still requesting this exact key.
+  const token=revision;
+  const current=()=>token===revision;
+  const wants=(host:HTMLElement,key:string)=>current()&&requestedKeys.get(host)===key&&usable(host);
   const groups=new Map<string,{person:CampaignOperator;target:EquipmentThumbnailTarget;hosts:HTMLElement[]}>();
   const people=new Map(c.operators.map(p=>[p.id,p]));
   const recruitHosts=root.querySelector('[data-campaign-recruit-choice]');
   const recruits=recruitHosts?campaignRecruitCandidates(c):[];
   const base=c.operators.find(p=>c.squadIds.includes(p.id))??c.operators[0];
   for(const host of root.querySelectorAll<HTMLElement>('[data-campaign-portrait],[data-campaign-asset],[data-campaign-recruit-choice]')){
-   if(host.closest('[hidden]')||!host.getClientRects().length)continue;
+   if(!usable(host))continue;
    const asset=host.dataset.campaignAsset;
    const person=host.dataset.campaignRecruitChoice!==undefined?recruits[Number(host.dataset.campaignRecruitChoice)]:people.get(host.dataset.campaignPortrait??'')??(asset?base:undefined);
-   const unavailable=()=>{if(mountedKeys.has(host)){host.querySelector('img')?.remove();mountedKeys.delete(host);}host.dataset.portraitState='unavailable';};
+   const unavailable=()=>{requestedKeys.delete(host);if(mountedKeys.has(host)){host.querySelector('img')?.remove();mountedKeys.delete(host);}host.dataset.portraitState='unavailable';};
    if(!person){unavailable();continue;}
    let target:EquipmentThumbnailTarget;
    if(asset==='ammo')target={kind:'magazine'};
@@ -84,6 +104,7 @@ export function createCampaignPortraits(){
    // Standalone sidearms already use the shared geometry-only cache key;
    // avoid serializing the wearer at all for those targets.
    const key=studioThumbnailKey(asset&&!(target.kind==='gear'&&target.secondaryPreview)?JSON.stringify(targetFor(person,false)):null,target);
+   requestedKeys.set(host,key);
    if(mountedKeys.get(host)===key&&host.querySelector('img')){retained++;continue;}
    // Do not show an old item's image while the new target is queued.
    if(mountedKeys.has(host)){host.querySelector('img')?.remove();mountedKeys.delete(host);}
@@ -91,7 +112,7 @@ export function createCampaignPortraits(){
    if(group)group.hosts.push(host);else groups.set(key,{person,target,hosts:[host]});
   }
   function show(hosts:HTMLElement[],data:string,key:string){
-   for(const host of hosts)if(current()&&host.isConnected&&!host.closest('[hidden]')&&host.getClientRects().length){
+   for(const host of hosts)if(wants(host,key)){
     const image=document.createElement('img');image.alt='';image.src=data;
     image.className=host.dataset.campaignAsset?'campaign-asset-image':'campaign-operator-portrait';
     host.replaceChildren(image);host.dataset.portraitState='ready';mountedKeys.set(host,key);
@@ -106,21 +127,26 @@ export function createCampaignPortraits(){
   if(!groups.size)return;
   tail=tail.catch(()=>{}).then(async()=>{
    if(!current())return;
+   for(const [key,g] of groups){
+    if(!g.hosts.some(h=>wants(h,key)&&mountedKeys.get(h)!==key)){groups.delete(key);continue;}
+    const hit=readStudioThumbnail(cache,key);
+    if(hit){show(g.hosts,hit,key);groups.delete(key);}
+   }
+   if(!groups.size)return;
    const host=document.createElement('div');host.className='campaign-portrait-capture';
    host.setAttribute('aria-hidden','true');document.body.append(host);
-   let preview:CampaignKitPreview|null=null;
+   let preview:PortraitPreview|null=null;
    const captureStarted=performance.now();
    try{
     const first=groups.values().next().value;
     if(!first)return;
     const p=base??first.person;
-    preview=new CampaignKitPreview(host,p.id,p.weapon,p.appearanceSeed,p.loadout,
-     p.weaponConfiguration,p.magazines??[],p.wardrobe,'full',.72,'studio');
+    preview=createPreview(host,p);
     host.tabIndex=-1;
     if(!preview.isReady())return;
     for(const [key,g] of groups){
      if(!current())break;
-     if(!g.hosts.some(h=>h.isConnected&&!h.closest('[hidden]')&&h.getClientRects().length))continue;
+     if(!g.hosts.some(h=>wants(h,key)))continue;
      const hit=readStudioThumbnail(cache,key);
      const readStarted=performance.now();
      let data:string|null=null;
@@ -136,8 +162,8 @@ export function createCampaignPortraits(){
    }finally{
     try{preview?.dispose();}catch{/* Never strand the offscreen capture host. */}finally{host.remove();}
     if(measure)recordCampaignMeasure('preview:capture-batch',performance.now()-captureStarted,cache.size);
-    if(current())for(const g of groups.values())for(const el of g.hosts)
-     if(el.isConnected&&el.dataset.portraitState!=='ready')el.dataset.portraitState='unavailable';
+    if(current())for(const [key,g] of groups)for(const el of g.hosts)
+     if(wants(el,key)&&el.dataset.portraitState!=='ready')el.dataset.portraitState='unavailable';
    }
   });
  }

@@ -11,7 +11,7 @@ import type {createBreachAudioController} from '../breach-audio-controller.ts';
 import {confirmFieldworkAction} from './fieldwork-controls.ts';
 import {disposeAfterActionPresentation} from './breach-after-action-controller.ts';
 import {team,operationBriefing,type Session} from '../breach-game.ts';
-import {sceneHandoverBlocker} from '../breach-operation-outcomes.ts';
+import {sceneHandoverBlocker,confirmableSquadDeparture} from '../breach-operation-outcomes.ts';
 import {contractThreatIntel,type CampaignState} from '../campaign-state.ts';
 import {graphCaseCause,graphSituation} from '../dispatch-campaign-graph.ts';
 import type {DispatchIncidentContext} from '../dispatch-incident-context.ts';
@@ -475,12 +475,20 @@ ui.siteSettingsToggle.addEventListener('click',()=>{
   const handover=document.getElementById('campaignHandoverButton') as HTMLButtonElement|null;
   if(handover){
    const live=config.getSession();
-   handover.hidden=!campaignMission||config.isReplaying()||!live.manualCloseout||
-    !!live.missingRecoveryTargetId||live.mission!=='extract'||!!live.withdrawalRequested||
-    !['planning','running'].includes(live.phase)||(!live.handoverRequested&&sceneHandoverBlocker(live,true)!==null);
-   handover.textContent=live.handoverRequested?'CANCEL HANDOVER':'HAND OVER SCENE';
-   handover.setAttribute('aria-label',live.handoverRequested?'Cancel scene handover':'Hand over scene');
-   handover.title='Conclude a secured incident without returning the squad to extraction';
+   if(live.squadExtractionRequired){
+    handover.hidden=!campaignMission||config.isReplaying()||
+     !confirmableSquadDeparture(live).some(a=>!live.departureAcknowledgedIds?.includes(a.id));
+    handover.textContent='LEAVE WITHOUT SQUAD';
+    handover.setAttribute('aria-label','Review operators still in the field');
+    handover.title='Review who would be left behind before departing';
+   }else{
+    handover.hidden=!campaignMission||config.isReplaying()||!live.manualCloseout||
+     !!live.missingRecoveryTargetId||live.mission!=='extract'||!!live.withdrawalRequested||
+     !['planning','running'].includes(live.phase)||(!live.handoverRequested&&sceneHandoverBlocker(live,true)!==null);
+    handover.textContent=live.handoverRequested?'CANCEL HANDOVER':'HAND OVER SCENE';
+    handover.setAttribute('aria-label',live.handoverRequested?'Cancel scene handover':'Hand over scene');
+    handover.title='Conclude a secured incident without returning the squad to extraction';
+   }
   }
   const individualExit=document.getElementById('campaignExtractSelectedButton') as HTMLButtonElement|null;
   if(individualExit){

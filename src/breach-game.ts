@@ -21,7 +21,8 @@ import {planAim} from './breach-plan-aim-commands.ts';
 import {planWait,planSync} from './breach-plan-utility-commands.ts';
 import {assembleSession} from './breach-session-factory.ts';
 import {suspectHandoverCare,civilianHandoverCare} from './dispatch-handover-care.ts';
-import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitIndividualExtractions,commitTransportExtractions,commitEscortedSuspectExtractions,commitCivilianExtractions,sceneHandoverBlocker,deployedTeam} from './breach-operation-outcomes.ts';
+import {releaseTransport} from './breach-transport-custody.ts';
+import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitIndividualExtractions,commitTransportExtractions,commitEscortedSuspectExtractions,commitCivilianExtractions,sceneHandoverBlocker,deployedTeam,operationsDepartureReady,deriveOperationOutcome} from './breach-operation-outcomes.ts';
 import {safeCivilianRoutePrefix} from './breach-civilian-directed-route.ts';
 import {observeOptionalIntel,beginOptionalIntelGather,advanceOptionalIntel,updateEvidenceSupport,
  type OptionalIntelItem,type OptionalIntelGather,eligibleOptionalIntel}
@@ -513,6 +514,7 @@ export type Session=Omit<TacticalState,'operators'> & {
   rescue:RescueEscort|null;
   captureTarget:string|null;captureSecured:boolean;
   intelCarrierId:string|null;
+  primaryIntelDelivered?:boolean;
   primaryIntelReach?:{actorId:string;itemId:string;startedAt:number};
   /** Dispatch permits an explicit on-site support handover after scene security. */
   manualCloseout?:boolean;
@@ -523,6 +525,9 @@ export type Session=Omit<TacticalState,'operators'> & {
   handoverCare?:import('./dispatch-handover-care.ts').HandoverCareReceipt[];
   /** Player-requested organized withdrawal or post-objective closeout. */
   withdrawalRequested?:boolean;
+  /** Operations objectives and personnel extraction close separately. */
+  squadExtractionRequired?:boolean;
+  departureAcknowledgedIds?:string[];
   /** Set only after the actual GO-time physical extraction gate. */
   withdrawalCompleted?:boolean;
   /** Archived by the 60 Hz mission tick; excluded from all live AI/motor. */
@@ -534,6 +539,7 @@ export type Session=Omit<TacticalState,'operators'> & {
   pendingExtractionIds?:string[];
   /** A named MIA casualty-recovery mission, not a second objective authority. */
   missingRecoveryTargetId?:string;
+  missingRecoveryHandoff?:import('./breach-missing-recovery.ts').MissingPersonRecovery;
   primaryIntel?:OptionalIntelItem;
   optionalIntel:OptionalIntelItem[];
   intelGather:OptionalIntelGather|null;};
@@ -2363,7 +2369,7 @@ function mission(s:Session,dt:number){
     return;
   }
   if(s.mission==='clear'&&
-    (captured||(s.missionType!=='capture'&&(s.manualCloseout&&s.missionType!=='clear'&&!s.missingRecoveryTargetId||enemies(s).every(a=>!activeCombatant(a)))))){
+    (captured||(s.missionType!=='capture'&&((s.manualCloseout||s.squadExtractionRequired)&&s.missionType!=='clear'&&!s.missingRecoveryTargetId||enemies(s).every(a=>!activeCombatant(a)))))){
     s.mission='secure';
     if(captured){
       const target=enemies(s).find(a=>a.id===s.captureTarget);
@@ -2503,6 +2509,49 @@ function mission(s:Session,dt:number){
     return prisoner.surrendered&&prisoner.restrained===true&&
       (prisoner.escortLeaderId===a.id||atBody);
   };
+  if(s.squadExtractionRequired){
+    const atExit=team(s).filter(a=>a.health>0&&!a.surrendered&&pointInExtraction(a.p,s.scenario.extract));
+    // Hand custody to support at the actual exit, so a later rescue attempt
+    // cannot undo a delivered objective or force its escort to stay at the gate.
+    if(s.mission==='extract'&&capturePerson&&atExit.some(validLivingCaptureExtraction)){
+      const carrier=atExit.find(a=>a.carryingId===capturePerson.id&&capturePerson.carriedById===a.id);
+      if(carrier)releaseTransport(carrier,capturePerson);
+      capturePerson.escortLeaderId=null;capturePerson.escortGoal=null;capturePerson.escortApproachPoint=null;
+      capturePerson.plan=[];capturePerson.path=[];capturePerson.nav=[];capturePerson.velocity=0;
+      if(s.passageLeases)delete s.passageLeases[capturePerson.id];
+      (s.extractedSuspects??(s.extractedSuspects=[])).push(capturePerson);
+      const index=s.operators.indexOf(capturePerson);
+      if(index>=0)s.operators.splice(index,1);
+      notify(s,'CAPTIVE EXTRACTED — ACCOUNT FOR SQUAD');
+      battleEvent(s,'objective',carrier??null,capturePerson.p,'CAPTIVE EXTRACTED',
+        {action:'suspect-extracted',targetId:capturePerson.id,contributorId:carrier?.id});
+    }
+    if(s.mission==='extract'&&s.missionType==='intel'&&!s.primaryIntelDelivered){
+      const courier=atExit.find(a=>a.id===s.intelCarrierId)??s.extractedOperators?.find(a=>a.id===s.intelCarrierId&&a.health>0);
+      if(courier){
+        s.primaryIntelDelivered=true;
+        notify(s,'INTEL EXTRACTED — ACCOUNT FOR SQUAD');
+        battleEvent(s,'objective',courier,s.scenario.extract,'INTEL EXTRACTED',
+          {action:'objective-extract',objectId:'intel',contributorId:courier.id});
+      }
+    }
+    const delivered=s.mission==='extract'&&(
+      s.missionType==='intel'?s.primaryIntelDelivered:
+      s.missionType==='capture'?s.extractedSuspects?.some(a=>a.id===s.captureTarget):
+      s.missionType==='rescue'?s.extractedCivilians?.some(c=>c.rescueTarget)||
+        atExit.some(validRescueCustody):true);
+    if(operationsDepartureReady(s)){
+      if(delivered){
+        const missing=deriveOperationOutcome(s).leftBehindOperatorIds.length;
+        s.mission='done';s.phase='won';
+        s.report=['OPERATION COMPLETE',s.missionType.toUpperCase(),
+          missing?missing+' OPERATOR'+(missing===1?'':'S')+' LEFT BEHIND · MIA':'EXTRACTION COMPLETE'];
+        notify(s,'MISSION COMPLETE');
+        battleEvent(s,'objective',null,s.scenario.extract,'MISSION COMPLETE');
+      }else if(s.withdrawalRequested)completeWithdrawal(s);
+    }
+    return;
+  }
   // A physically departed primary-intel courier still owns the dossier.
   // Once all remaining mobile operators have evacuated, this is a real
   // objective success, not an arbitrary failure because the courier no
@@ -2550,15 +2599,16 @@ function mission(s:Session,dt:number){
   }
   // GO-time physical gate. All surviving mobile members must be at the
   // actual extraction point. Downed friends remain accounted for separately.
-  if(canConcludeWithdrawal(s)){
-    s.withdrawalCompleted=true;
-    s.phase='lost';
-    s.report=['ORGANIZED WITHDRAWAL','PRIMARY OBJECTIVE '+
-      (s.mission==='extract'?'SECURED':'INCOMPLETE')];
-    notify(s,'SQUAD WITHDRAWN — OPERATION CLOSED');
-    battleEvent(s,'objective',null,s.scenario.extract,
-      'SQUAD WITHDRAWN',{action:'withdrawal-complete'});
-  }
+  if(canConcludeWithdrawal(s))completeWithdrawal(s);
+}
+function completeWithdrawal(s:Session){
+  s.withdrawalCompleted=true;
+  s.phase='lost';
+  s.report=['ORGANIZED WITHDRAWAL','PRIMARY OBJECTIVE '+
+    (s.mission==='extract'&&!s.squadExtractionRequired?'SECURED':'INCOMPLETE')];
+  notify(s,'SQUAD WITHDRAWN — OPERATION CLOSED');
+  battleEvent(s,'objective',null,s.scenario.extract,
+    'SQUAD WITHDRAWN',{action:'withdrawal-complete'});
 }
 function stepFlashbangs(s:Session,h:number){
   if(s.smokeRegions?.length)s.smokeRegions=advanceSmokeRegions(s.smokeRegions,h);

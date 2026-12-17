@@ -161,6 +161,8 @@ export type Contract={
  responseClosure?:'transferred'|'missed';rescheduled?:true;
  /** Explicit mission to physically recover a named missing veteran. */
  recoveryOperatorId?:string;
+ /** A single urgent Operations recovery window for a critical missing operator. */
+ recoveryWindow?:'urgent';
  /** Optional recon outcome, independent of floor-plan intelligence. */
  objectiveIntel?:ObjectiveIntelLevel;
  /** Purchased threat research, independent of map and objective reconnaissance. */
@@ -373,7 +375,7 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
  if(conventional&&career)for(const person of career.operators){
   if(person.status!=='lost'||person.confirmedDeathOperationId||!person.missingSinceOperationId||offers.some(k=>k.recoveryOperatorId===person.id&&(k.status==='accepted'||k.deadline>=day)))continue;
   const prior=existing.filter(k=>k.recoveryOperatorId===person.id&&k.status==='expired').at(-1);
-  if(!prior)continue;
+  if(!prior||prior.recoveryWindow==='urgent')continue;
   const id='mia-'+person.id+'-'+day+'-'+hash(prior.seed^day).toString(16);
   if(existing.some(k=>k.id===id))continue;
   offers.push({...prior,id,seed:hash(prior.seed^day^0x72a5)||1,status:'available',deadline:day+6,followUpOf:prior.id,
@@ -600,6 +602,8 @@ export function readCampaign(raw:string|null):CampaignState|null{
      (contract.recoveryOperatorId!==undefined&&
        (typeof contract.recoveryOperatorId!=='string'||
         !c.operators.some(o=>o.id===contract.recoveryOperatorId)))||
+     (contract.recoveryWindow!==undefined&&(contract.recoveryWindow!=='urgent'||
+       parsedRules?.template!=='operations'||!contract.recoveryOperatorId))||
      (contract.openingReadiness!==undefined&&!validOpeningReadinessSelection(contract.openingReadiness))||
      (contract.threatIntel!==undefined&&!['low','medium','high'].includes(contract.threatIntel))||
      (contract.objectiveIntel!==undefined&&
@@ -884,6 +888,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
     missions:o.missions+1,successful:o.successful+(r.outcome==='success'?1:0)};
   }
   const unrecoveredCasualty=missing.has(o.id)&&casualties.has(o.id);
+  const unavailable=unrecoveredCasualty||(isOperationsCareer(c)&&missing.has(o.id));
   const aftercare=(c.dispatchAuthorizations&&contract.dispatchCase?.pressure?assessPressureAftercare:assessCampaignAftercare)({
    downed:casualties.has(o.id),evacuated:recovered.has(o.id),
    leftBehind:unrecoveredCasualty,stabilized:stabilized.has(o.id),
@@ -903,7 +908,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    medicalService:medicalServiceCredit(o,r),
    // Missing is not recovered, discharged or confirmed dead. Preserve the
    // veteran until a future verified recovery pathway exists.
-   ...(unrecoveredCasualty?{
+   ...(unavailable?{
       status:'lost' as const,missingSinceOperationId:r.id}:{}),
    medicalSupplies:medicalReceipts.get(o.id)??o.medicalSupplies,missions:o.missions+1,
    successful:o.successful+(r.outcome==='success'?1:0),
@@ -1061,13 +1066,14 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   contracts.push(c.rules?.template==='dispatch'?withCareerCaseBand(assignDispatchCase(followup,
    contracts.map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)),careerOfferBand({...calendar,operators:settledOperators},followup.seed,true)):operationsForce(c)?assignAuthoredCampaignContract(followup,'operations',assignmentBand(operationsTier({...c,command:commandCycle?.state,operationsSuccessfulCount:commandCycle?.receipt.successfulAfter??operationsSuccessful(c)})),contracts,day):followup);
  }
- // Every downed operator left behind creates a dedicated casualty-recovery
- // operation. This is NOT a scripted victory: the player must transport the
- // body through the real rescue/carry/drag simulation to extraction.
+ // Recovery is physical. Critical Operations casualties have one urgent
+ // window rather than indefinitely renewable recovery offers.
  for(const id of [...missing].sort()){
   if(!casualties.has(id)||!participants.has(id))continue;
   const person=c.operators.find(o=>o.id===id);
   if(!person||person.status==='lost'||person.status==='retired')continue;
+  const urgent=isOperationsCareer(c)&&critical.has(id);
+  const days=urgent?(stabilized.has(id)?2:1):6;
   const recovery:Contract={
    id:contract.id+'-mia-'+id,followUpOf:contract.id,
    recoveryOperatorId:id,
@@ -1076,17 +1082,19 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    title:'Recover '+person.callsign,
    description:'Operator '+person.callsign+' is missing and incapacitated. '+
      'Locate and physically carry or drag them to extraction. '+
-     'Their medical outcome is unresolved until the body is recovered.',
+     (urgent?'One urgent recovery window. If it closes without evacuation, they remain MIA.':
+       'Their medical outcome is unresolved until the body is recovered.'),
    risk:contract.risk,intel:'scouted',objectiveIntel:'approximate',
    reward:Math.max(150,Math.floor(contract.reward*.65)),
-   deadline:day+6,status:'available'};
+   ...(urgent?{recoveryWindow:'urgent' as const}:{}),
+   deadline:day+(urgent?days-1:days),status:'available'};
   contracts.push(c.rules?.template==='dispatch'?withCareerCaseBand(assignDispatchCase(recovery,
    contracts.map(k=>k.dispatchCase?.incidentId).filter((x):x is string=>!!x)),careerOfferBand({...calendar,operators:settledOperators},recovery.seed,true)):
    recovery);
  }
  // A failed attempt leaves the MIA unresolved; preserve another chance
  // without allowing unlimited duplicate contracts from debrief retries.
- if(contract.recoveryOperatorId&&!rescuedId){
+ if(contract.recoveryOperatorId&&!rescuedId&&contract.recoveryWindow!=='urgent'){
   const missingOperator=c.operators.find(o=>o.id===contract.recoveryOperatorId&&
     o.status==='lost'&&!o.confirmedDeathOperationId&&!!o.missingSinceOperationId);
   if(missingOperator){

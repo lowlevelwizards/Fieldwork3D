@@ -1,4 +1,5 @@
 import {operatorOpeningReadiness,recommendedOpeningReadiness} from './deployment-weapon-readiness.ts';
+import {isOperationsCareer} from './operations-campaign-profile.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {restrictedInjuryStage} from './campaign-personnel-readiness.ts';
 /** Pure campaign-to-session bridge. No screen, DOM, persistence or renderer imports. */
@@ -18,6 +19,7 @@ export function patrolStartsHolstered(campaign:CampaignState,session:Pick<Sessio
 export function applyCampaignRosterToSession(session:Session,campaign:CampaignState,carryMode?:'unified'):void{
  session.manualCloseout=campaign.rules?.template==='dispatch'&&!session.site?.training;
  const contract=campaign.contracts.find(c=>c.id===campaign.activeContractId);
+ session.squadExtractionRequired=isOperationsCareer(campaign)&&!session.site?.training;
  const snapshots=new Map<string,DeploymentInventorySnapshot>();
  if(carryMode==='unified')for(const a of team(session)){
   const m=tacticalSlotOperator(campaign,a.id);

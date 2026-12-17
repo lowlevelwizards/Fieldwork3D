@@ -23,7 +23,7 @@ export const domains=[
  {name:'world-and-sites',match:/^src\/.*(?:world|site|geometry|generator|worldgen|scene|map-|floor|architecture|cover|furniture|operation-environment)/i,
   tests:['tests/breach-roadmap2-stage12-world-context.test.mjs','tests/breach-closeout-stage5-world-isolation.test.mjs','tests/breach-roadmap2-stage2-physical-integrity.test.mjs','tests/breach-scene-memory-lifecycle-p6.test.mjs','tests/eic-electrical-infrastructure.test.mjs','tests/l1-2-physical-power-controls.test.mjs','tests/l1-1-authoritative-site-power.test.mjs','tests/l1-3-powered-lighting-parity.test.mjs']},
  {name:'visibility-and-presentation',match:/^src\/.*(?:fog|visibility|intel|knowledge|breach-3d|breach-2d|render|presentation|scene|camera|lighting|sight|visual-acquisition|perception-cache)/i,
-  tests:['tests/breach-perception-cache-performance.test.mjs','tests/breach-roadmap3-3d-disclosure.test.mjs','tests/breach-fog-visibility.test.mjs','tests/breach-closeout-stage3-presentation.test.mjs','tests/breach-scene-frame-p7.test.mjs','tests/fog-interior-occlusion-regression.test.mjs','tests/fog-exterior-unseen-apertures-regression.test.mjs']},
+  tests:['tests/breach-grounded-body-presentation.test.mjs','tests/breach-perception-cache-performance.test.mjs','tests/breach-roadmap3-3d-disclosure.test.mjs','tests/breach-fog-visibility.test.mjs','tests/breach-closeout-stage3-presentation.test.mjs','tests/breach-scene-frame-p7.test.mjs','tests/fog-interior-occlusion-regression.test.mjs','tests/fog-exterior-unseen-apertures-regression.test.mjs']},
  {name:'replay-and-debrief',match:/^src\/.*(?:replay|debrief|after-action|mission-screen|recording|timeline|incident)/i,
   tests:['tests/breach-closeout-stage6-integration.test.mjs','tests/after-action-v4-stage1-navigation.test.mjs','tests/after-action-v4-stage2-hierarchy.test.mjs','tests/replay-r3-archive.test.mjs']},
  {name:'operator-and-equipment',match:/^src\/.*(?:operator|animation|pose|weapon|arsenal|equipment|rig|armor|gear|uniform|stock|magazine)/i,
@@ -73,7 +73,7 @@ export const domains=[
    'tests/arsenal-r15-finish-ui.test.mjs',
    'tests/weapon-workbench-mobile-sockets.test.mjs']},
  {name:'app-and-campaign',match:/^src\/.*(?:campaign|quick.?play|mission|config|settings|storage|menu|app-|bootstrap|main|ui\/|app\/)/i,
-  tests:['tests/consolidation-stage3-app-flow.test.mjs','tests/consolidation-stage2-config-persistence.test.mjs','tests/quick-play-scenario-generator.test.mjs','tests/campaign-02.test.mjs','tests/operator-studio-main-menu.test.mjs']}
+  tests:['tests/operations-squad-extraction.test.mjs','tests/campaign-portrait-lifecycle.test.mjs','tests/consolidation-stage3-app-flow.test.mjs','tests/consolidation-stage2-config-persistence.test.mjs','tests/quick-play-scenario-generator.test.mjs','tests/campaign-02.test.mjs','tests/operator-studio-main-menu.test.mjs']}
 ];
 export const configuredTestPaths=()=>[...new Set([...baseline,...domains.flatMap(g=>g.tests)])].sort();
 
