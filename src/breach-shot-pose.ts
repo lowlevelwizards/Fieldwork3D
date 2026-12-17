@@ -21,7 +21,7 @@ export function primaryShotPose(shot:ShotEvent,duration:number):PrimaryShotPose|
 /** Fit the actual visible gun to the existing game ray in chest space.
  * Reproject rigid contact points before arm IK, never by moving only a mesh. */
 export function alignPrimaryShotFit(fit:WeaponFit,chest:Object3D,shot:PrimaryShotPose,
- muzzleX:number,muzzleY:number):WeaponFit{
+ muzzleX:number,muzzleY:number,maxShift=6):WeaponFit{
  const along=new Vector3(Math.cos(shot.yaw)*Math.cos(shot.pitch),
    Math.sin(shot.pitch),Math.sin(shot.yaw)*Math.cos(shot.pitch));
  const localDirection=along.applyQuaternion(chest.getWorldQuaternion(new Quaternion()).invert());
@@ -35,7 +35,7 @@ export function alignPrimaryShotFit(fit:WeaponFit,chest:Object3D,shot:PrimarySho
  const desiredMuzzle=chest.worldToLocal(new Vector3(shot.x,shot.y,shot.z));
  // If the operator has moved since the recorded shot, don't detach the
  // gun from their current workspace just to chase an old world position.
- const muzzleTarget=desiredMuzzle.sub(baselineMuzzle).clampLength(0,6)
+ const muzzleTarget=desiredMuzzle.sub(baselineMuzzle).clampLength(0,maxShift)
    .multiplyScalar(shot.weight).add(baselineMuzzle);
  const origin=muzzleTarget.sub(muzzle.applyQuaternion(rotation));
  const contact=(p:Vector3)=>p.clone().sub(fit.origin).applyQuaternion(blended).add(origin);

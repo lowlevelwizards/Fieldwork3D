@@ -1292,16 +1292,53 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   // Refit gun and both hand targets together; leave the motor, fire path
   // and environmental clearance owners alone.
-  if(p.primaryShotPose&&p.firing&&!p.down&&!p.surrender&&!p.primaryGrounded&&
-     !p.unarmedPreview&&!p.worldWeaponReleased&&!loaded&&!reloadActive&&!doorActive&&
-     handOwners.left==='weapon'&&handOwners.right==='weapon'){
+  const alignFiringPose=!!p.primaryShotPose&&p.firing&&!p.down&&!p.surrender&&
+    !p.primaryGrounded&&!p.unarmedPreview&&!p.worldWeaponReleased&&!loaded&&
+    !reloadActive&&!doorActive&&handOwners.left==='weapon'&&handOwners.right==='weapon';
+  const finalizeWeaponChest=()=>{
+    // Body-assisted V3 preview keeps the firearm world-fixed by applying
+    // the matching parent-space chest lean after the usual door/bashing reset.
+    if(!anchoredAction){
+      frame.chest.position.x=bash.reach*.18+v3LeanParentX;
+      frame.chest.position.y+=v3LeanParentY;
+      frame.chest.position.z+=v3LeanParentZ;
+    }
+    if(tuck)frame.chest.position.add(tuck);
+    if(authoredLabSwitch&&activeTransition?.authoredChest){
+      const phase=lowReadyBlendPhase(activeTransition.alpha);
+      if(phase<1){
+        const from=activeTransition.authoredChest;
+        const q0=scratch.poseBlendFrom.setFromEuler(from.rotation);
+        const q1=scratch.poseBlendTo.setFromEuler(frame.chest.rotation);
+        frame.chest.rotation.setFromQuaternion(q0.slerp(q1,phase),'XYZ');
+        frame.chest.position.lerpVectors(from.position,frame.chest.position,phase);
+      }
+    }
+  };
+  if(alignFiringPose){
+    // Resolve against the chest we will actually commit. In particular, the
+    // crouch frame's interim forward offset is reset before arm IK.
+    finalizeWeaponChest();
     const assembly=config?resolveWeaponAssembly(config):null;
-    fit=alignPrimaryShotFit(fit,frame.chest,p.primaryShotPose,
-      (assembly?.muzzleX??19.5)*data.lengthScale,assembly?.muzzleY??0);
+    const muzzleX=(assembly?.muzzleX??19.5)*data.lengthScale,muzzleY=assembly?.muzzleY??0;
+    const shot=p.primaryShotPose!;
+    const compact=handling==='short';
+    let candidate=alignPrimaryShotFit(fit,frame.chest,shot,muzzleX,muzzleY,compact?12:6);
+    // Compact carry's authored support point can sit just beyond reach
+    // after rigid alignment. Slide only that palm on the existing guide.
+    const supportShoulder=compact?shoulderFor(0):null;
+    if(supportShoulder&&candidate.support.distanceTo(supportShoulder)>19.8){
+      const contacts=cohesiveCarryContacts(p.weapon,config);
+      if(contacts)candidate=cohesiveSupportFit(candidate,contacts,supportShoulder);
+    }
+    fit=compact&&(candidate.support.distanceTo(shoulderFor(0))>19.8||
+      candidate.primary.distanceTo(shoulderFor(1))>19.8)?
+      alignPrimaryShotFit(fit,frame.chest,shot,muzzleX,muzzleY):candidate;
   }
   if(p.poseSolids&&(!p.down&&!p.surrender||downProgress<.30)&&!p.primaryGrounded&&!p.unarmedPreview){
     fit=clearHeldFit(fit,r.weaponBody.userData.retentionShape,data.lengthScale,
-      p.poseSolids,p.x,p.z,r.legacyPitch,r.legacyYaw,r.legacyRoll,frame.chest,frame.root.position.y);
+      p.poseSolids,p.x,p.z,r.legacyPitch,r.legacyYaw,r.legacyRoll,frame.chest,frame.root.position.y,
+      alignFiringPose&&handling==='short');
   }
   const carryTransitionActive=carryTransition.active;
   const carryTransitionAlpha=carryTransition.alpha;
@@ -1416,24 +1453,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   attachments[EAI.hand].scale.set(
     p.weapon==='shotgun'?.48:1,p.weapon==='shotgun'?.55:1,1);
-  // Body-assisted V3 preview keeps the firearm world-fixed by applying
-  // the matching parent-space chest lean after the usual door/bashing reset.
-  if(!anchoredAction){
-    frame.chest.position.x=bash.reach*.18+v3LeanParentX;
-    frame.chest.position.y+=v3LeanParentY;
-    frame.chest.position.z+=v3LeanParentZ;
-  }
-  if(tuck)frame.chest.position.add(tuck);
-  if(authoredLabSwitch&&activeTransition?.authoredChest){
-    const phase=lowReadyBlendPhase(activeTransition.alpha);
-    if(phase<1){
-      const from=activeTransition.authoredChest;
-      const q0=scratch.poseBlendFrom.setFromEuler(from.rotation);
-      const q1=scratch.poseBlendTo.setFromEuler(frame.chest.rotation);
-      frame.chest.rotation.setFromQuaternion(q0.slerp(q1,phase),'XYZ');
-      frame.chest.position.lerpVectors(from.position,frame.chest.position,phase);
-    }
-  }
+  if(!alignFiringPose)finalizeWeaponChest();
   r.reachRequest=null;
   const slingKind=readSlingKind(config?.slots.sling);
   const measuredSeats=r.weaponBody.userData.retentionSockets;
@@ -2040,7 +2060,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         carryTransitionHands[i]:
         i===0?manualSourceFit.support:manualSourceFit.primary;
       const requested=authoredPoint(i===0?'supportHand':'firingHand');
-      const wrist=oldWrist.clone().lerp(requested,manualPhase);
+      const wrist=alignFiringPose?(i===0?fit.support:fit.primary):
+        oldWrist.clone().lerp(requested,manualPhase);
       const normalProfile=handlingProfile(manualSource,p.weapon);
       const natural=elbowCorridor(manualSource,
         sign as -1|1,normalProfile);
