@@ -105,7 +105,7 @@ export class ExecutionNoticeFeed{
       start=overlap;
     }
     const latestId=executionEvents.at(-1)?.id;
-    const after=this.lastExecutionId??Math.max(0,(latestId??0)-1);
+    const after=this.lastExecutionId??(this.priorEvents===null?Math.max(0,(latestId??0)-1):0);
     const fresh=executionEvents.filter(e=>e.id>after);
     if(latestId!==undefined)this.lastExecutionId=latestId;
     const structuredTexts=new Set(fresh.map(e=>e.text));
