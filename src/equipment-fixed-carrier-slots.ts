@@ -85,8 +85,13 @@ export function clothingStorage(trousers:string,legsItem:string):StorageSlot[]{
  if(legsItem==='legs-none')return [];
  const count=['bdu-trousers','acu-trousers','gorka-trousers','civilian-cargo'].includes(trousers)?2:
   ['jeans','track-pants'].includes(trousers)?1:0;
- return Array.from({length:count},(_,i)=>({id:'pocket:'+i,carrier:'pocket',accepts:pocketKinds,
+ const pockets:StorageSlot[]=Array.from({length:count},(_,i)=>({id:'pocket:'+i,carrier:'pocket',accepts:pocketKinds,
   dimensions:count===2?{width:5.5,height:7,depth:3}:{width:3.5,height:5,depth:2},concealed:true}));
+ // Cargo trousers have separate hand pockets for compact gear, in addition
+ // to the deeper cargo pockets that can take a primary magazine or light.
+ if(count===2)for(const side of ['left','right'])pockets.push({id:'pocket:hand-'+side,carrier:'pocket',
+  accepts:['secondary-mag','wedge','misc','medical'],dimensions:{width:4.2,height:5,depth:2},concealed:true});
+ return pockets;
 }
 export function packStorage(style:string,compatible=true):StorageSlot[]{
  const key=proposedPackStyle(style);if(!key||!compatible)return [];

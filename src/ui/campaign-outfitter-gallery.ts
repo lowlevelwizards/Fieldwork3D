@@ -286,7 +286,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   const future=futureAuthorizationList(root.ownerDocument,[...projected.filter(c=>c.availability==='future').map(c=>({name:c.label,reason:c.reason??'Future authorization'})),...(options.extraFuture?.(slot)??[])]);
   if(future)root.append(future);
   const allChoices=projected.filter(c=>c.availability!=='future');
-  removal=studio?allChoices.find(c=>studioOptionalEmpty(slot,c.id)):undefined;
+  removal=studio&&slot!=='backpack'?allChoices.find(c=>studioOptionalEmpty(slot,c.id)):undefined;
   choices=removal?allChoices.filter(c=>c!==removal):allChoices;
   root.dataset.optionalEmpty=removal?'true':'false';
   thumbnailGeneration++;

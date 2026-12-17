@@ -408,16 +408,6 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      const button=addSub(SLOT_NAMES[s]??s,()=>{if(s==='primary'&&(secondaryOpen||attachmentsOpen)){secondaryOpen=false;attachmentsOpen=false;workspace.retireGallery();gallery=null;showCategory();}else if(s==='armor'&&shieldOpen){shieldOpen=false;workspace.retireGallery();gallery=null;showCategory();}else if(s==='head'&&nightVisionOpen){nightVisionOpen=false;workspace.retireGallery();gallery=null;showCategory();}else actions.selectCategory(s);},s);
      if(s==='primary'&&(secondaryOpen||attachmentsOpen)||s==='armor'&&shieldOpen||s==='head'&&nightVisionOpen)button.setAttribute('aria-pressed','false');
     }
-    if(selected==='backpack'){
-     const remove=addSub('Unequip backpack',()=>{
-      if(disposed||comparing||snapshot?.locked||snapshot?.member.id!==id)return;
-      const changed=ports.equip(id,'backpack','backpack-none');
-      refresh();
-      if(!changed)setNote('Backpack could not be removed. Check carry capacity and available space.');
-     });
-     remove.dataset.unequipBackpack='true';
-     remove.disabled=current.locked||current.member.loadout.slots.backpack==='backpack-none';
-    }
     if(hasSecondary&&ports.secondary){
      const choose=addSub('Secondary',()=>{if(!secondaryOpen){secondaryOpen=true;attachmentsOpen=false;secondaryTab='models';workspace.retireGallery();gallery=null;showCategory();}});
      choose.dataset.secondaryTab='true';choose.setAttribute('aria-pressed',String(secondaryOpen));

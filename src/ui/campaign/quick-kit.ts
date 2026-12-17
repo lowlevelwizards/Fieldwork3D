@@ -1,3 +1,4 @@
+import {backpackRemovalFitHint} from '../../equipment-unified-preparation.ts';
 import {equipmentPurposeHint} from '../../equipment-procurement-profile.ts';
 import {campaignShieldPrices} from '../../dispatch-career-economy.ts';
 import {createCampaignSectionSwitcher} from './section-switcher.ts';
@@ -77,6 +78,7 @@ function kitSlotIcon(label:string):SVGSVGElement{
   SECONDARY:'M5 6h15v5h-8l-1 7H6l1-7H5Z','SERVICE PISTOL':'M5 6h15v5h-8l-1 7H6l1-7H5Z',
   ARMOR:'M7 3h3l2 3 2-3h3l3 6-3 2v10H7V11L4 9Z',
   'HEAD PROTECTION':'M3 13a9 9 0 0 1 18 0v3H3ZM9 16v4h6v-4',
+  BACKPACK:'M9 6V4a3 3 0 0 1 6 0v2M6 20V10a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v10ZM9 19v-6h6v6',
   UTILITY:'M8 5h8v15H8ZM10 5V2M10 10h4M10 14h4',
   'MEDICAL KIT':'M3 7h18v13H3ZM9 7V4h6v3M12 10v7M8.5 13.5h7',
   'WEAPON LIGHT':'M3 9h12l5-3v12l-5-3H3ZM7 9v6',
@@ -189,7 +191,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   onChange:value=>actions.equipSecondary?.(p.id,value==='none'?null:value as GlockAppearanceId)
  }));
  if(!actions.equipSecondary)grid.lastElementChild?.querySelector('button')?.setAttribute('disabled','');
- for(const [slot,label] of [['armor','ARMOR'],['head','HEAD PROTECTION'],['utility','UTILITY'],['medical','MEDICAL KIT']] as const){
+ for(const [slot,label] of [['armor','ARMOR'],['head','HEAD PROTECTION'],['backpack','BACKPACK'],['utility','UTILITY'],['medical','MEDICAL KIT']] as const){
   const current=p.loadout.slots[slot];
   const currentChoice={value:current,label:itemDefinition(current)?.name??current,disabled:false,hint:'Equipped'};
   const options=()=>itemsForSlot(slot).filter(item=>slot!=='utility'||item.id===current||item.id!=='utility-nvg').map(item=>{
@@ -201,12 +203,17 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     (slot==='armor'?profile.torso.label:profile.head.label)+' · '+Math.round(carriedEquipmentSummary(kit,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies}).mobility*100)+'% mobility · ':
     slot==='medical'?medicalSupplyCount(kitMedicalSupplies(kit))+' supply capacity · ':'';
    return {value:item.id,label:item.name,disabled,
-    hint:(item.id===current?'Equipped · ':gearChangeHint(c,candidate,item.id))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below · '+equipmentPurposeHint(item.id):item.id==='utility-light'?'Handheld · free hand or fitted helmet mount':item.id==='utility-ir'?'NVG only · replaces utility tool':equipmentPurposeHint(item.id)||item.description)};
+    hint:item.id==='backpack-none'?'Moves gear to available rig, belt or pocket space.':(item.id===current?'Equipped · ':gearChangeHint(c,candidate,item.id))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below · '+equipmentPurposeHint(item.id):item.id==='utility-light'?'Handheld · free hand or fitted helmet mount':item.id==='utility-ir'?'NVG only · replaces utility tool':equipmentPurposeHint(item.id)||item.description)};
   }).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
   field(label,visualChoice({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
    value:current,choices:[currentChoice],controlledLabel:true,
    choicesOnOpen:()=>{const rows=options();if(!rows.some(o=>o.value===current))rows.unshift(currentChoice);
-    return rows.map(o=>o.disabled?{...o,hint:o.hint+' · '+(careerEquipmentAuthorization(c,'equipment',o.value,slot)?.reason??'Not eligible or does not fit')}:o);},
+    return rows.map(o=>{
+     if(!o.disabled)return o;
+     const authorization=careerEquipmentAuthorization(c,'equipment',o.value,slot);
+     const reason=authorization&&!authorization.allowed?authorization.reason:o.value==='backpack-none'?backpackRemovalFitHint(p):undefined;
+     return {...o,hint:o.hint+' · '+(reason??'Not eligible or does not fit')};
+    });},
    onChange:value=>actions.equipGear(p.id,slot,value)}));
  }
  // Illumination belongs beside the common mission equipment, not in Arsenal.

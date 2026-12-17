@@ -34,7 +34,9 @@ test('BT4: large dump pouch claims the three rear positions; no other rear objec
 test('BT4: no carrier means no storage; actual clothing and hydration limits',()=>{
  assert.equal(clothingStorage('bdu-trousers','legs-none').length,0);
  assert.equal(clothingStorage('jeans','legs-light').length,1);
- assert.equal(clothingStorage('bdu-trousers','legs-field').length,2);
+ const cargo=clothingStorage('bdu-trousers','legs-field');
+ assert.equal(cargo.filter(s=>s.accepts.includes('primary-mag')).length,2);
+ assert.equal(cargo.filter(s=>s.id.startsWith('pocket:hand-')&&s.accepts.includes('medical')).length,2);
  assert.equal(packStorage('hydration').length,0);
  assert.equal(packStorage('rucksack').length,24);
  assert.equal(packStorage('assault-panel',false).length,0);
