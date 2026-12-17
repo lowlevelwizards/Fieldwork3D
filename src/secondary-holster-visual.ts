@@ -7,13 +7,13 @@ import {attachmentFootprint} from './operator-attachment-catalog.ts';
  * world-space floating inventory. S5 owns visibility while drawing.
  */
 import * as THREE from 'three';
-import {buildGlockAppearance,glockArtSockets,
+import {buildGlockAppearance,
  type GlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
 import type {SecondaryEquipment,SecondaryMagazineLocation}
  from './secondary-equipment.ts';
 import type {SecondaryTimedReload} from './secondary-timed-reload.ts';
 import type {Anchor3} from './breach-anatomy.ts';
-import {HELD_GLOCK_SCALE} from './secondary-shot-geometry.ts';
+import {weaponLandmarks} from './breach-weapon-presentation.ts';
 
 type Mounted={signature:string;root:THREE.Group;ownedRoots:THREE.Group[];
  holster:THREE.Group;cradle:THREE.Group;
@@ -190,7 +190,7 @@ export function syncHipSecondaryVisual(hip:THREE.Group,
   customization:state!.customization
  });
  copyPaletteMaterials(pistol);
- const socket=glockArtSockets(valid as GlockAppearanceId).holsterPivot;
+ const socket=weaponLandmarks(valid as GlockAppearanceId).pivot;
  const cradle=new THREE.Group();
  cradle.name='secondary-holstered-pistol';
  cradle.userData.secondaryWeaponVisual=true;
@@ -250,7 +250,7 @@ export function presentSecondaryDraw(hip:THREE.Group,
  // Preserve holster fit while making the drawn miniature legible. The
  // fully drawn scale is shared with the simulation's muzzle projection.
  const drawnScale=labScale!==undefined&&Number.isFinite(labScale)?
-  Math.max(.37,Math.min(.8,labScale)):HELD_GLOCK_SCALE;
+  Math.max(.37,Math.min(.8,labScale)):weaponLandmarks(secondary.weapon as GlockAppearanceId).scale;
  const scale=labScale!==undefined?drawnScale:.37+(drawnScale-.37)*weight;
  if(mount.cradle.scale.x!==scale)mount.cradle.scale.setScalar(scale);
  if(weight===0){
@@ -317,12 +317,12 @@ export function presentSecondaryMuzzleFlash(
   flash.position.set(primaryTipX,primaryTipY,0);
   return;
  }
- const sockets=glockArtSockets(sidearm!.weapon as GlockAppearanceId);
+ const {muzzleFromPivot}=weaponLandmarks(sidearm!.weapon as GlockAppearanceId);
  // The pistol is already moved to its solved wrist by poseOperator().
  const point=mount!.flashWorld.set(
-  sockets.muzzle.x-sockets.holsterPivot.x,
-  sockets.muzzle.y-sockets.holsterPivot.y,
-  sockets.muzzle.z-sockets.holsterPivot.z);
+  muzzleFromPivot.x,
+  muzzleFromPivot.y,
+  muzzleFromPivot.z);
  mount!.cradle.updateWorldMatrix(true,false);
  mount!.cradle.localToWorld(point);
  if(flash.parent!==root)root.add(flash);

@@ -1,3 +1,4 @@
+import {weaponLandmarks} from './breach-weapon-presentation.ts';
 /** Low-ready 2.0: author-guided, presentation-only, three-pass rifle fit.
  * No change to combat muzzle authority, IK bone lengths or inventory.
  * Validity (anatomy, real contact, HARD protection) comes before aesthetics.
@@ -10,7 +11,7 @@ import {assessLowReadyArm,assessLowReadyPair,LOW_READY_ANATOMY}
  from './breach-low-ready-anatomy.ts';
 import {lowReadyArchetype,LOW_READY_PASSES,type LowReadyPass}
  from './breach-low-ready-archetypes.ts';
-import {riflePoseContacts,supportContactAt,
+import {supportContactAt,
  type RiflePoint} from './breach-weapon-contact-zones.ts';
 import {evaluateSleeveArmorContact,segmentArmorPenetration,
  type PoseClearanceEnvelope,type SleeveContactResult}
@@ -182,7 +183,7 @@ function hangingGuard(input:CoupledInput):SolvedArm|null{
 }
 export function solveCoupledLowReady(input:CoupledInput):
  CoupledLowReadySolution|null{
- const contacts=riflePoseContacts(input.weapon,input.configuration),
+ const contacts=weaponLandmarks(input.weapon,input.configuration).poseContacts,
   reference=lowReadyArchetype(input.configuration);
  if(!contacts||!reference)return null;
  const [leftShoulder,rightShoulder]=input.shoulders;

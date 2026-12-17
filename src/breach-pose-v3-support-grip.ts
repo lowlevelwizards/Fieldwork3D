@@ -1,3 +1,4 @@
+import {weaponLandmarks} from './breach-weapon-presentation.ts';
 /** V3 preview: find a real support grip along the authored fore-end / magwell.
  * NEVER move, rotate or rescale the firearm; only slide the support palm to
  * an available contact region. Rejected candidates preserve the original fit.
@@ -6,7 +7,7 @@ import * as THREE from 'three';
 import type {WeaponFit} from './breach-weapon-pose.ts';
 import type {WeaponId} from './breach-combat.ts';
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {riflePoseContacts,supportContactAt}
+import {supportContactAt}
  from './breach-weapon-contact-zones.ts';
 import type {PoseClearanceEnvelope} from './breach-pose-clearance-envelope.ts';
 import type {PoseConstraintMode} from './breach-pose-v3-constraints.ts';
@@ -25,7 +26,7 @@ export type SupportGripChoice={
  reason:'valid'|'no-contact-region'|'unresolved';
 };
 export function chooseV3SupportGrip(req:SupportGripRequest):SupportGripChoice{
- const contact=riflePoseContacts(req.weapon,req.configuration);
+ const contact=weaponLandmarks(req.weapon,req.configuration).poseContacts;
  if(!contact)return {fit:req.fit,selected:false,fraction:null,
   quality:null,candidates:0,reason:'no-contact-region'};
  let best:THREE.Vector3|null=null,bestQuality=Infinity,bestFraction=0;

@@ -122,7 +122,7 @@ import {selectedReloadPouchSlot,v4MagazineInHand,v4SelectedPouchVisible,v4Author
  from './breach-reload-v4-magazine-handoff.ts';
 import {buildWeaponSilhouette,clearWeaponSilhouette} from './breach-weapon-geometry.ts';
 import {buildWeaponAccessories} from './breach-weapon-accessories.ts';
-import {weaponPresentationSockets} from './breach-weapon-presentation.ts';
+import {weaponLandmarks} from './breach-weapon-presentation.ts';
 import {resolveWeaponAssembly,sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {weaponGrips,clampReach,shortStockSourceHandling,fitWeaponPose,liveShortStockPose,liveReadyCarryPose,type WeaponFit}
   from './breach-weapon-pose.ts';
@@ -920,7 +920,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     r.droppedWeaponBody.userData.visibleStockContact=null;
     // Detachable geometry is copied from precisely the same named AR/AK
     // magazine slot. No extra placeholder or alternate silhouette exists.
-    const magazineSocket=weaponPresentationSockets(p.weapon,config).magazine;
+    const magazineSocket=weaponLandmarks(p.weapon,config).magazine;
     // Shotguns feed individual shells through a permanent tube. Never clone
     // its named Arsenal magazine *body slot* into the detachable-hand rig.
     for(const mesh of p.weapon==='shotgun'?[]:r.weaponBody.children){
@@ -952,6 +952,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   if(r.weaponLightLens)r.weaponLightLens.visible=(p.mountedLightEmitting??!!p.weaponLightOn)&&
     !p.down&&!p.surrender;
   if(r.droppedLightLens)r.droppedLightLens.visible=false;
+  const landmarks=weaponLandmarks(p.weapon,config);
   const data=weaponGrips(p.weapon,p.weaponConfiguration,
     handling,relaxedLowReady);
   const recoil=p.recoil??(p.firing?1.5:0);
@@ -1186,7 +1187,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     'canonical';
    if(!authoredOwner&&!consolidated&&!coupled&&upperBodyPlan.coordinatedEligible&&coupledConfig?.build){
     const activeReloadSocket=reloadActive?
-      weaponPresentationSockets(p.weapon,p.weaponConfiguration):null;
+      landmarks:null;
     const envelope=poseEnvelope!;
     if(reloadActive)v3ReloadClearanceFront=envelope.front;
     const releaseInputs=reloadActive?{
@@ -1319,8 +1320,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     // Resolve against the chest we will actually commit. In particular, the
     // crouch frame's interim forward offset is reset before arm IK.
     finalizeWeaponChest();
-    const assembly=config?resolveWeaponAssembly(config):null;
-    const muzzleX=(assembly?.muzzleX??19.5)*data.lengthScale,muzzleY=assembly?.muzzleY??0;
+    const muzzleX=landmarks.muzzle.x*landmarks.lengthScale,muzzleY=landmarks.muzzle.y;
     const shot=p.primaryShotPose!;
     const compact=handling==='short';
     let candidate=alignPrimaryShotFit(fit,frame.chest,shot,muzzleX,muzzleY,compact?12:6);
@@ -1370,7 +1370,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const reloadControl=attachments[EAI.control];
   reloadControl.visible=!!v4Control?.visible&&!p.down&&!p.surrender;
   if(reloadControl.visible&&v4Control){
-    const sock=weaponPresentationSockets(p.weapon,p.weaponConfiguration)
+    const sock=landmarks
       .reloadControl;
     reloadControl.position.set(sock.x+v4Control.travel,sock.y,
       sock.z+v4Control.press);
@@ -1388,8 +1388,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const eye=P(ANATOMY.eyeRight.x,
       frame.head.position.y+ANATOMY.eyeRight.y-ANATOMY.headRest.y,
       ANATOMY.eyeRight.z);
-    const sight=P(-1*data.lengthScale,
-      p.weaponConfiguration?resolveWeaponAssembly(p.weaponConfiguration).sightHeight:2.6,0)
+    const sight=P(landmarks.sight.x*landmarks.lengthScale,landmarks.sight.y,landmarks.sight.z)
       .applyEuler(fit.rotation).add(fit.origin);
     const ray=P(1,0,0).applyEuler(fit.rotation).normalize();
     const nearest=sight.addScaledVector(ray,
@@ -1412,8 +1411,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const eye=P(ANATOMY.eyeRight.x,
     frame.head.position.y+ANATOMY.eyeRight.y-ANATOMY.headRest.y,
     ANATOMY.eyeRight.z+frame.head.position.z);
-  const sight=P(-1*data.lengthScale,
-    p.weaponConfiguration?resolveWeaponAssembly(p.weaponConfiguration).sightHeight:2.6,0)
+  const sight=P(landmarks.sight.x*landmarks.lengthScale,landmarks.sight.y,landmarks.sight.z)
     .applyEuler(fit.rotation).add(fit.origin);
   const axis=P(1,0,0).applyEuler(fit.rotation).normalize();
   const delta=eye.sub(sight);
@@ -1528,7 +1526,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     attachments[EAI.medical].position.copy(left);
   }else if(reloadActive){
     
-    const sockets=weaponPresentationSockets(p.weapon,p.weaponConfiguration);
+    const sockets=landmarks;
     const hand=reloadHandKey(reloadProgress,reloadMode,
       data.supportX,data.supportY,data.primaryX,
       sockets.magazinePart?sockets.magazine:undefined);
@@ -1776,7 +1774,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       balanceX:retentionAssembly?.balanceX??0,armorPush:p.equipment?.slots.armor==='armor-carrier'?1.2:
         p.equipment?.slots.armor==='armor-soft'?.6:0,
       pack:r.pack.visible,chestHeight:frame.chest.position.y,
-      muzzleX:retentionAssembly?.muzzleX??19.5,stockX:retentionAssembly?.stockX??-13.5,
+      muzzleX:landmarks.muzzle.x,stockX:landmarks.stock.x,
       sockets:r.weaponBody.userData.retentionSockets,
       bounds:r.weaponBody.userData.retentionBounds,
       shape:r.weaponBody.userData.retentionShape,

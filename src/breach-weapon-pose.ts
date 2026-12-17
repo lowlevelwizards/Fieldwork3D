@@ -1,6 +1,6 @@
 /** Rigid, shoulder-supported firearm geometry and feasible grip targets. */
 import type {WeaponId} from './breach-combat.ts';
-import {WEAPON_PLATFORMS,resolveWeaponAssembly,
+import {WEAPON_PLATFORMS,
  initialWeaponConfiguration,selectWeaponFamilyPreset,
  type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import * as THREE from 'three';
@@ -17,20 +17,15 @@ import {familyPreset,defaultCatalogReference} from './equipment-weapon-families.
 import {handlingProfile} from './breach-handling-profiles.ts';
 import {chooseCarry,type CarryFacts} from './breach-carry-policy.ts';
 import {lowReadyFamilyFit,lowReadyPocket} from './breach-low-ready-family-fit.ts';
-import {riflePoseContacts,supportContactAt}
+import {supportContactAt}
  from './breach-weapon-contact-zones.ts';
-import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
+import {hasShoulderStock,weaponLandmarks} from './breach-weapon-presentation.ts';
 export type Handling='low'|'high'|'ready'|'point'|'ads'|'short';
 export type WeaponGrip={lengthScale:number;stockX:number;
   primaryX:number;primaryY:number;supportX:number;supportY:number};
 /** Shared authored weapon metadata; no duplicate geometry offsets. */
 /** A folded stock or the MP5K rear cap cannot shoulder like a buttplate. */
-export const stocklessMP5K=(config?:WeaponConfiguration):boolean=>
- config?.stockPosition==='folded'||
- (config?.build?.family==='r870'&&
-  (config.build.parts.stock==='r870-pistol-only'||config.build.parts.stock==='r870-birdshead-only'))||
- (config?.weapon==='smg'&&config.build?.parts.receiver==='hk-mp5k-stockless'&&
- config.build.parts.stock==='hk-mp5k-cap');
+export const stocklessMP5K=(config?:WeaponConfiguration):boolean=>!hasShoulderStock(config);
 export const GRIPS:Record<WeaponId,WeaponGrip>=Object.fromEntries(
  (Object.keys(WEAPON_PLATFORMS) as WeaponId[]).map(id=>{
   const p=WEAPON_PLATFORMS[id];
@@ -46,7 +41,7 @@ export const weaponGrips=(id:WeaponId,configuration?:WeaponConfiguration,
   // Previously only modular builds brought the support palm inward.
   return handling==='short'?{...base,supportX:Math.min(base.supportX,-3.0)}:base;
  }
- const a=resolveWeaponAssembly(configuration);
+ const a=weaponLandmarks(id,configuration);
  // The low-ready grip is presentation-only, not a shot-time muzzle change.
  const low=handling==='low'?lowReadyFamilyFit(configuration):null;
  const w=clamp(relaxedWeight,0,1);
@@ -54,21 +49,20 @@ export const weaponGrips=(id:WeaponId,configuration?:WeaponConfiguration,
  // with a reachable position on the actual handguard; the coordinated
  // fitter may slide farther forward if the armor/arm geometry permits.
  // This is shared with the shot-time rigid assembly, never visual-only.
- const contact=riflePoseContacts(id,configuration);
+ const contact=a.poseContacts;
  const baseline=contact?supportContactAt(contact.support,.32):null;
- const mountedGrip=contact&&configuration.slots.foregrip!=='foregrip-none'?
-  mountedAccessorySeat(configuration,'foregrip')?.hand:null;
+ const mountedGrip=a.mountedSupport;
  const supportX=low?Math.max(low.minSupportX,
-   Math.max(a.supportX,baseline?.x??a.supportX)-low.supportBack*w):
-   handling==='short'?Math.min(a.supportX,-3.0):
+   Math.max(a.support.x,baseline?.x??a.support.x)-low.supportBack*w):
+   handling==='short'?Math.min(a.support.x,-3.0):
    mountedGrip?mountedGrip.x:
-   Math.max(a.supportX,baseline?.x??a.supportX);
- return {lengthScale:a.lengthScale,stockX:a.stockX,
-  primaryX:a.primaryX,primaryY:a.primaryY,
+   Math.max(a.support.x,baseline?.x??a.support.x);
+ return {lengthScale:a.lengthScale,stockX:a.stock.x,
+  primaryX:a.primary.x,primaryY:a.primary.y,
   supportX,supportY:low?
-    (mountedGrip?.y??baseline?.y??a.supportY)-(low?.supportDown??0)*w:
-    handling==='short'?a.supportY:
-    mountedGrip?.y??baseline?.y??a.supportY};
+    (mountedGrip?.y??baseline?.y??a.support.y)-(low?.supportDown??0)*w:
+    handling==='short'?a.support.y:
+    mountedGrip?.y??baseline?.y??a.support.y};
 };
 // Cache exact and adapted stock/arm endpoints together: the rig, rendered
 // weapon and shot-time muzzle MUST read the same recipe. The heavy transfer

@@ -4,14 +4,13 @@
  * Only fully selected issued pistols can reach the shared shot resolver.
  */
 import type {GlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
-import {glockArtSockets} from './weapons/geometry/glock-family-silhouettes.ts';
+import {weaponLandmarks} from './breach-weapon-presentation.ts';
 import {secondaryUpperBodyTargets,secondaryCarryPitch} from './secondary-upper-body-pose.ts';
 import {legRestRise} from './breach-leg-geometry.ts';
 import {chooseCarry} from './breach-carry-policy.ts';
 import type {Handling,HandlingIntent} from './breach-weapon-pose.ts';
 import type {MuzzleSample} from './breach-muzzle.ts';
-import {GLOCK_CASING_PORT} from './breach-casing-sockets.ts';
-export const HELD_GLOCK_SCALE=.50; // Shared drawn-pistol presentation and simulated muzzle scale.
+export {HELD_PISTOL_ART_SCALE as HELD_GLOCK_SCALE} from './breach-weapon-presentation.ts';
 export type SecondaryMuzzleInput=Readonly<{
  x:number;z:number;heading:number;weaponYaw:number;
  aim:number;velocity:number;posture?:'stand'|'crouch';
@@ -25,27 +24,26 @@ export function secondaryMuzzleAtShot(p:SecondaryMuzzleInput):MuzzleSample{
  const pitch=secondaryCarryPitch(liveStance);
  const grip=secondaryUpperBodyTargets({fraction:1,aim:p.aim,
   moving:p.velocity>3,obstructed:false,liveStance}).firing;
- const sockets=glockArtSockets(p.weapon);
+ const {muzzleFromPivot,ejectionFromPivot,scale}=weaponLandmarks(p.weapon);
  // The wrist follows the operator's anatomical chest/heading, while
  // the physically rotated handgun points along the independent weaponYaw.
  // Rotating the wrist itself with the barrel displaced the shot origin
  // whenever LOOK/WATCH tracked an off-axis threat.
  const bodyX=Math.cos(p.heading)*grip.x-Math.sin(p.heading)*grip.z;
  const bodyZ=Math.sin(p.heading)*grip.x+Math.cos(p.heading)*grip.z;
- const localX=HELD_GLOCK_SCALE*(sockets.muzzle.x-sockets.holsterPivot.x);
- const localY=HELD_GLOCK_SCALE*(sockets.muzzle.y-sockets.holsterPivot.y);
+ const localX=scale*muzzleFromPivot.x;
+ const localY=scale*muzzleFromPivot.y;
  const muzzleForward=localX*Math.cos(pitch)-localY*Math.sin(pitch);
  const muzzleUp=localX*Math.sin(pitch)+localY*Math.cos(pitch);
- const muzzleRight=HELD_GLOCK_SCALE*
-  (sockets.muzzle.z-sockets.holsterPivot.z);
+ const muzzleRight=scale*muzzleFromPivot.z;
  const yaw=p.weaponYaw;
  const ejection=p.sampleEjection?(()=>{
-  const dx=HELD_GLOCK_SCALE*(GLOCK_CASING_PORT.x-sockets.holsterPivot.x);
-  const dz=HELD_GLOCK_SCALE*(GLOCK_CASING_PORT.z-sockets.holsterPivot.z);
+  const dx=scale*ejectionFromPivot.x;
+  const dz=scale*ejectionFromPivot.z;
   return {x:p.x+bodyX+Math.cos(yaw)*dx-Math.sin(yaw)*dz,
    z:p.z+bodyZ+Math.sin(yaw)*dx+Math.cos(yaw)*dz,
    y:26+legRestRise(p.velocity,p.posture??'stand')+grip.y+
-    HELD_GLOCK_SCALE*(GLOCK_CASING_PORT.y-sockets.holsterPivot.y)-
+    scale*ejectionFromPivot.y-
     (p.posture==='crouch'?8:0)-(p.coverStanceDrop??0)};
  })():undefined;
  return {x:p.x+bodyX+Math.cos(yaw)*muzzleForward-

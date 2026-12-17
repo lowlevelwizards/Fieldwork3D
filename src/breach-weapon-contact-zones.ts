@@ -17,7 +17,7 @@ import {r870RearPair,R870_REAR_PARTS} from './weapons/geometry/r870-rear-p12.ts'
 export type RiflePoint={x:number;y:number;z:number};
 export type RifleContactRange={near:RiflePoint;far:RiflePoint;preferredFraction:number};
 export type RiflePoseContacts={family:'ar'|'ak'|'hk'|'fal'|'fnc'|'g36'|'r870';stock:RiflePoint;
- primary:RiflePoint;support:RifleContactRange;scale:number};
+ primary:RiflePoint;support:RifleContactRange;scale:number;mountedSupport?:RiflePoint};
 /** Underhand hold calibration: the fore-end shell is NOT the wrist center.
  * Move the unmounted palm below polymer/metal rather than to its side.
  * Values are small, family-authored hand-centre offsets, not new geometry.
@@ -95,6 +95,7 @@ export function riflePoseContacts(
   // Grip targets are HAND CENTERS, not bare receiver surface points:
   // the real 3.9-unit-deep hand must wrap the actual fore-end, with its
   // inner palm touching it rather than its center buried inside the steel.
+  ...(mountedHand?{mountedSupport:{...mountedHand}}:{}),
   support:gripSupport??{near:{x:near,y:y-UNDERHAND_PALM_DROP[b.family],
      z:UNDERHAND_PALM_Z},
    far:{x:far,y:y-UNDERHAND_PALM_DROP[b.family],
