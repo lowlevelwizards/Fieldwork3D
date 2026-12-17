@@ -40,6 +40,9 @@ export function liveNoticeEligible(
  if(!notice.actorId)return false;
  const actor=actors.find(a=>a.id===notice.actorId);
  if(!actor||(actor.health!==undefined&&actor.health<=0))return false;
+ // An observed failed OPEN is an outcome, not an ongoing obstruction.
+ // Keep it readable for its normal notice lifetime after the plan advances.
+ if(notice.reason==='door-open-locked')return true;
  if(notice.orderId!==undefined&&notice.orderId!==null){
   // The first PlanNode, not any later queued occurrence, is executing.
   return actor.plan[0]?.id===notice.orderId;

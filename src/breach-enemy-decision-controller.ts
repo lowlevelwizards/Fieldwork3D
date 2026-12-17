@@ -64,7 +64,6 @@ export type EnemyDecisionPorts={
  inSight:(observer:TeamActor,subject:TeamActor,session:Session)=>boolean;
  enemies:(session:Session)=>TeamActor[];
  hear:(session:Session,p:Pt,radius:number,kind:string)=>void;
- notify:(session:Session,message:string)=>void;
  battleEvent:(session:Session,kind:BattleEvent['kind'],actor:TeamActor|null,p:Pt,message:string)=>void;
 };
 const d=(a:Pt,b:Pt)=>length(a,b);
@@ -76,7 +75,7 @@ const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
  */
 export function createEnemyDecisionController(ports:EnemyDecisionPorts){
  const {approach,cachedEnemyRoute,requestClearFireStep,inSight,
-   enemies,hear,notify,battleEvent}=ports;
+   enemies,hear,battleEvent}=ports;
  const aiSchedulers=new WeakMap<Session,AiWorkScheduler>();
 function electiveAiWork(s:Session,a:TeamActor,kind:string):boolean{
   let scheduler=aiSchedulers.get(s);
@@ -624,7 +623,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     }else{
       a.alert='cover';a.retreatPoint=null;a.nav=[];
       a.defense=clone(a.p);a.withdrawRetryAt=s.seconds+1.5;
-      notify(s,a.name+' TOOK COVER');
+      // This internal AI decision is not a player-facing event.
       // Only upon REAL physical arrival, and only after a genuinely
       // observed/alarmed retreat, try to close an open nearby door.
       // Closing uses the same interaction gate and physical hinge motor

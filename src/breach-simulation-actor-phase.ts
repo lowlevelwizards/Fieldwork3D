@@ -1,3 +1,4 @@
+import {enemyActionWitnessed} from './breach-visual-acquisition.ts';
 import {submittedPeersByGroup,witnessPeerSubmission} from './breach-npc-social-response.ts';
 import {noteNpcSocialReaction} from './breach-npc-activity-diagnostics.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
@@ -123,7 +124,7 @@ export function advanceSimulationActors(s:Session,h:number,
         a.escortLeaderId=null;a.escortGoal=null;a.escortApproachPoint=null;
         a.nav=[];a.velocity=0;a.lastEscortRouteAt=-100;
         const message=a.name+' BROKE AWAY FROM UNRESTRAINED FOLLOW';
-        notify(s,message);
+        if(enemyActionWitnessed(s,a))notify(s,message);
         battleEvent(s,'interaction',a,a.p,message,
           {action:'suspect-escape',targetId:a.id});
       }

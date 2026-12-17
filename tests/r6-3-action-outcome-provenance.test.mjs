@@ -148,3 +148,17 @@ test('R6.3 no new GO authority or hidden data access in current notice policy',(
  assert.doesNotMatch(source,/(?:from|import)\s*['"].*(?:breach-game|breach-navigation|world-context|actor-motor|replay)/);
  assert.doesNotMatch(source,/Date\.now|performance\.now|document\.|window\.|stepSession\(/);
 });
+
+test('An observed failed OPEN shows DOOR LOCKED even when the next order starts',()=>{
+ const feed=new ExecutionNoticeFeed(),session={};
+ feed.update([],'planning',0,[],scope(session,[actor([44,45])],0,'planning'));
+ const locked={...transition(1,'blocked',44,'door-open-locked'),
+  text:'ROOK DOOR LOCKED · ORDER CANCELLED'};
+ const next=transition(2,'started',45,'moving',1);
+ assert.equal(feed.update([locked.text],'running',100,[locked,next],
+  scope(session,[actor([45])],1))?.label,'DOOR LOCKED');
+ assert.equal(feed.update([locked.text],'running',4299,[locked,next],
+  scope(session,[actor([])],3))?.eventId,1);
+ assert.equal(feed.update([locked.text],'running',4300,[locked,next],
+  scope(session,[actor([])],3)),null);
+});

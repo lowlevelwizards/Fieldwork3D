@@ -7,6 +7,7 @@ import {initDoor,doorReachable,lockpickReachable,lockpickApproach}
 import {newSession,team} from '../src/breach-game.ts';
 import {createDoorOrderHandler} from '../src/breach-order-door.ts';
 import {createEntryOrderHandler} from '../src/breach-order-entry.ts';
+import {ExecutionNoticeFeed} from '../src/ui/execution-feedback.ts';
 import {handleMotorDoor} from '../src/breach-motor-door.ts';
 const fixture=()=>initDoor({id:'TEST-LOCK',a:{x:200,y:250},b:{x:238,y:250},
   open:false,openedAt:-1,locked:true,hinge:'a',swing:1},0);
@@ -28,6 +29,12 @@ test('explicit OPEN on a locked door cancels without eating the next order',()=>
   assert.equal(a.completedOrders,0);
   assert.equal(door.open,false);
   assert.match(messages[0],/LOCKED.*ORDER CANCELLED/);
+  const event=s.executionEvents.find(e=>e.reason==='door-open-locked');
+  assert.equal(event?.orderId,open.id);
+  const feed=new ExecutionNoticeFeed(),scope={session:s,actors:[a],seconds:s.seconds,phase:'running'};
+  assert.equal(feed.update(messages,'running',100,s.executionEvents,scope)?.label,'DOOR LOCKED');
+  assert.equal(feed.update(messages,'running',4299,s.executionEvents,scope)?.label,'DOOR LOCKED');
+  assert.equal(feed.update(messages,'running',4300,s.executionEvents,scope),null);
  }finally{activateSite(null);}
 });
 test('implicit locked door on MOVE cancels the blocked movement',()=>{
