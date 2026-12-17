@@ -62,11 +62,12 @@ test('bringing the casualty out resolves the operation with no MIA warning',()=>
  const s=active('hold'),[carrier,patient]=team(s);
  setAt(carrier,s.scenario.extract);setAt(patient,{x:carrier.p.x-13,y:carrier.p.y});
  patient.health=0;patient.downedAt=s.seconds;patient.carriedById=carrier.id;
- carrier.carryingId=patient.id;carrier.transportMode='drag';patient.transportMode='drag';
+ carrier.carryingId=patient.id;carrier.transportLatched=true;carrier.transportMode='drag';patient.transportMode='drag';
  tick(s);
  assert.equal(s.phase,'won');
  const outcome=deriveOperationOutcome(s);
  assert.deepEqual(outcome.evacuatedCasualtyIds,[patient.id]);
+ assert.ok(s.extractedOperators.some(a=>a.id===patient.id),"transport actually transferred custody");
  assert.deepEqual(outcome.leftBehindOperatorIds,[]);
 });
 test('organized withdrawal applies the same acknowledgement gate without claiming an undelivered objective',()=>{
@@ -100,7 +101,7 @@ test('recovering a missing veteran records custody, then waits for the rest of t
  s.started=true;s.phase='running';s.mission='extract';
  const patient=s.civilians.find(c=>c.rescueTarget);
  setAt(carrier,s.scenario.extract);setAt(patient,{x:carrier.p.x-12,y:carrier.p.y});
- carrier.carryingId=patient.id;carrier.transportMode='drag';
+ carrier.carryingId=patient.id;carrier.transportLatched=true;carrier.transportMode='drag';
  patient.carriedById=carrier.id;patient.transportMode='drag';
  tick(s);
  assert.equal(s.phase,'running');

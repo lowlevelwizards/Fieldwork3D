@@ -2256,7 +2256,7 @@ function mission(s:Session,dt:number){
   // Intel is an actual carried mission item. An incapacitated courier
   // drops it at their final observed location for another operator to
   // recover; a different teammate cannot magically extract it.
-  if(s.missionType==='intel'&&s.mission==='extract'&&s.intelCarrierId){
+  if(s.missionType==='intel'&&s.mission==='extract'&&s.intelCarrierId&&!s.primaryIntelDelivered){
     const courier=deployedTeam(s).find(a=>a.id===s.intelCarrierId);
     if(!courier||courier.health<=0){
       if(courier)s.scenario.objective=clone(courier.p);
@@ -2532,7 +2532,7 @@ function mission(s:Session,dt:number){
         s.primaryIntelDelivered=true;
         notify(s,'INTEL EXTRACTED — ACCOUNT FOR SQUAD');
         battleEvent(s,'objective',courier,s.scenario.extract,'INTEL EXTRACTED',
-          {action:'objective-extract',objectId:'intel',contributorId:courier.id});
+          {objectId:'intel',contributorId:courier.id});
       }
     }
     const delivered=s.mission==='extract'&&(
