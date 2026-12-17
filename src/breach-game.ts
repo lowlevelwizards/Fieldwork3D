@@ -419,6 +419,8 @@ export type ShotEvent={
    suppression:number;injuryStage:number;recoil:number;range:number;loadedBefore:number;loadedAfter:number;
   }>;
   muzzleHeight?:number;firedAt?:number;
+  /** Presentation endpoint on the committed ray; hit markers still use end. */
+  traceEnd?:Readonly<Pt & {height:number}>;
   impactHeight?:number;
   /** Bounded committed intermediate contacts, not additional shots. */
   materialImpacts?:MaterialImpactCue[];

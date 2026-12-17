@@ -3540,7 +3540,9 @@ export class TacticalScene3D{
         shot.start.x,shot.muzzleHeight??15,shot.start.y);
       const end=this.shotEnd.set(
         shot.end.x,shot.impactHeight??12,shot.end.y);
-      const flight=this.shotFlight.copy(end).sub(start);
+      const trace=shot.traceEnd;
+      const flight=trace?this.shotFlight.set(trace.x,trace.height,trace.y).sub(start):
+        this.shotFlight.copy(end).sub(start);
       const profile=impactProfile(shot.surface??'dust');
       const impact=impactPulse(shot.surface??'dust',shot.age,
         profile.lifetime);

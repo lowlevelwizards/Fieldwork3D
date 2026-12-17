@@ -44,8 +44,9 @@ function renderReplayBallistics(projected:boolean):void{
     if(!historicalShotVisible(shot))continue;
     const from=projected?
       worldToScreen(shot.start,shot.muzzleHeight??16):shot.start;
+    const trace=shot.traceEnd??shot.end;
     const to=projected?
-      worldToScreen(shot.end,shot.impactHeight??7):shot.end;
+      worldToScreen(trace,shot.traceEnd?.height??shot.impactHeight??7):trace;
     draw.globalAlpha=.83-.49*Math.min(1,
       (replayPlayback.time-shot.recordedAt)/windowSeconds);
     draw.strokeStyle=shot.side==='blue'?'#e8c985':'#d88d75';
@@ -61,7 +62,8 @@ function renderReplayBallistics(projected:boolean):void{
     recorder.ballistics.shots.find(s=>s.id===selectedReplayShotId);
   if(selectedShot&&historicalShotVisible(selectedShot)){
     const a=projected?worldToScreen(selectedShot.start,selectedShot.muzzleHeight??16):selectedShot.start;
-    const b=projected?worldToScreen(selectedShot.end,selectedShot.impactHeight??7):selectedShot.end;
+    const trace=selectedShot.traceEnd??selectedShot.end;
+    const b=projected?worldToScreen(trace,selectedShot.traceEnd?.height??selectedShot.impactHeight??7):trace;
     draw.save();draw.globalAlpha=1;draw.strokeStyle='#f5e8b3';draw.lineWidth=3;
     draw.setLineDash([]);draw.beginPath();draw.moveTo(a.x,a.y);
     draw.lineTo(b.x,b.y);draw.stroke();

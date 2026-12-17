@@ -144,3 +144,27 @@ test('WH6 unavailable grounded primary never creates committed shot evidence',()
  assert.equal(s.shots.length,0);
  assert.equal(a.magazine,loaded);
 });
+
+test('G1: pistol and carbine tracers preserve committed yaw without moving the hit marker',()=>{
+ for(const platform of ['pistol','carbine']){
+  const x=fixture();
+  if(platform==='carbine'){
+   x.a.weapon='carbine';
+   x.a.secondarySwitch=initialSecondarySwitch();
+  }
+  attempt(x);
+  const shot=x.s.shots.find(y=>y.shooterId===x.a.id);
+  assert.ok(shot?.hit,`${platform}: controlled fixture must hit`);
+  assert.ok(shot.traceEnd,`${platform}: committed hit has a tracer endpoint`);
+  assert.deepEqual(shot.end,x.target.p,'outcome marker remains on actor');
+  const dx=shot.traceEnd.x-shot.start.x,dy=shot.traceEnd.y-shot.start.y;
+  assert.ok(Math.hypot(dx,dy)>1);
+  assert.ok(Math.abs(dx*Math.sin(shot.shotYaw)-dy*Math.cos(shot.shotYaw))<1e-9);
+  assert.ok(Math.hypot(shot.end.x-shot.traceEnd.x,shot.end.y-shot.traceEnd.y)>.01,
+   'fixture must exercise an off-center hit');
+  const journal=new ReplayBallisticsRecorder();
+  journal.capture(x.s);
+  assert.deepEqual(journal.shots[0].traceEnd,shot.traceEnd);
+  assert.notEqual(journal.shots[0].traceEnd,shot.traceEnd);
+ }
+});

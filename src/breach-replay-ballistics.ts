@@ -48,6 +48,7 @@ export class ReplayBallisticsRecorder{
       const historicalConfig=changedPlatform?undefined:shooter?.weaponConfiguration;
       this.shots.push({
         ...shot,start:position(shot.start),end:position(shot.end),
+        ...(shot.traceEnd?{traceEnd:Object.freeze({...shot.traceEnd})}:{}),
         ...(evidence?{ignitionEvidence:Object.freeze({...evidence})}:{}),
         weaponAtFire:evidence?.primaryPlatform??recordedPlatform??shooter?.weapon,
         secondaryWeaponAtFire:shot.secondaryWeapon,

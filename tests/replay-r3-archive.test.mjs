@@ -40,3 +40,24 @@ test('corrupt and incompatible replay payloads are rejected',()=>{
  assert.equal(replayArchiveIsValid({...a,id:'../../file'}),false);
  assert.throws(()=>restoreReplayArchive({}),/Unsupported/);
 });
+
+test('on-ray tracer survives an archive round trip independently of the impact marker',()=>{
+ const s=newSession(0,17),r=new MissionRecorder();
+ r.capture(s,true);
+ s.seconds=.05;
+ const traceEnd={x:43,y:20,height:23};
+ s.shots=[{id:1,shooterId:'rook',targetId:'guard',side:'blue',
+   start:{x:10,y:20},end:{x:43,y:25},age:0,hit:true,
+   healthBefore:4,healthAfter:3,down:false,traceEnd}];
+ r.capture(s,true);
+ traceEnd.y=90;
+ const a=JSON.parse(JSON.stringify(captureReplayArchive(r,'trace-test',123)));
+ const restored=restoreReplayArchive(a);
+ for(const shot of [restored.ballistics.shots[0],restored.sample(.05).shots[0]]){
+  assert.deepEqual(shot.traceEnd,{x:43,y:20,height:23});
+  assert.deepEqual(shot.end,{x:43,y:25});
+ }
+ assert.equal(replayArchiveIsValid({...a,shots:[{...a.shots[0],traceEnd:{x:43,y:20}}]}),false);
+ a.frames.at(-1).shots[0].traceEnd.height='invalid';
+ assert.equal(replayArchiveIsValid(a),false);
+});
