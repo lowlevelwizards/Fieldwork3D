@@ -7,10 +7,12 @@ import {normalizeGlockCustomization,readGlockCustomization,
  defaultGlockCustomization}
  from '../src/weapons/geometry/glock-customization.ts';
 import {initialSecondaryEquipment,readSecondaryEquipment,secondaryRoundTotal,
- secondaryLoadMass} from '../src/secondary-equipment.ts';
+ secondaryLoadMass,SECONDARY_CAPACITY} from '../src/secondary-equipment.ts';
 import {factoryGlockRecipe,readGlockRecipe,emptyGlockLibrary,
  createGlockSavedBuild,renameGlockSavedBuild,duplicateGlockSavedBuild,
  deleteGlockSavedBuild,readGlockLibrary} from '../src/arsenal/glock-saved-builds.ts';
+
+import {sidearmWeaponRatings} from '../src/arsenal/weapon-ratings.ts';
 
 test('Secondary Arsenal: builds are recipes, never loaded ammunition or operator stock',()=>{
  const base=factoryGlockRecipe('glock-g19x');
@@ -55,8 +57,10 @@ test('Secondary Arsenal: same interactive presentation affordances with honest e
   'deleteGlockSavedBuild'])
   assert.ok(gallery.includes(token),'Missing Glock authority '+token);
  for(const token of ['UNDO','REDO','FIT',
-  'CHOOSE MODEL','LOAD BUILD','SAVE BUILD','role','dialog','SECONDARY_CAPACITY'])
+  'CHOOSE MODEL','LOAD BUILD','SAVE BUILD','role','dialog','sidearmWeaponRatings','weaponRatingSummary'])
   assert.ok(wb.includes(token),'Missing '+token);
+ for(const [model,capacity] of Object.entries(SECONDARY_CAPACITY))
+  assert.equal(sidearmWeaponRatings(model).capacity,capacity+' rounds',model);
  for(const token of ['pointerdown','pointermove','wheel','ResizeObserver',
   'clearSidearmPreview','setPixelRatio'])
   assert.ok(viewport.includes(token),'Missing '+token);
