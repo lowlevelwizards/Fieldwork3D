@@ -22,6 +22,7 @@ import {enemyKitForEncounter} from './breach-enemy-loadouts.ts';
 import {encounterDoctrine,doctrinePersonality,doctrineInitialMorale} from './breach-ai-doctrine.ts';
 import {personalityOpeningDwell} from './breach-ai-routine-dwell.ts';
 import {npcIdentity} from './breach-ai-identity.ts';
+import {oppositionShootingSkills} from './breach-skills.ts';
 import {createCivilian} from './breach-civilian-types.ts';
 import {civilianRefugePoints} from './breach-civilian-refuge.ts';
 import {materialForFixture} from './breach-materials.ts';
@@ -134,6 +135,7 @@ export function assembleSession(index=0,siteSeed?:number,
       const doctrine=encounterDoctrine(group);
       a.npcIdentity=npcIdentity(site.seed,a.id,purpose,spec?.role,site.encounter?.premise,
         group?.behaviorProfile,group?.competenceOverride,group?.organizationId);
+      if(group?.behaviorProfile||group?.competenceOverride)a.skills=oppositionShootingSkills(a.npcIdentity);
       if(spec&&a.npcRoutineV2)issueNpcAmbientLight(a,site.seed);
       if(site.encounter?.ambientPersonality===1&&spec?.role==='occupant'&&a.encounterRoutine?.length&&
         (spec.readiness==='relaxed'||spec.readiness==='unaware')&&a.routinePauseUntil!==undefined)

@@ -8,8 +8,11 @@ on:
       - 'src/breach-firing-cadence.ts'
       - 'src/breach-combat-handling.ts'
       - 'src/breach-skills.ts'
+      - 'src/breach-session-factory.ts'
+      - 'src/equipment-weapon-handling.ts'
       - 'src/breach-shot-ignition.ts'
       - 'tests/breach-g5-weapon-control.test.mjs'
+      - 'tests/breach-g6-identity.test.mjs'
       - 'tests/breach-firing-cadence.test.mjs'
       - 'tests/breach-engage-cadence.test.mjs'
       - 'src/breach-weapon-clearance.ts'
@@ -46,6 +49,7 @@ jobs:
             tests/animation-a3-10-close-stack-fire.test.mjs \
             tests/breach-firing-cadence.test.mjs \
             tests/breach-g5-weapon-control.test.mjs \
+            tests/breach-g6-identity.test.mjs \
             tests/breach-roadmap3-shot-ignition.test.mjs \
             tests/breach-engage-cadence.test.mjs \
             tests/animation-a3-11-progressive-urgency.test.mjs \

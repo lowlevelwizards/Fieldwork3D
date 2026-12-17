@@ -6,7 +6,7 @@
  */
 import {initialWeaponConfiguration,resolveWeaponAssembly,
  type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {FAMILY_PARTS,type WeaponFamilyBuild} from './equipment-weapon-families.ts';
+import {FAMILY_PARTS,type WeaponFamily,type WeaponFamilyBuild} from './equipment-weapon-families.ts';
 import type {WeaponId} from './breach-combat.ts';
 import type {FiringMode} from './breach-ballistics.ts';
 
@@ -21,10 +21,12 @@ export type WeaponHandlingModifiers={
  clearanceLead:number;
  /** The actually installed optic, or native iron-sight architecture. */
  sightSystem:WeaponSightSystem;
+ /** Authored game balance at the far end of the sighted range. */
+ sightedReach:number;
 };
 const neutral:Readonly<WeaponHandlingModifiers>=Object.freeze({
  turn:1,acquisition:1,recovery:1,recoilKick:1,noise:1,optic:'irons',
- stable:1,manipulation:1,clearanceLead:14,sightSystem:'irons'
+ stable:1,manipulation:1,clearanceLead:14,sightSystem:'irons',sightedReach:1
 });
 const base:Record<WeaponId,number>={
  carbine:resolveWeaponAssembly(initialWeaponConfiguration('carbine')).rotationalInertia,
@@ -38,7 +40,12 @@ const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 type PlatformResponse={
  turn:number;acquisition:number;recovery:number;recoilKick:number;
  manipulation:number;stable:number;clearanceLead:number;
- sight:WeaponSightSystem;
+ sight:WeaponSightSystem;sightedReach:number;
+};
+// Relative game roles, not hardware specifications. Installed length layers
+// onto platform identity; mounted optics still own sight acquisition.
+const FAMILY_SIGHTED_REACH:Readonly<Record<WeaponFamily,number>>={
+ ar:.97,ak:1.03,hk:1,fal:.91,fnc:.98,g36:.96,r870:1.07
 };
 function platformResponse(build:WeaponFamilyBuild):PlatformResponse{
  const {family,parts}=build;
@@ -47,6 +54,7 @@ function platformResponse(build:WeaponFamilyBuild):PlatformResponse{
  let turn=1,acquisition=1,recovery=1,recoilKick=1;
  let manipulation=1,stable=1;
  let sight:WeaponSightSystem='aperture';
+ let sightedReach=FAMILY_SIGHTED_REACH[family];
  if(family==='ar'){
   turn=1.01;acquisition=.985;recovery=1.015;recoilKick=.99;
   manipulation=.96;
@@ -57,16 +65,16 @@ function platformResponse(build:WeaponFamilyBuild):PlatformResponse{
   sight=receiver==='hk-g3-early'?'aperture':'diopter';
   if(receiver.startsWith('hk-mp5')){
    turn=1.055;acquisition=.955;recovery=1.045;recoilKick=.95;
-   manipulation=1.065;
+   manipulation=1.065;sightedReach=1.055;
   }else if(receiver.startsWith('hk53')){
    turn=1.04;acquisition=.99;recovery=.995;recoilKick=1.045;
-   manipulation=1.10;
+   manipulation=1.10;sightedReach=1.035;
   }else if(receiver.startsWith('hk33')){
    turn=.975;acquisition=1.025;recovery=.985;recoilKick=1.025;
-   manipulation=1.12;
+   manipulation=1.12;sightedReach=.985;
   }else{
    turn=.915;acquisition=1.075;recovery=.935;recoilKick=1.10;
-   manipulation=1.16;
+   manipulation=1.16;sightedReach=.93;
   }
  }else if(family==='fal'){
   turn=.915;acquisition=1.075;recovery=.925;recoilKick=1.11;
@@ -97,6 +105,7 @@ function platformResponse(build:WeaponFamilyBuild):PlatformResponse{
   recoilKick*=1.15;stable*=1.085;manipulation*=1.055;
  }
  return {turn,acquisition,recovery,recoilKick,manipulation,stable,
+  sightedReach:sightedReach*(barrel==='long'?.975:barrel==='short'?1.045:1),
   clearanceLead:clamp((barrel==='long'?16:barrel==='short'?11.5:14)-
    (stockless?1.5:0),9.5,17),sight};
 }
@@ -141,7 +150,8 @@ export function weaponHandlingModifiers(configuration?:WeaponConfiguration):Weap
    (grip==='foregrip-vertical'?.97:grip==='foregrip-handstop'?.985:1)*
    (platform?.stable??1)*(folded?1.085:collapsed?1.015:1),.94,1.23),
   manipulation:clamp((platform?.manipulation??1)*(folded?1.065:1),.90,1.32),
-  clearanceLead:(platform?.clearanceLead??14)*(folded?.81:collapsed?.93:1),sightSystem
+  clearanceLead:(platform?.clearanceLead??14)*(folded?.81:collapsed?.93:1),sightSystem,
+  sightedReach:platform?.sightedReach??1
  };
  cache.set(configuration,handling);return handling;
 }
@@ -156,12 +166,13 @@ export function sightAcquisitionScale(h:WeaponHandlingModifiers,range:number):nu
 }
 export function sightSpreadScale(h:WeaponHandlingModifiers,
  mode:FiringMode,range:number):number{
- if(mode==='point')return h.sightSystem==='magnified'?1.04:h.stable;
+ if(mode==='point')return h.stable*(h.sightSystem==='magnified'?1.04:1);
  const sight=h.sightSystem==='magnified'?(range>130?.90:1.03):
   h.sightSystem==='reflex'?(range<=160?.96:1):
   h.sightSystem==='integrated'?(range>190?.94:range<95?.975:1.025):
   h.sightSystem==='diopter'?(range>170?.96:1):
   h.sightSystem==='open'?(range>170?1.055:1):
   h.sightSystem==='aperture'?(range>175?.975:1):1;
- return clamp(h.stable*sight,.82,1.16);
+ const far=clamp((range-155)/120,0,1);
+ return clamp(h.stable*sight*(1+(h.sightedReach-1)*far),.82,1.20);
 }
