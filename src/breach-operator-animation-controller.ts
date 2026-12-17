@@ -382,10 +382,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     naturalPelvisSide(pelvisCadence,p.gait,p.posture,p.injury):undefined,dt,discontinuity);
   // Passive locomotion consumes the resolved body heading. An old firing
   // bearing must not rotate a walking chest or a carried sidearm.
-  const alignedCarryHeading=!p.aiming&&!p.firing&&aimLevel<.01&&physicalSpeed>3&&!p.handlingOverride?p.heading:p.shotHeading??p.heading;
+  const tracking=!!p.contactTimeline&&p.handlingIntent==='look'&&!physicalContact&&!doorActive;
+  const alignedCarryHeading=!tracking&&!p.aiming&&!p.firing&&aimLevel<.01&&physicalSpeed>3&&!p.handlingOverride?p.heading:p.shotHeading??p.heading;
   const turn=turnHierarchy({pelvisYaw:headingYaw,
     bodyHeading:p.heading,targetHeading:alignedCarryHeading,
-    speed:physicalSpeed,aiming:p.aiming});
+    speed:physicalSpeed,aiming:p.aiming,tracking});
   // Never smooth from frame.chest.rotation.y. Later body sway, stance and
   // coordinated IK add offsets to that Euler, which must not persist as
   // the next frame's starting point.

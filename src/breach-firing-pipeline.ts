@@ -36,6 +36,7 @@ import {rotate,authoredAttentionHeading,npcAttentionHeading,settledAttention,AUT
 import {segmentImpact,strikeSurface} from './breach-ballistic-resolution.ts';
 import {incomingHitFacing,hitFacingInterrupted,choosePhysicalCorrection,type FireCorrectionRequest,type PhysicalCorrectionKind} from './breach-combat-reactions.ts';
 
+import {facingOwner,physicalFacingBusy} from './breach-facing-authority.ts';
 import {type Pt,segmentsCross,pointToSegment} from './breach-core.ts';
 import {length,targetAngle,angleDifference} from './breach-plan.ts';
 import {WEAPONS} from './breach-combat.ts';
@@ -492,13 +493,22 @@ function updatePassiveWatchMicroAim(s:Session,a:TeamActor):void{
  a.aimSideTarget=clear(0)?0:
    chooseMicroAimOffset(a.aimSideOffset??0,clear).offset;
 }
-/** Passive weapon bearing follows the already-resolved body heading.
- * The order/AI phase owns orientation, including a temporary visible-threat
- * or hit override. Never read the hidden roster or turn the body here.
- * Catch up slightly faster than the existing 6 rad/s body pivot so a
- * two-handed carry cannot remain twisted toward an abandoned bearing. */
-function settlePassiveBearing(a:TeamActor,dt:number):void{
- a.weaponYaw=approachAngle(a.weaponYaw,a.heading,dt*(a.velocity>3?14:11));
+/** WATCH steers the held pose, not the feet. The one body-turn owner
+ * remains authoritative: collision/contact may take it for this tick.
+ * Bound the torso/weapon lead and never touch active acquisition or fire. */
+function passiveWatchBearing(s:Session,a:TeamActor):number|null{
+ if(a.aimInstruction?.mode!=='track'||a.aimInstruction.source==='stack'||
+    physicalFacingBusy(a)||facingOwner(a)==='physical'||facingOwner(a)==='danger')return null;
+ const watch=authoredAttentionHeading(s,a);
+ if(watch===null)return null;
+ const delta=angleDifference(a.heading,watch);
+ return a.heading+Math.max(-.45,Math.min(.45,delta));
+}
+function settlePassiveBearing(s:Session,a:TeamActor,dt:number,
+ fallback=a.heading,rate=a.velocity>3?14:11):void{
+ const watch=passiveWatchBearing(s,a);
+ a.weaponYaw=approachAngle(a.weaponYaw,watch??fallback,
+   dt*(watch===null?rate:a.velocity>3?14:11));
 }
 /** Passive readiness remains useful under HOLD/RETURN orders; shot policy
  * stays authoritative and never grants a target or actual fire permission. */
@@ -652,7 +662,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(a.side==='red'&&(a.encounterReactionUntil??0)>s.seconds){
     if(npcAttentionHeading(s,a)!==null)settlePassiveAim(s,a,dt);
     else a.aim=Math.max(0,a.aim-dt*2);
-    settlePassiveBearing(a,dt);return;
+    settlePassiveBearing(s,a,dt);return;
   }
   // Medical intervention occupies both hands; no free shots while treating.
   if(a.plan[0]?.kind==='treat'||a.treatmentActive){
@@ -663,12 +673,12 @@ function fire(s:Session,a:TeamActor,dt:number){
   // height while the body is airborne.
   if(a.traversal){a.aim=Math.max(0,a.aim-dt*3);return;}
   // Shoulder-first passage keeps the long weapon tucked until clear.
-  if(a.squeeze){a.aim=Math.max(0,a.aim-dt*2);return;}
+  if(a.squeeze){a.aim=Math.max(0,a.aim-dt*2);settlePassiveBearing(s,a,dt);return;}
   // Sprinting is a traversal decision, not free accurate fire on the move.
   if(a.pace==='run'||a.plan[0]?.moveMode==='sprint'){
     a.burstCount=0;
     a.aim=Math.max(0,a.aim-dt*2.2);
-    settlePassiveBearing(a,dt);
+    settlePassiveBearing(s,a,dt);
     return;
   }
   const profile=sidearm?GLOCK_9MM_BALLISTICS:BALLISTICS[a.weapon];
@@ -683,23 +693,23 @@ function fire(s:Session,a:TeamActor,dt:number){
   // decisions originate in direct observations, not remembered targets.
   const doorReaction=a.side==='red'&&a.alert!=='retreat'&&
     (a.enemyDoorReaction?.until??0)>s.seconds?a.enemyDoorReaction:undefined;
-  if(doorReaction?.kind==='brace'){a.aim=0;settlePassiveBearing(a,dt);return;}
+  if(doorReaction?.kind==='brace'){a.aim=0;settlePassiveBearing(s,a,dt);return;}
   const doorArea=doorReaction?.kind==='area'?doorReaction.point:null;
   if(a.side==='red'&&contactTactic(a.combatChoice,false).holdFire&&
      !(doorArea&&a.combatChoice==='hold')){
     if(npcAttentionHeading(s,a)!==null)settlePassiveAim(s,a,dt);
     else a.aim=Math.max(0,a.aim-dt*.25);
-    settlePassiveBearing(a,dt);return;
+    settlePassiveBearing(s,a,dt);return;
   }
   if(a.side==='blue'){
     if(a.firePolicy==='hold'){
       a.targetId=null;a.burstCount=0;
-      settlePassiveAim(s,a,dt);settlePassiveBearing(a,dt);return;
+      settlePassiveAim(s,a,dt);settlePassiveBearing(s,a,dt);return;
     }
     if(a.firePolicy==='suppress'){
       // Area suppression requires a long-gun plan. Never fall back to an
       // invisible primary or fabricate pistol suppressive fire.
-      if(sidearm){settlePassiveAim(s,a,dt);settlePassiveBearing(a,dt);return;}
+      if(sidearm){settlePassiveAim(s,a,dt);settlePassiveBearing(s,a,dt);return;}
       fireAreaSuppression(s,a,dt,a.suppressPoint,condition,mods);return;
     }
   }
@@ -740,7 +750,7 @@ function fire(s:Session,a:TeamActor,dt:number){
    // A spoken order retains presentation ownership without an eligible contact.
   // It cannot reimpose RETURN FIRE on an explicitly ENGAGE operator.
   if(challenging&&!visible.length){
-    a.targetId=null;settlePassiveAim(s,a,dt);settlePassiveBearing(a,dt);return;
+    a.targetId=null;settlePassiveAim(s,a,dt);settlePassiveBearing(s,a,dt);return;
   }
   // A confirmed contact takes priority. Area cues don't change target
   // acquisition, fog, or the player's authored LOOK/WATCH and fire policy.
@@ -867,8 +877,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       a.clearLookBearing!==null&&a.clearLookBearing!==undefined&&
       Math.abs(angleDifference(a.heading,a.clearLookBearing))<.38?
       a.clearLookBearing:a.heading;
-    a.weaponYaw=approachAngle(a.weaponYaw,alternate,
-      dt*profile.turnSpeed*mods.turn);
+    settlePassiveBearing(s,a,dt,alternate,profile.turnSpeed*mods.turn);
     return;
   }
   status('AIMING');
