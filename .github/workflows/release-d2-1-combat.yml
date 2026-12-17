@@ -10,6 +10,7 @@ on:
       - 'src/breach-combat-cost-counters.ts'
       - 'src/breach-runtime-loop.ts'
       - 'tests/release-d2-1-combat-hotpaths.test.mjs'
+      - 'scripts/verify-g23-intent-delta.mjs'
       - '.github/workflows/release-d2-1-combat.yml'
   workflow_dispatch:
 permissions:
@@ -86,7 +87,8 @@ jobs:
           node scripts/compare-release-d0-workloads.mjs d2-1-current-base.json d2-1-after.json d2-1-current-parity.json || \
             node scripts/verify-d15-8-surrender-attention-delta.mjs d2-1-current-base.json d2-1-after.json || \
             node scripts/verify-gameplay-step7-intent-delta.mjs d2-1-current-base.json d2-1-after.json || \
-            node scripts/verify-release-go-intent-delta.mjs d2-1-current-base.json d2-1-after.json
+            node scripts/verify-release-go-intent-delta.mjs d2-1-current-base.json d2-1-after.json || \
+            node scripts/verify-g23-intent-delta.mjs d2-1-current-base.json d2-1-after.json
       # Original D1 baseline stays pinned for historical signal, but the
       # forward safety gate must use current production and explicit deltas.
       - name: Historical D1 and H1 comparisons (advisory)

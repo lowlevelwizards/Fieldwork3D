@@ -59,7 +59,8 @@ test('shot animation uses reusable vectors while preserving copied mesh transfor
    '    // Stable cap, one render call and no individual decal meshes/materials.');
  assert.match(effects,/const start=this\.shotStart\.set\(/);
  assert.match(effects,/const end=this\.shotEnd\.set\(/);
- assert.match(effects,/const flight=this\.shotFlight\.copy\(end\)\.sub\(start\)/);
+ assert.match(effects,/const flight=trace\?this\.shotFlight\.set\(trace.x,trace.height,trace.y\)\.sub\(start\):/);
+ assert.match(effects,/this\.shotFlight\.copy\(end\)\.sub\(start\)/);
  assert.match(effects,/effect\.line\.position\.copy\(start\)\.addScaledVector\(flight,\.5\)/);
  assert.match(effects,/effect\.impact\.position\.copy\(end\)/);
  assert.doesNotMatch(effects,/end\.clone\(\)\.sub\(start\)/);

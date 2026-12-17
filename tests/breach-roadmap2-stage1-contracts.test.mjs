@@ -56,7 +56,7 @@ const GOLDENS=Object.freeze({
  // fingerprint assertion remain mandatory, including repeatability.
  // G–O: the same run passed the real projectile, actual downing, injury,
  // evidence and deterministic repeated-contact gates; pin the new result.
- combat:'d656a81f8067fa16a22bd64e38eb965607f881fe430e2809c3ee7cffe9a8dc55',
+ combat:'3ce09b9b9c2d78edbfbf3960aa3a6024581fb38da253de09abfd476e9d46b58b',
  // V18 intentionally changes generated physical exterior cover, which
  // is included in every snapshot. The old generated site's exact hash
  // is separately verified on the archived input by V18 replay acceptance.
