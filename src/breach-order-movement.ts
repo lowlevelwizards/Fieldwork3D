@@ -487,7 +487,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
       if(a.waitRemaining<.22){
         a.waitRemaining+=dt;return true;
       }
-      if(s.manualCloseout&&n.aimLabel==='look'&&a.pace!=='run')
+      if(n.aimLabel==='look'&&a.pace!=='run')
         a.aimInstruction={mode:'fixed',angle:n.facing,source:'look'};
     }else{
       const held=recentHit??(visibleThreat?angle(a.p,visibleThreat.p):aimHeading(a));
