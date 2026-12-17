@@ -1,3 +1,4 @@
+import {authoredAttentionHeading,npcAttentionHeading} from './breach-order-lifecycle.ts';
 import {placeGroundedBodyOnFloor} from './breach-grounded-body-presentation.ts';
 import {ShotEffectPools} from './rendering/breach-shot-effect-pools.ts';
 import {fixtureTemplatePolicy} from './rendering/breach-fixture-template.ts';
@@ -3028,14 +3029,14 @@ export class TacticalScene3D{
       // Tactical weapon readiness is presentation-only. Derive intent from
       // existing authored orders rather than mutating the movement plan.
       // Replays use the same pure rule on their recorded actor state.
+      const passiveAttention=!activeAim?(actor.side==='blue'?
+        authoredAttentionHeading(s,actor):npcAttentionHeading(s,actor)):null;
       let handlingIntent=handlingIntentForMovement({
         order:actor.plan[0],running:actor.pace==='run',
         squeezing:actor.squeeze,traversing:!!actor.traversal,
         reloading:actor.reload>0,treating:!!actor.treatmentActive,
         hasContact:activeAim,doorAhead,
-        hasAuthoredWatch:!!actor.aimInstruction&&
-          actor.aimInstruction.source!=='stack'&&
-          !(actor.side==='red'&&actor.alert==='idle'&&!activeAim),
+        hasAuthoredWatch:passiveAttention!==null,
         speed:actor.velocity
       });
       // Only passive deployment idle inherits the opening ready pose. Any
@@ -3357,6 +3358,7 @@ export class TacticalScene3D{
         turning:interpolatedPoseScalar(actor,renderFrame,'turning'),firing:!!firing&&!actor.traversal,
         aimBlend:firing?actor.aim:activeAim?interpolatedPoseScalar(actor,renderFrame,'aim'):0,recoil:actor.recoil*6,
         shotHeading:previewPreOpen?doorFacing:drawActor.weaponYaw,
+        attentionHeading:handlingIntent==='look'?passiveAttention??undefined:undefined,
         heldShotPose:!actor.traversal&&firing&&(drawnPistol?
           firing.secondaryWeapon===actor.equipment?.secondary?.weapon:firing.weapon===actor.weapon)?
           heldShotPose(firing,flashCue.duration):undefined,

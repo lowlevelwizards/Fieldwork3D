@@ -83,7 +83,7 @@ export function hybridLanding(input:FootstepInput,index:number,
      x:stepFoot.plantedAt.x+(fitted.x-stepFoot.plantedAt.x)*t,
      y:stepFoot.plantedAt.y+(fitted.y-stepFoot.plantedAt.y)*t
    })),
-   ...(input.watchTravel||input.gait==='squeeze'?[square]:[])];
+   ...(input.watchTravel||input.gait==='squeeze'||input.correctiveTransfer?[square]:[])];
  const initialClearance=bootOutlineClearance({position:stepFoot.plantedAt,worldYaw:stepFoot.worldYaw},
    {position:other.plantedAt,worldYaw:other.worldYaw});
  const standardYaw=plannedBootYaw(stepFoot.worldYaw,input.rootYaw,undefined,input.turnSide);

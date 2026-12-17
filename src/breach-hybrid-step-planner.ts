@@ -41,7 +41,7 @@ export function decideHybridStep(
  const pivot=!moving&&turnDelta>.012;
  const supported=s.pelvisYaw??input.rootYaw;
  const transitional=moving&&Math.abs(angleDifference(supported,input.rootYaw))>.35;
- const localSupport=input.watchTravel||input.gait==='squeeze';
+ const localSupport=input.watchTravel||input.gait==='squeeze'||input.correctiveTransfer;
  const envelope=localSupport?supportReach(s.feet,input,supported):undefined;
  const trailing=envelope&&envelope[1].margin<envelope[0].margin?1:0;
  const narrowGap=localSupport&&sideOffset(s.feet[0].plantedAt,

@@ -1,4 +1,4 @@
-import {observerBodyVisible} from './breach-visual-acquisition.ts';
+import {geometricallyVisible,observerBodyVisible} from './breach-visual-acquisition.ts';
 import {shotPressureAtActor} from './breach-shot-pressure.ts';
 import {reactiveAreaResponse,consumeReactiveAreaRound,defenderReactiveAreaResponse} from './breach-reactive-area.ts';
 import {captureIgnitionEvidence} from './breach-shot-evidence.ts';
@@ -37,7 +37,7 @@ import {segmentImpact,strikeSurface} from './breach-ballistic-resolution.ts';
 import {incomingHitFacing,hitFacingInterrupted,choosePhysicalCorrection,type FireCorrectionRequest,type PhysicalCorrectionKind} from './breach-combat-reactions.ts';
 
 import {facingOwner,physicalFacingBusy} from './breach-facing-authority.ts';
-import {type Pt,segmentsCross,pointToSegment} from './breach-core.ts';
+import {type Pt,segmentsCross,pointToSegment,doorBlocksSightRay} from './breach-core.ts';
 import {length,targetAngle,angleDifference} from './breach-plan.ts';
 import {WEAPONS} from './breach-combat.ts';
 import {aimHeight,effectiveAimHeight} from './breach-cover-height.ts';
@@ -259,8 +259,23 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
 /** Suppression is an authored area instruction: deliberate misses consume
  * real ammunition and can unsettle defenders, but never inflict an
  * omniscient hit on an unseen actor. */
+/** World coordinates from the actor's own recent sight record, never
+ * an occluded actor position or somebody else's report. */
+function hasRecentVisualNear(a:TeamActor,point:Pt,now:number):boolean{
+ for(const id in a.awareness.contacts){
+  const belief=a.awareness.contacts[id];
+  if(belief.source==='visual'&&belief.lastSeenAt!==null&&
+     now>=belief.lastSeenAt&&now-belief.lastSeenAt<=2&&d(belief.estimate,point)<=44)return true;
+ }
+ return false;
+}
+function solidBarrierBetween(s:Session,from:Pt,to:Pt):boolean{
+ const ray={a:from,b:to};
+ return sessionWorldGeometry(s).staticWallBlocksRay(ray)||doorBlocksSightRay(s.doors,ray);
+}
+const lastFirmTarget=new WeakMap<TeamActor,{id:string;at:number}>();
 function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
- condition:WeaponCondition,mods:WeaponHandlingModifiers,automatic=false){
+ condition:WeaponCondition,mods:WeaponHandlingModifiers,automatic=false,visualBacked=false){
   if(!point||a.fireCd>0)return;
   a.weaponYaw=approachAngle(a.weaponYaw,angle(a.p,point),dt*4.5*mods.turn);
   a.aim=Math.min(1,a.aim+dt*1.3);
@@ -294,6 +309,8 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
   // freeze. Stop at that first game collider: this is not a hidden shot.
   const impact=strikeSurface(from,far,s,muzzle.y,14,
     automatic?0:WEAPONS[a.weapon].penetration,true);
+  if(automatic&&!visualBacked&&impact.stoppedHit&&
+     ['wall','door'].includes(impact.stoppedHit.surfaceRef?.kind??''))return;
   const impactHeight=automatic?(impact.stoppedHit?.height??14):14;
   const victim=firstCivilianAlongRay(from,yaw,
     d(from,impact.end),s.civilians,{
@@ -694,7 +711,8 @@ function fire(s:Session,a:TeamActor,dt:number){
   const doorReaction=a.side==='red'&&a.alert!=='retreat'&&
     (a.enemyDoorReaction?.until??0)>s.seconds?a.enemyDoorReaction:undefined;
   if(doorReaction?.kind==='brace'){a.aim=0;settlePassiveBearing(s,a,dt);return;}
-  const doorArea=doorReaction?.kind==='area'?doorReaction.point:null;
+  const doorArea=doorReaction?.kind==='area'&&
+    hasRecentVisualNear(a,doorReaction.point,s.seconds)?doorReaction.point:null;
   if(a.side==='red'&&contactTactic(a.combatChoice,false).holdFire&&
      !(doorArea&&a.combatChoice==='hold')){
     if(npcAttentionHeading(s,a)!==null)settlePassiveAim(s,a,dt);
@@ -707,6 +725,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       settlePassiveAim(s,a,dt);settlePassiveBearing(s,a,dt);return;
     }
     if(a.firePolicy==='suppress'){
+      a.targetId=null;
       // Area suppression requires a long-gun plan. Never fall back to an
       // invisible primary or fabricate pistol suppressive fire.
       if(sidearm){settlePassiveAim(s,a,dt);settlePassiveBearing(s,a,dt);return;}
@@ -720,6 +739,9 @@ function fire(s:Session,a:TeamActor,dt:number){
   const defensive=a.side==='blue'&&a.firePolicy==='return';
   const confirmedPermission=(enemy:TeamActor)=>defensiveContactEvidence(s.seconds,a,enemy);
   let identifying=false,policyWithheld=false,sectorWithheld=false;
+  const firm=lastFirmTarget.get(a);
+  const brieflyLost=firm?.id===a.targetId&&s.seconds>=firm.at&&s.seconds-firm.at<=.28;
+  let bridged:TeamActor|null=null;
    for(const enemy of enemiesOf){
     if(!activeCombatant(enemy))continue;
     const bearing=angle(a.p,enemy.p);
@@ -733,7 +755,13 @@ function fire(s:Session,a:TeamActor,dt:number){
       continue;
     }
     if(!inSight(a,enemy,s)){
-      if(a.side==='blue'&&detectedSight(progress)&&personDetected?.(a,enemy,s))identifying=true;
+      // Bridge recognition flicker for one already engaged, personally
+      // confirmed contact. Never bridge a wall, smoke, a turn away, or
+      // loss of policy; ordinary shot preflight still runs below.
+      if(sectorAllowed&&brieflyLost&&a.targetId===enemy.id&&
+         (!defensive&&!challenging||a.firePolicy==='engage'||confirmedPermission(enemy))&&
+         geometricallyVisible(a,enemy,s))bridged=enemy;
+      else if(a.side==='blue'&&detectedSight(progress)&&personDetected?.(a,enemy,s))identifying=true;
       continue;
     }
     // ENGAGE explicitly opts into ordinary simulated contact engagement.
@@ -741,13 +769,24 @@ function fire(s:Session,a:TeamActor,dt:number){
     if((defensive||challenging&&a.firePolicy!=='engage')&&!confirmedPermission(enemy)){policyWithheld=true;continue;}
     visible.push(enemy);
   }
+  if(bridged)visible.push(bridged);
   if(!visible.length){
      if(identifying)status('IDENTIFYING');
      else if(policyWithheld)status('FIRE WITHHELD','Current engagement policy is waiting for recognized incident evidence');
      else if(sectorWithheld)status('WATCH SECTOR');
      else if(a.targetId&&a.awareness.contacts[a.targetId]?.lastSeenAt!=null)status('CONTACT LOST');
    }
-   // A spoken order retains presentation ownership without an eligible contact.
+   // One obstructed sample must not reset the aim or the committed
+  // cadence. Hold the last bearing without firing or tracking hidden motion;
+  // real visible contacts always win and a visible resolution ends the lock.
+  if(!visible.length&&brieflyLost&&!challenging&&!policyWithheld&&!sectorWithheld){
+   const prior=enemiesOf.find(enemy=>enemy.id===a.targetId);
+   if(prior&&(activeCombatant(prior)||
+      !(inSight(a,prior,s)||observerBodyVisible(s,a,prior.p)))){
+    status('CONTACT INTERRUPTED');return;
+   }
+  }
+  // A spoken order retains presentation ownership without an eligible contact.
   // It cannot reimpose RETURN FIRE on an explicitly ENGAGE operator.
   if(challenging&&!visible.length){
     a.targetId=null;settlePassiveAim(s,a,dt);settlePassiveBearing(s,a,dt);return;
@@ -775,12 +814,15 @@ function fire(s:Session,a:TeamActor,dt:number){
     const area=a.side==='red'?defenderReactiveAreaResponse(a,s.seconds,accepts):
       reactiveAreaResponse(a.awareness,s.seconds,accepts,a.firePolicy==='engage');
     if(area){
-      a.targetId=null;
-      const shots=a.shots;
-      fireAreaSuppression(s,a,dt,area.cue.point,condition,mods,true);
-      if(a.shots>shots)consumeReactiveAreaRound(a.awareness);
-      status(a.shots>shots?'SUPPRESSING AREA':'REACTING TO CONTACT','Local evidence, not a confirmed target');
-      return;
+      const visualBacked=area.cue.source==='remembered'||hasRecentVisualNear(a,area.cue.point,s.seconds);
+      if(visualBacked||!solidBarrierBetween(s,a.p,area.cue.point)){
+       a.targetId=null;
+       const shots=a.shots;
+       fireAreaSuppression(s,a,dt,area.cue.point,condition,mods,true,visualBacked);
+       if(a.shots>shots)consumeReactiveAreaRound(a.awareness);
+       status(a.shots>shots?'SUPPRESSING AREA':'REACTING TO CONTACT','Local evidence, not a confirmed target');
+       return;
+      }
     }
   }
   // Use the same area-fire path for red; an actual visual contact always
@@ -793,7 +835,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       identity:a.npcIdentity,morale:a.morale,suppression:a.suppression,
       activeRole:a.coordinationUntil>s.seconds?a.coordinationRole:null,
       ammunition:a.magazine,visible:false});
-    if(estimate){a.targetId=null;fireAreaSuppression(s,a,dt,estimate,condition,mods);return;}
+    if(estimate){a.targetId=null;fireAreaSuppression(s,a,dt,estimate,condition,mods,true,true);return;}
   }
   // Legacy FOCUS saves use ordinary acquisition rather than an
   // inaccessible exclusive lock after FOCUS is removed from the interface.
@@ -879,6 +921,10 @@ function fire(s:Session,a:TeamActor,dt:number){
       a.clearLookBearing:a.heading;
     settlePassiveBearing(s,a,dt,alternate,profile.turnSpeed*mods.turn);
     return;
+  }
+  if(target!==bridged){
+   if(firm?.id===target.id)firm.at=s.seconds;
+   else lastFirmTarget.set(a,{id:target.id,at:s.seconds});
   }
   status('AIMING');
   // A different confirmed target takes priority over an old footstep.

@@ -87,6 +87,8 @@ export type OperatorPose={
   travelYaw?:number;
   /** Presentation-only clock advances during tactical pause, never the motor. */
   idleLifeSeconds?:number;
+  /** Recorded order bearing moves the gaze independently of the fitted gun. */
+  attentionHeading?:number;
   /** Render-only, static armed pre-contact nuance. Never changes handling. */
   precontact?:PrecontactStyle;
   /** Lab only: measured physical seat, with a continuous pre-IK stand-up. */

@@ -386,7 +386,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const alignedCarryHeading=!tracking&&!p.aiming&&!p.firing&&aimLevel<.01&&physicalSpeed>3&&!p.handlingOverride?p.heading:p.shotHeading??p.heading;
   const turn=turnHierarchy({pelvisYaw:headingYaw,
     bodyHeading:p.heading,targetHeading:alignedCarryHeading,
-    speed:physicalSpeed,aiming:p.aiming,tracking});
+    speed:physicalSpeed,aiming:p.aiming,tracking,
+    attentionHeading:tracking?p.attentionHeading:undefined});
   // Never smooth from frame.chest.rotation.y. Later body sway, stance and
   // coordinated IK add offsets to that Euler, which must not persist as
   // the next frame's starting point.
@@ -457,7 +458,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       precontact:p.precontact});
   // Presentation glances are layered on the clean head target, not fed
   // into next frame's approach() state.
-  frame.head.rotation.y=turns.head+idleLife.glance;
+  frame.head.rotation.y=turns.head+(tracking&&p.attentionHeading!==undefined?0:idleLife.glance);
   // Only ordinary contact-driven poses transfer reach authority to C4.
   // Preserve aimed muzzle geometry and named physical/authoring owners.
   // A display substitution is not a valid source anchor; do not mask C3.
@@ -663,7 +664,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     motion.headCounter+bash.head+poseWeight*profile.headPitch+
     idleLife.headDip;
   if(npc){
-    frame.head.rotation.y+=npc.headYaw;
+    if(!tracking||p.attentionHeading===undefined)frame.head.rotation.y+=npc.headYaw;
     frame.head.rotation.x+=npc.headPitch;
     if(p.unarmedPreview){frame.chest.rotation.z+=npc.chestLean;frame.chest.position.y+=npc.breath;}
   }
