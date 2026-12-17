@@ -78,6 +78,7 @@ function recoverableSquadmate(s:Session,selected:string):TeamActor|null{
 /** A6: read-only HUD presentation snapshot. No command or navigation authority. */
 export type TacticalSessionPresentation={
  state:Session;mode:CampaignMode;replaying:boolean;selected:string;
+ debriefVisible:boolean;
  selectedNode:number|null;selectedActiveWatch:boolean;
  ui:ReturnType<typeof createBreachUiElements>;
  siteIdentityOutput:HTMLOutputElement;rangeTelemetry:HTMLElement;
@@ -585,7 +586,7 @@ export function createTacticalHudController(
       id+', unavailable');
   }
   function renderSession(input:TacticalSessionPresentation):void{
-    const {state,mode,replaying,selected,selectedNode,selectedActiveWatch,ui,
+    const {state,mode,replaying,debriefVisible,selected,selectedNode,selectedActiveWatch,ui,
       siteIdentityOutput,rangeTelemetry,lastRangeTrial,casualty,
       paletteTether,paintOperatorAccent,colorFor,fieldLightButton,nvgButton,
       medicalButton,dragButton,carryButton,retrieveButton,navPanel,
@@ -790,7 +791,7 @@ export function createTacticalHudController(
   ui.redo.disabled=!availability.redo;
   ui.wait.disabled=!availability.wait;
   ui.sync.disabled=!availability.sync;
-  ui.debrief.hidden=replaying||mode==='training'||mode==='menu'||mode==='home'||
+  ui.debrief.hidden=!debriefVisible||replaying||mode==='training'||mode==='menu'||mode==='home'||
     (state.phase!=='won'&&state.phase!=='lost');
   ui.favoriteMission.disabled=!state.site;
   writeDomText(ui.favoriteMission,favoriteActive?
