@@ -1,7 +1,7 @@
 import {operatorOpeningReadiness,recommendedOpeningReadiness} from './deployment-weapon-readiness.ts';
 import {isOperationsCareer} from './operations-campaign-profile.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
-import {restrictedInjuryStage} from './campaign-personnel-readiness.ts';
+import {campaignDutyPolicy,restrictedInjuryStage} from './campaign-personnel-readiness.ts';
 /** Pure campaign-to-session bridge. No screen, DOM, persistence or renderer imports. */
 import {initialArmorIntegrity} from './equipment-armor.ts';
 import {applyPatrolDeploymentInventory,applyDeploymentInventory,limitDeployedFlashIssue,captureDeploymentInventory,applyCapturedDeploymentInventory,type DeploymentInventorySnapshot} from './equipment-deployment-snapshot.ts';
@@ -20,6 +20,7 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
  session.manualCloseout=campaign.rules?.template==='dispatch'&&!session.site?.training;
  const contract=campaign.contracts.find(c=>c.id===campaign.activeContractId);
  session.squadExtractionRequired=isOperationsCareer(campaign)&&!session.site?.training;
+ const duty=campaignDutyPolicy(campaign);
  const snapshots=new Map<string,DeploymentInventorySnapshot>();
  if(carryMode==='unified')for(const a of team(session)){
   const m=tacticalSlotOperator(campaign,a.id);
@@ -48,10 +49,10 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
    const protection=initialArmorIntegrity(m.loadout);
    a.armorIntegrity=Math.min(protection.torso,m.armorCondition.torso);
    a.helmetIntegrity=Math.min(protection.head,m.armorCondition.head);
-   if(campaign.rules?.template==='dispatch'){
-    const stage=restrictedInjuryStage(m);
+   if(duty){
+    const stage=restrictedInjuryStage(m,duty);
     if(stage){a.injuryStage=Math.max(a.injuryStage,stage);a.health=Math.min(a.health,4-stage);}
-    if(m.aftercare?.lasting)a.skills={...a.skills,handling:Math.max(.2,a.skills.handling*.92)};
+    if(duty===true&&m.aftercare?.lasting)a.skills={...a.skills,handling:Math.max(.2,a.skills.handling*.92)};
    }else if(m.recoveryDays>0&&m.injuries>0){
     a.injuryStage=Math.max(a.injuryStage,Math.min(2,m.injuries));
     a.health=Math.min(a.health,4-a.injuryStage);

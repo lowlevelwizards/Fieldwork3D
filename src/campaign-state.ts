@@ -20,7 +20,7 @@ import {careerOfferBand,shapeIndependentCareerOffer,withCareerCaseBand} from './
 import {careerEquipmentAllowed,careerFieldAllowed,careerUnlockThreshold,validCareerEquipmentInventory} from './dispatch-career-equipment.ts';
 import {applyCareerMilestoneGrants,validCareerGrantReceipt,type CareerGrant} from './dispatch-career-grants.ts';
 import {contextualResponseWindow,validResponseSchedule,validResponseCalendar,responseIsActionable,responseIsQueued,reconcileDispatchCaseBoard,expireDispatchResponses,type ResponseCalendarEvent} from './dispatch-response-calendar.ts';
-import {canDeployPersonnel,validPersonnelAftercare,updatedAftercare,advancePersonnelRecovery,dutyTransitionEvents,followUpAvailable,rosterCapacity,campaignDeploymentCapacity,progressionRecruitCost,type PersonnelAftercare} from './campaign-personnel-readiness.ts';
+import {campaignDutyPolicy,canDeployPersonnel,validPersonnelAftercare,updatedAftercare,advancePersonnelRecovery,dutyTransitionEvents,followUpAvailable,rosterCapacity,campaignDeploymentCapacity,progressionRecruitCost,type PersonnelAftercare} from './campaign-personnel-readiness.ts';
 import {settleGearExchange,validGearEconomy,type CampaignGearEconomy} from './campaign-gear-economy.ts';
 import {issueDispatchPatrolOperator} from './dispatch-patrol-kit.ts';
 import {DISPATCH_PATROL_START,DISPATCH_PATROL_PROFILE,dispatchCareerProgress,dispatchProgressionReceipt,validDispatchPatrolProfile,validDispatchProgressionReceipt,type DispatchPatrolProfile,type DispatchProgressionReceipt} from './dispatch-career-profile.ts';
@@ -300,7 +300,7 @@ export function campaignSquadPresent(c:Pick<CampaignState,'operators'|'squadIds'
  return ((c.rules?.template==='dispatch'||isOperationsCareer(c))?size>=1&&size<=campaignDeploymentCapacity(c):size===4)&&new Set(c.squadIds).size===size&&
   c.squadIds.every(id=>{
    const o=c.operators.find(member=>member.id===id);
-   return !!o&&canDeployPersonnel(o,c.rules?.template==='dispatch');
+   return !!o&&canDeployPersonnel(o,campaignDutyPolicy(c));
   });
 }
 export function reconContract(c:CampaignState,id:string):CampaignState{
@@ -661,7 +661,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   for(let slot=0;slot<chosen.length;slot++){
    if(c.operators.find(o=>o.id===chosen[slot])?.status!=='retired')continue;
    const replacement=c.operators.find(o=>o.status!=='retired'&&o.status!=='lost'&&
-    canDeployPersonnel(o,parsedRules?.template==='dispatch')&&!chosen.includes(o.id));
+    canDeployPersonnel(o,campaignDutyPolicy({...c,rules:parsedRules??undefined}))&&!chosen.includes(o.id));
    if(replacement)chosen[slot]=replacement.id;
   }
   const legacyStock=(c.inventory as unknown as {weapons?:Record<string,unknown>}|undefined)?.weapons;
@@ -1296,7 +1296,7 @@ export function tacticalSlotOperator(c:CampaignState,slotId:string):CampaignOper
 export function assignOperatorToSlot(c:CampaignState,slot:number,id:string):CampaignState{
  const variable=c.rules?.template==='dispatch'||isOperationsCareer(c);
  if(c.activeContractId||!Number.isInteger(slot)||slot<0||slot>c.squadIds.length||slot>=campaignDeploymentCapacity(c)||!variable&&slot>=c.squadIds.length)return c;
- if(!c.operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'&&(!variable||canDeployPersonnel(o,c.rules?.template==='dispatch'))))return c;
+ if(!c.operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'&&(!variable||canDeployPersonnel(o,campaignDutyPolicy(c)))))return c;
  const squads=[...c.squadIds],oldIndex=squads.indexOf(id);
  if(oldIndex===slot||slot===squads.length&&oldIndex>=0)return c;
  if(oldIndex>=0)squads[oldIndex]=squads[slot];

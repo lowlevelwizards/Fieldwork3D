@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import {newOperationsCampaign,newCampaign,readCampaign,campaignSquadPresent,assignOperatorToSlot,removeDeploymentMember,hireRecruit,recruitAndAssignDeploymentMember,campaignRecruitCost,acceptContract,resolveOperation,standDownCampaignDay} from '../src/campaign-state.ts';
 import {createCampaignRules,campaignEnemyContext} from '../src/campaign-rules.ts';
 import {campaignMatchesSlot,campaignSlotKey,commitCampaignToSlot,loadCampaignSlot,loadActiveCampaign,activeCampaignStorageKey} from '../src/campaign-save-slots.ts';
-import {campaignDeploymentCapacity,rosterCapacity} from '../src/campaign-personnel-readiness.ts';
+import {campaignDeploymentCapacity,rosterCapacity,campaignDutyPolicy} from '../src/campaign-personnel-readiness.ts';
 import {weaponOwnershipIssues} from '../src/equipment-weapon-ownership.ts';
 import {projectOperationsSummary} from '../src/ui/campaign/operations-summary.ts';
+import {applyCampaignRosterToSession} from '../src/breach-campaign-deployment.ts';
+import {newSession,team} from '../src/breach-game.ts';
+import {stage1ContactSite} from './fixtures/breach-stage1-contract-runner.mjs';
+import {projectOperatorCondition} from '../src/ui/campaign/team-summary.ts';
 
 function storage(){
  const values=new Map();
@@ -64,13 +68,14 @@ test('A5: team can be reduced, swapped, reinforced; recovery advances without re
  c=assignOperatorToSlot(hired,1,hired.operators.at(-1).id);
  assert.equal(c.squadIds.length,2);
  assert.ok(campaignSquadPresent(c));
- const damaged={...c,operators:c.operators.map(o=>o.id===c.squadIds[0]?{...o,recoveryDays:2,injuries:1}:o)};
+ const damaged={...c,operators:c.operators.map(o=>o.id===c.squadIds[0]?{...o,recoveryDays:3,injuries:1}:o)};
  assert.equal(campaignSquadPresent(damaged),false);
  const next=standDownCampaignDay(damaged);
  assert.equal(next.day,damaged.day+1);
  assert.equal(next.funds,damaged.funds);
  assert.equal(next.history.length,0);
- assert.equal(next.operators.find(o=>o.id===c.squadIds[0]).recoveryDays,1);
+ assert.equal(next.operators.find(o=>o.id===c.squadIds[0]).recoveryDays,2);
+ assert.ok(campaignSquadPresent(next));
  assert.ok(readCampaign(JSON.stringify(next)));
  assert.equal(readCampaign(JSON.stringify({...c,squadIds:[first,first]})),null);
 });
@@ -101,5 +106,44 @@ test('A6/A8: every supported team size settles exactly once; failure can recover
    assert.ok(campaignSquadPresent(restored));
    assert.ok(readCampaign(JSON.stringify(restored)));
   }
+ }
+});
+
+test('Operations assigns, briefs and launches restricted operators in existing saves without aftercare records',()=>{
+ for(const days of [1,2,3]){
+  let c=newOperationsCampaign(272,'western');
+  const member=c.operators[0],id=member.id;
+  c=removeDeploymentMember(c,id);
+  c=readCampaign(JSON.stringify({...c,operators:c.operators.map(o=>o.id===id?{...o,injuries:2,recoveryDays:days}:o)}));
+  assert.ok(c);
+  const slotted=assignOperatorToSlot(c,0,id);
+  assert.equal(slotted!==c,days<=2);
+  const savedAssignment={...c,squadIds:[id,...c.squadIds]};
+  const contract=savedAssignment.contracts.find(k=>k.status==='available');
+  const summary=projectOperationsSummary(savedAssignment);
+  assert.equal(campaignSquadPresent(savedAssignment),days<=2);
+  assert.equal(summary.ready,days<=2?4:3);
+  assert.equal(summary.attention.some(a=>a.id==='squad'),days>2);
+  const accepted=acceptContract(savedAssignment,contract.id);
+  assert.equal(accepted.activeContractId,days<=2?contract.id:null);
+  if(days<=2){
+   const site={...stage1ContactSite(),enemies:[]};
+   const session=newSession(0,undefined,'full-view','small','intel',site);
+   applyCampaignRosterToSession(session,accepted);
+   const actor=team(session)[0];
+   assert.equal(actor.name,member.callsign);
+   assert.equal(actor.injuryStage,1);
+   assert.equal(actor.health,3);
+   assert.equal(projectOperatorCondition(accepted.operators[0],campaignDutyPolicy(accepted)).deployableDays,0);
+   assert.equal(projectOperatorCondition(accepted.operators[0],campaignDutyPolicy(accepted)).label,'RESTRICTED · '+days+'D');
+  }
+ }
+});
+
+test('restricted-duty eligibility does not make a missing or retired operator deployable',()=>{
+ const c=newOperationsCampaign(272,'eastern');
+ for(const status of ['lost','retired']){
+  const roster={...c,operators:c.operators.map((o,i)=>i===0?{...o,recoveryDays:1,status}:o)};
+  assert.equal(campaignSquadPresent(roster),false);
  }
 });
