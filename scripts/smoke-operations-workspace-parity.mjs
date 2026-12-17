@@ -49,7 +49,7 @@ try {
    await step('logistics','.cxr-supply','supply');
    await step('chronicle','[aria-label="Search operation records"]','records');
    await page.getByRole('tab',{name:'Command',exact:true}).click();
-   await page.locator('.campaign-command-progress').waitFor({timeout:12000});
+   await page.locator('#career-workspace-progression-panel .campaign-command-progress').waitFor({timeout:12000});
    assert.equal(await snapshot(),before,force+' browse-only actions changed its campaign save');
   } finally {await context.close();}
  }
