@@ -1176,9 +1176,9 @@
 .campaign-release-c .campaign-quick-kit .campaign-kit-slot-thumbnail img{max-height:none;object-fit:contain}
 .campaign-release-c .campaign-next-action .campaign-note{font:400 13px/1.5 var(--fw-font-action)}
 .campaign-release-c .campaign-context-label{font:500 11px/1.25 var(--cx-body);margin:0}
-.campaign-release-c .campaign-tab{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:650 12px/1.2 var(--cx-label);transition:background-color var(--fw-fast),color var(--fw-fast)}
+.campaign-career-tabs .campaign-tab{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:650 12px/1.2 var(--cx-label,var(--fw-font-action));transition:background-color var(--fw-fast),color var(--fw-fast)}
 .campaign-nav-icon{width:19px;height:19px;flex:none}
-.campaign-release-c .campaign-tab[aria-selected=true]{background:var(--cx-action);color:var(--fw-bg);box-shadow:none}
+.campaign-career-tabs .campaign-tab[aria-selected=true]{background:var(--cx-action,#b6cbb0);color:var(--fw-bg);box-shadow:none}
 .campaign-release-c .campaign-uxr-slot-main{min-width:0}
 .campaign-release-c .campaign-uxr-slot-main strong{overflow-wrap:anywhere}
 .campaign-release-c .campaign-grid{min-width:0;overscroll-behavior:contain}
