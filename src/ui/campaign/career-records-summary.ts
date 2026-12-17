@@ -1,3 +1,4 @@
+import {campaignDutyPolicy} from '../../campaign-personnel-readiness.ts';
 import {careerTrustLabel} from '../../dispatch-career-authorizations.ts';
 import type {CampaignState,CampaignReport,CampaignOperator} from '../../campaign-state.ts';
 import {historicalDispatchIncident} from '../../dispatch-incident-context.ts';
@@ -41,6 +42,6 @@ export function projectDepartmentRecord(c:CampaignState){
  schedule:(c.responseCalendar??[]).slice().reverse()};
 }
 export function projectPersonnelRecord(c:CampaignState,p:CampaignOperator){
- return {person:p,condition:projectOperatorCondition(p),operations:c.history.filter(r=>r.participatingIds.includes(p.id)).slice().reverse(),
+ return {person:p,condition:projectOperatorCondition(p,campaignDutyPolicy(c)),operations:c.history.filter(r=>r.participatingIds.includes(p.id)).slice().reverse(),
  events:c.journal.filter(e=>e.operatorId===p.id).slice().reverse(),links:sharedService(c,p.id)};
 }

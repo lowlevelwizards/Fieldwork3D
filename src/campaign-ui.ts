@@ -17,7 +17,7 @@ import {createDutyCalendar,createOperationReturn} from './ui/campaign/headquarte
 import {CAREER_CASE_BANDS} from './dispatch-career-case-band.ts';
 import {secondaryRoundTotal} from './secondary-equipment.ts';
 import {calendarProjection,responseScheduleLabel,responseWindowView,responsePriority,responseTiming,responseIsDeferred,responseIsActionable,responseIsQueued,canReopenResponse} from './dispatch-response-calendar.ts';
-import {personnelReadiness,canDeployPersonnel,readinessLabel,followUpAvailable,rosterCapacity,campaignDeploymentCapacity} from './campaign-personnel-readiness.ts';
+import {campaignDutyPolicy,personnelReadiness,canDeployPersonnel,readinessLabel,followUpAvailable,rosterCapacity,campaignDeploymentCapacity} from './campaign-personnel-readiness.ts';
 import {gearOfferings} from './campaign-gear-economy.ts';
 import {recommendedDeploymentStrength,deploymentFlashReservation} from './campaign-deployment-readiness.ts';
 import {memberCarriedPayload} from './equipment-carried-burden.ts';
@@ -488,9 +488,9 @@ export class CampaignScreen{
     node('div','campaign-uxr-slot-main');
    const unavailable=!p||p.status==='retired'||p.status==='lost';
    const status=unavailable?(p?.status==='lost'?(p.confirmedDeathOperationId?'DECEASED':'MISSING'):p?.status.toUpperCase()??'UNASSIGNED'):
-    readinessLabel(p,c.rules?.template==='dispatch');
+    readinessLabel(p,campaignDutyPolicy(c));
    if(onSelect)content.setAttribute('aria-label',p?'Review '+p.callsign:'Review empty squad slot');
-   content.dataset.readiness=unavailable?'unavailable':personnelReadiness(p!,c.rules?.template==='dispatch')==='restricted'?'restricted':p?.recoveryDays?'recovering':'ready';
+   content.dataset.readiness=unavailable?'unavailable':personnelReadiness(p!,campaignDutyPolicy(c))==='restricted'?'restricted':p?.recoveryDays?'recovering':'ready';
    const top=node('div','campaign-uxr-slot-top');
    top.append(node('span','','0'+(i+1)),
     node('span',unavailable||p?.recoveryDays?'campaign-uxr-slot-recovering':'',status));
@@ -686,10 +686,10 @@ export class CampaignScreen{
    node('p','',(isDispatchPilot(c)||isOperationsCareer(c))?c.squadIds.length+' / '+campaignDeploymentCapacity(c)+' assigned · adjust before deployment':'Select personnel for your next mission.'));
   const readyAssigned=c.squadIds.filter(id=>{
    const o=c.operators.find(p=>p.id===id);
-   return o&&canDeployPersonnel(o,c.rules?.template==='dispatch');
+   return o&&canDeployPersonnel(o,campaignDutyPolicy(c));
   }).length;
   const readinessCount=node('span','campaign-assignment-count',
-   readyAssigned+' / '+c.squadIds.length+' READY'+(c.squadIds.some(id=>{const p=c.operators.find(o=>o.id===id);return p&&personnelReadiness(p,c.rules?.template==='dispatch')==='restricted';})?' · RESTRICTED INCLUDED':''));
+   readyAssigned+' / '+c.squadIds.length+' READY'+(c.squadIds.some(id=>{const p=c.operators.find(o=>o.id===id);return p&&personnelReadiness(p,campaignDutyPolicy(c))==='restricted';})?' · RESTRICTED INCLUDED':''));
   deploymentHeading.append(headingCopy,readinessCount);
   deployment.append(deploymentHeading);
   const slotList=node('div','campaign-assignment-slots campaign-uxr-squad-grid');
@@ -734,19 +734,19 @@ export class CampaignScreen{
    const options=node('div','campaign-uxr-picker-options');
    const adding=slot===c.squadIds.length;
    const candidates=validOperators.filter(p=>!adding||!c.squadIds.includes(p.id)).sort((a,b)=>
-    Number(!canDeployPersonnel(a,c.rules?.template==='dispatch'))-Number(!canDeployPersonnel(b,c.rules?.template==='dispatch'))||
-    Number(personnelReadiness(a)==='restricted')-Number(personnelReadiness(b)==='restricted')||
+    Number(!canDeployPersonnel(a,campaignDutyPolicy(c)))-Number(!canDeployPersonnel(b,campaignDutyPolicy(c)))||
+    Number(personnelReadiness(a,campaignDutyPolicy(c))==='restricted')-Number(personnelReadiness(b,campaignDutyPolicy(c))==='restricted')||
     a.callsign.localeCompare(b.callsign));
    for(const p of candidates){
-    const state=personnelReadiness(p,c.rules?.template==='dispatch')!=='fit'?readinessLabel(p,c.rules?.template==='dispatch'):
+    const state=personnelReadiness(p,campaignDutyPolicy(c))!=='fit'?readinessLabel(p,campaignDutyPolicy(c)):
      c.squadIds.includes(p.id)?'CURRENTLY ASSIGNED':'READY';
     const choice=button(p.callsign+' · '+state+' · '+p.missions+' OPS',()=>{
      closeSlotPicker();
      this.handlers.assignSlot(slot,p.id);
     },'campaign-uxr-picker-choice');
-    choice.disabled=p.id===c.squadIds[slot]||slot===c.squadIds.length&&c.squadIds.includes(p.id)||!canDeployPersonnel(p,c.rules?.template==='dispatch');
+    choice.disabled=p.id===c.squadIds[slot]||slot===c.squadIds.length&&c.squadIds.includes(p.id)||!canDeployPersonnel(p,campaignDutyPolicy(c));
     choice.setAttribute('aria-label','Assign '+p.callsign+' to slot '+(slot+1)+
-     (personnelReadiness(p,c.rules?.template==='dispatch')!=='fit'?' · '+readinessLabel(p,c.rules?.template==='dispatch'):''));
+     (personnelReadiness(p,campaignDutyPolicy(c))!=='fit'?' · '+readinessLabel(p,campaignDutyPolicy(c)):''));
     options.append(choice);
    }
    if(adding){
@@ -782,8 +782,8 @@ export class CampaignScreen{
    const top=node('div','campaign-uxr-slot-top');
    const unavailable=occupant?.status==='lost'||occupant?.status==='retired';
    const slotStatus=unavailable?(occupant!.status==='lost'?(occupant!.confirmedDeathOperationId?'DECEASED':'MISSING'):'RETIRED'):!operator?'EMPTY':
-    readinessLabel(operator,c.rules?.template==='dispatch');
-   inspect.dataset.readiness=!operator||unavailable?'unavailable':personnelReadiness(operator,c.rules?.template==='dispatch')==='restricted'?'restricted':operator.recoveryDays?'recovering':'ready';
+    readinessLabel(operator,campaignDutyPolicy(c));
+   inspect.dataset.readiness=!operator||unavailable?'unavailable':personnelReadiness(operator,campaignDutyPolicy(c))==='restricted'?'restricted':operator.recoveryDays?'recovering':'ready';
    inspect.setAttribute('aria-pressed',String(!!operator&&operator.id===selectedId));
    top.append(node('span','','0'+(slot+1)),
     node('span',unavailable||operator?.recoveryDays?'campaign-uxr-slot-recovering':'',slotStatus));
@@ -839,12 +839,12 @@ export class CampaignScreen{
    reserve.dataset.operatorId=p.id;
    reserve.dataset.selected=String(p.id===selectedId);
    reserve.setAttribute('aria-label','Inspect reserve '+p.callsign+
-    (' · '+readinessLabel(p,c.rules?.template==='dispatch')));
+    (' · '+readinessLabel(p,campaignDutyPolicy(c))));
    const reserveAvatar=node('span','campaign-uxr-reserve-avatar',p.callsign.slice(0,2).toUpperCase());
    reserveAvatar.dataset.campaignPortrait=p.id;
    reserve.append(reserveAvatar,
     node('strong','',p.callsign),
-    node('small','',readinessLabel(p,c.rules?.template==='dispatch')));
+    node('small','',readinessLabel(p,campaignDutyPolicy(c))));
    reserveTiles.append(reserve);
   }
   reserveRail.append(reserveTiles);
@@ -874,8 +874,8 @@ export class CampaignScreen{
    monogram.setAttribute('aria-hidden','true');
    const copy=node('span','campaign-person-identity');
    copy.append(node('strong','',p.serviceName??p.callsign),node('span','',p.serviceName&&p.callsign!==p.serviceName.split(' ').at(-1)?p.callsign+' · '+p.background:p.background));
-   const status=node('span','campaign-person-state'+(personnelReadiness(p,c.rules?.template==='dispatch')!=='fit'?' is-recovering':''),
-    personnelReadiness(p,c.rules?.template==='dispatch')!=='fit'?readinessLabel(p,c.rules?.template==='dispatch'):
+   const status=node('span','campaign-person-state'+(personnelReadiness(p,campaignDutyPolicy(c))!=='fit'?' is-recovering':''),
+    personnelReadiness(p,campaignDutyPolicy(c))!=='fit'?readinessLabel(p,campaignDutyPolicy(c)):
      c.squadIds.includes(p.id)?'ASSIGNED':'RESERVE');
    identity.append(monogram,copy,status);
    const performance=node('span','campaign-person-performance');
@@ -912,7 +912,7 @@ export class CampaignScreen{
    for(const friend of colleagues){
     const person=c.operators.find(x=>x.id===friend.id);
     details.append(node('p','campaign-note',
-     (person?.serviceName??person?.callsign??friend.id)+' · '+friend.count+' shared operations'+(friend.rescues?' · '+friend.rescues+' verified recovery'+(friend.rescues===1?'':' events'):'')+(person?' · '+personnelStatus(person):'')));
+     (person?.serviceName??person?.callsign??friend.id)+' · '+friend.count+' shared operations'+(friend.rescues?' · '+friend.rescues+' verified recovery'+(friend.rescues===1?'':' events'):'')+(person?' · '+personnelStatus(person,campaignDutyPolicy(c)):'')));
    }
    const profile=button('VIEW PROFILE',()=>{
     const overlay=node('div','campaign-operator-profile-backdrop');
@@ -931,7 +931,7 @@ export class CampaignScreen{
     header.append(heading,close);
     const stats=node('div','campaign-operator-profile-stats');
     for(const [label,value] of [
-     ['STATUS',personnelReadiness(p,c.rules?.template==='dispatch')!=='fit'?readinessLabel(p,c.rules?.template==='dispatch'):
+     ['STATUS',personnelReadiness(p,campaignDutyPolicy(c))!=='fit'?readinessLabel(p,campaignDutyPolicy(c)):
       c.squadIds.includes(p.id)?'ASSIGNED':'RESERVE'],
      ['PRIMARY',hasIssuedPrimary(p.loadout)?p.weapon.toUpperCase():'NO LONG GUN'],
      ['OPERATIONS',String(p.missions)]
@@ -1064,7 +1064,7 @@ export class CampaignScreen{
      for(const e of history)record.append(node('p','campaign-note','DAY '+e.day+' · '+e.detail));
      for(const friend of colleagues){
       const person=c.operators.find(x=>x.id===friend.id);
-      record.append(node('p','campaign-note',(person?.serviceName??person?.callsign??friend.id)+' · '+friend.count+' shared operations'+(friend.rescues?' · '+friend.rescues+' verified recovery'+(friend.rescues===1?'':' events'):'')+(person?' · '+personnelStatus(person):'')));
+      record.append(node('p','campaign-note',(person?.serviceName??person?.callsign??friend.id)+' · '+friend.count+' shared operations'+(friend.rescues?' · '+friend.rescues+' verified recovery'+(friend.rescues===1?'':' events'):'')+(person?' · '+personnelStatus(person,campaignDutyPolicy(c)):'')));
      }
      tools.append(record);
     }
@@ -1079,7 +1079,7 @@ export class CampaignScreen{
       if(!care.isConnected&&!tools.contains(care))tools.append(care);
      }
     }
-    if(this.handlers.removeDeploymentMember&&c.squadIds.length<campaignDeploymentCapacity(c)&&slot<0&&canDeployPersonnel(p)){
+    if(this.handlers.removeDeploymentMember&&c.squadIds.length<campaignDeploymentCapacity(c)&&slot<0&&canDeployPersonnel(p,campaignDutyPolicy(c))){
      const add=button('ADD TO TEAM',()=>this.handlers.assignSlot(c.squadIds.length,p.id));add.disabled=!!c.activeContractId;actions.append(add);
     }
     {
@@ -2330,7 +2330,7 @@ export class CampaignScreen{
   main.append(createLoadoutSquadRail(preparable.map(o=>({
    id:o.id,name:o.callsign.toUpperCase(),
    detail:campaignQuickWeaponLabel(c,o).toUpperCase(),
-   status:personnelReadiness(o,c.rules?.template==='dispatch')!=='fit'?readinessLabel(o,c.rules?.template==='dispatch'):
+   status:personnelReadiness(o,campaignDutyPolicy(c))!=='fit'?readinessLabel(o,campaignDutyPolicy(c)):
     c.squadIds.includes(o.id)?'ASSIGNED · '+campaignQuickWeaponLabel(c,o).toUpperCase():'RESERVE'
   })),id,selected=>{
    this.armoryOperatorId=selected;this.home(c);
@@ -3488,6 +3488,7 @@ export class CampaignScreen{
   heading.id='campaign-preflight-title';
   panel.setAttribute('aria-labelledby',heading.id);
   const dispatch=isDispatchPilot(campaign);
+  const duty=campaignDutyPolicy(campaign);
   panel.append(node('div','campaign-eyebrow',dispatch?'DISPATCH / ASSIGNMENT BRIEFING':view.category+' / PREDEPLOYMENT REVIEW'),heading);
   if(dispatch)panel.classList.add('campaign-preflight-compact','campaign-hierarchy-briefing');
   if(career)panel.classList.add('cxr-briefing');
@@ -3641,26 +3642,26 @@ export class CampaignScreen{
   for(const member of assigned){
    const person=button('',()=>fix('personnel',member.id),'campaign-preflight-member');
    person.setAttribute('aria-label','Prepare '+member.callsign);
-   person.dataset.readiness=member.status==='lost'||member.status==='retired'?'unavailable':personnelReadiness(member,dispatch)==='restricted'?'restricted':member.recoveryDays>0?'recovering':'ready';
+   person.dataset.readiness=member.status==='lost'||member.status==='retired'?'unavailable':personnelReadiness(member,duty)==='restricted'?'restricted':member.recoveryDays>0?'recovering':'ready';
    if(dispatch){const avatar=node('div','campaign-preflight-avatar',member.callsign.slice(0,2));avatar.dataset.campaignPortrait=member.id;person.append(avatar);}
    person.append(node('strong','',member.callsign),node('span','',
     campaignQuickWeaponLabel(campaign,member)+' · '+(member.status==='lost'?
      (member.confirmedDeathOperationId?'DECEASED':'MISSING · FATE UNCONFIRMED'):member.status==='retired'?
-     'RETIRED':readinessLabel(member,dispatch))));
+     'RETIRED':readinessLabel(member,duty))));
 
    roster.append(person);
   }
   if(!assigned.length)roster.append(node('p','campaign-note','NO SQUAD ASSIGNED'));
   const nightConditions=conditions;
   if(nightConditions.mode!=='day'||nightConditions.power!=='supplied'){
-   const ready=assigned.filter(a=>canDeployPersonnel(a,dispatch));
+   const ready=assigned.filter(a=>canDeployPersonnel(a,duty));
    const lamps=ready.filter(a=>operatorLightFitted({health:1,weaponLightOn:false,weaponConfiguration:a.weaponConfiguration,equipment:a.loadout,wardrobe:a.wardrobe})).length;
    const optics=ready.filter(a=>nvgMounted({equipment:a.loadout,wardrobe:a.wardrobe})).length;
    const summary=node('p','campaign-note','ILLUMINATION READY · '+lamps+'/'+ready.length+' lights · '+optics+'/'+ready.length+' mounted NVGs');
    roster.append(summary);
   }
   if(career){
-   const team=node('section','cxr-briefing-team');const head=node('div','cxr-briefing-team-heading');const ready=assigned.filter(a=>canDeployPersonnel(a,dispatch)).length;
+   const team=node('section','cxr-briefing-team');const head=node('div','cxr-briefing-team-heading');const ready=assigned.filter(a=>canDeployPersonnel(a,duty)).length;
    head.append(node('h3','','Response team'),node('span','',ready+'/'+assigned.length+' ready · '+recommendedDeploymentStrength(contract)+' recommended'),button('Edit team',()=>fix('personnel')));
    roster.style.setProperty('--ab-team-columns',String(Math.max(1,Math.min(4,assigned.length))));team.append(head,roster);panel.append(team);
   }else panel.append(roster);
@@ -3710,11 +3711,11 @@ export class CampaignScreen{
    if(flash.shortfall)cautions.push('Requested flashbangs exceed current HQ stock by '+flash.shortfall+'. Actual issue is capped by available stock at deployment.');
   }
   if(!dispatch&&!isOperationsCareer(campaign)&&assigned.length<4)cautions.push('Only '+assigned.length+' of 4 squad slots filled');
-  const restricted=assigned.filter(p=>personnelReadiness(p,dispatch)==='restricted');
-  if(restricted.length)cautions.push(restricted.map(p=>p.callsign).join(', ')+' · restricted duty. Temporary limitations reduce field capability; lasting limitations affect handling.');
-  if(assigned.some(p=>!canDeployPersonnel(p,dispatch)))cautions.push('Assigned operator unavailable for field duty');
+  const restricted=assigned.filter(p=>personnelReadiness(p,duty)==='restricted');
+  if(restricted.length)cautions.push(restricted.map(p=>p.callsign).join(', ')+' · restricted duty. Temporary limitations reduce field capability.'+(dispatch?' Lasting limitations affect handling.':''));
+  if(assigned.some(p=>!canDeployPersonnel(p,duty)))cautions.push('Assigned operator unavailable for field duty');
   if(!campaignSquadPresent(campaign))cautions.push(
-   isOperationsCareer(campaign)?'Assign one to four ready operators; replace or remove unavailable personnel.':dispatch?'Assigned operators must be fit or cleared for restricted duty. Replace or remove unavailable personnel.':'Four ready operators required. Replace missing, retired or recovering personnel.');
+   isOperationsCareer(campaign)?'Assign one to four fit or restricted-duty operators; replace or remove unavailable personnel.':dispatch?'Assigned operators must be fit or cleared for restricted duty. Replace or remove unavailable personnel.':'Four ready operators required. Replace missing, retired or recovering personnel.');
   if(career&&equipmentSummary.medical<assigned.length)cautions.push('Some assigned officers have no issued medical supplies.');
   if(campaign.supplies.ammo<60)cautions.push('Low ammunition stock for future resupply');
   if(campaign.supplies.medical===0)cautions.push('No spare medical kits in stock');
@@ -3725,7 +3726,7 @@ export class CampaignScreen{
    for(const warning of cautions)warnings.append(node('p','',warning));
    const repairActions=node('div','campaign-preflight-fix-actions');
    const needsSquad=!campaignSquadPresent(campaign)||
-     assigned.some(p=>personnelReadiness(p,dispatch)!=='fit');
+     assigned.some(p=>personnelReadiness(p,duty)!=='fit');
    const needsSupply=campaign.supplies.ammo<60||campaign.supplies.medical===0||emptyIssue.length>0;
    if(needsSquad)repairActions.append(button('Review team',()=>fix('personnel')));
    if(needsSupply||career&&(equipmentSummary.medical<assigned.length||ammoReadiness.some(r=>r.deploymentError)))repairActions.append(button(emptyIssue.length?'REVIEW / ISSUE AMMUNITION':'CHECK LOGISTICS',()=>fix('logistics')));

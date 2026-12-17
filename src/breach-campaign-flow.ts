@@ -21,7 +21,7 @@ import {CampaignScreen} from './campaign-ui.ts';
 import {debrief,completeSceneHandover} from './breach-game.ts';
 import {createExtractionArrivalTracker} from './breach-extraction-arrivals.ts';
 import {handoverCareWarning,civilianHandoverCare} from './dispatch-handover-care.ts';
-import {requestWithdrawal,deployedTeam,requestIndividualExtraction,canRequestIndividualExtraction,requestSceneHandover,sceneHandoverBlocker,sceneSecurityAssessment} from './breach-operation-outcomes.ts';
+import {requestWithdrawal,deployedTeam,requestIndividualExtraction,canRequestIndividualExtraction,requestSceneHandover,sceneHandoverBlocker,sceneSecurityAssessment,confirmableSquadDeparture,requestDepartureWithoutSquad} from './breach-operation-outcomes.ts';
 import {presentActor,presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
 import type {OperationRecord} from './breach-operations.ts';
@@ -149,7 +149,7 @@ function recordCompletedOperation(){
     recoveredEvidence:[
        ...recoveredIntelReceipts(state.optionalIntel,stats.optionalIntel.itemIds),
        ...(state.primaryIntel&&stats.operationOutcome.objectiveSecured&&state.primaryIntel.collectedBy&&
-         (state.handoverCompleted||stats.operationOutcome.extractedOperatorIds.includes(state.primaryIntel.collectedBy))?
+         (state.handoverCompleted||state.primaryIntelDelivered||stats.operationOutcome.extractedOperatorIds.includes(state.primaryIntel.collectedBy))?
          recoveredIntelReceipts([state.primaryIntel],[state.primaryIntel.id]):[])
      ],
     intelRecoveryBy:Object.fromEntries(members.flatMap(member=>{
@@ -226,6 +226,7 @@ function recordCompletedOperation(){
      !state.started||!['running','planning'].includes(state.phase))return;
   if(state.withdrawalRequested){
    state.withdrawalRequested=false;
+   state.departureAcknowledgedIds=undefined;
    if(state.pendingExtractionIds)state.pendingExtractionIds.length=0;
    showFieldworkActionFeedback('Withdrawal cancelled; already-extracted personnel remain evacuated');
   }else if(requestWithdrawal(state)){
@@ -242,8 +243,26 @@ function recordCompletedOperation(){
  let confirmingHandover=false;
  handover.addEventListener('click',async()=>{
   const state=config.getSession();
-  if(confirmingHandover)return;
-  if(config.isReplaying()||config.getMode()!=='mission'||!state.manualCloseout||
+  if(confirmingHandover||config.isReplaying()||config.getMode()!=='mission')return;
+  if(state.squadExtractionRequired){
+   const remaining=confirmableSquadDeparture(state);
+   if(!remaining.length)return;
+   const ids=remaining.map(a=>a.id);
+   const names=remaining.map(a=>a.name).join(', ');
+   confirmingHandover=true;
+   try{
+    if(!await confirmFieldworkAction({title:'Leave operators behind?',
+     message:names+' will be listed as MIA. A recovery mission is not guaranteed. Cancel to return for them, or leave now. Any objective not delivered to extraction will be forfeited.',
+     confirmLabel:'LEAVE BEHIND',danger:true}))return;
+    if(config.getSession()!==state||config.isReplaying()||config.getMode()!=='mission'||
+      !requestDepartureWithoutSquad(state,ids)){
+     showFieldworkActionFeedback('EXTRACTION CHANGED — REVIEW THE SQUAD BEFORE DEPARTING');
+    }else showFieldworkActionFeedback(state.phase==='planning'?'DEPARTURE CONFIRMED — PRESS GO':'DEPARTURE CONFIRMED');
+    config.refreshHud();
+   }finally{confirmingHandover=false;}
+   return;
+  }
+  if(!state.manualCloseout||
      state.missingRecoveryTargetId||state.mission!=='extract'||state.withdrawalRequested)return;
   if(state.handoverRequested){state.handoverRequested=false;config.refreshHud();return;}
   if(state.phase!=='planning'&&state.phase!=='running')return;
@@ -274,7 +293,7 @@ function recordCompletedOperation(){
   const state=config.getSession();
   if(config.isReplaying()||!['mission','quick'].includes(config.getMode())||
     !requestIndividualExtraction(state,config.getSelected())){
-   showFieldworkActionFeedback('SELECT A MOBILE OPERATOR AT EXTRACTION; RELEASE CARRIED CASUALTIES FIRST');
+   showFieldworkActionFeedback(state.squadExtractionRequired?'USE SQUAD EXTRACTION IF THIS IS THE LAST MOBILE OPERATOR':'SELECT A MOBILE OPERATOR AT EXTRACTION; RELEASE CARRIED CASUALTIES FIRST');
   }else showFieldworkActionFeedback('INDIVIDUAL EXTRACTION QUEUED — PRESS GO');
   config.refreshHud();
  });

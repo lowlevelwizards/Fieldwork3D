@@ -4,6 +4,7 @@ import {DEPLOYMENT_SLOTS} from './breach-deployment-slots.ts';
  * A removed operator is archived for replay/debrief, never teleported.
  */
 import {EXTRACTION_HALF_EXTENT,pointInExtraction} from './breach-extraction-zone.ts';
+import {missingPersonInExtraction} from './breach-missing-recovery.ts';
 import {pairInExtraction} from './breach-transport-gameplay.ts';
 import {releaseTransport} from './breach-transport-custody.ts';
 import type {CivilianActor} from './breach-civilian-types.ts';
@@ -36,10 +37,9 @@ export function deployedTeam(s:Pick<Session,'operators'|'extractedOperators'>):T
  return squad.sort((a,b)=>order(a.id)-order(b.id)||a.id.localeCompare(b.id));
 }
 
-export function canConcludeWithdrawal(s:Pick<Session,
- 'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'>&Partial<Pick<Session,'civilians'>>):boolean{
- if(s.withdrawalRequested!==true)return false;
- const mobile=s.operators.filter(a=>a.side==='blue'&&a.health>0);
+type SquadExitScene=Pick<Session,'operators'|'scenario'|'extractedOperators'>&Partial<Pick<Session,'civilians'|'squadExtractionRequired'>>;
+export function squadAtExtraction(s:SquadExitScene):boolean{
+ const mobile=s.operators.filter(a=>a.side==='blue'&&a.health>0&&(!s.squadExtractionRequired||!a.surrendered));
  if(!mobile.length)return s.extractedOperators?.some(a=>a.health>0)??false;
  return mobile.every(a=>{
   if(!inExtraction(s,a.p))return false;
@@ -47,6 +47,36 @@ export function canConcludeWithdrawal(s:Pick<Session,
   return !patient||inExtraction(s,patient.p);
  });
 }
+export function canConcludeWithdrawal(s:SquadExitScene&Pick<Session,'withdrawalRequested'>):boolean{
+ return s.withdrawalRequested===true&&squadAtExtraction(s);
+}
+
+export function squadLeftAtSite(s:Pick<Session,'operators'|'scenario'>):TeamActor[]{
+ return s.operators.filter(a=>a.side==='blue'&&a.deathAt==null&&
+  (a.surrendered||!inExtraction(s,a.p)));
+}
+
+export function confirmableSquadDeparture(s:Session):TeamActor[]{
+ if(!s.squadExtractionRequired||!s.started||s.site?.training||
+   (s.phase!=='planning'&&s.phase!=='running')||
+   (s.mission!=='extract'&&!s.withdrawalRequested)||!squadAtExtraction(s))return [];
+ return squadLeftAtSite(s);
+}
+
+export function requestDepartureWithoutSquad(s:Session,acknowledged:readonly string[]):boolean{
+ const current=confirmableSquadDeparture(s);
+ if(!current.length||current.length!==acknowledged.length||
+    !current.every(a=>acknowledged.includes(a.id)))return false;
+ s.departureAcknowledgedIds=current.map(a=>a.id);
+ // Incomplete primary objectives still settle through the existing withdrawal.
+ s.withdrawalRequested=true;
+ return true;
+}
+
+export function operationsDepartureReady(s:Session):boolean{
+ return squadAtExtraction(s)&&squadLeftAtSite(s).every(a=>s.departureAcknowledgedIds?.includes(a.id));
+}
+
 /** Dispatch never auto-finishes at the exit; an explicit withdrawal still works. */
 export function operationExitAuthorized(s:Pick<Session,
  'manualCloseout'|'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'|'missingRecoveryTargetId'>&Partial<Pick<Session,'civilians'>>):boolean{
@@ -114,7 +144,10 @@ export function commitCivilianExtractions(s:Session):CivilianActor[]{
  if(s.phase!=='running'||s.site?.training)return [];
  const departed:CivilianActor[]=[];
  for(const person of s.civilians){
-   if(person.rescueTarget&&(s.missingRecoveryTargetId||s.mission!=='extract'))continue;
+   if(person.rescueTarget&&s.mission!=='extract')continue;
+   const recovery=person.rescueTarget&&s.missingRecoveryTargetId&&s.squadExtractionRequired?
+     missingPersonInExtraction(s):null;
+   if(person.rescueTarget&&s.missingRecoveryTargetId&&!recovery)continue;
    if(person.deathAt!=null||!inExtraction(s,person.p))continue;
    const carrier=person.carriedById?s.operators.find(a=>a.id===person.carriedById&&a.side==='blue'&&a.health>0&&a.carryingId===person.id):undefined;
    if(person.carriedById){
@@ -123,6 +156,7 @@ export function commitCivilianExtractions(s:Session):CivilianActor[]{
    }else if(person.health<=0||!(person.state==='escorted'||person.state==='compliant'))continue;
    person.following=null;person.directedMovement=undefined;person.nav=[];person.goal=null;person.velocity=0;
    if(person.rescueTarget&&s.rescue){s.rescue.following=null;s.rescue.p={...person.p};}
+   if(recovery)s.missingRecoveryHandoff=recovery;
    departed.push(person);
  }
  if(departed.length){
@@ -197,12 +231,18 @@ export function commitEscortedSuspectExtractions(s:Session):{patient:TeamActor;c
 /** A player may commit a single person only after they physically reach the
  * live extraction zone. The click queues intent; the next fixed GO tick
  * verifies the position again before retiring the actor from combat. */
-type ExtractionRequestScene=Pick<Session,'phase'|'started'|'withdrawalRequested'|'operators'|'scenario'|'pendingExtractionIds'|'site'>;
+type ExtractionRequestScene=Pick<Session,'phase'|'started'|'withdrawalRequested'|'operators'|'scenario'|'pendingExtractionIds'|'site'|'squadExtractionRequired'>;
+function wouldStrandSquad(s:ExtractionRequestScene,id:string,pending:readonly string[]):boolean{
+ return !!s.squadExtractionRequired&&squadLeftAtSite(s).length>0&&
+   !s.operators.some(a=>a.side==='blue'&&a.health>0&&!a.surrendered&&
+     a.id!==id&&!pending.includes(a.id));
+}
 export function canRequestIndividualExtraction(s:ExtractionRequestScene,actorId:string,allowRunning=false):boolean{
  if(!s.started||s.site?.training||(s.phase!=='planning'&&!(allowRunning&&s.phase==='running')))return false;
  const actor=s.operators.find(a=>a.id===actorId&&a.side==='blue'&&a.health>0);
  return !!actor&&actor.deathAt==null&&!actor.surrendered&&!actor.carryingId&&!actor.carriedById&&
-  inExtraction(s,actor.p)&&!s.pendingExtractionIds?.includes(actorId);
+  inExtraction(s,actor.p)&&!s.pendingExtractionIds?.includes(actorId)&&
+  !wouldStrandSquad(s,actorId,s.pendingExtractionIds??[]);
 }
 export function requestIndividualExtraction(s:ExtractionRequestScene,actorId:string,allowRunning=false):boolean{
  if(!canRequestIndividualExtraction(s,actorId,allowRunning))return false;
@@ -225,6 +265,7 @@ export function commitIndividualExtractions(s:Session):TeamActor[]{
   const idx=s.operators.findIndex(a=>a.id===id&&a.side==='blue');
   if(idx<0)continue;
   const actor=s.operators[idx];
+  if(wouldStrandSquad(s,id,[]))continue;
   if(actor.health<=0||actor.deathAt!=null||actor.surrendered||actor.carriedById||!inExtraction(s,actor.p)||actor.carryingId)continue;
   s.operators.splice(idx,1);
   actor.plan.length=0;actor.path.length=0;actor.nav=[];actor.velocity=0;
@@ -239,18 +280,18 @@ export function commitIndividualExtractions(s:Session):TeamActor[]{
 
 export function deriveOperationOutcome(s:Pick<Session,
  'phase'|'mission'|'operators'|'scenario'|
- 'withdrawalCompleted'|'extractedOperators'|'handoverCompleted'>):OperationOutcome{
+ 'withdrawalCompleted'|'extractedOperators'|'handoverCompleted'|'squadExtractionRequired'>):OperationOutcome{
  const active=s.operators.filter(a=>a.side==='blue');
  const archived=s.extractedOperators??[];
  const extracted=[...archived.filter(a=>a.health>0),
-  ...active.filter(a=>!s.handoverCompleted&&a.health>0&&inExtraction(s,a.p))];
+  ...active.filter(a=>!s.handoverCompleted&&a.health>0&&(!s.squadExtractionRequired||!a.surrendered)&&inExtraction(s,a.p))];
  const evacuated=[...archived.filter(a=>a.health<=0),
   ...active.filter(a=>!s.handoverCompleted&&a.health<=0&&a.deathAt==null&&inExtraction(s,a.p))];
  const accounted=new Set([...extracted,...evacuated,...(s.handoverCompleted?active:[])].map(a=>a.id));
  const disposition:OperationDisposition=s.phase==='won'?'completed':
   s.withdrawalCompleted===true&&s.phase==='lost'?'withdrawn':
   [...active,...archived].every(a=>a.health<=0)?'overwhelmed':'failed';
- return {disposition,objectiveSecured:s.mission==='extract'||s.mission==='done',
+ return {disposition,objectiveSecured:s.mission==='done'||(!s.squadExtractionRequired&&s.mission==='extract'),
    extractedOperatorIds:extracted.map(a=>a.id),
    evacuatedCasualtyIds:evacuated.map(a=>a.id),
    leftBehindOperatorIds:[...active,...archived].filter(a=>a.deathAt==null&&!accounted.has(a.id)).map(a=>a.id)};

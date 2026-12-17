@@ -1,3 +1,4 @@
+import {campaignDutyPolicy} from '../../campaign-personnel-readiness.ts';
 import {assignOperatorToSlot,campaignRecruitCandidates,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
 import type {CampaignHandlers} from '../../campaign-ui.ts';
 import {personnelProfile} from '../../campaign-personnel.ts';
@@ -142,7 +143,7 @@ export function createCareerTeam(c:CampaignState,a:{
  function portraitTile(o:CampaignOperator|null,target:Target,index?:number){
   const tile=node('div','campaign-uxr-slot cxr-touch-tile');
   const active=!!o&&p.active.some(x=>x.id===o.id);
-  const condition=o?projectOperatorCondition(o,dispatch):null;
+  const condition=o?projectOperatorCondition(o,campaignDutyPolicy(c)):null;
   const inspect=button('',()=>{if(performance.now()>=suppressUntil)tap(active?o!.id:null,target);},'campaign-uxr-slot-main');
   inspect.setAttribute('aria-label',active?'Select '+o!.callsign+(index===undefined?' · reserve':' · squad slot '+(index+1)):index===c.squadIds.length?'Add operator':'Replace unavailable operator in squad slot '+((index??0)+1));
   inspect.setAttribute('aria-pressed','false');
@@ -197,7 +198,7 @@ export function createCareerTeam(c:CampaignState,a:{
  const archived=c.operators.filter(o=>o.status==='lost'||o.status==='retired');
  if(archived.length){
   const archive=node('details','cxr-touch-archive');archive.append(node('summary','','Personnel archive · '+archived.length));
-  for(const o of archived)archive.append(node('p','campaign-note',o.callsign+' · '+projectOperatorCondition(o,dispatch).label));
+  for(const o of archived)archive.append(node('p','campaign-note',o.callsign+' · '+projectOperatorCondition(o,campaignDutyPolicy(c)).label));
   management.append(archive);
  }
  management.append(reserves,recruitment);

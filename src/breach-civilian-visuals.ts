@@ -1,3 +1,4 @@
+import {placeGroundedBodyOnFloor} from './breach-grounded-body-presentation.ts';
 import type {PoseSolids} from './breach-held-item-fit.ts';
 /** Low-cost adult civilian silhouettes. Render-only geometry and poses:
  * never alter fixed-tick movement, civilian collision, visibility or combat.
@@ -222,6 +223,8 @@ function updateSharedCivilianRig(r:UnifiedCivilianRig,c:CivilianActor,now:number
  // This is render-only: the civilian's session position never changes.
  const localCollapseY=r.root.position.y;
  if(!transportPatient)r.root.position.set(c.p.x,transportHeight+localCollapseY,c.p.y);
+ if(down&&poseSolids&&(pose==='down'||transportPatient))
+   placeGroundedBodyOnFloor(r.character,transportPatient);
  // The operator skeleton owns gait, planted feet, full-body crouching,
  // hands-up compliance and fall. Keep neutral carrying offset render-only.
  // Tactical renderers place armed actor roots from the Session *outside*

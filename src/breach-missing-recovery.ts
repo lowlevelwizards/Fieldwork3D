@@ -42,14 +42,14 @@ export function installMissingPersonRecovery(s:Session,id:string,appearanceSeed?
  return true;
 }
 
-/** Only an actual GO-time carry/drag to extraction is admissible.
- * An unrelated mission win, abandoned patient or dead courier does not count. */
-export function verifiedMissingPersonRecovery(s:Pick<Session,
+type MissingRecoveryScene=Pick<Session,
  'missingRecoveryTargetId'|'mission'|'missionType'|'phase'|
- 'civilians'|'operators'|'scenario'>):MissingPersonRecovery|null{
+ 'civilians'|'operators'|'scenario'|'missingRecoveryHandoff'>;
+
+/** Actual reciprocal carry/drag custody with both people physically at the exit. */
+export function missingPersonInExtraction(s:MissingRecoveryScene):MissingPersonRecovery|null{
  const id=s.missingRecoveryTargetId;
- if(!id||s.missionType!=='rescue'||s.phase!=='won'||s.mission!=='done')
-  return null;
+ if(!id||s.missionType!=='rescue')return null;
  const patient=s.civilians.find(c=>c.rescueTarget);
  if(!patient||patient.health>0||!patient.carriedById||
     !pointInExtraction(patient.p,s.scenario.extract))return null;
@@ -57,4 +57,10 @@ export function verifiedMissingPersonRecovery(s:Pick<Session,
    a.side==='blue'&&a.health>0&&a.carryingId===patient.id&&
    pointInExtraction(a.p,s.scenario.extract));
  return courier?{operatorId:id,carrierId:courier.id}:null;
+}
+
+/** Settlement uses the fixed-tick handoff, or the legacy coupled end frame. */
+export function verifiedMissingPersonRecovery(s:MissingRecoveryScene):MissingPersonRecovery|null{
+ if(s.phase!=='won'||s.mission!=='done')return null;
+ return s.missingRecoveryHandoff??missingPersonInExtraction(s);
 }

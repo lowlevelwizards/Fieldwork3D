@@ -1,3 +1,4 @@
+import {campaignDutyPolicy} from '../../campaign-personnel-readiness.ts';
 import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
 import type {CampaignHandlers} from '../../campaign-ui.ts';
 import {SKILL_NAMES} from '../../campaign-state.ts';
@@ -16,7 +17,7 @@ export type TeamInspectorActions={
 };
 export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator,a:TeamInspectorActions){
  const dispatch=c.rules?.template==='dispatch';
- const h=a.handlers,condition=projectOperatorCondition(p,dispatch),team=projectCareerTeam(c),slot=c.squadIds.indexOf(p.id);
+ const h=a.handlers,condition=projectOperatorCondition(p,campaignDutyPolicy(c)),team=projectCareerTeam(c),slot=c.squadIds.indexOf(p.id);
  const personal=personnelProfile(p),competencies=personnelCompetencies(p);
  const card=node('article','campaign-person cxr-team-inspector');card.dataset.operatorId=p.id;
  const identity=node('header','cxr-team-identity');

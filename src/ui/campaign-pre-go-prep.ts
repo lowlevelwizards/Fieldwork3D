@@ -1,3 +1,4 @@
+import {campaignDutyPolicy,readinessLabel} from '../campaign-personnel-readiness.ts';
 import type {ReadinessBrief} from '../equipment-readiness.ts';
 import {createEquipmentReadinessPanel} from './equipment-readiness-panel.ts';
 /** L2.7A — Campaign pre-GO field kit editor.
@@ -76,7 +77,7 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
   selectedId=selected.id;
   squadHost.replaceChildren(createLoadoutSquadRail(squad.map(o=>({
    id:o.id,name:o.callsign.toUpperCase(),detail:o.weapon.toUpperCase(),
-   status:o.recoveryDays>0?'RECOVERING':'ASSIGNED'
+   status:o.recoveryDays>0?readinessLabel(o,campaignDutyPolicy(campaign)):'ASSIGNED'
   })),selected.id,id=>{selectedId=id;render();}));
   readinessHost.replaceChildren(createEquipmentReadinessPanel(squad,hooks.getReadinessBrief?.(),campaign.supplies.flash,hooks.carryMode));
   // Keep one renderer/canvas alive throughout squad preparation. Operator

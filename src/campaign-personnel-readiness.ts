@@ -16,9 +16,15 @@ export function validPersonnelAftercare(raw:unknown):raw is PersonnelAftercare{
  return a.version===1&&typeof a.operationId==='string'&&a.operationId.length>0&&a.operationId.length<=256&&categories.includes(a.category)&&Number.isInteger(a.initialDays)&&a.initialDays>=0&&a.initialDays<=30&&Number.isInteger(a.severeEpisodes)&&a.severeEpisodes>=0&&a.severeEpisodes<=1000&&typeof a.lasting==='boolean'&&(!a.lasting||a.severeEpisodes>=2)&&typeof a.followUpUsed==='boolean';
 }
 type ReadinessMember=Pick<CampaignOperator,'status'|'recoveryDays'|'injuries'|'aftercare'>;
-export function personnelReadiness(o:ReadinessMember,dispatch=true):DutyClass{
+export type PersonnelDutyPolicy=boolean|'operations';
+export function campaignDutyPolicy(c:Partial<Pick<CampaignState,'rules'|'operationsProfile'>>):PersonnelDutyPolicy{
+ return isOperationsCareer(c)?'operations':c.rules?.template==='dispatch';
+}
+export function personnelReadiness(o:ReadinessMember,policy:PersonnelDutyPolicy=true):DutyClass{
  if(o.status==='lost'||o.status==='retired')return 'unavailable';
- if(!dispatch)return o.recoveryDays>0?'unavailable':'fit';
+ // Operations uses the remaining recovery clock, including existing saves without Dispatch aftercare.
+ if(policy==='operations')return o.recoveryDays<=0?'fit':o.recoveryDays<=2?'restricted':'unavailable';
+ if(!policy)return o.recoveryDays>0?'unavailable':'fit';
  if(o.recoveryDays<=0)return o.aftercare?.lasting?'restricted':'fit';
  // Legacy recovery clocks have no verified category; keep their existing gate.
  if(!o.aftercare)return 'unavailable';
@@ -28,16 +34,16 @@ export function personnelReadiness(o:ReadinessMember,dispatch=true):DutyClass{
  if(category==='critical-evacuation'&&o.recoveryDays<=1)return 'restricted';
  return 'unavailable';
 }
-export const canDeployPersonnel=(o:ReadinessMember,dispatch=true)=>personnelReadiness(o,dispatch)!=='unavailable';
-export function readinessLabel(o:ReadinessMember,dispatch=true):string{
- const duty=personnelReadiness(o,dispatch);
+export const canDeployPersonnel=(o:ReadinessMember,policy:PersonnelDutyPolicy=true)=>personnelReadiness(o,policy)!=='unavailable';
+export function readinessLabel(o:ReadinessMember,policy:PersonnelDutyPolicy=true):string{
+ const duty=personnelReadiness(o,policy);
  if(o.status==='lost'||o.status==='retired')return 'UNAVAILABLE';
  if(duty==='fit')return 'READY';
  if(duty==='restricted')return o.recoveryDays>0?'RESTRICTED · '+o.recoveryDays+'D':'RESTRICTED · LASTING';
  return 'RECOVERY · '+o.recoveryDays+'D';
 }
-export function restrictedInjuryStage(o:ReadinessMember):number{
- return personnelReadiness(o)==='restricted'&&o.recoveryDays>0?1:0;
+export function restrictedInjuryStage(o:ReadinessMember,policy:PersonnelDutyPolicy=true):number{
+ return personnelReadiness(o,policy)==='restricted'&&o.recoveryDays>0?1:0;
 }
 export function updatedAftercare(previous:PersonnelAftercare|undefined,assessment:AftercareAssessment,operationId:string,verifiedSevere:boolean):PersonnelAftercare|undefined{
  if(assessment.category==='fit')return previous;

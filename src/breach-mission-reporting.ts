@@ -11,7 +11,7 @@ import {casualtyCondition,stabilizationSummary} from './breach-casualty-status.t
 import {attributableCivilianHarm} from './breach-civilian-harm.ts';
 import {assessDispatchForce} from './dispatch-force-review.ts';
 import {captureVitalStatus} from './breach-capture-vitals.ts';
-import {deriveOperationOutcome,deployedTeam,sceneHandoverBlocker,sceneSecurityAssessment} from './breach-operation-outcomes.ts';
+import {deriveOperationOutcome,deployedTeam,sceneHandoverBlocker,sceneSecurityAssessment,squadLeftAtSite,confirmableSquadDeparture} from './breach-operation-outcomes.ts';
 import {verifiedMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {optionalIntelRecovered} from './breach-optional-intel.ts';
 
@@ -19,7 +19,8 @@ import {optionalIntelRecovered} from './breach-optional-intel.ts';
 export function operationBriefing(s:Session){
   const brief=operationBrief(s.missionType);
   return { ...brief,
-    ...(s.manualCloseout&&!s.missingRecoveryTargetId?{extraction:'Secure the scene and hand over to support.'}:{}),
+    ...(s.manualCloseout&&!s.missingRecoveryTargetId?{extraction:'Secure the scene and hand over to support.'}:
+      s.squadExtractionRequired?{extraction:'Bring the whole squad to extraction. Carry or drag casualties out, or confirm that you are leaving them behind.'}:{}),
     building:s.site?.archetype?.toUpperCase()??'UNSPECIFIED SITE',
     layout:s.intel.mode==='floor-plan'&&s.site?
       s.site.roomCount+' DOCUMENTED ROOMS':'INTERIOR NOT FULLY CHARTED',
@@ -32,6 +33,7 @@ function extractionProgress(s:Session):string|null{
  const atExit=(p:{x:number;y:number})=>pointInExtraction(p,s.scenario.extract);
  const live=team(s).filter(a=>a.health>0);
  if(s.missionType==='intel'){
+  if(s.primaryIntelDelivered)return 'INTEL EXTRACTED · ACCOUNT FOR SQUAD';
   const courier=live.find(a=>a.id===s.intelCarrierId);
   if(courier)return atExit(courier.p)?'INTEL CARRIER AT EXIT · COMPLETE EXTRACTION':'INTEL CARRIER MUST REACH EXIT · DOCUMENTS RECOVERED';
   if(s.extractedOperators?.some(a=>a.id===s.intelCarrierId&&a.health>0))return 'INTEL EXTRACTED · ACCOUNT FOR REMAINING SQUAD';
@@ -51,6 +53,7 @@ function extractionProgress(s:Session):string|null{
   return 'PERSON IN CUSTODY · REACH EXIT TOGETHER';
  }
  if(s.missionType==='capture'){
+  if(s.extractedSuspects?.some(a=>a.id===s.captureTarget))return 'CAPTIVE EXTRACTED · ACCOUNT FOR SQUAD';
   const person=s.operators.find(a=>a.side==='red'&&a.id===s.captureTarget);
   // Without linked friendly custody, do not publish a target's live location
   // or clinical status. A nearby actor can still satisfy the actual exit gate.
@@ -70,6 +73,8 @@ export function missionText(s:Session){
   if(s.phase==='lost')return s.withdrawalCompleted?
     (s.mission==='extract'||s.mission==='done'?'SQUAD WITHDRAWN · OBJECTIVE SECURED':'SQUAD WITHDRAWN · OBJECTIVE INCOMPLETE'):'MISSION FAILED';
   if(s.handoverRequested)return 'HANDOVER REQUESTED · AWAITING CONFIRMATION';
+  if(confirmableSquadDeparture(s).some(a=>!s.departureAcknowledgedIds?.includes(a.id)))
+    return 'SQUAD AT EXIT · RECOVER OPERATORS OR CONFIRM DEPARTURE';
   if(s.withdrawalRequested){
     const mobile=s.operators.filter(a=>a.side==='blue'&&a.health>0);
     const atExit=mobile.filter(a=>pointInExtraction(a.p,s.scenario.extract)).length;
@@ -79,7 +84,8 @@ export function missionText(s:Session){
     return 'WITHDRAWAL · '+atExit+'/'+mobile.length+' MOBILE AT EXIT'+
       (exited?' · '+exited+' EXTRACTED':'')+(evacuated?' · '+evacuated+(evacuated===1?' CASUALTY EVACUATED':' CASUALTIES EVACUATED'):'');
   }
-  if(s.missingRecoveryTargetId)return 'RECOVER MISSING OPERATOR · DRAG OR CARRY TO EXTRACTION';
+  if(s.missingRecoveryTargetId)return s.missingRecoveryHandoff?'MISSING OPERATOR EVACUATED · EXTRACT SQUAD':
+    'RECOVER MISSING OPERATOR · DRAG OR CARRY TO EXTRACTION';
   if(s.mission==='clear')return s.missionType==='capture'?
     'TAKE TARGET ALIVE · RESTRAIN OR TREAT IF DOWN':
     'CLEAR HOSTILES • SECURE OBJECTIVE';
@@ -95,6 +101,11 @@ export function missionText(s:Session){
     if(blocker)return 'OBJECTIVE SECURED · '+blocker;
     return 'OBJECTIVE SECURED · '+(sceneSecurityAssessment(s).surveyed?'KNOWN AREAS SURVEYED':'SECURITY UNCONFIRMED')+' · HANDOVER AVAILABLE';
   }
+  if(s.squadExtractionRequired){
+    const outside=squadLeftAtSite(s);
+    return (extractionProgress(s)??'EXTRACT SQUAD')+
+      (outside.length?' · '+outside.length+' STILL IN FIELD':'');
+  }
   return extractionProgress(s)??'RETURN TO EXTRACTION OUTSIDE';
 }
 export function debrief(s:Session){
@@ -108,7 +119,7 @@ export function debrief(s:Session){
   const evacuated=operationOutcome.evacuatedCasualtyIds;
   const shots=own.reduce((t,a)=>t+a.shots,0);
   const hits=own.reduce((t,a)=>t+a.hits,0);
-  const target=enemies(s).find(e=>e.id===s.captureTarget);
+  const target=enemies(s).find(e=>e.id===s.captureTarget)??s.extractedSuspects?.find(e=>e.id===s.captureTarget);
   const captureVitals=target?captureVitalStatus(target):'unverified';
   const captureOutcome=s.missionType!=='capture'?'not-applicable':
     captureVitals==='deceased'?'deceased':

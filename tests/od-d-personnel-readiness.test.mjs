@@ -78,7 +78,7 @@ test('OD-D legacy unknown recovery, missing and retired personnel remain unavail
  assert.equal(validPersonnelAftercare({version:1,operationId:'bad',category:'fit',initialDays:0,severeEpisodes:0,lasting:true,followUpUsed:false}),false);
 });
 
-test('the shared Team projection preserves Operations readiness and recruit rules',()=>{
+test('the shared Team projection includes Operations restricted duty and preserves recruit rules',()=>{
  for(const force of [undefined,'western','eastern']){
   const c=newOperationsCampaign(503,force);
   const operator={...c.operators.find(o=>o.id===c.squadIds[0]),recoveryDays:1,
@@ -87,7 +87,8 @@ test('the shared Team projection preserves Operations readiness and recruit rule
   assert.equal(projectOperatorCondition(operator,true).duty,'restricted');
   assert.equal(projectOperatorCondition(operator,false).duty,'unavailable');
   assert.equal(projectOperatorCondition(operator,false).deployableDays,1);
-  assert.equal(projectCareerTeam(injured).ready,projectCareerTeam(c).ready-1);
+  assert.equal(projectCareerTeam(injured).ready,projectCareerTeam(c).ready);
+  assert.equal(projectCareerTeam(injured).restricted,1);
   assert.equal(projectCareerTeam(injured).recruitCost,campaignRecruitCost(injured));
   assert.equal(projectCareerTeam({...injured,activeContractId:'fixture'}).locked,true);
  }
