@@ -46,7 +46,7 @@ export type WeaponFamilyPart={
  /** Fixed by installed receiver or handguard identity, not by weapon family. */
  mounts?:readonly PartMountInterface[];
  role?:'carbine'|'rifle'|'smg'|'shotgun'|'both';stockX?:number;
- /** Canonical factory display only; gameplay ballistics are class-owned. */
+ /** Canonical factory display only; gameplay uses the authored length bucket. */
  nominalInches?:number;
 };
 export type WeaponFamilyBuild={family:WeaponFamily;

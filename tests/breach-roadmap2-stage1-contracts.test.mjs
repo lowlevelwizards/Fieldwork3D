@@ -56,7 +56,10 @@ const GOLDENS=Object.freeze({
  // fingerprint assertion remain mandatory, including repeatability.
  // G–O: the same run passed the real projectile, actual downing, injury,
  // evidence and deterministic repeated-contact gates; pin the new result.
- combat:'3ce09b9b9c2d78edbfbf3960aa3a6024581fb38da253de09abfd476e9d46b58b',
+ // G2–G6: the updated firing cadence delays Rook's second shot by 11 ticks.
+ // Eight total shots, Sentry's incapacitation, and all final health match
+ // the prior served release. G7 class-only fallback preserves that outcome.
+ combat:'17bb2323d33eedbe94525feabd7f545c37c88072e4c78a2f6aa087daee9a6b7f',
  // V18 intentionally changes generated physical exterior cover, which
  // is included in every snapshot. The old generated site's exact hash
  // is separately verified on the archived input by V18 replay acceptance.
@@ -192,8 +195,9 @@ test('live opposing actors produce actual projectiles and update AI evidence',()
  assert.equal(first.fingerprint,again.fingerprint);
  assert.ok(first.shotsFired>0,'unobstructed armed opponents must fire');
  assert.equal(first.last.shotsFired,first.shotsFired);
- assert.ok(first.events.some(e=>e.kind==='shot'&&e.actorId),
-  'shots must retain shooter attribution');
+ const redIds=new Set(first.first.actors.filter(a=>a.side==='red').map(a=>a.id));
+ assert.ok(first.events.some(e=>e.kind==='shot'&&redIds.has(e.actorId)),
+  'a hostile must commit an attributed projectile, not just detect a contact');
  assert.ok(first.events.some(e=>e.kind==='down'&&e.actorId),
   'contact must resolve actual incapacitating hits');
  assert.ok(first.last.actors.some(a=>a.side==='red'&&a.health<

@@ -1,4 +1,4 @@
-import type {WeaponRating,WeaponRatings} from '../arsenal/weapon-ratings.ts';
+import {DAMAGE_RATING_CONTEXT,type WeaponRating,type WeaponRatings} from '../arsenal/weapon-ratings.ts';
 
 /** One render path for Workbench, Sidearm and Campaign comparison. */
 export function weaponPipMeter(label:string,pips:number,previous?:number){
@@ -38,5 +38,5 @@ export function weaponRatingRow(stat:WeaponRating,previous?:number){
 export const weaponRatingSummary=(v:WeaponRatings)=>
  v.role+' · '+v.tradeoff+' · '+v.ammo+' · '+v.capacity;
 export const weaponRatingDetails=(v:WeaponRatings)=>
- 'Shot Noise: '+v.shotNoise+' · Cover Penetration: '+v.penetration+
+ 'Damage: '+DAMAGE_RATING_CONTEXT+' · Shot Noise: '+v.shotNoise+' · Cover Penetration: '+v.penetration+
  (v.capacity.endsWith('shells')?' · Reload Speed is per shell':'');

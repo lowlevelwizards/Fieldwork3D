@@ -5,21 +5,16 @@
 import type {Session,ShotEvent} from './breach-game.ts';
 import type {WeaponId} from './breach-combat.ts';
 import type {GlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
-import {FAMILY_PARTS} from './equipment-weapon-families.ts';
+import {weaponAmmoLabel} from './equipment-weapon-impact.ts';
 export type RecordedShot=ShotEvent & {
   recordedAt:number;weaponAtFire?:WeaponId;suppressedAtFire?:boolean;
   /** Explicit pistol at ignition, independently from the holstered primary. */
   secondaryWeaponAtFire?:GlockAppearanceId;
   receiverAtFire?:string;familyAtFire?:string;
-  /** Visual preset caliber; firing mechanics remain class-based. */
+  /** Ammo label from immutable ignition identity when available. */
   nominalCaliberAtFire?:string
 };
 const position=(p:{x:number;y:number})=>({x:p.x,y:p.y});
-const nominalCaliber:Record<string,string>={
-  stanag:'5.56×45 mm',ak762:'7.62×39 mm',ak545:'5.45×39 mm',
-  hk762:'7.62×51 mm',hk556:'5.56×45 mm',hk9:'9×19 mm'
-};
-
 export class ReplayBallisticsRecorder{
   readonly shots:RecordedShot[]=[];
   private lastShotId=0;
@@ -46,16 +41,16 @@ export class ReplayBallisticsRecorder{
       const recordedPlatform=shot.weapon==='carbine'||shot.weapon==='smg'||shot.weapon==='rifle'||shot.weapon==='shotgun'?shot.weapon:undefined;
       const changedPlatform=!!recordedPlatform&&!!shooter&&recordedPlatform!==shooter.weapon;
       const historicalConfig=changedPlatform?undefined:shooter?.weaponConfiguration;
+      const receiver=evidence?.receiver??historicalConfig?.build?.parts.receiver;
       this.shots.push({
         ...shot,start:position(shot.start),end:position(shot.end),
         ...(shot.traceEnd?{traceEnd:Object.freeze({...shot.traceEnd})}:{}),
         ...(evidence?{ignitionEvidence:Object.freeze({...evidence})}:{}),
         weaponAtFire:evidence?.primaryPlatform??recordedPlatform??shooter?.weapon,
         secondaryWeaponAtFire:shot.secondaryWeapon,
-        receiverAtFire:evidence?.receiver??historicalConfig?.build?.parts.receiver,
+        receiverAtFire:receiver,
         familyAtFire:evidence?.family??historicalConfig?.build?.family,
-        nominalCaliberAtFire:shot.secondaryWeapon?'9×19 mm':nominalCaliber[
-          FAMILY_PARTS[evidence?.receiver??historicalConfig?.build?.parts.receiver??'']?.feed??''],
+        nominalCaliberAtFire:weaponAmmoLabel(receiver,!!shot.secondaryWeapon),
         suppressedAtFire:evidence?.suppressed??(!shot.secondaryWeapon&&
           historicalConfig?.slots.muzzle==='muzzle-suppressor'),
         recordedAt:Number.isFinite(recordedAt)?recordedAt:s.seconds

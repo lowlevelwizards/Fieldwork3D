@@ -5,7 +5,7 @@ import {WEAPONS,type Weapon} from '../breach-combat.ts';
 import {reloadDuration} from '../breach-magazines.ts';
 import {GAMEPLAY_WEAPON_ROLES} from '../equipment-gameplay-role.ts';
 import {resolveWeaponAssembly,type WeaponConfiguration} from '../equipment-weapon-assemblies.ts';
-import {FAMILY_PARTS} from '../equipment-weapon-families.ts';
+import {closeImpactRating,weaponAmmoLabel,weaponImpactProfile} from '../equipment-weapon-impact.ts';
 import {sightAcquisitionScale,sightSpreadScale,weaponHandlingModifiers} from '../equipment-weapon-handling.ts';
 import {SECONDARY_CAPACITY} from '../secondary-equipment.ts';
 import {GLOCK_9MM_BALLISTICS,GLOCK_9MM_WEAPON} from '../secondary-ballistics.ts';
@@ -17,6 +17,7 @@ export const WEAPON_RATING_LABELS={
  damage:'Damage',recoil:'Recoil Control',handling:'Handling',range:'Range',
  mobility:'Maneuverability',tempo:'Fire Rate',reload:'Reload Speed'
 } as const;
+export const DAMAGE_RATING_CONTEXT='Close range, unarmored';
 export type WeaponRatingId=keyof typeof WEAPON_RATING_LABELS;
 export type WeaponRating=Readonly<{id:WeaponRatingId;label:string;pips:number;hint:string}>;
 export type WeaponRatings=Readonly<{rows:readonly WeaponRating[];ammo:string;capacity:string;
@@ -27,7 +28,7 @@ const rating=(id:WeaponRatingId,v:number,hint:string):WeaponRating=>
  ({id,label:WEAPON_RATING_LABELS[id],pips:1+Math.round(unit(v)*4),hint});
 
 function project(w:Weapon,b:BallisticProfile,m:ReturnType<typeof weaponHandlingModifiers>,
- length:number,capacity:number,ammo:string,role:string,tradeoff:string,pistol=false):WeaponRatings{
+ length:number,capacity:number,ammo:string,damage:number,role:string,tradeoff:string,pistol=false):WeaponRatings{
  const shell=w.id==='shotgun';
  const recoil=b.recover*m.recovery/(b.recoilKick*m.recoilKick);
  const reach=.7*normalized(w.optimalRange,55,260)+
@@ -39,7 +40,7 @@ function project(w:Weapon,b:BallisticProfile,m:ReturnType<typeof weaponHandlingM
   shotNoise:noise<310?'Quiet':noise<425?'Moderate':'Loud',
   penetration:w.penetration<.12?'Low':w.penetration<.40?'Medium':'High',
   rows:[
-   rating('damage',normalized(w.damage,.65,2.10),'Relative impact on an unarmored target at close range.'),
+   rating('damage',damage,'Chance of a heavier wound on an unarmored target at close range. Armor and cover are separate.'),
    rating('recoil',normalized(recoil,2,8.5),'Ability to stay on target through successive shots.'),
    rating('handling',1-normalized(w.acquisition*sightAcquisitionScale(m,75),.17,.57),'How quickly this build comes onto a nearby target.'),
    rating('range',reach,'Effective sighted reach, not a hard maximum distance.'),
@@ -52,21 +53,15 @@ function project(w:Weapon,b:BallisticProfile,m:ReturnType<typeof weaponHandlingM
   ]};
 }
 
-/** Label from the authored receiver feed, not the mounted magazine artwork. */
-const AMMO={
- stanag:'5.56 mm',ak762:'7.62×39 mm',ak545:'5.45 mm',hk762:'7.62×51 mm',
- hk556:'5.56 mm',hk9:'9 mm',fal762:'7.62×51 mm',fnc556:'5.56 mm',
- g36poly556:'5.56 mm',tube12:'12 gauge'
-} as const;
 const roleNames={carbine:'Versatile',smg:'Close-range',rifle:'Long-range',shotgun:'Close-range specialist'};
 export function weaponRatingsForConfiguration(config:WeaponConfiguration):WeaponRatings{
  const a=resolveWeaponAssembly(config);
  const build=a.configuration.build;
- const feed=build?FAMILY_PARTS[build.parts.receiver]?.feed:undefined;
- const w=a.weapon;
- return project(WEAPONS[w],BALLISTICS[w],weaponHandlingModifiers(config),
+ const w=a.weapon,weapon=WEAPONS[w];
+ return project(weapon,BALLISTICS[w],weaponHandlingModifiers(config),
   (a.muzzleX-a.stockX)*a.lengthScale,liveMagazineCapacity(w,config),
-  feed?AMMO[feed]:w==='shotgun'?'12 gauge':'Standard issue',
+  weaponAmmoLabel(build?.parts.receiver)??(w==='shotgun'?'12 gauge':'Standard issue'),
+  closeImpactRating(weaponImpactProfile(weapon,a.configuration)),
   roleNames[w],GAMEPLAY_WEAPON_ROLES[w].tradeoff);
 }
 export function weaponRatingsForRecipe(recipe:ArsenalRecipeV2){
@@ -76,5 +71,7 @@ export function weaponRatingsForRecipe(recipe:ArsenalRecipeV2){
 export function sidearmWeaponRatings(model:GlockAppearanceId):WeaponRatings{
  // Sidearm appearances share one simulation profile; issued capacity is model-specific.
  return project(GLOCK_9MM_WEAPON,GLOCK_9MM_BALLISTICS,weaponHandlingModifiers(),13,
-  SECONDARY_CAPACITY[model],'9 mm','Sidearm','Fast to bring up, limited sighted reach',true);
+  SECONDARY_CAPACITY[model],weaponAmmoLabel(undefined,true)!,
+  closeImpactRating(weaponImpactProfile(GLOCK_9MM_WEAPON,undefined,true)),
+  'Sidearm','Fast to bring up, limited sighted reach',true);
 }

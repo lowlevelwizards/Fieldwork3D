@@ -1,5 +1,6 @@
 /** Builds 099–102: data-driven weapon, injury and exposure authority. */
 import {COVER,WALLS,segmentsCross,doorBlocksSightRay,type Pt,type Door,type Obstacle,type Segment} from './breach-core.ts';
+import {severeWoundChance,weaponImpactProfile} from './equipment-weapon-impact.ts';
 import {segmentHitsBox} from './breach-ray.ts';
 import {coverImpactFraction,eyeHeight,aimHeight} from './breach-cover-height.ts';
 export type Injury='healthy'|'injured'|'heavy'|'incapacitated';
@@ -22,10 +23,10 @@ export const injuryOf=(stage:number):Injury=>stage>=3?'incapacitated':
 export const injurySpeed=(stage:number)=>[1,.90,.60,0][Math.min(3,Math.max(0,stage))];
 export const injuryAim=(stage:number)=>[1,.90,.70,0][Math.min(3,Math.max(0,stage))];
 export const injuryReload=(stage:number)=>[1,1.10,1.50,Infinity][Math.min(3,Math.max(0,stage))];
-export function woundSeverity(weapon:Weapon,range:number,protectedByCover:boolean,roll:number){
-  // Even heavy weapons are not guaranteed to incapacitate in one hit.
-  const severe=weapon.damage===2&&range<weapon.optimalRange*.85&&!protectedByCover;
-  return severe&&roll<.55?2:1;
+export function woundSeverity(weapon:Weapon,range:number,protectedByCover:boolean,roll:number,
+  impact=weaponImpactProfile(weapon)){
+  // Every ordinary hit is one stage; higher impact can add at most one.
+  return !protectedByCover&&roll<severeWoundChance(impact,range)?2:1;
 }
 const segmentBox=(a:Pt,b:Pt,box:Obstacle)=>segmentHitsBox(a,b,box);
 export type Exposure={blocked:boolean;soft:boolean;hard:boolean;penalty:number;

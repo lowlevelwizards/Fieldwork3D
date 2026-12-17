@@ -9,7 +9,7 @@ import {SHIELD_PROFILES,type ShieldModel} from './equipment-shields.ts';
 import {WEAPON_ATTACHMENTS,resolveWeaponAssembly,type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {issueWeaponPreset} from './breach-weapon-issue.ts';
 import {familyPreset} from './equipment-weapon-families.ts';
-import {weaponRatingsForConfiguration,sidearmWeaponRatings,type WeaponRatings} from './arsenal/weapon-ratings.ts';
+import {DAMAGE_RATING_CONTEXT,weaponRatingsForConfiguration,sidearmWeaponRatings,type WeaponRatings} from './arsenal/weapon-ratings.ts';
 import {SECONDARY_MASS_KG} from './secondary-equipment.ts';
 import {isGlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
 import {FIELD_ITEMS,type FieldItemId} from './equipment-field-inventory.ts';
@@ -24,7 +24,8 @@ const cache=new Map<string,ProcurementProfile|null>();
 function ratedWeaponProfile(v:WeaponRatings,mass:number):ProcurementProfile{
  return profile('Family variant',v.role,v.tradeoff,[
   metric('ammo','Ammo Type',v.ammo),metric('capacity','Capacity',v.capacity),
-  ...v.rows.map(row=>({id:row.id,label:row.label,value:row.id==='reload'&&v.capacity.endsWith('shells')?'Per shell':'',pips:row.pips})),
+  ...v.rows.map(row=>({id:row.id,label:row.label,value:row.id==='damage'?DAMAGE_RATING_CONTEXT:
+    row.id==='reload'&&v.capacity.endsWith('shells')?'Per shell':'',pips:row.pips})),
   metric('noise','Shot Noise',v.shotNoise),metric('penetration','Cover Penetration',v.penetration),kg(mass)
  ]);
 }
