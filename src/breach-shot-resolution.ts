@@ -1,3 +1,4 @@
+import {recordReactiveArea} from './breach-reactive-area.ts';
 import {captureIgnitionEvidence} from './breach-shot-evidence.ts';
 import {roomAwareLighting} from './equipment-room-daylight.ts';
 import {nightVisionLightingLevel,lowLightDispersion} from './equipment-sight-lighting.ts';
@@ -409,6 +410,10 @@ export function createShotResolver(ports:ShotResolverPorts){
       effectiveAimHeight(target),[],WALLS,s.doors).blocker==='clear');
   target.suppression=Math.min(1,target.suppression+
     shotPressureAmount(exposure));
+  if(exposure!=='none')recordReactiveArea(muzzlePoint,end,target,exposure,s.seconds,
+    target.side==='blue'?team(s).filter(activeCombatant):[],
+    (from,to)=>assessFireLane(from,14,to,14,[],WALLS,s.doors).blocker==='clear');
+
   if(target.side==='red')target.morale=Math.max(0,target.morale-.035);
   if(shield.stopped){
     a.hits++;

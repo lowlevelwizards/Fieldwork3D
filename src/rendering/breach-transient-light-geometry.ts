@@ -70,11 +70,14 @@ export function fillTransientLightReach(
   if(d-shell>=maximum)return false;
   if(++blockers>TRANSIENT_LIGHT_BLOCKER_LIMIT||d<=shell){failed=true;return true;}
   const a=Math.atan2(y,x),b=Math.atan2(v,u),span=angleDelta(b,a);
-  const center=a+span*.5;
+  const center=((a+span*.5)%TAU+TAU)%TAU;
   const half=Math.abs(span)*.5+Math.asin(Math.min(1,shell/d))+STEP*.5+1e-7;
   const reach=Math.max(0,d-shell);
+  // Both angles are in [0, TAU), so their shortest circular distance
+  // needs no trigonometry. Keep the same closed, expanded sector boundary.
   for(let i=0;i<TRANSIENT_LIGHT_SECTORS;i++){
-   if(Math.abs(angleDelta((i+.5)*STEP,center))<=half)
+   const delta=Math.abs((i+.5)*STEP-center);
+   if(Math.min(delta,TAU-delta)<=half)
     out[i]=Math.min(out[i],reach);
   }
   return false;

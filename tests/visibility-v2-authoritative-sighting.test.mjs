@@ -29,6 +29,23 @@ test('V2 real session shows unidentified person without granting target ID',()=>
   'a stored progress value cannot reveal a shape through the rear cone');
 });
 
+test('V2 disclosure skips optical probes for a pair below the requested threshold',()=>{
+ const s=newSession(0,undefined,'true-blind','small','hold',stage1ContactSite());
+ const friendly=team(s)[0],hostile=enemies(s)[0];
+ const position=hostile.p;
+ friendly.heading=Math.atan2(position.y-friendly.p.y,position.x-friendly.p.x);
+ let probes=0;
+ Object.defineProperty(hostile,'p',{get(){probes++;return position;}});
+ assert.equal(personDetected(friendly,hostile,s),false);
+ assert.equal(inSight(friendly,hostile,s),false);
+ assert.equal(probes,0,'no geometry read for an unacquired subject');
+ friendly.awareness.visualProgress[hostile.id]=.20;
+ assert.equal(inSight(friendly,hostile,s),false);
+ assert.equal(probes,0,'an unidentified silhouette needs no additional confirmation ray');
+ assert.equal(personDetected(friendly,hostile,s),true);
+ assert.ok(probes>0,'detected silhouettes still require a current sightline');
+});
+
 test('V2 enemy sees a silhouette without fabricating confirmed contact',()=>{
  const s=newSession(0,undefined,'true-blind','small','hold',
   stage1ContactSite());

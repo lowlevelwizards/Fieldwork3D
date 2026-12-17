@@ -60,6 +60,26 @@ test('V17 directional reach preserves open side and real apertures with conserva
  const copy=Array.from(reach);
  assert.ok(fillTransientLightReach(gap,[],p,58,reach));assert.deepEqual(Array.from(reach),copy);
 });
+test('V17 range mask matches the trigonometric reference across angular seams',()=>{
+ const tau=2*Math.PI,step=tau/TRANSIENT_LIGHT_SECTORS,maximum=58;
+ const p={x:0,y:0},reach=new Float32Array(TRANSIENT_LIGHT_SECTORS);
+ for(let n=0;n<256;n++){
+  const angle=(n+.25)*tau/256;
+  const d=6+(n%40),h=.1+(n%27);
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const edge={a:{x:d*c+h*s,y:d*s-h*c},b:{x:d*c-h*s,y:d*s+h*c}};
+  assert.ok(fillTransientLightReach(world([edge]),[],p,maximum,reach));
+  const a=Math.atan2(edge.a.y,edge.a.x),b=Math.atan2(edge.b.y,edge.b.x);
+  const delta=b-a,span=Math.atan2(Math.sin(delta),Math.cos(delta));
+  const center=a+span*.5;
+  const half=Math.abs(span)*.5+Math.asin(5/d)+step*.5+1e-7;
+  for(let i=0;i<reach.length;i++){
+   const x=(i+.5)*step-center;
+   const value=Math.abs(Math.atan2(Math.sin(x),Math.cos(x)))<=half?d-5:maximum;
+   assert.equal(reach[i],value,'rotation '+n+', sector '+i);
+  }
+ }
+});
 test('V17 narrow corner blocker cannot fall between samples; overflow and invalid source fail closed',()=>{
  const p={x:80,y:100},reach=new Float32Array(TRANSIENT_LIGHT_SECTORS);
  assert.ok(fillTransientLightReach(world([wall(100,100.1,100.2)]),[],p,58,reach));

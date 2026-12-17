@@ -1,3 +1,5 @@
+import {shotPressureAtActor} from './breach-shot-pressure.ts';
+import {reactiveAreaResponse,consumeReactiveAreaRound,defenderReactiveAreaResponse} from './breach-reactive-area.ts';
 import {captureIgnitionEvidence} from './breach-shot-evidence.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
@@ -238,15 +240,19 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
  * real ammunition and can unsettle defenders, but never inflict an
  * omniscient hit on an unseen actor. */
 function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
- condition:WeaponCondition,mods:WeaponHandlingModifiers){
+ condition:WeaponCondition,mods:WeaponHandlingModifiers,automatic=false){
   if(!point||a.fireCd>0)return;
   a.weaponYaw=approachAngle(a.weaponYaw,angle(a.p,point),dt*4.5*mods.turn);
   a.aim=Math.min(1,a.aim+dt*1.3);
-  if(a.aim<.65||Math.abs(angleDifference(a.weaponYaw,
+  if(a.aim<(automatic?.48:.65)||Math.abs(angleDifference(a.weaponYaw,
     angle(a.p,point)))>.18)return;
   if(Math.abs(angleDifference(a.heading,a.weaponYaw))>.87){
     rotate(a,a.weaponYaw,dt,s,'combat');return;
   }
+  const areaWorld=sessionWorldGeometry(s);
+  const friends=collectFriendlySafetyBodies(a.side==='blue'?team(s):enemies(s),a);
+  if(automatic&&(assessFireLane(a.p,14,point,14,[],areaWorld.walls,s.doors,friends).blocker!=='clear'||
+    hardWindowCoveringsBlockRay(s,a.p,point,14)))return;
   const profile=BALLISTICS[a.weapon],range=d(a.p,point);
   const spread=shotDispersionCone(a,'ads',range,a.velocity>10,mods,
     WEAPONS[a.weapon].optimalRange,profile,condition)*.9;
@@ -254,14 +260,15 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
   const clearance=weaponClearance({x:a.p.x,z:a.p.y,
     heading:a.heading,weaponYaw:proposedYaw,shoulderOffset:a.aimSideOffset??0,sampleEjection:true,
     weapon:a.weapon,weaponConfiguration:a.weaponConfiguration,equipment:a.equipment,aim:a.aim,posture:a.posture,coverStanceDrop:a.coverStanceDrop??0,
-    velocity:a.velocity,recoil:a.recoil},s.doors,sessionWorldGeometry(s).cover,sessionWorldGeometry(s).walls);
+    velocity:a.velocity,recoil:a.recoil},s.doors,areaWorld.cover,areaWorld.walls);
   if(clearance.blocked)return;
   const muzzle=clearance.muzzle;
   const yaw=muzzle.yaw;
   const from={x:muzzle.x,y:muzzle.z};
   if(hardWindowCoveringsBlockRay(s,a.p,from,muzzle.y))return;
   const far=muzzleEndpoint(from,yaw,Math.max(40,d(from,point)));
-  const friends=collectFriendlySafetyBodies(a.side==='blue'?team(s):enemies(s),a);
+  if(automatic&&(assessFireLane(from,muzzle.y,far,14,[],areaWorld.walls,s.doors).blocker!=='clear'||
+    hardWindowCoveringsBlockRay(s,from,far,muzzle.y,14)))return;
   if(observedCivilianFireLane(s,a,from,muzzle.y,far,14)){
     civilianShotWithheld(s,a);return;
   }
@@ -326,8 +333,11 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
   hear(s,a.p,WEAPONS[a.weapon].noise*mods.noise,'gunshot');
   battleEvent(s,'shot',a,a.p,a.name+' SUPPRESSING AREA');
   for(const e of a.side==='blue'?enemies(s):team(s)){
-    if(e.health<=0||d(e.p,impact.end)>50)continue;
-    if(sessionWorldGeometry(s).walls.some(w=>segmentsCross({a:impact.end,b:e.p},w)))continue;
+    if(e.health<=0)continue;
+    if(automatic){
+      if(shotPressureAtActor(from,end,e.p,false,(start,body)=>
+        assessFireLane(start,14,body,effectiveAimHeight(e),[],areaWorld.walls,s.doors).blocker==='clear')==='none')continue;
+    }else if(d(e.p,impact.end)>50||areaWorld.walls.some(w=>segmentsCross({a:impact.end,b:e.p},w)))continue;
     e.suppression=Math.min(1,e.suppression+.16);
     e.morale=Math.max(0,e.morale-.025);
   }
@@ -709,6 +719,27 @@ function fire(s:Session,a:TeamActor,dt:number){
   // It cannot reimpose RETURN FIRE on an explicitly ENGAGE operator.
   if(challenging&&!visible.length){
     a.targetId=null;settlePassiveAim(s,a,dt);settlePassiveBearing(a,dt);return;
+  }
+  // A confirmed contact takes priority. Area cues don't change target
+  // acquisition, fog, or the player's authored LOOK/WATCH and fire policy.
+  if(!sidearm&&!visible.length&&!policyWithheld&&!sectorWithheld&&
+     a.velocity<5&&!a.traversalPending&&!a.fireRetreatTarget&&
+     (a.doorStunUntil??0)<=s.seconds&&
+     !['door','tool','treat','reload','flash'].includes(a.plan[0]?.kind??'')&&
+     (a.side==='blue'&&(a.firePolicy==='engage'||a.firePolicy==='return')||
+      a.side==='red'&&!doorArea&&a.alert!=='retreat'&&!a.retreatPoint)){
+    const accepts=(point:Pt)=>attention===null||
+      Math.abs(angleDifference(attention,angle(a.p,point)))<AUTHORED_ATTENTION_SECTOR;
+    const area=a.side==='red'?defenderReactiveAreaResponse(a,s.seconds,accepts):
+      reactiveAreaResponse(a.awareness,s.seconds,accepts,a.firePolicy==='engage');
+    if(area){
+      a.targetId=null;
+      const shots=a.shots;
+      fireAreaSuppression(s,a,dt,area.cue.point,condition,mods,true);
+      if(a.shots>shots)consumeReactiveAreaRound(a.awareness);
+      status(a.shots>shots?'SUPPRESSING AREA':'REACTING TO CONTACT','Local evidence, not a confirmed target');
+      return;
+    }
   }
   // Use the same area-fire path for red; an actual visual contact always
   // takes precedence. No hidden coordinates, new aim order or player policy.

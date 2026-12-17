@@ -1,3 +1,4 @@
+import {defenderReactiveAreaResponse,recordReportedReactiveArea} from './breach-reactive-area.ts';
 import {fireCorrectionStopReason,cancelFireCorrection}
  from './breach-fire-recovery-policy.ts';
 import {safetyBodyFor} from './breach-friendly-safety-volume.ts';
@@ -483,7 +484,9 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
      !a.fireRetreatTarget&&!a.traversal&&!a.traversalPending&&!a.squeeze&&
      !a.carryingId&&a.reload<=0&&a.pace!=='run'&&
      (a.encounterReactionUntil??0)<=s.seconds){
-    const estimate=rememberedAreaResponse({awareness:a.awareness,now:s.seconds,
+    const reactive=a.combatChoice!=='hold'&&a.combatChoice!=='withdraw'?
+      defenderReactiveAreaResponse(a,s.seconds,p=>assessFireLane(a.p,14,p,14,[],world.walls,s.doors).blocker==='clear'):null;
+    const estimate=reactive?.cue.point??rememberedAreaResponse({awareness:a.awareness,now:s.seconds,
       exhaustedAt:a.suspicion.searchExhaustedAt,personality:a.personality,
       identity:a.npcIdentity,morale:a.morale,suppression:a.suppression,
       activeRole:a.coordinationRole,ammunition:a.magazine,visible:false});
@@ -859,6 +862,8 @@ function distributeReports(s:Session){
         observation.estimate,report.at,recipient.suspicion.lastEvidenceAt,'report');
     continue;
    }
+   if(report.source!=='auditory')recordReportedReactiveArea(recipient.awareness,
+     observation.estimate,report.at,observation.uncertainty);
    newlyInformed.add(recipient.id);
    observeSuspicion(recipient.suspicion,{
      id:observation.id,at:s.seconds,kind:'report',

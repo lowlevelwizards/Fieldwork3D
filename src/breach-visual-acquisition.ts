@@ -138,12 +138,13 @@ export function geometricallyVisible(a:TeamActor,b:TeamActor,s:Session){
 }
 /** Confirmed vision is acquired over simulated time; rendering never grants sight. */
 export function inSight(a:TeamActor,b:TeamActor,s:Session){
- return geometricallyVisible(a,b,s)&&confirmedSight(a.awareness.visualProgress[b.id]??0);
+ // This read never advances acquisition; skip physical LOS until the stored
+ // progress can pass this check. The fixed tick still samples all candidates.
+ return confirmedSight(a.awareness.visualProgress[b.id]??0)&&geometricallyVisible(a,b,s);
 }
 /** One individual's physically detected silhouette, still unidentified. */
 export function personDetected(a:TeamActor,b:TeamActor,s:Session):boolean{
- return geometricallyVisible(a,b,s)&&
-   detectedSight(a.awareness.visualProgress[b.id]??0);
+ return detectedSight(a.awareness.visualProgress[b.id]??0)&&geometricallyVisible(a,b,s);
 }
 export const isDetected=(s:Session,target:TeamActor)=>
   s.intel.mode==='full-view'||team(s).some(a=>personDetected(a,target,s));
