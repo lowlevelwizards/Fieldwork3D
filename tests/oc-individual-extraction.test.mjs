@@ -6,6 +6,7 @@ import {optionalIntelRecovered,advanceOptionalIntel}
  from '../src/breach-optional-intel.ts';
 import {newSession,toggling,stepSession} from '../src/breach-game.ts';
 import {MissionRecorder} from '../src/breach-replay.ts';
+import {ReplayPlaybackController} from '../src/breach-replay-playback-controller.ts';
 import {buildAfterActionReport} from '../src/breach-after-action-report.ts';
 import {buildAfterActionInventoryCloseout}
  from '../src/breach-after-action-inventory.ts';
@@ -134,6 +135,19 @@ test('OC10 replay has the actor before extraction but not in later live frames',
   'the original full career record was archived separately');
  assert.ok(recorder.manifest?.actors.some(a=>a.id==='rook'),
   'first GO manifest retains physically evacuated operator identity');
+ const receiver=newSession(0,78220,'floor-plan','standard','clear');
+ const replayRook=receiver.operators.find(a=>a.id==='rook');
+ const playback=new ReplayPlaybackController();
+ const seek=t=>{playback.seek(t,recorder.duration);return playback.applyRecordedFrame(recorder,receiver);};
+ const after=seek(recorder.duration);
+ assert.deepEqual(receiver.operators.map(a=>a.id),after.actors.map(a=>a.id));
+ assert.ok(!receiver.operators.includes(replayRook),'seeking directly past departure must remove the actor');
+ const before=seek(0);
+ assert.deepEqual(receiver.operators.map(a=>a.id),before.actors.map(a=>a.id));
+ assert.equal(receiver.operators.find(a=>a.id==='rook'),replayRook,'rewinding restores original actor identity');
+ assert.deepEqual(replayRook.p,before.actors.find(a=>a.id==='rook').p);
+ seek(recorder.duration);
+ assert.ok(!receiver.operators.includes(replayRook),'seeking forward again must remove the actor');
  assert.equal(recorder.manifest?.actors.filter(a=>a.side==='red').length,
   s.operators.filter(a=>a.side==='red').length,
   'preserving evacuated ally must not erase enemy replay identities');

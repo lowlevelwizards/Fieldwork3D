@@ -652,6 +652,21 @@ export const mixAngle=(a:number,b:number,t:number)=>
 // Track replay identity as well as count. Seeking between equally populated
 // but differently explored moments must invalidate the rendered fog.
 const replayGroundFrames=new WeakMap<Session,readonly string[]>();
+// A replay session reconstructs actor identity before its first frame. Keep
+// that identity off-stage when a frame omits the actor so any seek can restore
+// the same actor (and manifest metadata) without resurrecting a live body.
+const replayActorPools=new WeakMap<Session,Map<string,TeamActor>>();
+function reconcileReplayActors(s:Session,frames:readonly ReplayActorFrame[]):void{
+  if(s.operators.length===frames.length&&
+    s.operators.every((a,i)=>a.id===frames[i].id))return;
+  let pool=replayActorPools.get(s);
+  if(!pool){pool=new Map();replayActorPools.set(s,pool);}
+  for(const actor of s.operators)pool.set(actor.id,actor);
+  s.operators=frames.flatMap(f=>{
+    const actor=pool.get(f.id);
+    return actor?[actor]:[];
+  });
+}
 export function applyReplayFrame(s:Session,f:ReplayFrame):void{
   if(replayGroundFrames.get(s)!==f.seenGround){
     s.seenGroundRevision++;
@@ -661,6 +676,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
   applyReplayKnowledge(s,f.knowledge);
   // Playback is not a live game phase. It can neither edit plans nor simulate.
   s.phase='running';s.mission=f.mission;
+  reconcileReplayActors(s,f.actors);
   for(const copy of f.actors){
     const a=s.operators.find(actor=>actor.id===copy.id);
     if(!a)continue;

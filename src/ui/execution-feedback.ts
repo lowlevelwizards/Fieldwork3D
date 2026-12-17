@@ -33,7 +33,9 @@ export function classifyExecutionNotice(message:string):Classified{
 export function classifyExecutionTransition(event:Pick<ExecutionEvent,'kind'|'reason'>):
  Classified|null{
  switch(event.kind){
-  case 'blocked':return {label:'OBSTRUCTED',severity:'warning',priority:3,duration:2400};
+  case 'blocked':return event.reason==='door-open-locked'?
+   {label:'DOOR LOCKED',severity:'warning',priority:3.5,duration:4200}:
+   {label:'OBSTRUCTED',severity:'warning',priority:3,duration:2400};
   case 'recovering':return {label:'RECOVERING',severity:'progress',priority:2,duration:1800};
   case 'resumed':return {label:'RESUMED',severity:'progress',priority:2,duration:1750};
   case 'completed':return {label:'COMPLETE',severity:'progress',priority:2,duration:2200};
@@ -52,7 +54,7 @@ function executionRecovery(reason:string,text:string):string|undefined{
   const action=recoveryAdviceFor(text);
   return action?.next??'Select the affected order to edit or replace it.';
  }
- if(reason==='door-locked'||reason==='door-obstructed'||reason==='door-held')
+ if(reason==='door-open-locked'||reason==='door-locked'||reason==='door-obstructed'||reason==='door-held')
   return 'Check the known door and select another available action.';
  if(reason==='traffic-stall'||reason==='traffic')
   return 'Check teammate spacing and the shared passage.';
@@ -103,7 +105,7 @@ export class ExecutionNoticeFeed{
       start=overlap;
     }
     const latestId=executionEvents.at(-1)?.id;
-    const after=this.lastExecutionId??Math.max(0,(latestId??0)-1);
+    const after=this.lastExecutionId??(this.priorEvents===null?Math.max(0,(latestId??0)-1):0);
     const fresh=executionEvents.filter(e=>e.id>after);
     if(latestId!==undefined)this.lastExecutionId=latestId;
     const structuredTexts=new Set(fresh.map(e=>e.text));
@@ -112,7 +114,7 @@ export class ExecutionNoticeFeed{
     for(const event of fresh){
       // A later operator state invalidates a previously displayed obstruction.
       this.queue=this.queue.filter(n=>n.actorId!==event.actor||
-        n.severity!=='warning');
+        n.severity!=='warning'||n.reason==='door-open-locked');
       const classification=classifyExecutionTransition(event);
       if(!classification)continue;
       this.queue.push({text:event.text,label:classification.label,

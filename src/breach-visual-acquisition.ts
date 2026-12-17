@@ -140,6 +140,10 @@ export const isDetected=(s:Session,target:TeamActor)=>
   s.intel.mode==='full-view'||team(s).some(a=>personDetected(a,target,s));
 export const isSeen=(s:Session,target:TeamActor)=>
   s.intel.mode==='full-view'||team(s).some(a=>inSight(a,target,s));
+/** Live enemy-action notices require a current identified friendly witness; the
+ * full-view presentation override and historical contact memory do not count. */
+export const enemyActionWitnessed=(s:Session,target:TeamActor)=>
+  team(s).some(observer=>inSight(observer,target,s));
 function friendlyGroundSightCandidate(s:Session,observer:TeamActor,p:Pt):boolean{
   return observer.side==='blue'&&observer.health>0&&
     groundViewCandidate(cachedActorGroundView(observer,sightRangeForSite(s.site)),p.x,p.y);

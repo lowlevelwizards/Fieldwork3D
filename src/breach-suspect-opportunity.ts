@@ -1,3 +1,4 @@
+import {enemyActionWitnessed} from './breach-visual-acquisition.ts';
 /** D15.6: unrestrained surrender is a physical state, not permanent AI removal.
  * Every opportunity is checked on the fixed tick; actual hand contact, LOS,
  * one world-weapon ID and recorded equipment are the only rearm authorities.
@@ -160,7 +161,7 @@ export function advanceSurrenderOpportunity(
   const text=a.name+(mode==='flee'?' ATTEMPTING TO ESCAPE':
    mode==='recover'?' REACHING FOR DROPPED WEAPON':
    ' REACHING FOR CONCEALED SIDEARM');
-  port.notify(s,text);
+  // This is a choice, not an observed outcome. Never announce hidden intent.
   port.battleEvent(s,'interaction',a,a.p,text,{
    action:mode==='flee'?'suspect-escape':'suspect-rearm-attempt',
    targetId:a.id,...(gun&&goal?{objectId:'weapon:'+gun.id}:{})
@@ -186,7 +187,7 @@ export function advanceSurrenderOpportunity(
    return;
   if(!retrieveGun(s,a,gun)){endAttempt(a,s.seconds,true);return;}
   const text=a.name+' RECOVERED DROPPED FIREARM';
-  port.notify(s,text);
+  if(enemyActionWitnessed(s,a))port.notify(s,text);
   port.battleEvent(s,'interaction',a,a.p,text,{
    action:'suspect-rearmed',targetId:a.id,objectId:'weapon:'+gun.id});
   endAttempt(a,s.seconds,false);return;
@@ -207,7 +208,7 @@ export function advanceSurrenderOpportunity(
   a.suspectRearmedSecondary=true;a.surrendered=false;a.aim=0;
   a.fireCd=Math.max(a.fireCd,.5);a.combatChoice=null;
   const text=a.name+' DREW CONCEALED SIDEARM';
-  port.notify(s,text);
+  if(enemyActionWitnessed(s,a))port.notify(s,text);
   port.battleEvent(s,'interaction',a,a.p,text,{
     action:'suspect-armed-secondary',targetId:a.id});
   endAttempt(a,s.seconds,false);return;

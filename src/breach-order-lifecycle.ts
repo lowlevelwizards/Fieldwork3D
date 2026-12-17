@@ -87,7 +87,13 @@ export function failCurrentOrder(s:Session,a:TeamActor,n:PlanNode,reason:string,
   }
   a.failedOrders=(a.failedOrders??0)+1;
   a.lastFailedOrder={id:n.id,kind:n.kind,reason,at:s.seconds};
-  notify(s,a.name+' '+reason+' · ORDER CANCELLED');
+  const text=a.name+' '+reason+' · ORDER CANCELLED';
+  notify(s,text);
+  if(a.side==='blue'&&n.kind==='door'&&reason==='DOOR LOCKED'){
+    s.executionEvents.push({id:s.nextExecutionId++,t:s.seconds,actor:a.id,p:{...a.p},
+      orderId:n.id,kind:'blocked',reason:'door-open-locked',text});
+    if(s.executionEvents.length>240)s.executionEvents.shift();
+  }
   a.velocity=0;
   retireCurrentOrder(a,false);
 }

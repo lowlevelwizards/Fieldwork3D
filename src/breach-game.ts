@@ -2173,7 +2173,7 @@ const runCombat=createCombatFiringPipeline({
 const runEnemyAi=createEnemyDecisionController({
  approach,cachedEnemyRoute,
  requestClearFireStep:runCombat.requestClearFireStep,inSight,
- enemies,hear,notify,battleEvent
+ enemies,hear,battleEvent
 });
 function mission(s:Session,dt:number){
   // The equipment range is an intentionally open-ended live simulation.
