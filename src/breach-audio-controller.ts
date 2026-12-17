@@ -13,6 +13,8 @@ import {weaponAudioCue,audibleImpact} from './breach-combat-audio.ts';
 import {defaultSoundPack,readSoundPack,SOUND_STORAGE_KEY}
   from './sound-catalog.ts';
 import {playPackSound} from './sound-synth.ts';
+import {createWeaponAudioPrewarm,PLANNING_AUDIO_SAMPLE_RATE,type CreateWeaponWarmWorker}
+  from './sound-weapon-prewarm.ts';
 import {hashString} from './sound-live-tactility.ts';
 import {withFieldworkLiveMix} from './breach-live-sound-pack.ts';
 import {acousticResponseForCue} from './breach-audio-environment.ts';
@@ -38,6 +40,7 @@ export function createBreachAudioController(config:{
   storage?:Pick<Storage,'getItem'|'setItem'>;
   storageEvents?:Pick<Window,'addEventListener'>;
   createContext?:()=>AudioContext|null;
+  createWeaponWarmWorker?:CreateWeaponWarmWorker;
   now?:()=>number;
 }){
   const storage=config.storage??(typeof localStorage!=='undefined'?localStorage:null);
@@ -54,6 +57,7 @@ export function createBreachAudioController(config:{
     catch{/* Preferences may be ephemeral in private browsing. */}
   };
   let audio:AudioContext|null=null;
+  const weaponWarm=createWeaponAudioPrewarm(config.createWeaponWarmWorker);
   let videoAudioDestination:MediaStreamAudioDestinationNode|null=null;
   let liveMixEnabled=readPreference(LIVE_MIX_PREF);
   let roomAudioEnabled=readPreference(ROOM_AUDIO_PREF);
@@ -65,6 +69,7 @@ export function createBreachAudioController(config:{
     const base=readSoundPack();
     approvedSoundPack=liveMixEnabled?
       withFieldworkLiveMix(base):defaultSoundPack();
+    if(lastAudioSession)prewarmPlanning(lastAudioSession);
   };
   storageEvents?.addEventListener('storage',(event:Event)=>{
     const change=event as StorageEvent;
@@ -83,12 +88,22 @@ export function createBreachAudioController(config:{
   let lastAudioSession:Session|null=null;
   let variationCounter=0,lastUiCue=-Infinity;
 
+  function prewarmPlanning(state:Session):void{
+    if(state.phase!=='planning'||state.started||replaySoundTimeline)return;
+    // Player equipment first; common cue IDs are generic, not enemy data.
+    const ids=team(state).map(actor=>'weapons.'+actor.weapon+
+      (actor.weaponConfiguration?.slots.muzzle==='muzzle-suppressor'?'_suppressed':''));
+    ids.push('weapons.rifle','weapons.carbine','weapons.smg','weapons.shotgun');
+    weaponWarm.start(approvedSoundPack,[...new Set(ids)],
+      audio?.sampleRate??PLANNING_AUDIO_SAMPLE_RATE,liveMixEnabled);
+  }
   function unlock():void{
     try{
       if(!audio)audio=config.createContext?
         config.createContext():
         typeof AudioContext!=='undefined'?new AudioContext():null;
       if(audio?.state==='suspended')void audio.resume();
+      if(lastAudioSession)prewarmPlanning(lastAudioSession);
     }catch{/* Audio unlock can be rejected in embedded browsers. */}
   }
   function stopReplaySounds():void{
@@ -98,10 +113,12 @@ export function createBreachAudioController(config:{
     replaySoundBuffers.clear();
   }
   function resetLive():void{
+    weaponWarm.cancel();
     lastSoundShotId=0;lastEventAudioId=0;lastFootstepSoundTime=0;
     lastAudioSession=null;
   }
   function beginReplay(recorder:MissionRecorder):void{
+    weaponWarm.cancel();
     stopReplaySounds();
     replaySoundTimeline=new ReplaySoundTimeline(recorder.ballistics.shots,
       recorder.events);
@@ -229,7 +246,10 @@ export function createBreachAudioController(config:{
     if(lastAudioSession!==state){
       lastAudioSession=state;
       lastSoundShotId=0;lastEventAudioId=0;lastFootstepSoundTime=0;
+      weaponWarm.cancel();
+      prewarmPlanning(state);
     }
+    if(state.phase!=='planning'||state.started)weaponWarm.cancel();
     const freshShots:typeof state.shots=[];
     let newestShotId=lastSoundShotId;
     for(const shot of state.shots){

@@ -493,6 +493,11 @@ function tick(now:number){
       last3dUpdateAt=-Infinity;last3dSession=null;
     }
   }
+  // No extra scene submission: briefings may keep presenting their held
+  // frame while one empty visual pool is allocated per planning RAF.
+  if(stage&&stageAvailable&&last3dSession===state&&last3dMode==='idle'&&
+    frameMode==='idle'&&state.phase==='planning'&&!state.started&&!replaying&&!photoActive&&
+    config.getViewMode()!=='plan2d')stage.prewarmPlanningEffects();
   const overlayBegin=perfOverlay?performance.now():0;
   const sceneUpdateEnd=performance.now();
   if(!photoActive||config.photoNeedsFrame?.()){
