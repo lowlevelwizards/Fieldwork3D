@@ -5,8 +5,10 @@
  */
 import {GLOCK_APPEARANCE_REFERENCES}
  from '../weapons/geometry/glock-family-silhouettes.ts';
-import {SECONDARY_CAPACITY,SECONDARY_MASS_KG}
+import {SECONDARY_MASS_KG}
  from '../secondary-equipment.ts';
+import {sidearmWeaponRatings} from './weapon-ratings.ts';
+import {weaponRatingRow,weaponRatingSummary,weaponRatingDetails} from '../ui/weapon-rating-view.ts';
 import {GlockViewport} from './glock-viewport.ts';
 import {glockHasAccessoryRail,glockHasOpticMount,
  glockAccessoryMassKg,normalizeGlockCustomization}
@@ -59,25 +61,27 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
  const viewportHost=document.createElement('div');
  viewportHost.className='arsenal-wb-viewport glock-wb-viewport';
  const stats=document.createElement('section');stats.className='arsenal-wb-stats';
- stats.setAttribute('aria-label','Real sidearm capacity and unloaded mass');
+ stats.setAttribute('aria-label','Sidearm ratings');
  const statsHead=document.createElement('div');statsHead.className='arsenal-wb-stats-head';
- const statsHeader=document.createElement('strong');statsHeader.textContent='WEAPON SPECIFICATIONS';
- const statsToggle=action('SHOW STATS','arsenal-wb-stats-toggle');
+ const statsHeader=document.createElement('strong');statsHeader.textContent='WEAPON PERFORMANCE';
+ const statsToggle=action('COMPARE','arsenal-wb-stats-toggle');
  const narrowStats=window.matchMedia('(max-width:760px)').matches;
  stats.classList.toggle('is-collapsed',narrowStats);
  statsToggle.setAttribute('aria-expanded',String(!narrowStats));
- statsToggle.textContent=narrowStats?'SHOW STATS':'HIDE STATS';
+ statsToggle.textContent=narrowStats?'COMPARE':'HIDE STATS';
  statsToggle.addEventListener('click',()=>{
   const collapsed=stats.classList.toggle('is-collapsed');
   statsToggle.setAttribute('aria-expanded',String(!collapsed));
-  statsToggle.textContent=collapsed?'SHOW STATS':'HIDE STATS';
+  statsToggle.textContent=collapsed?'COMPARE':'HIDE STATS';
  });
  statsHead.append(statsHeader,statsToggle);
  const statsLine=document.createElement('div');
  statsLine.className='arsenal-wb-stats-grid glock-wb-stats-grid';
  statsLine.id='glock-wb-specifications';
  statsToggle.setAttribute('aria-controls',statsLine.id);
- stats.append(statsHead,statsLine);stage.append(viewportHost,stats);
+ const statsSummary=document.createElement('p');statsSummary.className='weapon-rating-summary';
+ const statsNote=document.createElement('p');statsNote.className='arsenal-wb-stats-note';
+ stats.append(statsHead,statsSummary,statsLine,statsNote);stage.append(viewportHost,stats);
  const tabs=document.createElement('nav');tabs.className='arsenal-wb-nav glock-wb-tabs';
  tabs.setAttribute('aria-label','Secondary Workbench sections');
  const modelTab=action('MODEL','arsenal-wb-category'),
@@ -193,21 +197,10 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
   viewport.setModel(working.model,false,working.customization);
   const installedMass=SECONDARY_MASS_KG[working.model]+
    glockAccessoryMassKg(working.customization);
-  const baseline=SECONDARY_MASS_KG[original.model]+
-   glockAccessoryMassKg(original.customization);
-  const delta=installedMass-baseline;
-  statsLine.replaceChildren();
-  for(const [label,value] of [
-   ['CAPACITY',SECONDARY_CAPACITY[working.model]+' ROUNDS / MAG'],
-   ['UNLOADED',installedMass.toFixed(2)+' KG'],
-   ['MASS Δ',(delta>=0?'+':'')+delta.toFixed(2)+' KG'],
-   ['PLATFORM','GLOCK']
-  ]){
-   const stat=document.createElement('div');stat.className='arsenal-wb-stat';
-   const heading=document.createElement('strong');heading.textContent=label;
-   const data=document.createElement('span');data.className='arsenal-wb-stat-value';
-   data.textContent=value;stat.append(heading,data);statsLine.append(stat);
-  }
+  const ratings=sidearmWeaponRatings(working.model);
+  statsSummary.textContent=weaponRatingSummary(ratings);
+  statsNote.textContent=weaponRatingDetails(ratings)+' · '+installedMass.toFixed(2)+' kg unloaded';
+  statsLine.replaceChildren(...ratings.rows.map(stat=>weaponRatingRow(stat)));
   grid.replaceChildren();
   if(panel==='models'){
    subtitle.textContent='FACTORY MODELS';
