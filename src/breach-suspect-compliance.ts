@@ -1,3 +1,4 @@
+import {enemyActionWitnessed} from './breach-visual-acquisition.ts';
 import {recordSpokenVisual} from './breach-speech-visual.ts';
 /** D9.1: one authoritative surrender transition for morale and spoken commands.
  * Only previously observed physical threats can receive a voiced challenge.
@@ -127,7 +128,7 @@ export function commitSuspectSurrender(
  target.fireRetreatTarget=null;target.fireRetreatUntil=0;
  const message=target.name+' SURRENDERED'+
    (source==='challenge'?' AFTER CHALLENGE':'');
- notify(s,message);
+ if(enemyActionWitnessed(s,target))notify(s,message);
  recordSpokenVisual(s,target);
  battleEvent(s,'surrender',target,target.p,message,
   {action:source==='challenge'?'suspect-compliance':'suspect-surrender',
