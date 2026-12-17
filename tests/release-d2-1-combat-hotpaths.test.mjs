@@ -99,7 +99,7 @@ test('D2.1b quiet fire never allocates friendly volumes without visible contact'
  assert.match(src,/if\(visible\.length\)for\(const other of s\.operators\)/);
  assert.match(src,/const target=selectFireableContact/);
  assert.match(src,/if\(!target\)\{/);
- assert.match(src,/settlePassiveAim\(a,dt\)/);
+ assert.match(src,/settlePassiveAim\(s,a,dt\)/);
 });
 test('D2.1c counters are disabled by default, opt-in, detached and resettable',()=>{
  const input={x:100,z:100,heading:0,weaponYaw:0,

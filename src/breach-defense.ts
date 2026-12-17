@@ -30,7 +30,7 @@ export function defenseCandidates(origin:Pt,threat:Pt,doors:Door[],world?:Sessio
   if(world?world.passable(origin):passable(origin))consider(origin);
   return options;
 }
-export type DefenseOptions={requireFiringLane?:boolean;targetHeight?:number;purpose?:'observe'|'shelter'};
+export type DefenseOptions={requireFiringLane?:boolean;requireCover?:boolean;targetHeight?:number;purpose?:'observe'|'shelter'};
 export function chooseDefense(origin:Pt,threat:Pt,doors:Door[],
   others:Defender[],selfId:string,policy:DefenseOptions={},
  world?:SessionWorldGeometry):Pt|null{
@@ -47,6 +47,7 @@ export function chooseDefense(origin:Pt,threat:Pt,doors:Door[],
     const structureProtected=policy.purpose==='shelter'&&(world?
       world.staticWallBlocksRay({a:threat,b:p}):walls.some(w=>segmentsCross({a:threat,b:p},w)));
     const protectedSpot=structureProtected||directionalCoverFrom(threat,p,fixtures).crouched;
+    if(policy.requireCover&&(!protectedSpot||occupancy))continue;
     const span=peers.reduce((n,a)=>{
       const separation=dist(p,a.p);
       return n+(separation>55&&separation<160?15:0);
@@ -93,6 +94,28 @@ export function watchPoint(p:Pt,doors:Door[],world?:SessionWorldGeometry):Pt|nul
   for(const door of choices){const q=doorCenter(door),distance=dist(p,q);
     if(distance<nearest){nearest=distance;best=q;}}
   return best;
+}
+/** Prefer an observable doorway in the direction of a local estimate.
+ * Sample just short of the leaf: an actor can watch a closed door without
+ * seeing through it. No route or roster lookup is needed here. */
+export function suspectedApproach(origin:Pt,estimate:Pt,doors:Door[],
+ world:SessionWorldGeometry):Pt{
+ const remaining=dist(origin,estimate);
+ const dx=estimate.x-origin.x,dy=estimate.y-origin.y;
+ let best=estimate,score=Infinity;
+ for(const door of doors){
+  const center=doorCenter(door),distance=dist(origin,center);
+  if(distance<15||distance>Math.min(220,remaining+18)||
+     (dx*(center.x-origin.x)+dy*(center.y-origin.y))<distance*remaining*.75||
+     dist(center,estimate)>=remaining)continue;
+  const point={x:center.x+(origin.x-center.x)*8/distance,
+    y:center.y+(origin.y-center.y)*8/distance};
+  const cost=dist(center,estimate)+distance*.25;
+  if(cost>=score||assessFireLane(origin,26,point,30,world.cover,
+     world.walls,doors).blocker!=='clear')continue;
+  best=point;score=cost;
+ }
+ return {...best};
 }
 /** Search a few legal points around a noisy estimate, never omniscient
  * access to the hidden source. Avoid pursuing a location inside cover. */

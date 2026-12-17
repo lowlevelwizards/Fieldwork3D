@@ -78,6 +78,7 @@ export type OperatorPose={
   poseV3MagazinePalm?:V3MagazinePalm;
   /** A disclosed, freshly committed held-weapon shot, only for the rendered rig. */
   heldShotPose?:import('./breach-shot-pose.ts').HeldShotPose;
+  heldRecoveryPitch?:number;
   x:number;z:number;heading:number;velocity:number;seconds:number;
   stride:number;posture:'stand'|'crouch';injury:number;weapon:WeaponId;
   /** Fixed-step cover-fitted drop; negative means a higher crouch. */

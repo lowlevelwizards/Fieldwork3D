@@ -3,7 +3,7 @@ import {doorLeafSegment} from './breach-core.ts';
 import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
 import type {Segment} from './breach-core.ts';
 import {chooseCarry} from './breach-carry-policy.ts';
-import {fitHeldShot,heldSolidCorrection,settleHeldFit,type HeldFit} from './breach-held-item-fit.ts';
+import {fitHeldShot,heldSolidCorrection,pitchHeldFit,settleHeldFit,type HeldFit} from './breach-held-item-fit.ts';
 import {boundPassiveChestYaw} from './breach-coherent-anatomy.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {initialShieldState,shieldIsHeld,shieldImpactAccent} from './breach-shield-state.ts';
@@ -1296,9 +1296,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   // Refit gun and both hand targets together; leave the motor, fire path
   // and environmental clearance owners alone.
-  const alignFiringPose=!!p.heldShotPose&&(p.secondarySwitch?.fraction??0)<1&&p.firing&&!p.down&&!p.surrender&&
+  const primaryOwnsBothHands=(p.secondarySwitch?.fraction??0)<1&&!p.down&&!p.surrender&&
     !p.primaryGrounded&&!p.unarmedPreview&&!p.worldWeaponReleased&&!loaded&&
     !reloadActive&&!doorActive&&handOwners.left==='weapon'&&handOwners.right==='weapon';
+  const alignFiringPose=primaryOwnsBothHands&&p.firing&&!!p.heldShotPose;
   const finalizeWeaponChest=()=>{
     // Body-assisted V3 preview keeps the firearm world-fixed by applying
     // the matching parent-space chest lean after the usual door/bashing reset.
@@ -1330,6 +1331,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     fit=fitHeldShot(fit,frame.chest,p.heldShotPose!,
       P(landmarks.muzzle.x*landmarks.lengthScale,landmarks.muzzle.y,landmarks.muzzle.z),
       {shoulders:[shoulderFor(0),shoulderFor(1)],seated:!!landmarks.shoulderContact,clear:clearPrimary});
+  }else if(primaryOwnsBothHands&&p.heldRecoveryPitch){
+    fit=pitchHeldFit(fit,p.heldRecoveryPitch,{shoulders:[shoulderFor(0),shoulderFor(1)],
+      seated:!!landmarks.shoulderContact,clear:clearPrimary});
   }else if(clearPrimary)fit=clearPrimary(fit);
   const carryTransitionActive=carryTransition.active;
   const carryTransitionAlpha=carryTransition.alpha;
@@ -1868,6 +1872,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     sidearmFit=p.firing&&p.heldShotPose?
       fitHeldShot(sidearmFit,frame.chest,p.heldShotPose!,relative(lm.muzzle),{shoulders,seated:false,clear}):
       settleHeldFit(sidearmFit,{shoulders,seated:false,clear});
+    if(!p.firing&&p.heldRecoveryPitch)
+      sidearmFit=pitchHeldFit(sidearmFit,p.heldRecoveryPitch,{shoulders,seated:false,clear});
     sidearmPresentation={rotation:chestWorld.multiply(new THREE.Quaternion().setFromEuler(sidearmFit.rotation)),
       gripFromPivot:grip};
   }

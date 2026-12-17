@@ -20,7 +20,7 @@ const world=walls=>({doors:[],world:{
 const elbow=arm=>V(0,arm.upper.scale.y/2,0).applyQuaternion(arm.upper.quaternion).add(arm.upper.position);
 const shoulder=arm=>V(0,-arm.upper.scale.y/2,0).applyQuaternion(arm.upper.quaternion).add(arm.upper.position);
 function setup(weapon,id){
- const pistol=id==='glock-g26';
+ const pistol=id.startsWith('glock-');
  let config=selectWeaponFamilyPreset(initialWeaponConfiguration(weapon),pistol?'ar-m4a1':id);
  if(id==='ar-m16a4')config=setWeaponAttachment(config,'muzzle','muzzle-suppressor');
  const equipment=pistol?{...initialEquipmentLoadout(null),secondary:initialSecondaryEquipment('fit',id)}:
@@ -141,4 +141,21 @@ test('a full sidearm draw settles onto artwork grips without a final wrist jump'
   }
   assert.ok(previous.handGap<.16);
  }finally{rig.dispose();}
+});
+
+test('G2 pilot rigs move through shared follow-through without taking a hand off its grip',()=>{
+ for(const id of ['ar-m4a1','glock-g19-gen3']){
+  const {draw,rig}=setup('carbine',id);
+  try{
+   const idle=draw({deterministic:true});
+   const peak=draw({deterministic:true,heldRecoveryPitch:.045});
+   assert.ok(peak.bore.angleTo(idle.bore)>.009,id+' visible recovery');
+   assert.ok(peak.handGap<.16,id+' both grips '+peak.handGap);
+   assert.ok(peak.stock<=idle.stock+1e-5,id+' stock stayed seated');
+   const restored=draw({deterministic:true,seconds:1.3});
+   assert.ok(restored.bore.angleTo(idle.bore)<1e-5,id+' ended at authored aim');
+   const seek=draw({deterministic:true,seconds:1,heldRecoveryPitch:.045});
+   assert.ok(seek.tip.distanceTo(peak.tip)<1e-6,id+' same recovery after seek');
+  }finally{rig.root.clear();}
+ }
 });

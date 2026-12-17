@@ -26,6 +26,7 @@ import {groundViewCandidate} from './breach-ground-view.ts';
 import {sightRangeForSite} from './breach-visibility-range-policy.ts';
 import {cachedActorGroundView} from './breach-live-visual-candidates.ts';
 import {sightDiagnosticsEnabled,sightDiagnosticCounts} from './breach-sight-cost-counters.ts';
+import {authoredAttentionHeading,npcAttentionHeading,settledAttention} from './breach-order-lifecycle.ts';
 import {team} from './breach-session-selectors.ts';
 import {detectedSight,confirmedSight} from './breach-visual-perception.ts';
 const perceptionBySession=new WeakMap<Session,PerceptionPairCache>();
@@ -43,6 +44,8 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
  const modernOptics=roomAwareLighting(s);
  for(const observer of s.operators){
   if(observer.health<=0)continue;
+  const attention=observer.flashUntil>s.seconds?null:observer.side==='red'?
+   npcAttentionHeading(s,observer):authoredAttentionHeading(s,observer);
   const optic=modernOptics&&nvgOperational(observer)?issuedNightVision(observer.equipment)??false:false;
   for(const subject of s.operators){
    if(subject.side===observer.side||subject.health<=0)continue;
@@ -52,13 +55,19 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
    const range=visible?d(observer.p,subject.p):0;
    const level=visible?(lighting??(lighting=actorLightingLevels(s))).get(subject.id)??1:1;
    const perception=visible&&modernOptics?roomAwarePerception(optic?nightVisionLightingLevel(s,subject.id,optic,level):level,optic,range):null;
+   const bearing=visible?angle(observer.p,subject.p):0;
+   const focus=visible?settledAttention(observer,attention,bearing):null;
+   // A settled order improves the response to an actual visual sample,
+   // not the sight cone, available light, or evidence threshold.
+   const attentionGain=focus==='watch'?1.60:focus==='look'?1.25:1;
+   const readinessGain=observer.side==='red'?perceptualReadiness(
+     observer.encounterReadiness??'attentive'):1;
    const signal=visible?visualGain(range,
-    angleDifference(observer.heading,angle(observer.p,subject.p)),
+    angleDifference(observer.heading,bearing),
     subject.velocity>10,subject.posture==='crouch')*
     (perception?.gain??observerLightVisibilityGain(level,optic))*
     (subject.weaponLightOn&&visibleLightEmitting(subject,s.seconds)?1.18:1)*
-    (observer.side==='red'?perceptualReadiness(
-      observer.encounterReadiness??'attentive'):1):0;
+    (focus?Math.max(attentionGain,readinessGain):readinessGain):0;
    const old=observer.awareness.visualProgress[subject.id]??0;
    const rate=visible?identificationRate(range)*(perception?.recognition??1):1;
    const belief=s.manualCloseout&&visible?observer.awareness.contacts?.[subject.id]:undefined;

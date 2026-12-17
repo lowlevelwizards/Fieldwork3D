@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Euler,Object3D,Quaternion,Vector3} from 'three';
-import {heldShotPose} from '../src/breach-shot-pose.ts';
+import {heldRecoveryPitch,heldShotPose} from '../src/breach-shot-pose.ts';
 import {fitHeldShot,heldSolidCorrection} from '../src/breach-held-item-fit.ts';
 const V=(x,y,z)=>new Vector3(x,y,z);
 const shot={start:{x:26,y:5},muzzleHeight:34,shotYaw:.25,rayPitch:-.13,age:0};
@@ -65,4 +65,16 @@ test('the shared shape projection clears furniture faces without tucking above o
  assert.strictEqual(clear(above),above);
  const beside={...source,origin:V(2,5,12)};
  assert.strictEqual(clear(beside),beside);
+});
+
+test('the pilot follow-through is bounded, has no effect at ignition, and ends at rest',()=>{
+ const flash=.095;
+ assert.equal(heldRecoveryPitch(0,flash),0);
+ assert.equal(heldRecoveryPitch(flash,flash),0);
+ const peak=heldRecoveryPitch(flash+.036,flash);
+ assert.ok(peak>.04&&peak<.05);
+ assert.ok(heldRecoveryPitch(flash+.016,flash)<peak);
+ assert.ok(heldRecoveryPitch(flash+.10,flash)<peak);
+ assert.equal(heldRecoveryPitch(flash+.18,flash),0);
+ assert.equal(heldRecoveryPitch(NaN,flash),0);
 });
