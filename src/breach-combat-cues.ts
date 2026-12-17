@@ -37,12 +37,13 @@ export const MAX_MUZZLE_FLASH_AGE=Math.max(...Object.values(lifetime));
 const EMPTY_MUZZLE_SHOTS:readonly never[]=Object.freeze([]);
 export class RecentMuzzleShotFrameIndex<T extends {shooterId:string;age:number}>{
  private readonly byShooter=new Map<string,T[]>();
+ private readonly maxAge:number;
+ constructor(maxAge=MAX_MUZZLE_FLASH_AGE){this.maxAge=maxAge;}
  rebuild(shots:readonly T[]):void{
   for(const list of this.byShooter.values())list.length=0;
   for(const shot of shots){
-   // A future event, non-finite age, or historical effect beyond every
-   // weapon's maximum flash lifetime can never be an active muzzle cue.
-   if(!(shot.age>=0&&shot.age<MAX_MUZZLE_FLASH_AGE))continue;
+   // Dates in the future and expired cues cannot affect this frame.
+   if(!(shot.age>=0&&shot.age<this.maxAge))continue;
    let list=this.byShooter.get(shot.shooterId);
    if(!list){list=[];this.byShooter.set(shot.shooterId,list);}
    list.push(shot);

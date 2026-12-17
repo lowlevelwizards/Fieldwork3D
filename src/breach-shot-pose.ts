@@ -14,3 +14,17 @@ export function heldShotPose(shot:ShotEvent,duration:number):HeldShotPose|undefi
  const t=Math.max(0,(age-hold)/(duration-hold));
  return {x:start.x,y,z:start.y,yaw,pitch,weight:1-t*t*(3-2*t)};
 }
+
+/** Pilot presentation tail. The existing flash/ignition fit remains
+ * authoritative during the flash. This is a local pitch accent, not a
+ * new shot, target lock, recoil stat or ballistic state. */
+export const HELD_RECOVERY_TAIL=.17;
+export function heldRecoveryPitch(age:number,flashDuration:number):number{
+ if(!Number.isFinite(age)||!Number.isFinite(flashDuration)||flashDuration<=0)return 0;
+ const elapsed=age-flashDuration;
+ if(elapsed<=0||elapsed>=HELD_RECOVERY_TAIL)return 0;
+ const smooth=(t:number)=>t*t*(3-2*t);
+ const peak=.036;
+ return .045*(elapsed<peak?smooth(elapsed/peak):
+  1-smooth((elapsed-peak)/(HELD_RECOVERY_TAIL-peak)));
+}

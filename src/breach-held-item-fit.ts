@@ -39,6 +39,28 @@ export function settleHeldFit<T extends HeldFit>(fit:T,limits:HeldFitConstraints
  return limits.clear?.(fit)??fit;
 }
 
+/** Apply follow-through to the same rigid item the hands will solve to.
+ * Reduce the accent rather than breaking its shoulder seat or arm reach. */
+export function pitchHeldFit<T extends HeldFit>(fit:T,pitch:number,limits:HeldFitConstraints<T>):T{
+ const baseline=limits.clear?.(fit)??fit;
+ if(!Number.isFinite(pitch)||pitch===0)return baseline;
+ const [left,right]=limits.shoulders;
+ const pivot=limits.seated?baseline.stock:baseline.primary;
+ const q=new Quaternion().setFromEuler(baseline.rotation);
+ const axis=new Vector3(0,0,1).applyQuaternion(q);
+ for(const fraction of [1,.5,.25]){
+  const turn=new Quaternion().setFromAxisAngle(axis,pitch*fraction);
+  const point=(v:Vector3)=>v.clone().sub(pivot).applyQuaternion(turn).add(pivot);
+  const candidate={...baseline,origin:point(baseline.origin),stock:point(baseline.stock),
+   primary:point(baseline.primary),support:point(baseline.support),
+   rotation:new Euler().setFromQuaternion(turn.multiply(q),'XYZ')};
+  const safe=limits.clear?.(candidate)??candidate;
+  if(fitsBothArms(safe,left,right)&&(!limits.seated||
+    safe.stock.distanceTo(right)<=baseline.stock.distanceTo(right)+1e-6))return safe;
+ }
+ return baseline;
+}
+
 /** Fit one rigid visible weapon and both wrists to recorded presentation
  * evidence. Rotate about the existing seat (or dominant grip when there
  * is no stock), then take only as much muzzle correction as reach and
