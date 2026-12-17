@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {stockPocket,ANATOMY} from '../src/breach-anatomy.ts';
-import {fitWeaponPose,weaponGrips} from '../src/breach-weapon-pose.ts';
+import {fitWeaponPose,liveShortStockPose,weaponGrips} from '../src/breach-weapon-pose.ts';
 import {initialWeaponConfiguration,selectWeaponFamilyPreset}
  from '../src/equipment-weapon-assemblies.ts';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -41,7 +41,13 @@ test('modular AR and AK short-stock keeps actual assembly and same muzzle frame'
   // Both AK and AR buttplates tuck beside the right ribs.
   assert.ok(fit.stock.z>7.5&&fit.stock.z<10,preset);
   assert.ok(fit.primaryReachable,preset);
-  assert.ok(Math.abs(fit.rotation.y-.15)<.05,preset);
+  // Both approved templates intentionally have an authored yaw bias.
+  // Verify relative yaw is additive without overwriting the template.
+  const angles=liveShortStockPose(weapon,configuration).weaponRotation;
+  const expected=new THREE.Quaternion().setFromEuler(new THREE.Euler(
+    THREE.MathUtils.degToRad(angles[0]),.15+THREE.MathUtils.degToRad(angles[1]),
+    THREE.MathUtils.degToRad(angles[2]),'XYZ'));
+  assert.ok(expected.angleTo(new THREE.Quaternion().setFromEuler(fit.rotation))<1e-6,preset);
   assert.ok(fit.contactError<8,preset);
  }
 });

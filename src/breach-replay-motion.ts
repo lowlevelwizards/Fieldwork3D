@@ -233,7 +233,11 @@ export class ReplayMotionRecorder{
       const rootYaw=headingToRigYaw(actor.heading);
       const actuallyMoving=track.last.t<time?
         distance/Math.max(1e-3,time-track.last.t):0;
-      const input:FootstepInput={time,position,rootYaw,
+      const watchTravel=!!world&&actor.side==='blue'&&actor.aimInstruction?.mode==='track'&&
+        actor.aimInstruction.source!=='stack'&&!actor.traversal&&!actor.traversalPending&&
+        !actor.carryingId&&actor.pace!=='run'&&
+        (actor.plan[0]?.kind==='move'&&actor.plan[0].moveMode!=='sprint'||!!actor.fireRetreatTarget);
+      const input:FootstepInput={time,position,rootYaw,watchTravel,
         facingYaw:actor.heading,
         turnSide:actor.pivotEpisode?.side===1?-1:actor.pivotEpisode?.side===-1?1:undefined,
         travelYaw:track.travelYaw,speed:Math.min(actor.velocity,actuallyMoving),

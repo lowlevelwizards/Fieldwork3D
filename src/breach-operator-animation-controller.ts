@@ -382,10 +382,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     naturalPelvisSide(pelvisCadence,p.gait,p.posture,p.injury):undefined,dt,discontinuity);
   // Passive locomotion consumes the resolved body heading. An old firing
   // bearing must not rotate a walking chest or a carried sidearm.
-  const alignedCarryHeading=!p.aiming&&!p.firing&&aimLevel<.01&&physicalSpeed>3&&!p.handlingOverride?p.heading:p.shotHeading??p.heading;
+  const tracking=!!p.contactTimeline&&p.handlingIntent==='look'&&!physicalContact&&!doorActive;
+  const alignedCarryHeading=!tracking&&!p.aiming&&!p.firing&&aimLevel<.01&&physicalSpeed>3&&!p.handlingOverride?p.heading:p.shotHeading??p.heading;
   const turn=turnHierarchy({pelvisYaw:headingYaw,
     bodyHeading:p.heading,targetHeading:alignedCarryHeading,
-    speed:physicalSpeed,aiming:p.aiming});
+    speed:physicalSpeed,aiming:p.aiming,tracking});
   // Never smooth from frame.chest.rotation.y. Later body sway, stance and
   // coordinated IK add offsets to that Euler, which must not persist as
   // the next frame's starting point.
@@ -1101,11 +1102,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       p.handlingIntent==='run'||p.handlingIntent==='traverse'||
       p.handlingIntent==='reload'||p.handlingIntent==='treat'?0:
       p.aimBlend??(p.aiming?1:0),
-    blendFrom:p.clearanceCarry==='low'&&
-       p.clearanceBlend!==undefined?'ready':
+    blendFrom:p.clearanceBlend!==undefined?p.clearanceFrom??'ready':
       authoredLabSwitch||p.shortCompression!==undefined?
       undefined:activeTransition?.from,
-    blendAlpha:p.clearanceCarry==='low'?
+    blendAlpha:p.clearanceBlend!==undefined?
       p.clearanceBlend:
       authoredLabSwitch||p.shortCompression!==undefined?
       undefined:activeTransition?
@@ -1673,7 +1673,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   // The base hold is calculated from the very same ready/aim source used
   // by shot-time geometry. No previous-frame elbow memory; replay is pure.
-  const manualCarry=!authoredOwner&&!consolidated&&!cohesiveGrip&&(handling==='high'||handling==='low')&&
+  const manualCarry=p.clearanceBlend===undefined&&!authoredOwner&&!consolidated&&!cohesiveGrip&&(handling==='high'||handling==='low')&&
     !p.unarmedPreview&&!p.down&&!p.surrender&&!reloadActive&&
     !treatmentActive&&!throwActive&&!doorActive&&
     !p.traversalProgress&&!p.firing&&
@@ -2090,7 +2090,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         p.labPistolPitch??0,p.labPistolStance==='retention',handoff?secondaryTarget.weight:1);
       continue;
     }
-    if(!authoredOwner&&!transportContact&&!p.primaryGrounded&&!retention&&(manualShort||manualCarry)&&manualSourceFit&&!equipmentActive&&!p.poseSolids){
+    const automaticTuck=manualShort&&p.handlingOverride!=='short';
+    if((!authoredOwner||automaticTuck)&&!transportContact&&!p.primaryGrounded&&!retention&&
+       (manualShort||manualCarry)&&manualSourceFit&&!equipmentActive&&(!p.poseSolids||automaticTuck)){
       const startShoulder=shoulderFor(i);
       const targetShoulder=new THREE.Vector3(
         ...manualPose!.targets[
@@ -2100,7 +2102,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         carryTransitionHands[i]:
         i===0?manualSourceFit.support:manualSourceFit.primary;
       const requested=authoredPoint(i===0?'supportHand':'firingHand');
-      const wrist=alignFiringPose?(i===0?fit.support:fit.primary):
+      const wrist=alignFiringPose||automaticTuck?(i===0?fit.support:fit.primary):
         oldWrist.clone().lerp(requested,manualPhase);
       const normalProfile=handlingProfile(manualSource,p.weapon);
       const natural=elbowCorridor(manualSource,

@@ -1,5 +1,5 @@
 import {defenderReactiveAreaResponse,recordReportedReactiveArea} from './breach-reactive-area.ts';
-import {fireCorrectionStopReason,cancelFireCorrection}
+import {fireCorrectionStopReason,correctionMotorClear,cancelFireCorrection}
  from './breach-fire-recovery-policy.ts';
 import {safetyBodyFor} from './breach-friendly-safety-volume.ts';
 import {sessionWorldGeometry,type SessionWorldGeometry} from './breach-world-context.ts';
@@ -48,7 +48,6 @@ import {AiWorkScheduler} from './breach-ai-work-scheduler.ts';
 import {localFixtureObservation} from './breach-ai-contextual-observation.ts';
 import {enemyPeersByGroup} from './breach-ai-morale.ts';
 import {encounterDoctrine} from './breach-ai-doctrine.ts';
-import {sweptBodyClear} from './breach-navigation.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {aiSiteIndex,connectedAreaCenters,groupObservationProposals} from './breach-ai-site-index.ts';
 import {clearNpcSearch,clearNpcCoordination,commitNpcWithdrawal,attemptNpcWithdrawal,canAcceptNpcAssignment} from './breach-ai-task-state.ts';
@@ -151,8 +150,8 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
   if(a.fireRetreatTarget){
     const goal=a.fireRetreatTarget;
     if(fireCorrectionStopReason(a,s.seconds,!!freshAlarm)||
-       d(a.p,goal)<3||
-       !sweptBodyClear(a.p,goal,s.doors,OPERATOR_RADIUS,world)){
+       d(a.p,goal)<((a.fireRetreatPosture||a.fireRetreatReason==='forward') ? .9 : 3)||
+       !correctionMotorClear(a,goal,s,world)){
       cancelFireCorrection(a);
     }else{
       approach(a,goal,dt,s,.64);

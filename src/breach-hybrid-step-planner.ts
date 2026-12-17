@@ -4,7 +4,8 @@
 import type {FootstepInput,FootstepState} from './breach-footsteps.ts';
 import {horizontalLegReach} from './breach-leg-geometry.ts';
 import {supportZone,supportReach} from './breach-support-zone.ts';
-import {angleDifference,BOOT_REPLANT_ERROR}
+import {sideOffset} from './breach-locomotion.ts';
+import {angleDifference,BOOT_REPLANT_ERROR,rigYawToHeading}
   from './breach-foot-yaw.ts';
 type Pt={x:number;y:number};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
@@ -40,6 +41,13 @@ export function decideHybridStep(
  const pivot=!moving&&turnDelta>.012;
  const supported=s.pelvisYaw??input.rootYaw;
  const transitional=moving&&Math.abs(angleDifference(supported,input.rootYaw))>.35;
+ const localSupport=input.watchTravel||input.gait==='squeeze';
+ const envelope=localSupport?supportReach(s.feet,input,supported):undefined;
+ const trailing=envelope&&envelope[1].margin<envelope[0].margin?1:0;
+ const narrowGap=localSupport&&sideOffset(s.feet[0].plantedAt,
+   s.feet[1].plantedAt,rigYawToHeading(supported))<(input.gait==='squeeze'?1.75:3.1);
+ const trailingNeedsTransfer=!!envelope&&moving&&envelope[trailing].margin<0&&
+   envelope[trailing].margin<envelope[1-trailing].margin-2.2;
  const elapsed=input.time-s.lastStepAt;
  const normalReady=elapsed>=
     (input.gait==='run'?.125:input.gait==='pie'?.22:input.gait==='squeeze'?.20:.18);
@@ -49,7 +57,7 @@ export function decideHybridStep(
  const earlyEnvelope=!normalReady&&transitional&&input.correctiveTransfer&&
    elapsed+1e-8>=.15?supportReach(s.feet,input,supported):undefined;
  const endangered=earlyEnvelope&&earlyEnvelope[1].margin<earlyEnvelope[0].margin?1:0;
- const ready=normalReady||!!(earlyEnvelope&&s.feet[endangered].phase==='planted'&&
+ const ready=normalReady||(trailingNeedsTransfer&&elapsed>=.15)||!!(earlyEnvelope&&s.feet[endangered].phase==='planted'&&
    earlyEnvelope[endangered].current>horizontalLegReach()&&earlyEnvelope[endangered].margin<0);
  if(!ready){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'cadence'});return null;}
  const side=s.mode==='strafe-left'||s.mode==='strafe-right';
@@ -60,6 +68,11 @@ export function decideHybridStep(
  const yawErrors=s.feet.map(f=>Math.abs(angleDifference(f.worldYaw,input.rootYaw)));
  const needsYaw=!moving&&Math.max(...yawErrors)>BOOT_REPLANT_ERROR;
  if(needsYaw&&(yawErrors[next]<=BOOT_REPLANT_ERROR||yawErrors[1-next]>yawErrors[next]+.24))next=(1-next) as 0|1;
+ // A scripted lead/follow can pick the fresh boot while the trailing
+ // one is already out of reach. Free the endangered boot first. When
+ // almost crossed, make the next actual lift a corrective plant.
+ if(trailingNeedsTransfer||narrowGap)
+   return {index:trailing,reason:narrowGap?'turn':'locomotion',threshold};
  if(s.feet[next].phase!=='planted'&&s.feet[next].phase!=='recovering'&&
     s.feet[next].phase!=='landing'){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'phase'});return null;}
  const reaches=s.feet.map(f=>dist(f.plantedAt,input.position));
@@ -72,9 +85,9 @@ export function decideHybridStep(
  // ordinary forward stride. Select the endangered hip-relative support
  // rather than alternating blindly while the pelvis trails the motor.
  if(transitional){
-  const envelope=earlyEnvelope??supportReach(s.feet,input,supported);
-  const endangered=envelope[1].margin<envelope[0].margin?1:0;
-  if(envelope[endangered].margin<1.0){
+  const turnEnvelope=earlyEnvelope??envelope??supportReach(s.feet,input,supported);
+  const endangered=turnEnvelope[1].margin<turnEnvelope[0].margin?1:0;
+  if(turnEnvelope[endangered].margin<1.0){
    return {index:endangered,reason:'turn',threshold};
   }
  }

@@ -64,6 +64,12 @@ export function hybridLanding(input:FootstepInput,index:number,
  const fitted=fitLandingToHip(spaced,futureHip,horizontalLegReach()-.7);
  // Try anatomically reachable solutions outward from the opposite shoe
  // before contracting the stride. Never alter an already planted anchor.
+ // A doorway can reject both the leading stride and its contractions.
+ // Try a short step onto the correct side of the support boot, with the
+ // very same reach/outline/swept-clearance checks as a regular landing.
+ const square=fitLandingToHip(lateral(future,facing,
+   sign<0?Math.min(-width,otherSide-separation):Math.max(width,otherSide+separation)),
+   futureHip,horizontalLegReach()-.7);
  const candidates=[fitted,
    ...[1.2,2.4,3.6,4.8,6].map(offset=>({
      x:fitted.x-Math.sin(facing)*sign*offset,
@@ -76,7 +82,8 @@ export function hybridLanding(input:FootstepInput,index:number,
    ...[.85,.7,.55,.4].map(t=>({
      x:stepFoot.plantedAt.x+(fitted.x-stepFoot.plantedAt.x)*t,
      y:stepFoot.plantedAt.y+(fitted.y-stepFoot.plantedAt.y)*t
-   }))];
+   })),
+   ...(input.watchTravel||input.gait==='squeeze'?[square]:[])];
  const initialClearance=bootOutlineClearance({position:stepFoot.plantedAt,worldYaw:stepFoot.worldYaw},
    {position:other.plantedAt,worldYaw:other.worldYaw});
  const standardYaw=plannedBootYaw(stepFoot.worldYaw,input.rootYaw,undefined,input.turnSide);

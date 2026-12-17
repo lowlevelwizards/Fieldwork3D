@@ -1,5 +1,5 @@
 /** Continuous, deterministic clearance of the actual rigid gun.
- * Approach distance starts folding the weapon BEFORE the muzzle touches a
+ * Approach distance starts fitting the weapon BEFORE the muzzle touches a
  * wall. Live rendering and shot-time ballistics consume this same result.
  * Never moves the operator, changes a path or teleports muzzle geometry. */
 import {COVER,WALLS,type Door,type Obstacle,type Segment,
@@ -7,8 +7,8 @@ import {COVER,WALLS,type Door,type Obstacle,type Segment,
 import {assessFireLane,type FireBlock} from './breach-fire-safety.ts';
 import {combatCostDiagnosticsEnabled,combatCostCounts}
  from './breach-combat-cost-counters.ts';
-import type {Handling} from './breach-weapon-pose.ts';
-import {muzzleAtShot,type MuzzleInput,type MuzzleSample}
+import {handlingPose,type Handling} from './breach-weapon-pose.ts';
+import {muzzleAtShot,sampleWeaponSpan,type MuzzleInput,type MuzzleSample,type WeaponSpanSample}
   from './breach-muzzle.ts';
 import {weaponHandlingModifiers} from './equipment-weapon-handling.ts';
 export type ClearanceResult={
@@ -20,8 +20,8 @@ export type ClearanceResult={
   blocker:FireBlock;muzzle:MuzzleSample;
   /** Carry and underarm source shared with the exact visual fit. */
   carryOverride?:Handling;shortFrom?:Handling;
-  /** Deterministic distance fraction through ready→low shoulder carry. */
-  carryBlend?:number;
+  /** Deterministic blend from the requested carry to its clear alternative. */
+  carryBlend?:number;carryFrom?:Handling;
 };
 /** Lead distance gives the elbows room to fold before contact; the rear
  * margin finishes compression when the free muzzle would penetrate. */
@@ -30,6 +30,7 @@ export type ClearanceResult={
 export const SHORT_STOCK_APPROACH_LEAD=14;
 export const SHORT_STOCK_REAR_MARGIN=7;
 const MAX_LEGACY_RETRACTION=3.4;
+const NONE:readonly never[]=[];
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 /** Search the first blocker along the ACTUAL direction of the ready barrel,
  * including closed door leaves and height-aware furniture. This is bounded:
@@ -54,27 +55,32 @@ export function weaponClearance(input:MuzzleInput,
       compression:0,retraction:0,blocker,muzzle};
   }
   const from:Pt={x:input.x,y:input.z};
-  const check=(tip:Pt,height:number):FireBlock=>{
+  const check=(sample:WeaponSpanSample,tip:Pt={x:sample.x,y:sample.z},height=sample.y):FireBlock=>{
     if(combatCostDiagnosticsEnabled)combatCostCounts.clearanceProbes++;
-    return assessFireLane(from,height,tip,height,cover,walls,doors,friends,
-      'weapon').blocker;
+    // A line from the actor center to the muzzle cuts across the jamb on
+    // oblique door approaches even when the stock and barrel are clear.
+    const rear=sample.rear;
+    const architecture=assessFireLane(rear?{x:rear.x,y:rear.z}:from,
+      rear?.y??height,tip,height,NONE,walls,doors,NONE,'weapon').blocker;
+    if(architecture!=='clear')return architecture;
+    // Preserve the conservative teammate and furniture approach envelope.
+    return assessFireLane(from,height,tip,height,cover,NONE,NONE,friends,'weapon').blocker;
   };
-  const ready=muzzleAtShot({...input,obstruction:false,
-    clearanceRetraction:0,shortCompression:undefined});
-  const vx=ready.x-input.x,vy=ready.z-input.z;
-  const barrel=Math.hypot(vx,vy);
-  if(barrel<.001)return {obstruction:false,blocked:false,
+  const base={...input,obstruction:false,clearanceRetraction:0,shortCompression:undefined};
+  const ready=sampleWeaponSpan(base);
+  const rear=ready.rear??{x:input.x,y:ready.y,z:input.z};
+  const bore=Math.hypot(ready.x-rear.x,ready.z-rear.z);
+  if(bore<.001)return {obstruction:false,blocked:false,
     compression:0,retraction:0,blocker:'clear',muzzle:ready};
-  const dx=vx/barrel,dy=vy/barrel;
-  // Anticipate the physically modeled muzzle's approach, without inferring
-  // that a drawn, deployed folding stock has been folded.
+  const dx=(ready.x-rear.x)/bore,dy=(ready.z-rear.z)/bore;
+  const rise=(ready.y-rear.y)/bore;
   const approachLead=input.weaponConfiguration?.build?
     weaponHandlingModifiers(input.weaponConfiguration).clearanceLead:
     SHORT_STOCK_APPROACH_LEAD;
-  const horizon=barrel+approachLead;
-  const at=(d:number):Pt=>({x:from.x+dx*d,y:from.y+dy*d});
-  const horizonHit=check(at(horizon),ready.y);
-  if(horizonHit==='clear')
+  const horizon=bore+approachLead;
+  const at=(d:number):Pt=>({x:rear.x+dx*d,y:rear.z+dy*d});
+  const farther=(d:number)=>check(ready,at(d),rear.y+rise*d);
+  if(farther(horizon)==='clear')
     return {obstruction:false,blocked:false,compression:0,
       retraction:0,blocker:'clear',muzzle:ready};
   // Bracket the first obstructing point along the rigid barrel axis.
@@ -82,11 +88,11 @@ export function weaponClearance(input:MuzzleInput,
   let low=0,high=horizon;
   for(let i=0;i<5;i++){
     const middle=(low+high)*.5;
-    if(check(at(middle),ready.y)==='clear')low=middle;
+    if(farther(middle)==='clear')low=middle;
     else high=middle;
   }
   const distanceToObstacle=high;
-  const start=barrel+approachLead;
+  const start=horizon;
   const total=approachLead+SHORT_STOCK_REAR_MARGIN;
   const proximity=clamp((start-distanceToObstacle)/total);
   // A very far contact inside the approximation tolerance is not a pose
@@ -101,10 +107,8 @@ export function weaponClearance(input:MuzzleInput,
   // used by the rendered stock, both hands and the shot-time barrel.
   const engaged=input.threatRange!=null&&input.aim>=.20;
   const retracted=(mode:Handling|undefined,pullback:number)=>{
-    const muzzle=muzzleAtShot({...input,
-      obstruction:false,carryOverride:mode,shortCompression:undefined,
-      clearanceRetraction:0,shoulderPullback:pullback});
-    return {muzzle,blocker:check({x:muzzle.x,y:muzzle.z},muzzle.y)};
+    const muzzle=sampleWeaponSpan({...base,carryOverride:mode,shoulderPullback:pullback});
+    return {muzzle,blocker:check(muzzle)};
   };
   const pullbackSteps=[0,.8,1.6,2.4,3.2];
   const shoulderOptions:readonly (Handling|undefined)[]=engaged?
@@ -125,28 +129,33 @@ export function weaponClearance(input:MuzzleInput,
         shoulderPullback:chosen.back,carryOverride:carry};
     }
   }
-  // With a confirmed threat, retain a forward-pointing source all the
-  // way into underarm short-stock. Passive movement instead progressively
-  // lowers the shoulder-seated rifle before tucking it.
-  const carryBlend=clamp(proximity/.30);
-  if(!engaged){
-    const lowCarry=muzzleAtShot({...input,carryOverride:'low',
-      carryBlend,obstruction:false,shortCompression:undefined,
-      clearanceRetraction:0});
-    const lowBlock=check({x:lowCarry.x,y:lowCarry.z},lowCarry.y);
-    if(proximity<.30&&lowBlock==='clear')
-      return {obstruction:false,blocked:false,compression:0,
-        retraction:0,blocker:'clear',muzzle:lowCarry,
-        carryOverride:'low',carryBlend};
+  // For passive carry, sample the existing high and low silhouettes in
+  // increasing amounts of departure from the current hold. A confirmed
+  // target still uses only the old aimed options, not a high/low carry.
+  const source=handlingPose({aim:input.aim,moving:Math.min(1,input.velocity/72),
+    obstruction:false,friendlyNear:!!input.friendlyNear,
+    friendlyAhead:input.friendlyAhead,intent:input.handlingIntent,
+    threatRange:input.threatRange,weapon:input.weapon});
+  if(input.threatRange==null&&source!=='short'&&
+     !['run','traverse','reload','treat'].includes(input.handlingIntent??'')){
+    for(const blend of [.33,.67,1]){
+      for(const carry of ['low','high'] as const){
+        if(carry===source)continue;
+        const muzzle=sampleWeaponSpan({...base,carryOverride:carry,carryFrom:source,carryBlend:blend,shoulderPullback:0});
+        if(muzzle.twoHanded&&check(muzzle)==='clear')return {obstruction:false,
+          blocked:false,compression:0,retraction:0,blocker:'clear',muzzle,
+          carryOverride:carry,carryBlend:blend,carryFrom:source};
+      }
+    }
   }
   const startFold=engaged?clamp(proximity*.52):
     proximity<.30?0:(proximity-.30)/.70;
   const shortFrom:Handling=engaged?'point':'low';
   const folded=(compression:number,pullback=0)=>{
-    const muzzle=muzzleAtShot({...input,obstruction:true,
+    const muzzle=sampleWeaponSpan({...input,obstruction:true,
       carryOverride:'short',shortFrom,shoulderPullback:pullback,
       shortCompression:compression,clearanceRetraction:0});
-    return {muzzle,blocker:check({x:muzzle.x,y:muzzle.z},muzzle.y)};
+    return {muzzle,blocker:check(muzzle)};
   };
   // Prefer the smallest true fold, then a small additional shoulder tuck.
   // Never claim a free muzzle because the gun is folded: the entire real

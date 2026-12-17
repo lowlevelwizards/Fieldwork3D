@@ -347,6 +347,9 @@ export type TeamActor=Operator & {
   /** Transient, collision-checked gun-clearance recovery; not a PlanNode. */
   fireRetreatTarget:Pt|null;fireRetreatUntil:number;lastFireRetreatAt:number;
   fireRetreatReason?:string|null;
+  /** Optional stance improvement uses the same recovery motor and contact lease. */
+  fireRetreatPosture?:boolean;
+  lastPostureStepContactId?:string;
   /** D2.3: one transient commitment token, invalidated by authored edits. */
   fireRetreatPlanId?:number|null;fireRetreatContactId?:string|null;
   /** Snapshot only when correction is committed; never a live plan cache. */

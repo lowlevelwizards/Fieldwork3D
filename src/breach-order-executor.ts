@@ -4,7 +4,7 @@ import {advanceGroundRecovery} from './breach-grounded-primary.ts';
 import {defensiveContactEvidence} from './breach-fire-urgency.ts';
 import {beginRetentionTick,restoreTemporarySidearm} from './breach-weapon-retention-live.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
-import {fireCorrectionStopReason,cancelFireCorrection}
+import {fireCorrectionStopReason,correctionMotorClear,cancelFireCorrection}
  from './breach-fire-recovery-policy.ts';
 /** Stage 8: one fixed-tick tactical order dispatcher.
  * Branch priority is exactly the former breach-game.runOrders priority:
@@ -14,7 +14,7 @@ import {fireCorrectionStopReason,cancelFireCorrection}
  */
 import type {Session,TeamActor} from './breach-game.ts';
 import {type Pt} from './breach-core.ts';
-import {bodyClear,sweptBodyClear} from './breach-navigation.ts';
+import {bodyClear} from './breach-navigation.ts';
 import {releaseTransport} from './breach-transport-custody.ts';
 import {dropCivilianCustody} from './breach-civilian-transport.ts';
 import {advanceWaitOrder} from './breach-order-wait.ts';
@@ -82,7 +82,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
     const contact=a.firePolicy==='return'&&a.fireRetreatContactId?
       s.operators.find(e=>e.id===a.fireRetreatContactId&&e.side==='red'&&e.health>0&&!e.surrendered):undefined;
     if(fireCorrectionStopReason(a,s.seconds,false,contact)||d(a.p,goal)<.9||
-       !sweptBodyClear(a.p,goal,s.doors,8,sessionWorldGeometry(s))){
+       !correctionMotorClear(a,goal,s,sessionWorldGeometry(s))){
       cancelFireCorrection(a);
     }else{
       port.approach(a,goal,dt,s,.64);

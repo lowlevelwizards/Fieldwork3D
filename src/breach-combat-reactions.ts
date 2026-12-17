@@ -35,7 +35,7 @@ export function incomingHitFacing(heading:number,hitYaw:number,
  * and actual muzzle/fire validation come from the caller.
  */
 export type PhysicalCorrectionKind='lateral-left'|'lateral-right'|
- 'back'|'back-left'|'back-right';
+ 'back'|'back-left'|'back-right'|'forward';
 export type PhysicalCorrection={point:Pt;kind:PhysicalCorrectionKind;
  distance:number;tests:number};
 // Compile immutable, ranked maneuver descriptions ONCE. The original
@@ -59,19 +59,29 @@ const MUZZLE_PATTERNS:readonly CorrectionPattern[]=[
  pattern(-1,1,'back-left'),pattern(1,1,'back-right'),
  pattern(-1,0,'lateral-left'),pattern(1,0,'lateral-right')
 ];
+export type FireCorrectionRequest='friendly'|'muzzle'|'posture';
+const FORWARD=pattern(0,-1,'forward');
+const LOCAL_LENGTHS=[4,7,10] as const;
+const POSTURE_PATTERNS:readonly CorrectionPattern[]=[
+ pattern(-1,0,'lateral-left'),pattern(1,0,'lateral-right'),
+ pattern(0,1,'back'),FORWARD
+];
+const LIVE_MUZZLE_PATTERNS=[...MUZZLE_PATTERNS,FORWARD];
 export function choosePhysicalCorrection(p:Pt,aimYaw:number,
- reason:'friendly'|'muzzle',canMove:(next:Pt)=>boolean,
- canShoot:(next:Pt)=>boolean):PhysicalCorrection|null{
+ reason:FireCorrectionRequest,canMove:(next:Pt,kind:PhysicalCorrectionKind)=>boolean,
+ canShoot:(next:Pt,kind:PhysicalCorrectionKind)=>boolean,allowForward=false):PhysicalCorrection|null{
  if(combatCostDiagnosticsEnabled)combatCostCounts.correctionSearches++;
  let tests=0;
  const lateral={x:-Math.sin(aimYaw),y:Math.cos(aimYaw)};
- const lengths=reason==='friendly'?FRIENDLY_LENGTHS:MUZZLE_LENGTHS;
- const patterns=reason==='friendly'?FRIENDLY_PATTERNS:MUZZLE_PATTERNS;
+ const lengths=reason==='posture'?LOCAL_LENGTHS:reason==='friendly'?FRIENDLY_LENGTHS:MUZZLE_LENGTHS;
+ const patterns=reason==='posture'?POSTURE_PATTERNS:reason==='friendly'?FRIENDLY_PATTERNS:
+   allowForward?LIVE_MUZZLE_PATTERNS:MUZZLE_PATTERNS;
  const forward={x:Math.cos(aimYaw),y:Math.sin(aimYaw)};
- // The exact previous rank, floating-point evaluation, and early exit
- // remain unchanged. No per-length offset closure or candidate array.
+ // Existing directions keep their rank at each length. Only the live
+ // option adds forward, and only in the short-step band.
  for(const length of lengths){
   for(const candidate of patterns){
+   if(candidate.kind==='forward'&&(length<4||length>10))continue;
    const next={
     x:p.x+(lateral.x*candidate.side-forward.x*candidate.back)*
       length/candidate.norm,
@@ -80,7 +90,7 @@ export function choosePhysicalCorrection(p:Pt,aimYaw:number,
    };
    tests++;
    if(combatCostDiagnosticsEnabled)combatCostCounts.correctionCandidates++;
-   if(canMove(next)&&canShoot(next))return {
+   if(canMove(next,candidate.kind)&&canShoot(next,candidate.kind))return {
     point:next,kind:candidate.kind,distance:length,tests
    };
   }
