@@ -67,7 +67,7 @@ test('the shared shape projection clears furniture faces without tucking above o
  assert.strictEqual(clear(beside),beside);
 });
 
-test('the pilot follow-through is bounded, has no effect at ignition, and ends at rest',()=>{
+test('the shared follow-through is bounded, has no effect at ignition, and ends at rest',()=>{
  const flash=.095;
  assert.equal(heldRecoveryPitch(0,flash),0);
  assert.equal(heldRecoveryPitch(flash,flash),0);

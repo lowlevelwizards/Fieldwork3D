@@ -15,7 +15,7 @@ export function heldShotPose(shot:ShotEvent,duration:number):HeldShotPose|undefi
  return {x:start.x,y,z:start.y,yaw,pitch,weight:1-t*t*(3-2*t)};
 }
 
-/** Pilot presentation tail. The existing flash/ignition fit remains
+/** Shared presentation tail. The existing flash/ignition fit remains
  * authoritative during the flash. This is a local pitch accent, not a
  * new shot, target lock, recoil stat or ballistic state. */
 export const HELD_RECOVERY_TAIL=.17;
