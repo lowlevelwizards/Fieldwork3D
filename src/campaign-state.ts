@@ -1,3 +1,4 @@
+import {issuePacklessCampaignCarry} from './campaign-starter-carry.ts';
 import {advanceOperationalContinuity,actualContinuationReceipt,operationalArchive,validOperationalBoard,validContinuationReceipt,type OperationLink,type ContinuationReceipt} from './operations-continuity.ts';
 import {compactPersonnelForRecruit,nextRecruitIndex,validPersonnelArchive,type ArchivedPersonnel} from './campaign-personnel-archive.ts';
 import {initialLogistics,validLogistics,validRoutineAllocation,advanceCampaignDeliveries,settleCampaignLogistics,type LogisticsState,type RoutineAllocation} from './campaign-logistics.ts';
@@ -348,17 +349,16 @@ export function startingOperator(id:string,i:number,seed:number):CampaignOperato
  const issue=issueWeaponPreset(['ar-m4a1','ak-ak105','ar-m16a4','ak-ak74m'][i%4]);
  const weapon=issue.weapon;
  const ammo=freshMagazineIssue(id,weapon,issue.weaponConfiguration);
- return {id,callsign:id.toUpperCase(),background:['Patrol','Reconnaissance','Security','Emergency Response'][i%4],
+ const loadout=initialEquipmentLoadout(weapon);
+ return issuePacklessCampaignCarry({id,callsign:id.toUpperCase(),background:['Patrol','Reconnaissance','Security','Emergency Response'][i%4],
   appearanceSeed:hash(seed+i+83),squadColor:SQUAD_IDENTIFICATION_COLORS[i%SQUAD_IDENTIFICATION_COLORS.length],wardrobe:initialWardrobe(),
   skills:values(hash(seed+i*313),'skill'),
   experience:Object.fromEntries(SKILL_NAMES.map(k=>[k,0])) as ShootingSkills,
   aptitudes:aptitude,trait:traitNames[strongest],distinctions:[],
   missions:0,successful:0,injuries:0,recoveryDays:0,status:'available',
   weapon,...ammo,shotsFired:0,joinedDay:1,
-   loadout:initialEquipmentLoadout(weapon),
-   medicalSupplies:kitMedicalSupplies(initialEquipmentLoadout(weapon)),
-   weaponConfiguration:issue.weaponConfiguration,
-   armorCondition:initialArmorIntegrity(initialEquipmentLoadout(weapon))};
+   loadout,medicalSupplies:kitMedicalSupplies(loadout),
+   weaponConfiguration:issue.weaponConfiguration,armorCondition:initialArmorIntegrity(loadout)});
 }
 export function createContracts(seed:number,day:number,existing:readonly Contract[]=[],pressure:Record<string,number>={},dispatch=false,career?:CampaignState):Contract[]{
  const settled=existing.filter(c=>c.status!=='available'&&c.status!=='accepted');
@@ -452,7 +452,7 @@ export function newCampaign(seed:number,rules?:CampaignRules,name?:string,profil
 function issueOperationsOperator(person:CampaignOperator,force?:OperationsForce):CampaignOperator{
  if(!force)return issueDispatchPilotOperator(person,OPERATIONS_START.reference);
  const profile=OPERATIONS_FORCES[force];
- const issued=issueDispatchPilotOperator(person,profile.reference);
+ const issued=issueDispatchPilotOperator(person,profile.reference,false);
  const {weapon,weaponConfiguration:baseConfiguration}=issueWeaponPreset(profile.weapon);
  const weaponConfiguration=setWeaponAttachment(baseConfiguration,'sling','sling-traditional');
  const medic=person.background==='Field Medical Support',leader=person.background==='Infantry Team Leader';
@@ -465,9 +465,7 @@ function issueOperationsOperator(person:CampaignOperator,force?:OperationsForce)
    rigStyle:force==='western'?'alice-lc2':'field-webbing',beltStyle:'duty-belt',packStyle:medic?'medic-pack':'field-pack'}});
  const candidate={...issued,weapon,weaponConfiguration,wardrobe,loadout,weaponSerialId:null,
   ...freshMagazineIssue(person.id,weapon,weaponConfiguration),armorCondition:initialArmorIntegrity(loadout),medicalSupplies:kitMedicalSupplies(loadout)};
- const fit=quoteUnifiedPreparation(candidate,{kind:'refit'});
- if(!fit.ok)throw Error('Operations starting carry fit: '+fit.reason);
- return {...candidate,loadout:fit.kit,magazines:fit.magazines};
+ return issuePacklessCampaignCarry(candidate);
 }
 export function newOperationsCampaign(seed:number,force?:OperationsForce,name?:string):CampaignState{
  if(force!==undefined&&force!=='western'&&force!=='eastern')throw Error('Unknown conventional force');

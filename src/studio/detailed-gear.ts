@@ -1,3 +1,4 @@
+import {backpackRemovalFitHint} from '../equipment-unified-preparation.ts';
 /** SU6.2: detailed gear cards project existing physical equipment and wardrobe IDs. */
 import {equipRosterGear,equipRosterCarryGear,setRosterWardrobe,type RosterState} from '../breach-roster.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
@@ -51,7 +52,8 @@ export function studioDetailedSources(roster:RosterState,member:Member,available
   if(!catalog){
    const q=selected?true:available?.(slot,option.value);
    const ok=typeof q==='boolean'?q:q?.ok??(!option.disabled&&(!option.value.startsWith('look:')||equipStudioDetailedGear(roster,member.id,slot,option.value)!==roster));
-   return [{...option,disabled:!ok}];
+   const reason=(typeof q==='object'?q.reason:undefined)??(!ok&&option.value==='look:no-pack'?backpackRemovalFitHint(member):undefined);
+   return [{...option,disabled:!ok,...(reason?{dataset:{...option.dataset,catalogDetail:reason}}:{})}];
   }
   const d=catalog(slot,option.value,selected);if(d.state==='excluded')return [];
   const q=quoteCatalogDisposition(d,selected,()=>{const v=available?.(slot,option.value);return typeof v==='boolean'?{ok:v}:v??{ok:!option.disabled};});

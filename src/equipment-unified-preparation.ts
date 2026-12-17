@@ -85,3 +85,9 @@ export function quoteUnifiedFieldCopy(source:EquipmentLoadout,target:UnifiedPrep
  const inventory=source.fieldInventory??initialFieldInventory(source);
  return quoteUnifiedPreparation(target,{kind:'field',inventory:structuredClone(inventory)});
 }
+
+/** Same fit check as the commit, phrased for both equipment pickers. */
+export function backpackRemovalFitHint(source:UnifiedPreparationSource){
+ const quote=quoteUnifiedPreparation(source,{kind:'gear',slot:'backpack',id:'backpack-none'});
+ return quote.ok?undefined:'Not enough room outside the backpack. Change your carry gear or return items to HQ first.';
+}

@@ -1,3 +1,4 @@
+import {backpackRemovalFitHint} from '../equipment-unified-preparation.ts';
 import {operationsForce} from '../operations-campaign-profile.ts';
 import {quoteCampaignSecondaryRecipe} from '../equipment-campaign-quick-prep.ts';
 import {equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment} from '../campaign-state.ts';
@@ -111,6 +112,8 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
     const result=applyStudioModeCommand(state,id,{kind:'equip',slot,itemId});
     const physical=decodeStudioDetailedGear(slot,itemId)?.physicalId??itemId;
     if(result?.mode==='campaign'&&result!==state)return {ok:true,cost:Math.max(0,state.campaign.funds-result.campaign.funds),reason:gearChangeHint(state.campaign,result.campaign,physical).replace(/ · $/,'')||'Apply'};
+    const fitHint=physical==='backpack-none'?backpackRemovalFitHint(m):undefined;
+    if(fitHint)return {ok:false,reason:fitHint};
     const offer=slot==='primary'?catalogWeaponQuote(state.campaign,itemId):undefined;
     const price=offer?.price??campaignGearPrice(state.campaign,physical);
     return {ok:false,reason:offer?.authorization&&offer.status!=='ready'?offer.authorization:price>state.campaign.funds&&!(state.campaign.equipmentEconomy?.stock[physical]??0)?'Insufficient funds · '+price+' CR':'Stock or physical fit unavailable'};
