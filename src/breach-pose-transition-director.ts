@@ -23,11 +23,10 @@ export function sampleHandlingTransition(
  // Simulation action clocks and replay time are never advanced here.
  const visualSeconds=p.deterministic?p.seconds:
    p.idleLifeSeconds??p.seconds;
- // Active aim and ordinary firing still need a visual transition.
- // Shot-time muzzle and projectile headings remain simulation-owned.
- // Clearance blends are deterministic, distance-sampled and already
- // shared with muzzleAtShot. Do not stack a second live time-bridge.
- const passiveBlend=!p.deterministic&&!p.handlingOverride&&
+ // Ease presentation on approach to aim, but not over a committed
+ // shot. The outgoing frame cannot keep showing the prior carry pose.
+ // Clearance blends are already shared with the simulation.
+ const passiveBlend=!p.deterministic&&!p.handlingOverride&&!p.firing&&
    p.clearanceCarry===undefined&&!p.down&&!p.surrender;
  if(!p.handlingOverride&&handling!==r.lastHandling){
    if(passiveBlend&&r.lastHandling){
@@ -36,7 +35,7 @@ export function sampleHandlingTransition(
        // Physically blocked short stock responds quickly, but is no
        // longer a one-frame elbow teleport. Urgent aim also stays sharp.
        duration:(handling==='short'||r.lastHandling==='short')?.15:
-         (p.aiming||p.firing)?.18:.26,
+         p.aiming?.18:.26,
        fromProfile:r.handlingProfile??handlingProfile(r.lastHandling,p.weapon),
        fromBends:p.authoredHandlingPreview?
          [r.arms[0].bend.clone(),r.arms[1].bend.clone()]:undefined,

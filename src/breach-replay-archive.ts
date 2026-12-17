@@ -124,12 +124,15 @@ function validPersonalWindows(input:unknown,maxTime:number):boolean{
   }
   return true;
 }
-/** Older recordings have no independent tracer endpoint. */
+/** Older recordings need neither new tracer nor firing pose evidence. */
 function validReplayTraceEnd(raw:unknown):boolean{
  if(raw===undefined)return true;
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return false;
  const p=raw as Partial<NonNullable<RecordedShot['traceEnd']>>;
  return [p.x,p.y,p.height].every(Number.isFinite);
+}
+function validReplayRayPitch(value:unknown):boolean{
+ return value===undefined||typeof value==='number'&&Number.isFinite(value)&&Math.abs(value)<=Math.PI/2;
 }
 /** Optional V4 anatomical claims must have matching regions, bounded proxy
  * coordinates and valid provenance; legacy V1 films remain unchanged. */
@@ -138,7 +141,7 @@ export function replayArchiveAnatomyIsValid(shots:unknown):boolean{
  for(const raw of shots){
    if(!raw||typeof raw!=='object')return false;
    const shot=raw as Partial<RecordedShot>;
-   if(!validReplayTraceEnd(shot.traceEnd))return false;
+   if(!validReplayTraceEnd(shot.traceEnd)||!validReplayRayPitch(shot.rayPitch))return false;
    if(shot.shieldStopped!==undefined&&(shot.shieldStopped!==true||!shot.hit||shot.surface!=='metal'||!Number.isFinite(shot.healthBefore)||shot.healthBefore!==shot.healthAfter||shot.hitAnatomy!==undefined||shot.hitRegion!==undefined))return false;
    const e=shot.ignitionEvidence;
    // Optional new evidence must remain internally coherent. Legacy films
@@ -178,7 +181,7 @@ export function replayArchiveIsValid(input:unknown):input is ReplayArchiveV1{
   for(const f of a.frames){
     if(!f||!Number.isFinite(f.t)||f.t<previous||!Array.isArray(f.actors)||
       !Array.isArray(f.doors)||(f.shots!==undefined&&(!Array.isArray(f.shots)||
-      f.shots.some(shot=>!validReplayTraceEnd(shot?.traceEnd))))||!validAcousticHistory(f.acousticCues,f.t)||!validObserverEvidence(f)||f.actors.some(actor=>actor?.shieldState!==undefined&&!readShieldState(actor.shieldState)))return false;
+      f.shots.some(shot=>!validReplayTraceEnd(shot?.traceEnd)||!validReplayRayPitch(shot?.rayPitch))))||!validAcousticHistory(f.acousticCues,f.t)||!validObserverEvidence(f)||f.actors.some(actor=>actor?.shieldState!==undefined&&!readShieldState(actor.shieldState)))return false;
     previous=f.t;
   }
   return replayArchiveAnatomyIsValid(a.shots)&&

@@ -2,6 +2,7 @@ import {groundedFall,groundDistanceToSegment} from './breach-ground-geometry.ts'
 import {doorLeafSegment} from './breach-core.ts';
 import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
 import type {Segment} from './breach-core.ts';
+import {alignPrimaryShotFit} from './breach-shot-pose.ts';
 import {clearHeldFit} from './breach-held-item-fit.ts';
 import {boundPassiveChestYaw} from './breach-coherent-anatomy.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
@@ -1288,6 +1289,15 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   if(authoredOwner&&referenceAim&&!runtimeContacts){
     const physical=cohesiveCarryContacts(p.weapon,config);
     if(physical){const shoulder=shoulderFor(0);const near=physical.support.near;const preferred=fit.support.clone();const close=new THREE.Vector3(near.x*physical.scale,near.y,near.z).applyEuler(fit.rotation).add(fit.origin);fit=cohesiveSupportFit({...fit,support:preferred.lerp(close,.65)},physical,shoulder);}
+  }
+  // Refit gun and both hand targets together; leave the motor, fire path
+  // and environmental clearance owners alone.
+  if(p.primaryShotPose&&p.firing&&!p.down&&!p.surrender&&!p.primaryGrounded&&
+     !p.unarmedPreview&&!p.worldWeaponReleased&&!loaded&&!reloadActive&&!doorActive&&
+     handOwners.left==='weapon'&&handOwners.right==='weapon'){
+    const assembly=config?resolveWeaponAssembly(config):null;
+    fit=alignPrimaryShotFit(fit,frame.chest,p.primaryShotPose,
+      (assembly?.muzzleX??19.5)*data.lengthScale,assembly?.muzzleY??0);
   }
   if(p.poseSolids&&(!p.down&&!p.surrender||downProgress<.30)&&!p.primaryGrounded&&!p.unarmedPreview){
     fit=clearHeldFit(fit,r.weaponBody.userData.retentionShape,data.lengthScale,

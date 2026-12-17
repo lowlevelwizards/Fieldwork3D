@@ -412,6 +412,8 @@ export type ShotEvent={
   start:Pt;end:Pt;age:number;hit:boolean;side:Side;
   healthBefore:number;healthAfter:number;down:boolean;
   shotYaw?:number;mode?:FiringMode;spread?:number;
+  /** Committed game-ray elevation for presentation; never read by hit logic. */
+  rayPitch?:number;
   /** WH6: immutable evidence at the committed simulation tick. */
   ignitionEvidence?:Readonly<{
    primaryPlatform:WeaponId;physicalId:string;receiver?:string;family?:string;suppressed:boolean;
