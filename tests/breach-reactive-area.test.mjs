@@ -104,9 +104,12 @@ test('defenders can use a local visual report, but not stale or unreliable evide
  assert.equal(defenderReactiveAreaResponse(a,5.2,()=>true),null);
 });
 
-test('fresh evidence allows bounded area shots to hit a closed door or wall, but not anyone behind it',()=>{
+test('recent personal visual evidence allows bounded area shots to hit a closed door or wall, but not anyone behind it',()=>{
  for(const obstacle of ['wall','door']){
-  const x=scenario('engage',obstacle),{lead,s,guard}=x;
+  const x=scenario('engage',obstacle),{lead,peer,s,guard}=x;
+  addObservation(lead.awareness,visibleObservation(lead.id,guard.id,guard.p,s.seconds-.2));
+  simulate(x,[peer]);
+  assert.equal(peer.shots,0,'a teammate without personal visual evidence holds at the barrier');
   simulate(x,[lead]);
   const shots=s.shots.filter(q=>q.shooterId===lead.id);
   assert.ok(shots.length>=1&&shots.length<=2,obstacle);
@@ -119,6 +122,55 @@ test('fresh evidence allows bounded area shots to hit a closed door or wall, but
  const withoutCue=scenario('engage','wall',false);
  simulate(withoutCue,[withoutCue.lead]);
  assert.equal(withoutCue.lead.shots,0,'a surface alone is not evidence');
+});
+
+test('incoming fire and anonymous reports alone do not justify shooting at a solid wall or shut door',()=>{
+ for(const obstacle of ['wall','door']){
+  const x=scenario('engage',obstacle);
+  simulate(x,[x.lead,x.peer]);
+  assert.equal(x.lead.shots+x.peer.shots,0,obstacle);
+ }
+});
+
+test('the running firing pipeline keeps confirmed focus through a one-tick recognition flicker',()=>{
+ let seen=true;
+ const x=scenario('engage','none',false,(a,b)=>a===x.lead&&b===x.guard&&seen);
+ const {s,run,lead,guard}=x;
+ guard.health=100;guard.maxHealth=100;
+ lead.aim=1;
+ run.fire(s,lead,1/60);
+ assert.equal(lead.targetId,guard.id);
+ const started=lead.shots;
+ seen=false;s.seconds+=1/60;lead.fireCd=0;lead.aim=1;
+ run.fire(s,lead,1/60);
+ assert.equal(lead.targetId,guard.id);
+ assert.ok(lead.shots>started,'the normal shot resolver still runs for a brief recognition gap: '+lead.engagementStatus?.label);
+ guard.surrendered=true;seen=true;s.seconds+=1/60;lead.fireCd=0;
+ const resolved=lead.shots;
+ run.fire(s,lead,1/60);
+ assert.equal(lead.targetId,null);
+ assert.equal(lead.shots,resolved);
+});
+
+test('a genuinely shut door pauses a retained contact without resetting its aim or firing',()=>{
+ let seen=true;
+ const x=scenario('engage','door',false,(a,b)=>a===x.lead&&b===x.guard&&seen);
+ const {s,run,lead,guard}=x,door=s.doors[0];
+ guard.health=100;
+ Object.assign(door,{open:true,openFraction:1});
+ run.fire(s,lead,1/60);
+ assert.equal(lead.targetId,guard.id);
+ const priorAim=lead.aim,shots=lead.shots;
+ Object.assign(door,{open:false,openFraction:0});
+ seen=false;s.seconds+=1/60;lead.fireCd=0;
+ run.fire(s,lead,1/60);
+ assert.equal(lead.targetId,guard.id);
+ assert.equal(lead.aim,priorAim);
+ assert.equal(lead.shots,shots);
+ s.seconds+=.30;
+ run.fire(s,lead,1/60);
+ assert.equal(lead.targetId,null,'sustained loss expires without a new personal sighting');
+ assert.equal(lead.shots,shots);
 });
 
 test('an observed surrender or visible body of a known contact stops automatic area fire',()=>{

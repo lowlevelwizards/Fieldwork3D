@@ -8,6 +8,10 @@ import {sessionWorldGeometry} from '../src/breach-world-context.ts';
 import {uncrossed} from '../src/breach-locomotion.ts';
 import {handlingIntentForMovement} from '../src/breach-handling-context.ts';
 
+import {turnHierarchy} from '../src/breach-turn-hierarchy.ts';
+import {createLiveGait,advanceLiveGait} from '../src/breach-live-gait.ts';
+import {classifyContactAnchor} from '../src/breach-footsteps.ts';
+
 const p=(x,y)=>({x,y}),wall=(a,b)=>({a,b});
 const watch=p(150,220),goal=p(230,120);
 function doorway(width,y=112){
@@ -76,4 +80,36 @@ test('WATCH holds the ready pose near a door, but yields to physical door, squee
  assert.equal(handlingIntentForMovement({...visual,order:{kind:'door'}}),'door');
  assert.equal(handlingIntentForMovement({...visual,squeezing:true}),'squeeze');
  assert.equal(handlingIntentForMovement({...visual,order:{kind:'move',moveMode:'sprint'}}),'run');
+});
+
+test('directional travel at brisk walk speed keeps the recorded feet within reach',()=>{
+ const track=createLiveGait(),position=p(0,0);
+ let previous,swings=0;
+ for(let i=0;i<150;i++){
+  // Track fixed facing while the path goes forward, sideways, then diagonally.
+  const travelYaw=i<45?0:i<90?1.55:-.8;
+  position.x+=Math.cos(travelYaw)*42/60;position.y+=Math.sin(travelYaw)*42/60;
+  const feet=advanceLiveGait(track,{time:i/60,position,rootYaw:0,facingYaw:0,
+   travelYaw,speed:42,turning:0,posture:'stand',injury:0,down:false,
+   gait:'walk',footAllowed:()=>true});
+  assert.ok(feet.every(foot=>classifyContactAnchor(position,foot)==='valid'),'no planted fallback on tick '+i);
+  assert.ok(uncrossed(feet[0].position,feet[1].position,0,0),'boots do not cross on tick '+i);
+  for(let j=0;j<2;j++){
+   if(!feet[j].contact)swings++;
+   if(previous?.[j].contact&&feet[j].contact)assert.deepEqual(feet[j].position,previous[j].position);
+  }
+  previous=feet;
+ }
+ assert.ok(swings>30);
+});
+
+test('passive tracked gaze follows the order instead of dragging the weapon pose',()=>{
+ const args={pelvisYaw:0,bodyHeading:0,targetHeading:.18,speed:28,aiming:false,tracking:true};
+ const regular=turnHierarchy(args);
+ const tracking=turnHierarchy({...args,attentionHeading:.72});
+ assert.ok(Math.abs(tracking.headYaw+tracking.chestYaw+.72)<.01);
+ assert.equal(tracking.chestYaw,regular.chestYaw);
+ assert.equal(tracking.extraWeaponYaw,regular.extraWeaponYaw);
+ const combat={...args,aiming:true};
+ assert.deepEqual(turnHierarchy({...combat,attentionHeading:.72}),turnHierarchy(combat));
 });
