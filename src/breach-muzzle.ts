@@ -28,13 +28,20 @@ export type MuzzleInput={x:number;z:number;heading:number;
   shortCompression?:number;shortFrom?:Handling;
   handlingIntent?:HandlingIntent;friendlyAhead?:boolean;
   /** Explicit clearance carry selected by same shared policy. */
-  carryOverride?:Handling;carryBlend?:number;
+  carryOverride?:Handling;carryBlend?:number;carryFrom?:Handling;
   shoulderOffset?:number;shoulderPullback?:number;
   posture?:'stand'|'crouch';
   coverStanceDrop?:number;
   equipment?:EquipmentLoadout};
 export const MUZZLE_TIP=19.5;
+type SpanPoint={x:number;y:number;z:number};
+export type WeaponSpanSample=MuzzleSample&{rear?:SpanPoint;twoHanded?:boolean};
 export function muzzleAtShot(p:MuzzleInput):MuzzleSample{
+ return sampleWeaponSpan(p,false);
+}
+/** Optional rear landmark for a clearance query. Ordinary shot events,
+ * replay data and public muzzle samples keep their original shape. */
+export function sampleWeaponSpan(p:MuzzleInput,span=true):WeaponSpanSample{
   if(p.secondaryWeapon)return secondaryMuzzleAtShot({...p,weapon:p.secondaryWeapon});
   const handling=p.carryOverride??handlingPose({aim:p.aim,moving:Math.min(1,p.velocity/72),
     obstruction:!!p.obstruction,friendlyNear:!!p.friendlyNear,
@@ -51,9 +58,8 @@ export function muzzleAtShot(p:MuzzleInput):MuzzleSample{
     shortFrom:p.shortFrom??shortStockSourceHandling(p.aim,
       Math.min(1,p.velocity/72),p.weapon,!!p.friendlyNear),
     armorPush:equipmentStockPush(p.equipment),
-    blendFrom:p.carryOverride==='low'&&p.carryBlend!==undefined?
-      'ready':undefined,
-    blendAlpha:p.carryOverride==='low'?p.carryBlend:undefined});
+    blendFrom:p.carryBlend!==undefined?p.carryFrom??'ready':undefined,
+    blendAlpha:p.carryBlend});
   const art=weaponLandmarks(p.weapon,configuration);
   const tip=art.muzzle;
   const local=new THREE.Vector3(tip.x*art.lengthScale,tip.y,tip.z)
@@ -71,9 +77,11 @@ export function muzzleAtShot(p:MuzzleInput):MuzzleSample{
     .applyAxisAngle(worldUp,-p.heading).normalize();
   local.applyAxisAngle(worldUp,-p.heading);
   // Must agree with the visible neutral chest: no render-time history.
+  const rear=span?fit.stock.applyAxisAngle(worldUp,-p.heading):undefined;
   return {x:p.x+local.x,y:chest+local.y,
     z:p.z+local.z,
     yaw:Math.atan2(axis.z,axis.x),
     pitch:Math.atan2(axis.y,Math.hypot(axis.x,axis.z)),
-    ...(ejection?{ejection}:{})};
+    ...(ejection?{ejection}:{}),
+    ...(rear?{rear:{x:p.x+rear.x,y:chest+rear.y,z:p.z+rear.z},twoHanded:fit.twoHanded}:{})};
 }

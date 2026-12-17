@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {weaponClearance} from '../src/breach-weapon-clearance.ts';
+import {muzzleAtShot} from '../src/breach-muzzle.ts';
+import {segmentsCross} from '../src/breach-core.ts';
+import {fitWeaponPose} from '../src/breach-weapon-pose.ts';
+import {createOperatorRig,poseOperator} from '../src/breach-operator-rig.ts';
+import {initialWeaponConfiguration,selectWeaponFamilyPreset} from '../src/equipment-weapon-assemblies.ts';
+
+const input={x:0,z:0,heading:0,weaponYaw:0,weapon:'rifle',aim:.22,
+ velocity:0,recoil:0,posture:'stand',handlingIntent:'look'};
+const span=(x,from,to)=>({a:{x,y:from},b:{x,y:to}});
+const aperture=[span(10,-60,4),span(10,40,75)];
+const probe=(sample,walls)=>weaponClearance(sample,[],[],walls);
+
+test('an off-center clear barrel does not tuck merely because the actor-center ray hits a jamb',()=>{
+ const free=muzzleAtShot(input);
+ assert.ok(segmentsCross({a:{x:input.x,y:input.z},b:{x:free.x,y:free.z}},aperture[0]));
+ for(const z of [0,15,32]){
+  const sample={...input,z};
+  const clear=probe(sample,aperture);
+  assert.equal(clear.carryOverride,undefined,'clear aperture at actor position '+z);
+  assert.equal(clear.blocked,false);
+  assert.equal(clear.compression,0);
+  const muzzle=muzzleAtShot(sample);
+  assert.deepEqual([clear.muzzle.x,clear.muzzle.y,clear.muzzle.z],[muzzle.x,muzzle.y,muzzle.z]);
+ }
+});
+
+test('a jamb intersecting the real off-center assembly cannot be ignored',()=>{
+ const blocked=[span(10,-2,60)];
+ const free=muzzleAtShot(input);
+ assert.equal(segmentsCross({a:{x:0,y:0},b:{x:free.x,y:free.z}},span(10,3,60)),false,
+   'the old proxy would miss a narrow real intersection');
+ assert.equal(probe(input,[span(10,3,60)]).blocked,true);
+ assert.equal(probe(input,blocked).carryOverride,'short');
+ assert.equal(probe(input,blocked).blocked,true);
+});
+
+test('passive posture can use a high or low fit before tucking; active aim never inherits it',()=>{
+ for(const [yaw,wall,mode] of [[0,span(22,60,-8),'high'],[-.5,span(7,-60,4),'low']]){
+  const sample={...input,weapon:'carbine',aim:0,weaponYaw:yaw};
+  const result=probe(sample,[wall]);
+  assert.equal(result.carryOverride,mode);
+  assert.equal(result.compression,0);
+  assert.equal(result.blocked,false);
+  assert.ok(result.carryBlend>0);
+  const exact=muzzleAtShot({...sample,carryOverride:mode,carryFrom:result.carryFrom,carryBlend:result.carryBlend});
+  assert.deepEqual([result.muzzle.x,result.muzzle.y,result.muzzle.z],[exact.x,exact.y,exact.z]);
+  const aimed=probe({...sample,aim:.82,threatRange:50,handlingIntent:'engage'},[wall]);
+  assert.notEqual(aimed.carryOverride,'high');
+  assert.notEqual(aimed.carryOverride,'low');
+ }
+});
+
+test('automatic tuck keeps rendered hands on the same rigid frame on representative full and compact builds',()=>{
+ const rig=createOperatorRig('doorway-tuck','blue');
+ try{
+  for(const [weapon,preset] of [['carbine','ar-m4a1'],['rifle','ak-akm'],['shotgun'],['smg']]){
+   const configuration=preset?selectWeaponFamilyPreset(initialWeaponConfiguration(weapon),preset):undefined;
+   for(const t of [.35,.7,1]){
+    poseOperator(rig,{x:0,z:0,heading:0,travelYaw:0,weaponYaw:0,
+      velocity:0,seconds:3+t,stride:0,posture:'stand',injury:0,
+      weapon,weaponConfiguration:configuration,reload:0,reloadDuration:1.8,
+      lastDoorAt:-100,lastThrowAt:-100,down:false,surrender:false,
+      aiming:false,firing:false,turning:0,deterministic:true,
+      obstruction:true,clearanceCarry:'short',clearanceShortFrom:'ready',
+      shortCompression:t},0);
+    const fit=fitWeaponPose({weapon,configuration,handling:'short',
+      shortFrom:'ready',shortCompression:t,yaw:0,recoil:0,aimBlend:0});
+    for(const [i,wrist] of [[0,fit.support],[1,fit.primary]])
+      assert.ok(rig.arms[i].hand.position.distanceTo(wrist)<.75,
+        weapon+' arm '+i+' at '+t+' gap '+rig.arms[i].hand.position.distanceTo(wrist));
+   }
+  }
+ }finally{rig.dispose();}
+});
+
+
+test('a full automatic tuck stays outboard even with the maximum inward shoulder adjustment',()=>{
+ const settings={weapon:'carbine',handling:'short',shortFrom:'ready',shortCompression:1,yaw:.45,recoil:0};
+ const neutral=fitWeaponPose(settings),shifted=fitWeaponPose({...settings,shoulderOffset:-3.2});
+ assert.ok(shifted.stock.z>=7.6-1e-8);
+ const delta=shifted.stock.z-neutral.stock.z;
+ for(const socket of ['origin','primary','support'])
+  assert.ok(Math.abs((shifted[socket].z-neutral[socket].z)-delta)<1e-8);
+});
+
+test('a blended high or low carry applies the shoulder adjustment once',()=>{
+ const i={weapon:'carbine',handling:'high',blendFrom:'ready',blendAlpha:.33,yaw:0,recoil:0};
+ const a=fitWeaponPose(i),b=fitWeaponPose({...i,shoulderOffset:1.2,shoulderPullback:.8});
+ for(const key of ['origin','stock','primary','support']){
+  assert.ok(Math.abs(b[key].z-a[key].z-1.2)<1e-8);
+  assert.ok(Math.abs(b[key].x-a[key].x+.8)<1e-8);
+ }
+});

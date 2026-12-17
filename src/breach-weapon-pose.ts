@@ -293,7 +293,13 @@ export type WeaponPoseInput={weapon:WeaponId;handling:Handling;
  */
 export function fitWeaponPose(input:WeaponPoseInput):WeaponFit{
  const fit=fitWeaponPoseBase(input);
- const lateral=Math.max(-3.2,Math.min(3.2,input.shoulderOffset??0));
+ const requestedSide=Math.max(-3.2,Math.min(3.2,input.shoulderOffset??0));
+ // Do not pull a fully tucked butt back inboard through the avatar when
+ // applying the existing shoulder adjustment. Fade that limit during fold.
+ const fold=input.handling==='short'?authoredShortPhase(input.shortCompression):0;
+ const lateral=requestedSide<0&&fold>0?
+   Math.max(requestedSide,Math.min(0,7.6-fit.stock.z)*fold+requestedSide*(1-fold)):
+   requestedSide;
  const back=Math.max(0,Math.min(3.2,input.shoulderPullback??0));
  if(Math.abs(lateral)<.0001&&back<.0001)return fit;
  // Move the entire rigid gun, stock and BOTH actual hand-contact sockets
@@ -311,7 +317,7 @@ function fitWeaponPoseBase(input:WeaponPoseInput):WeaponFit{
  const base=fitWeaponPoseLegacy(input);
  const custom=authoredRuntimePose(input.handling,input.weapon,input.configuration);
  const contacts=resolveRuntimeContacts(input.weapon,input.configuration)?.contacts;
- if(!custom&&!contacts)return base;
+ if(input.handling==='short'||!custom&&!contacts)return base;
  const data=weaponGrips(input.weapon,input.configuration,'ready');
  let {origin,rotation,stock}=base;
  // Existing HIGH/LOW/SHORT already resolve the authored endpoints. READY
@@ -360,41 +366,36 @@ function fitWeaponPoseLegacy(input:WeaponPoseInput):WeaponFit{
     const targetRotation=new THREE.Euler(deg(angles[0]),
       input.yaw+deg(angles[1]),deg(angles[2]),'XYZ');
     const requestedStock=authored.targets.stock;
-    const targetStock=new THREE.Vector3(...requestedStock);
-    const stockLocal=new THREE.Vector3(data.stockX*data.lengthScale,0,0);
-    const targetOrigin=targetStock.sub(
-      stockLocal.clone().applyEuler(targetRotation));
-    const origin=from.origin.clone().lerp(targetOrigin,phase);
+    const stock=from.stock.clone().lerp(new THREE.Vector3(...requestedStock),phase);
     const q=new THREE.Quaternion().setFromEuler(from.rotation)
       .slerp(new THREE.Quaternion().setFromEuler(targetRotation),phase);
     const rotation=new THREE.Euler().setFromQuaternion(q,'XYZ');
-    const point=(x:number,y:number,z:number)=>
-      new THREE.Vector3(x*data.lengthScale,y,z)
-        .applyEuler(rotation).add(origin);
-    const stock=point(data.stockX,0,0);
-    const primary=point(data.primaryX,data.primaryY,1.8);
-    const support=point(data.supportX,data.supportY,-1.6);
-    const elbowTarget=(name:'firingHand'|'supportHand')=>
-      new THREE.Vector3(...authored.targets[name]);
-    const primaryGap=primary.distanceTo(elbowTarget('firingHand'));
-    const supportGap=support.distanceTo(elbowTarget('supportHand'));
-    // A grip socket can lie near the authored wrist while still being
-    // unreachable by a real 10+10 arm. Never advertise "two handed" or
-    // "reachable" solely from hand-to-metal contact error.
-    const rightReach=primary.distanceTo(new THREE.Vector3(1,4,7))<=LIMIT;
-    const leftReach=support.distanceTo(new THREE.Vector3(1,4,-7))<=LIMIT;
+    // Seat the stock first. Interpolating the receiver origin before rotating
+    // swings the rear of a long assembly through the torso during the tuck.
+    const origin=stock.clone().sub(new THREE.Vector3(data.stockX*data.lengthScale,0,0).applyQuaternion(q));
+    const inverseSource=new THREE.Quaternion().setFromEuler(from.rotation).invert();
+    const local=(hand:THREE.Vector3)=>hand.clone().sub(from.origin).applyQuaternion(inverseSource);
+    const world=(point:THREE.Vector3)=>point.applyQuaternion(q).add(origin);
+    const compact=weaponGrips(input.weapon,input.configuration,'short');
+    const offsets=resolveRuntimeContacts(input.weapon,input.configuration)?.contacts;
+    const f=offsets?.firing??[0,0,0],h=offsets?.support??[0,0,0];
+    const primary=world(local(from.primary).lerp(
+      new THREE.Vector3((data.primaryX+f[0])*data.lengthScale,data.primaryY+f[1],1.8+f[2]),phase));
+    const support=world(local(from.support).lerp(
+      new THREE.Vector3((compact.supportX+h[0])*data.lengthScale,compact.supportY+h[1],-1.6+h[2]),phase));
+    const shoulder=(side:-1|1)=>new THREE.Vector3(1,4,side*7).lerp(new THREE.Vector3(
+      ...authored.targets[side===-1?'supportShoulder':'firingShoulder']),phase);
+    const rightGap=Math.max(0,primary.distanceTo(shoulder(1))-LIMIT);
+    const leftGap=Math.max(0,support.distanceTo(shoulder(-1))-LIMIT);
     return {origin,rotation,stock,primary,support,handling:'short',
-      twoHanded:primaryGap<1.5&&supportGap<1.5&&rightReach&&leftReach,
-      primaryReachable:primaryGap<1.5&&rightReach,
-      // Report any gap rather than forcing the author's wrists to follow
-      // a different inferred socket. The pose was approved visually.
-      contactError:phase*(primaryGap+supportGap),
+      twoHanded:rightGap===0&&leftGap===0,primaryReachable:rightGap===0,
+      contactError:rightGap+leftGap,
       stockError:stock.distanceTo(new THREE.Vector3(...requestedStock))};
   }
   // SHORT has already returned through the authored rigid-weapon path.
   // Only ordinary ready/aim/low/high carries reach the legacy fitter.
   if((input.blendFrom||input.blendSnapshot)&&input.blendAlpha!==undefined){
-    const from=input.blendSnapshot??fitWeaponPose({...input,
+    const from=input.blendSnapshot??fitWeaponPoseBase({...input,
       handling:input.blendFrom!,blendFrom:undefined,
       blendSnapshot:undefined,blendAlpha:undefined});
     const to=fitWeaponPoseBase({...input,blendFrom:undefined,

@@ -54,7 +54,7 @@ export function matchingShotSight(preflight:ShotSightPreflight|undefined,
   p.shortFrom===input.shortFrom&&
   p.handlingIntent===input.handlingIntent&&
   p.carryOverride===input.carryOverride&&
-  p.carryBlend===input.carryBlend&&
+  p.carryBlend===input.carryBlend&&p.carryFrom===input.carryFrom&&
   p.shoulderPullback===input.shoulderPullback?
   preflight.clearance:null;
 }
