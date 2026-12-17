@@ -60,7 +60,7 @@ import {BALLISTICS,approachAngle,readyMode,dispersion,shotYaw,muzzleEndpoint,rec
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {prepareShotSight,nearShotLane} from './breach-fire-preflight.ts';
 import {fireUrgency,passiveAimReadiness,contactAimOnAcquisition,defensiveContactEvidence,
- contactAcquisitionScale,contactTurnScale,urgentFireMode}
+ contactAcquisitionScale,contactTurnScale,closeAlignedEngage,urgentFireMode}
  from './breach-fire-urgency.ts';
 
 import {retainImpactMark} from './breach-impact-evidence-buffer.ts';
@@ -678,7 +678,10 @@ function fire(s:Session,a:TeamActor,dt:number){
   let identifying=false,policyWithheld=false,sectorWithheld=false;
    for(const enemy of enemiesOf){
     if(!activeCombatant(enemy))continue;
-    const sectorAllowed=attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65;
+    const bearing=angle(a.p,enemy.p);
+    const sectorAllowed=attention===null||Math.abs(angleDifference(attention,bearing))<.65||
+      a.side==='blue'&&a.firePolicy==='engage'&&
+      closeAlignedEngage(d(a.p,enemy.p),a.weaponYaw,bearing,a.aim);
     const progress=a.awareness.visualProgress[enemy.id]??0;
     if(!sectorAllowed&&!defensive&&!challenging&&
        !(s.manualCloseout&&a.side==='blue'&&a.firePolicy==='engage'&&confirmedPermission(enemy))){
@@ -765,7 +768,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     // contact ends an optional footstep without another LOS scan.
     if(a.fireRetreatTarget)cancelFireCorrection(a);
     a.aimSideTarget=0;
-    a.targetId=null;
+    a.targetId=null;a.burstCount=0;
     // LOOK/WATCH/suspicion prepare the actual rifle even if no enemy can
     // currently be seen. They never fabricate or authorize a shot.
     settlePassiveAim(a,dt);
@@ -888,7 +891,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     }
   }
   if(a.targetId!==target.id){
-    a.targetId=target.id;
+    a.targetId=target.id;a.burstCount=0;
     // Real visual confirmation upgrades an existing LOOK/WATCH posture
     // without discarding its prior readiness. No hidden-intel head start.
     a.aim=contactAimOnAcquisition(a.aim);
@@ -933,7 +936,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     weapon:a.weapon,secondaryWeapon:sidearmKit?.weapon??undefined,
     weaponConfiguration:a.weaponConfiguration,
     equipment:a.equipment,aim:a.aim,posture:a.posture,velocity:a.velocity,
-    recoil:a.recoil,threatRange:range
+    recoil:a.recoil,threatRange:range,coverStanceDrop:a.coverStanceDrop??0
   },s.doors,world.cover,world.walls,friends);
   const muzzle=shotPreflight.clearance;
   const mode=urgentFireMode(readyMode(range,a.aim,sidearm?'smg':a.weapon),

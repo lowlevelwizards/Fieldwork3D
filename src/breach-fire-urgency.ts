@@ -39,6 +39,12 @@ export function contactAcquisitionScale(urgency:FireUrgency):number{
 export function contactTurnScale(urgency:FireUrgency):number{
  return urgency==='contact'?1.25:1;
 }
+/** A short-range exception to the authored attention sector, not to
+ * visibility or ignition. An already aligned ENGAGE actor need not wait
+ * for the contact to move into the center of a nearby WATCH instruction. */
+export function closeAlignedEngage(range:number,weaponYaw:number,targetYaw:number,aim:number):boolean{
+ return range<=55&&aim>=.34&&Math.abs(angleDelta(weaponYaw,targetYaw))<=.24;
+}
 export const SHORT_STOCK_FIRE_YAW_LIMIT=.42;
 /** Emergency point fire accepts a physically short-stored weapon only
  * when its actual rendered/shot-time barrel points toward the observed
