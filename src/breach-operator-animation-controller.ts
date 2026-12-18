@@ -1484,7 +1484,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         if(!accepted){
           // If the normal stock fit cannot satisfy the actual arm
           // geometry, try a smaller, pitched two-hand carry.
-          let contactOnly:typeof accepted;
+          let contactOnly:{fit:WeaponFit;arms:[LimbSolution,LimbSolution]}|undefined;
           compact:for(const yaw of [readyYaw,0,-.50,.50])for(const carry of ['low','ready'] as const){
             const neutral=make(carry,yaw);
             for(const [advance,drop,side,pitch] of [[0,0,0,0],[0,0,0,-.36],
