@@ -124,3 +124,32 @@ test('UI.7D blocked warning locator distinguishes live inspection from paused ed
  assert.match(source,/PAUSE BEFORE EDITING BLOCKED ORDERS/);
  assert.match(source,/locateNoticeOrder\(\{/);
 });
+
+test('securing the primary objective gets a readable extraction popup above routine notices',()=>{
+ for(const verb of ['OBJECTIVE SECURED','PERSON FOUND','POSITION HELD','DOCUMENTS RECOVERED','TARGET SECURED']){
+  const feed=new ExecutionNoticeFeed();
+  const session={},scope={session,actors:[],phase:'running',seconds:1,mission:'secure'};
+  const old=['INTEL RECOVERED · ROOK','CONTACT AT HALL'];
+  assert.notEqual(feed.update(old,'running',0,[],scope)?.severity,'objective');
+  const log=[...old,verb+' — EXTRACT','ROOK RELOADED'];
+  const secured={...scope,mission:'extract'};
+  const notice=feed.update(log,'running',100,[],secured);
+  assert.equal(notice?.label,'OBJECTIVE SECURED');
+  assert.equal(notice?.text,'Move to extraction.');
+  assert.equal(feed.update(log,'running',4500,[],secured)?.severity,'objective');
+  assert.equal(feed.update(log,'running',6600,[],secured),null);
+ }
+});
+
+test('the mission popup respects handover rules, danger, and a dropped objective',()=>{
+ const feed=new ExecutionNoticeFeed();
+ const scope={session:{},actors:[],phase:'running',seconds:1,mission:'extract'};
+ const handover=['PERSON FOUND — CONTINUE OR HAND OVER SCENE'];
+ assert.equal(feed.update(handover,'running',0,[],scope)?.text,'Continue or hand over the scene.');
+ const warning=[...handover,'ROOK DOWN'];
+ assert.equal(feed.update(warning,'running',100,[],scope)?.severity,'danger');
+ assert.notEqual(feed.update(warning,'running',5400,[],{...scope,mission:'secure'})?.severity,'objective');
+ const recovered=[...warning,'DOCUMENTS RECOVERED — EXTRACT'];
+ assert.equal(feed.update(recovered,'running',5600,[],scope)?.text,'Move to extraction.');
+ assert.notEqual(feed.update(recovered,'won',5700,[],{...scope,phase:'won',mission:'done'})?.severity,'objective');
+});

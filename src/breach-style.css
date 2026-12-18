@@ -1123,6 +1123,9 @@ body.replaying #tacticalFeedback{display:none}
 .feed[data-severity="danger"]{border-color:#bd7469;background:#392b29f2}
 .feed[data-severity="danger"] .fw-notice-label{color:#f3b6ac}
 .feed[data-severity="state"]{border-color:#82998b}
+.feed[data-severity="objective"]{border-color:#a3c99a;background:#233e32f5}
+.feed[data-severity="objective"] .fw-notice-label{color:#e1f2c9}
+.feed[data-severity="objective"] .fw-notice-content{font-weight:700}
 @media(max-width:420px){
  .feed:not([hidden]){font-size:11px;padding:8px 10px;
   gap:7px;max-width:calc(100vw - 20px)}
@@ -4854,18 +4857,20 @@ body.nvg-selected-view #nvgOptics{
  .tactical-hud > #campaignExtractionPrompt:not([hidden]){grid-area:extraction;justify-self:center}
 }
 
-/* Compact watch actions beside the existing operator-state controls.
- * Preserve both command owners and the normal palette dispatcher. */
-.tactical-hud > #contextTools[data-layout="dock"][data-action-mode="watch"] .context-primary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
-.tactical-hud > #contextTools[data-layout="dock"][data-action-mode="watch"] .context-primary button:not([hidden]){min-width:0!important;min-height:44px!important;width:100%;padding:3px 2px;gap:2px}
-.tactical-hud > #contextTools[data-layout="dock"][data-action-mode="watch"] .command-label{white-space:normal;font-size:10px;line-height:1.05;text-align:center}
-@media(min-width:360px) and (max-width:759px){
- .tactical-hud:has(> #contextTools[data-layout="dock"][data-action-mode="watch"]:not([hidden])):has(> #quickStates:not([hidden])){
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:end;gap:4px;
+/* WATCH offers two distinct, thumb-sized choices without changing action routing. */
+.context-tools[data-action-mode="watch"] .context-primary,
+#contextTools[data-layout="dock"][data-action-mode="watch"] .context-primary{
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px
+}
+#contextTools[data-action-mode="watch"] .context-primary button[data-action]{
+ min-width:0!important;min-height:50px!important;width:100%;
+ padding:6px 4px!important;gap:4px
+}
+#contextTools[data-action-mode="watch"] .context-primary .command-label{
+ white-space:normal;font-size:12px;line-height:1.15;text-align:center
+}
+@media(max-width:759px){
+ .tactical-hud > #contextTools[data-layout="dock"][data-action-mode="watch"]{
+  width:100%;max-width:none!important;box-sizing:border-box
  }
- .tactical-hud:has(> #contextTools[data-layout="dock"][data-action-mode="watch"]:not([hidden])) > :is(.bar,#campaignHandoverButton,#campaignExtractionPrompt){grid-column:1/-1}
- .tactical-hud > #contextTools[data-layout="dock"][data-action-mode="watch"]:not([hidden]){grid-column:1;width:100%;min-width:0;max-width:none!important;margin:0;box-sizing:border-box;padding:3px!important}
- .tactical-hud:has(> #contextTools[data-layout="dock"][data-action-mode="watch"]:not([hidden])) > #quickStates{grid-column:2;width:100%;min-width:0;margin:0;box-sizing:border-box}
- .tactical-hud:has(> #contextTools[data-layout="dock"][data-action-mode="watch"]:not([hidden])) > #quickStates button{min-width:0;min-height:44px;padding:2px}
- .tactical-hud:has(> #contextTools[data-layout="dock"][data-action-mode="watch"]:not([hidden])) > #quickStates .command-label{white-space:normal;font-size:10px;line-height:1.05}
 }
