@@ -103,13 +103,13 @@ test('preflight shares a result but does not change fixed-tick shot clearance or
  assert.equal(matchingShotSight(preflight,{...aimed,weaponYaw:.1},doors,cover,walls,friends),null);
 });
 
-test('diagnostics consume motor-owned correction and real cover contact without authoring either',()=>{
+test('hand-only brace is not a weapon rest and motor correction is read-only',()=>{
  const point=Object.freeze({x:0,y:4});
  const anchor=Object.freeze({target:'surface',id:'fixture',point:{x:4,y:21,z:0},normal:{x:-1,y:0,z:0}});
  const contact=Object.freeze({intent:'brace',limb:'support-hand',anchor,startedAt:0,releasedAt:null});
  const correction=Object.freeze({point,reason:'lateral-left'});
  const d=display({},[],{coverContact:contact,correction});
- assert.equal(d.coverRest,anchor);assert.equal(d.correction,correction);
+ assert.equal(d.coverRest,null);assert.equal(d.correction,correction);
  assert.equal(display({},[],{coverContact:{...contact,releasedAt:1}}).coverRest,null);
  assert.equal(display().correction,null);
 });

@@ -38,7 +38,7 @@ export function interactionExpression(p:InteractionEvidence):InteractionExpressi
  let style:Exclude<InteractionStyle,'none'>|null=null,weight=0;
  const contact=p.contact;
  // Actual resolved support-hand claim has priority over inferred action cues.
- if(contact?.contact.limb==='support-hand'&&
+ if(contact?.contact.limb==='support-hand'&&contact.contact.intent!=='weapon-rest'&&
   (p.owners.action==='hold'||p.owners.action==='door')){
   style=contact.contact.intent;weight=unit(contact.weight);
  }else if(p.doorActive&&p.owners.action==='door'){

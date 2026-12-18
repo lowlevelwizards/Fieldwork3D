@@ -1,3 +1,4 @@
+import {coverRestEligible,sampleCoverWeaponRest} from './breach-cover-weapon-rest.ts';
 import {handheldLightHeld} from './equipment-weapon-light-operations.ts';
 import {shieldIsHeld} from './breach-shield-state.ts';
 import {isCoveringAction} from './breach-window-covering-interaction.ts';
@@ -391,6 +392,19 @@ export function advanceContextualSupportContacts(s:Session):void{
    continue;
   }
   const owners=contactOwnersForActor(s,a);
+  const restAllowed=owners.action==='hold'&&owners.left==='weapon'&&owners.right==='weapon'&&
+    coverRestEligible(s,a);
+  if(current?.intent==='weapon-rest'||restAllowed){
+   const next=restAllowed?sampleCoverWeaponRest(s,a,geometry(),current):null;
+   if(next&&(!current||current.intent==='weapon-rest')){
+    a.physicalContact=next.contact;
+    continue;
+   }
+   if(current?.intent==='weapon-rest'){
+    a.physicalContact=releasePhysicalContact(current,s.seconds);
+    continue;
+   }
+  }
   const allowed=contextualSupportAllowed(s,a,owners);
   if(!allowed){
    if(current?.releasedAt===null)

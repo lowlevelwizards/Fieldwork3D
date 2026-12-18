@@ -46,6 +46,7 @@ export function matchingShotSight(preflight:ShotSightPreflight|undefined,
   p.equipment===input.equipment&&p.aim===input.aim&&
   p.posture===input.posture&&
   (p.coverStanceDrop??0)===(input.coverStanceDrop??0)&&
+  p.coverRestLift===input.coverRestLift&&
   p.velocity===input.velocity&&p.recoil===input.recoil&&
   p.threatRange===input.threatRange&&
   p.obstruction===input.obstruction&&

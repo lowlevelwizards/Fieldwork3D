@@ -1,3 +1,4 @@
+import {coverRestAtShot,COVER_REST_SPREAD_REDUCTION} from './breach-cover-weapon-rest.ts';
 import {recordReactiveArea} from './breach-reactive-area.ts';
 import {captureIgnitionEvidence} from './breach-shot-evidence.ts';
 import {roomAwareLighting} from './equipment-room-daylight.ts';
@@ -118,7 +119,7 @@ export function createShotResolver(ports:ShotResolverPorts){
   // Reuse only an identical synchronous fixed-tick sample. In particular,
   // a nonzero cover-height offset previously absent in the readiness probe
   // deliberately forces a fresh settled solve here for safety and parity.
-  const sightClearance=matchingShotSight(ctx.preflight,sightInput,
+  let sightClearance=matchingShotSight(ctx.preflight,sightInput,
     s.doors,COVER,WALLS,friends)??
     weaponClearance(sightInput,s.doors,COVER,WALLS,friends);
   if(sightClearance.blocked){
@@ -129,6 +130,14 @@ export function createShotResolver(ports:ShotResolverPorts){
       sightClearance.blocker==='door')
       requestClearFireStep(s,a,target,'muzzle');
     return;
+  }
+  let rest=mode==='ads'&&!secondaryWeapon&&sightClearance.carryOverride!=='short'?
+    coverRestAtShot(s,a,target):null;
+  if(rest){
+    const supported=weaponClearance({...sightInput,coverRestLift:rest.lift,shoulderPullback:rest.pullback,shoulderOffset:rest.side},
+       s.doors,COVER,WALLS,friends);
+    if(supported.blocked||supported.obstruction||supported.carryOverride&&supported.carryOverride!=='ads')rest=null;
+    else sightClearance=supported;
   }
   const sightMuzzle=sightClearance.muzzle;
   if(hardWindowCoveringsBlockRay(s,a.p,{x:sightMuzzle.x,y:sightMuzzle.z},sightMuzzle.y)){
@@ -170,15 +179,26 @@ export function createShotResolver(ports:ShotResolverPorts){
   const proposedBurst=priorBurst?a.burstCount+1:1;
   // Roll ordering is authoritative. The pure ignition policy never calls RNG.
   const optic=roomAwareLighting(s)&&nvgOperational(a)?issuedNightVision(a.equipment)??false:false;
-  const cone=shotDispersionCone(a,mode,range,moving,mods,
+  const unsupportedCone=shotDispersionCone(a,mode,range,moving,mods,
     weapon.optimalRange,profile,condition)*
     (sightClearance.carryOverride==='short'?
       1.30+Math.max(0,sightClearance.compression)*.38:1)*
     (roomAwareLighting(s)?lowLightDispersion(nightVisionLightingLevel(s,target.id,optic),optic,range):1);
-  const proposedYaw=shotYaw(a.weaponYaw,cone,random(s),random(s));
+  // If the dispersed sample leaves the top, use ordinary ballistics
+  // with the same RNG draws; never reroll for a better supported path.
+  const magnitudeRoll=random(s),directionRoll=random(s);
+  let cone=unsupportedCone*(1-(rest?.weight??0)*COVER_REST_SPREAD_REDUCTION);
+  let proposedYaw=shotYaw(a.weaponYaw,cone,magnitudeRoll,directionRoll);
+  if(rest){
+    rest=coverRestAtShot(s,a,target,proposedYaw);
+    if(!rest){
+      cone=unsupportedCone;
+      proposedYaw=shotYaw(a.weaponYaw,cone,magnitudeRoll,directionRoll);
+    }
+  }
   const shotClearance=weaponClearance({x:a.p.x,z:a.p.y,heading:a.heading,
-    weaponYaw:proposedYaw,shoulderOffset:a.aimSideOffset??0,sampleEjection:true,
-    weapon:a.weapon,secondaryWeapon,
+    weaponYaw:proposedYaw,shoulderOffset:rest?.side??a.aimSideOffset??0,sampleEjection:true,
+    coverRestLift:rest?.lift,shoulderPullback:rest?.pullback,weapon:a.weapon,secondaryWeapon,
     weaponConfiguration:a.weaponConfiguration,equipment:a.equipment,aim:a.aim,posture:a.posture,coverStanceDrop:a.coverStanceDrop??0,
     velocity:a.velocity,recoil:a.recoil,threatRange:range},s.doors,COVER,WALLS,
     friends);

@@ -1,3 +1,4 @@
+import {REST_GRIP_HEIGHT,REST_PULLBACK,REST_SHOULDER_REACH,restShoulderOffset} from './breach-cover-rest-fit.ts';
 import {assessFriendlyLane} from './breach-fire-safety.ts';
 import {groundedFall,groundDistanceToSegment} from './breach-ground-geometry.ts';
 import {doorLeafSegment,pointToSegment} from './breach-core.ts';
@@ -643,6 +644,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // The single chest cadence owns all passive body motion; remove the
   // second chest height contribution from instantaneous contact reach.
   if(consolidated){torso.pelvisY=0;}
+  const weaponRest=physicalContact?.contact.intent==='weapon-rest'&&
+    (!placement||placement.coverRest||physicalContact.contact.releasedAt!==null)?physicalContact:null;
   const carrySway=consolidated||cohesiveGrip?0:steadyCarryMotion?.32*(1-.75*cohesion):1;
   frame.chest.position.y=26-crouch+idleLife.breathe+torso.pelvisY+
     torso.chestLift*freeMotion-
@@ -1013,7 +1016,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const shoulderWeight=handling==='low'&&
       !!p.weaponConfiguration?.build?0:poseWeight;
     const target=P(base.x+shoulderWeight*(i===0?
-      profile.supportShoulderForward:profile.firingShoulderForward),
+      profile.supportShoulderForward:profile.firingShoulderForward)+(i===0?REST_SHOULDER_REACH*(weaponRest?.weight??0):0),
       base.y+shoulderWeight*profile.shoulderLift,
       base.z-sign*shoulderWeight*profile.shoulderInward);
     // Existing modular low ready uses fixed anatomical anchors. Blend
@@ -1134,8 +1137,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     shortFrom:p.clearanceShortFrom??shortStockSourceHandling(
       p.aimBlend??(p.aiming?1:0),moving,p.weapon,!!p.friendlyNear),
     relaxedLowReady,
-    swayYaw:authoringCarry?0:motion.weaponYaw*freeMotion*carrySway,
-    swayPitch:authoringCarry?0:motion.weaponPitch*freeMotion*carrySway,
+    swayYaw:authoringCarry?0:motion.weaponYaw*freeMotion*carrySway*(1-.35*(weaponRest?.weight??0)),
+    swayPitch:authoringCarry?0:motion.weaponPitch*freeMotion*carrySway*(1-.35*(weaponRest?.weight??0)),
     armorPush:equipmentStockPush(p.equipment),
     // Non-firing movement and manipulation cannot retain stale visual ADS.
     // This affects only carry presentation, never shot-time muzzle authority.
@@ -1405,6 +1408,27 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     });
     fit=beforeSolids=carryTransition.fit;
   }
+  // Keep the existing rigid mount and both IK sockets. This is a small
+  // vertical seat onto the top, not the old off-gun support-hand gesture.
+  let restSeated=false;
+  if(weaponRest&&primaryOwnsBothHands&&fit.handling!=='short'&&fit.handling!=='low'&&fit.handling!=='high'){
+    const anchor=weaponRest.contact.anchor.point;
+    const shift=Math.max(0,REST_PULLBACK-(p.shoulderPullback??0))*weaponRest.weight;
+    const side=p.shoulderOffset??0;
+    const backed=translateHeldFit(fit,P(-shift,0,restShoulderOffset(side,weaponRest.weight)-side));
+    const grip=cohesiveCarryContacts(p.weapon,config);
+    const supportFit=grip?cohesiveSupportFit(backed,grip,shoulderFor(0)):backed;
+    const palm=frame.chest.localToWorld(supportFit.support.clone());
+    const gap=anchor.y+REST_GRIP_HEIGHT-palm.y;
+    if(Math.abs(gap)<=4.5&&Math.hypot(anchor.x-palm.x,anchor.z-palm.z)<=4){
+      const to=frame.chest.worldToLocal(P(palm.x,palm.y+gap*weaponRest.weight,palm.z));
+      const seated=translateHeldFit(supportFit,to.sub(supportFit.support));
+      if(carryGeometryClear(seated,false)){
+        fit=beforeSolids=seated;
+        restSeated=true;
+      }
+    }
+  }
   if(alignFiringPose){
     fit=fitHeldShot(fit,frame.chest,p.heldShotPose!,
       P(landmarks.muzzle.x*landmarks.lengthScale,landmarks.muzzle.y,landmarks.muzzle.z),
@@ -1592,7 +1616,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const carryTransitionBends=carryTransition.bends;
   const carryTransitionHands=carryTransition.hands;
   if(diagnosticsEnabled)r.root.userData.fieldHandling=p.handlingDecision?{
-    decision:p.handlingDecision,renderedCarry:fit.handling,
+    decision:p.handlingDecision,renderedCarry:fit.handling,coverRestSeated:restSeated,
     compactFit:compactArms?{stock:fit.stock.toArray(),support:fit.support.toArray(),
       primary:fit.primary.toArray(),bridge:!!carryTransition.compact}:null,
     presentationAccommodation:watchCarryFallback, supportHand:guardedSupport?'guard':'grip',

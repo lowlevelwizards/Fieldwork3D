@@ -1,3 +1,7 @@
+import {REST_SHOULDER_REACH} from './breach-cover-rest-fit.ts';
+import {cohesiveCarryContacts,cohesiveSupportFit} from './breach-cohesive-carry.ts';
+import {handlingProfile} from './breach-handling-profiles.ts';
+import {ANATOMY} from './breach-anatomy.ts';
 /** Shared shot-time muzzle construction: the barrel tip is the tip of
  * the same rigid gun geometry rendered by the operator rig.
  * This function is pure with respect to rendering and only runs on firing.
@@ -32,6 +36,9 @@ export type MuzzleInput={x:number;z:number;heading:number;
   shoulderOffset?:number;shoulderPullback?:number;
   posture?:'stand'|'crouch';
   coverStanceDrop?:number;
+  /** Fixed-tick vertical offset for a verified Fieldwork cover rest. */
+  coverRestLift?:number;
+  coverRestGrip?:boolean;
   equipment?:EquipmentLoadout};
 export const MUZZLE_TIP=19.5;
 type SpanPoint={x:number;y:number;z:number};
@@ -49,7 +56,7 @@ export function sampleWeaponSpan(p:MuzzleInput,span=true,grips=false):WeaponSpan
     friendlyAhead:p.friendlyAhead,intent:p.handlingIntent});
   const configuration=p.weaponConfiguration?.weapon===p.weapon?
     p.weaponConfiguration:undefined;
-  const fit=fitWeaponPose({weapon:p.weapon,handling,configuration,
+  let fit=fitWeaponPose({weapon:p.weapon,handling,configuration,
     yaw:-p.weaponYaw+p.heading,recoil:p.recoil*6,
     shoulderOffset:p.shoulderOffset,
     shoulderPullback:p.shoulderPullback,
@@ -60,13 +67,24 @@ export function sampleWeaponSpan(p:MuzzleInput,span=true,grips=false):WeaponSpan
     armorPush:equipmentStockPush(p.equipment),
     blendFrom:p.carryBlend!==undefined?p.carryFrom??'ready':undefined,
     blendAlpha:p.carryBlend,progressiveReady:p.progressiveReady});
+  if(p.coverRestGrip&&grips){
+    const contacts=cohesiveCarryContacts(p.weapon,configuration);
+    const profile=handlingProfile(handling,p.weapon);
+    const shoulder=new THREE.Vector3(ANATOMY.shoulderLeft.x+profile.supportShoulderForward+REST_SHOULDER_REACH,
+      ANATOMY.shoulderLeft.y+profile.shoulderLift,ANATOMY.shoulderLeft.z+profile.shoulderInward);
+    const right=new THREE.Vector3(ANATOMY.shoulderRight.x+profile.firingShoulderForward,
+      ANATOMY.shoulderRight.y+profile.shoulderLift,ANATOMY.shoulderRight.z-profile.shoulderInward);
+    fit={...fit,primaryReachable:fit.primary.distanceTo(right)<=19.8};
+    if(contacts)fit=cohesiveSupportFit(fit,contacts,shoulder);
+    else fit={...fit,twoHanded:fit.primaryReachable&&fit.support.distanceTo(shoulder)<=19.8};
+  }
   const art=weaponLandmarks(p.weapon,configuration);
   const tip=art.muzzle;
   const local=new THREE.Vector3(tip.x*art.lengthScale,tip.y,tip.z)
     .applyEuler(fit.rotation).add(fit.origin);
   const worldUp=new THREE.Vector3(0,1,0);
   const chest=26+legRestRise(p.velocity,p.posture??'stand')-
-    (p.posture==='crouch'?8:0)-(p.coverStanceDrop??0);
+    (p.posture==='crouch'?8:0)-(p.coverStanceDrop??0)+(p.coverRestLift??0);
   const ejection=p.sampleEjection?(()=>{
     const socket=art.ejection;
     const v=new THREE.Vector3(socket.x*art.lengthScale,socket.y,socket.z)
@@ -104,7 +122,7 @@ export function sampleWeaponSpan(p:MuzzleInput,span=true,grips=false):WeaponSpan
       }
       // The legacy fit flag precedes offset/pullback translation. A
       // presentation candidate must check the translated contact points.
-      if(handling!=='short'&&(p.shoulderOffset||p.shoulderPullback)){
+      if(!p.coverRestGrip&&handling!=='short'&&(p.shoulderOffset||p.shoulderPullback)){
         const reachable=(v:THREE.Vector3,z:number)=>
           (v.x-1)**2+(v.y-4)**2+(v.z-z)**2<=19.9**2;
         sample.twoHanded=reachable(fit.primary,7)&&reachable(fit.support,-7);

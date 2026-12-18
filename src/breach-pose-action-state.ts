@@ -53,7 +53,7 @@ export function resolveOperatorActionState(
    throwActive:throwActive||equipmentActive,pushActive,woundedGuard,
    doorActive:doorActive&&!equipmentActive
  });
- const optionalSupport=p.physicalContact?.intent==='brace'||p.physicalContact?.intent==='teammate';
+ const optionalSupport=p.physicalContact?.intent==='weapon-rest'||p.physicalContact?.intent==='brace'||p.physicalContact?.intent==='teammate';
  const occupied=p.handheldLightHeld||shieldIsHeld(p.shieldState??undefined)||equipmentActive;
  const physicalContact=optionalSupport&&occupied?null:resolvePhysicalContactPose(
    p.physicalContact,originalOwners,p.seconds);

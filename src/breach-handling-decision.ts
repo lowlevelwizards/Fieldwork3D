@@ -1,3 +1,4 @@
+import {REST_PULLBACK,restShoulderOffset,coverRestSurfaceKey} from './breach-cover-rest-fit.ts';
 /** Shared Fieldwork game-actor handling. A sample is scoped to its actual
  * inputs: interpolated display, or fixed-tick shot geometry. Neither can
  * authorize a shot, step an actor, invent a contact or own a clock. */
@@ -49,15 +50,20 @@ export function resolveHandlingDecision(input:MuzzleInput,doors:readonly Door[],
  const sample=disabled||action==='pre-open'?
   {...input,carryOverride:desired.handling,aim:0,threatRange:null}:input;
  const requested=disabled||action==='pre-open'?desired.handling:input.carryOverride??desired.handling;
+ const contact=context.coverContact;
+ const rest=context.view==='display'&&action==='free'&&!input.secondaryWeapon&&
+   contact?.intent==='weapon-rest'&&contact.releasedAt===null&&contact.anchor.restLift!==undefined&&
+   (requested==='ready'||requested==='ads'||requested==='point')&&
+   cover.some((o,i)=>!o.destroyed&&!o.toppled&&coverRestSurfaceKey(o,i)===contact.anchor.id)?
+    {lift:contact.anchor.restLift,pullback:REST_PULLBACK,side:restShoulderOffset(input.shoulderOffset??0,1)}:undefined;
  const placement=weaponClearance(sample,doors,cover,walls,friends,{
-  requested,displayFree:context.view==='display'&&action==='free',overhead:context.overhead,
+  requested,coverRest:rest,displayFree:context.view==='display'&&action==='free',overhead:context.overhead,
   previousShortRoute:context.view==='display'?context.previousShortRoute:undefined,
   previousReady:context.view==='display'?context.previousReady:undefined
  });
  const handling=disabled?'low':placement.carryOverride??requested;
  const blend=placement.carryBlend??1;
- const contact=context.coverContact;
- const coverRest=contact?.intent==='brace'&&contact.releasedAt===null?contact.anchor:null;
+ const coverRest=placement.coverRest&&contact?contact.anchor:null;
  const reason=disabled?action:placement.verticalBlock??(placement.blocker!=='clear'?placement.blocker:
   placement.encountered&&placement.encountered!=='clear'?placement.encountered:desired.reason);
  return {desired,desiredYaw:context.attentionYaw??input.weaponYaw,handling,action,placement,

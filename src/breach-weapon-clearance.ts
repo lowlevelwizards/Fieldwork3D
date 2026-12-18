@@ -13,6 +13,7 @@ import {muzzleAtShot,sampleWeaponSpan,type MuzzleInput,type MuzzleSample,type We
   from './breach-muzzle.ts';
 import {hitsReadyOverhead,readyDoorLintel,type ReadyOverhead} from './breach-clearance-overhead.ts';
 import {weaponHandlingModifiers} from './equipment-weapon-handling.ts';
+type CoverRestClearance={lift:number;pullback:number;side:number};
 export type ClearanceResult={
   obstruction:boolean;blocked:boolean;retraction:number;
   /** 0..1 wall-proximity-driven rifle fold: same as visible short-stock. */
@@ -28,6 +29,8 @@ export type ClearanceResult={
   carryBlend?:number;carryFrom?:Handling;progressiveReady?:boolean;
   visualCompact?:boolean;pistolCompact?:number;
   verticalBlock?:'floor'|'overhead';
+  /** This display sample can preserve both grips on an acquired top. */
+  coverRest?:true;
 };
 /** Lead distance gives the elbows room to fold before contact; the rear
  * margin finishes compression when the free muzzle would penetrate. */
@@ -51,10 +54,10 @@ export function weaponClearance(input:MuzzleInput,
   doors:readonly Door[],cover:readonly Obstacle[]=COVER,
   walls:readonly Segment[]=WALLS,
   friends:readonly Pt[]=[],
-  policy?:{readonly requested:Handling;readonly displayFree?:boolean;readonly previousShortRoute?:ShortRoute;readonly previousReady?:'high'|'low';readonly overhead?:readonly ReadyOverhead[]}):ClearanceResult{
+  policy?:{readonly requested:Handling;readonly displayFree?:boolean;readonly previousShortRoute?:ShortRoute;readonly previousReady?:'high'|'low';readonly overhead?:readonly ReadyOverhead[];readonly coverRest?:CoverRestClearance}):ClearanceResult{
   if(combatCostDiagnosticsEnabled)combatCostCounts.clearanceCalls++;
   if(policy?.displayFree&&!['squeeze','run','traverse','reload','treat'].includes(input.handlingIntent??'')){
-    const display=displayClearance(input,policy.requested,doors,cover,walls,friends,policy.overhead??NONE,policy.previousShortRoute,policy.previousReady);
+    const display=displayClearance(input,policy.requested,doors,cover,walls,friends,policy.overhead??NONE,policy.previousShortRoute,policy.previousReady,policy.coverRest);
     if(display)return display;
   }
   // Handgun has no folding rifle stock. Its muzzle and sleeve clearance
@@ -219,9 +222,9 @@ export function weaponClearance(input:MuzzleInput,
 // No candidate alters actor position, aim intent, or fixed-tick shot clearance.
 function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Door[],
  cover:readonly Obstacle[],walls:readonly Segment[],friends:readonly Pt[],
- overhead:readonly ReadyOverhead[],previousShortRoute?:ShortRoute,previousReady?:'high'|'low'):ClearanceResult|undefined{
+ overhead:readonly ReadyOverhead[],previousShortRoute?:ShortRoute,previousReady?:'high'|'low',rest?:CoverRestClearance):ClearanceResult|undefined{
  const preserveActive=input.threatRange!=null||input.aim>=.20;
- if(preserveActive&&!friends.length)return undefined;
+ if(preserveActive&&!friends.length&&!rest)return undefined;
  const stackSource=requested==='high'&&input.handlingIntent==='stack'&&input.friendlyAhead;
  const source=requested==='short'||stackSource?'ready':requested;
  const side=input.shoulderOffset??0;
@@ -290,6 +293,12 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
      return assessFireLane(shoulder,hand.y,{x:hand.x,y:hand.z},hand.y,NONE,walls,doors,NONE,'weapon').blocker==='clear';
    });
  };
+ if(rest){
+   const supported=fit({carryOverride:requested,coverRestGrip:true,
+    shoulderOffset:rest.side,shoulderPullback:rest.pullback,coverRestLift:rest.lift});
+   if(clear(supported)&&armsReach(supported))return result(supported,{coverRest:true});
+   if(preserveActive&&!friends.length)return undefined;
+ }
  // Find the first useful sample, then refine within its bracket. A
  // coarse outside-to-inside scan also catches clear intermediate fits
  // when the deepest tuck would lose the support hand.
