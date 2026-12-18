@@ -349,6 +349,8 @@ export type TeamActor=Operator & {
   fireRetreatReason?:string|null;
   /** Optional stance improvement uses the same recovery motor and contact lease. */
   fireRetreatPosture?:boolean;
+  /** A passive clearance step owns one unchanged WATCH instruction. */
+  fireRetreatWatch?:AimInstruction|null;
   lastPostureStepContactId?:string;
   /** D2.3: one transient commitment token, invalidated by authored edits. */
   fireRetreatPlanId?:number|null;fireRetreatContactId?:string|null;
