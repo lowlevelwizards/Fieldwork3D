@@ -15,13 +15,15 @@ const boundsOfCover=(o:Obstacle):Bounds=>({
   minX:o.x-o.w/2,minY:o.y-o.h/2,
   maxX:o.x+o.w/2,maxY:o.y+o.h/2
 });
-const cellKey=(x:number,y:number)=>x+','+y;
+// Numeric rows preserve negative coordinates without packing limits or
+// building strings for every visited cell in the movement and LOS loops.
+type Grid=Map<number,Map<number,number[]>>;
 
 export class TacticalGeometryIndex{
   private readonly walls:readonly Segment[];
   private cover:readonly Obstacle[];
-  private readonly wallCells=new Map<string,number[]>();
-  private readonly coverCells=new Map<string,number[]>();
+  private readonly wallCells:Grid=new Map();
+  private readonly coverCells:Grid=new Map();
   private readonly wallSeen:Uint32Array;
   private coverSeen:Uint32Array;
   private wallDepth=0;
@@ -47,19 +49,28 @@ export class TacticalGeometryIndex{
     cover.forEach((o,i)=>this.insert(this.coverCells,boundsOfCover(o),i));
   }
   get querying():boolean{return this.wallDepth>0||this.coverDepth>0;}
-  private insert(cells:Map<string,number[]>,b:Bounds,i:number){
-    for(let y=Math.floor(b.minY/CELL);y<=Math.floor(b.maxY/CELL);y++)
-      for(let x=Math.floor(b.minX/CELL);x<=Math.floor(b.maxX/CELL);x++){
-        const k=cellKey(x,y),bucket=cells.get(k);
-        if(bucket)bucket.push(i);else cells.set(k,[i]);
+  private insert(cells:Grid,b:Bounds,i:number){
+    const minX=Math.floor(b.minX/CELL),maxX=Math.floor(b.maxX/CELL);
+    const maxY=Math.floor(b.maxY/CELL);
+    for(let y=Math.floor(b.minY/CELL);y<=maxY;y++){
+      let row=cells.get(y);
+      if(!row)cells.set(y,row=new Map());
+      for(let x=minX;x<=maxX;x++){
+        const bucket=row.get(x);
+        if(bucket)bucket.push(i);else row.set(x,[i]);
       }
+    }
   }
-  private query<T>(cells:Map<string,number[]>,items:readonly T[],
+  private query<T>(cells:Grid,items:readonly T[],
     seen:Uint32Array,stamp:number,b:Bounds,
     matches:(item:T,index:number)=>boolean):boolean{
-    for(let y=Math.floor(b.minY/CELL);y<=Math.floor(b.maxY/CELL);y++)
-      for(let x=Math.floor(b.minX/CELL);x<=Math.floor(b.maxX/CELL);x++){
-        const bucket=cells.get(cellKey(x,y));
+    const minX=Math.floor(b.minX/CELL),maxX=Math.floor(b.maxX/CELL);
+    const maxY=Math.floor(b.maxY/CELL);
+    for(let y=Math.floor(b.minY/CELL);y<=maxY;y++){
+      const row=cells.get(y);
+      if(!row)continue;
+      for(let x=minX;x<=maxX;x++){
+        const bucket=row.get(x);
         if(!bucket)continue;
         for(const i of bucket){
           if(seen[i]===stamp)continue;
@@ -67,6 +78,7 @@ export class TacticalGeometryIndex{
           if(matches(items[i],i))return true;
         }
       }
+    }
     return false;
   }
   someWall(b:Bounds,matches:(w:Segment,index:number)=>boolean){

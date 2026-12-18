@@ -250,19 +250,21 @@ export function doorBlocksRay(doors:Door[],line:Segment):boolean{
 }
 /** Optical transparency is shared by sight, fog and portable light rays. */
 export const doorTransmitsSightAndLight=(d:Door):boolean=>
- ['glazed','mesh-gate','screen','french'].includes(d.style??'wood');
-/** Glass transmits sight but retains its physical collision leaf. */
+ d.style==='glazed'||d.style==='mesh-gate'||d.style==='screen'||d.style==='french';
 /** Closed leaves optically meet both jambs even though the collision panel
  * retains a short latch-end recess to avoid snagging moving operators. */
+const sealsOpening=(d:Door)=>d.kind!=='sliding'&&(d.openFraction??(d.open?1:0))<=.035;
 export function doorOpticalSegment(d:Door):Segment{
- const fraction=d.openFraction??(d.open?1:0);
- if(fraction<=.035&&d.kind!=='sliding')
-   return {a:{...d.a},b:{...d.b}};
- return doorLeafSegment(d);
+ return sealsOpening(d)?{a:{...d.a},b:{...d.b}}:doorLeafSegment(d);
 }
 export function doorBlocksSightRay(doors:Door[],ray:Segment):boolean{
- return doors.some(d=>!doorTransmitsSightAndLight(d)&&
-   segmentsCross(ray,doorOpticalSegment(d)));
+ // Closed doors already carry the full jamb segment. Borrow it only for
+ // this immediate test; exported optical geometry remains detached.
+ for(const door of doors){
+  if(doorTransmitsSightAndLight(door))continue;
+  if(segmentsCross(ray,sealsOpening(door)?door:doorLeafSegment(door)))return true;
+ }
+ return false;
 }
 export function isClear(a:Pt,b:Pt,doors:Door[],ignoreDoors=false):boolean{
   const shot={a,b};

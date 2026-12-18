@@ -1167,19 +1167,36 @@ function inPolygon(x:number,y:number,coords:readonly number[]):boolean{
  }
  return inside;
 }
-/** Exposes raw indices for tests and the inspection UI; the same data is
- * used for the actual garment map, rather than a separate fake preview.
- */
-// Preserve all authored pattern pixels while avoiding repeated polygon rasterization
-// during placement scoring and frequent Operator Studio/live pose updates.
-// Public callers receive a copy so they cannot corrupt the cached master.
+// Only internal readers may borrow the master tile. Public callers and
+// derived pattern generators keep a private copy they can safely edit.
 const camoIndicesCache=new Map<HeadwearCamoId,Uint8Array>();
+function cachedIndices(id:HeadwearCamoId):Readonly<Uint8Array>{
+ let indices=camoIndicesCache.get(id);
+ if(!indices){
+  indices=computeHeadwearCamoIndices(id);
+  camoIndicesCache.set(id,indices);
+ }
+ return indices;
+}
 export function headwearCamoIndices(id:HeadwearCamoId):Uint8Array{
- const cached=camoIndicesCache.get(id);
- if(cached)return cached.slice();
- const generated=computeHeadwearCamoIndices(id);
- camoIndicesCache.set(id,generated);
- return generated.slice();
+ return cachedIndices(id).slice();
+}
+
+/** Paint in recipe order, wrapping the same three tile copies per axis.
+ * Only pixel centers within the motif bounds need a polygon test. */
+function paintMotif(data:Uint8Array,size:number,[tone,polygon]:Motif){
+ let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+ for(let i=0;i<polygon.length;i+=2){
+  left=Math.min(left,polygon[i]);right=Math.max(right,polygon[i]);
+  top=Math.min(top,polygon[i+1]);bottom=Math.max(bottom,polygon[i+1]);
+ }
+ const minX=Math.max(-size,Math.floor(left)),maxX=Math.min(2*size,Math.ceil(right));
+ const minY=Math.max(-size,Math.floor(top)),maxY=Math.min(2*size,Math.ceil(bottom));
+ for(let y=minY;y<maxY;y++){
+  const row=((y+size)%size)*size;
+  for(let x=minX;x<maxX;x++)
+   if(inPolygon(x+.5,y+.5,polygon))data[row+(x+size)%size]=tone;
+ }
 }
 function computeHeadwearCamoIndices(id:HeadwearCamoId):Uint8Array{
  if(isCamo9AId(id))return camo9AIndices(id);
@@ -1193,16 +1210,9 @@ function computeHeadwearCamoIndices(id:HeadwearCamoId):Uint8Array{
  if(isCamo6AId(id))return camo6AIndices(id,
   id==='multicam-tropic'||id==='multicam-arid'?headwearCamoIndices('multicam'):undefined);
  const size=headwearCamoSize(id),data=new Uint8Array(size**2);
- const shapes=HEADWEAR_CAMO_RECIPES[id].motifs;
+ for(const shape of HEADWEAR_CAMO_RECIPES[id].motifs)paintMotif(data,size,shape);
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  const px=x+.5,py=y+.5;let ink=0;
-  for(const [tone,polygon] of shapes){
-   let marked=false;
-   for(const dy of [-size,0,size])for(const dx of [-size,0,size]){
-    if(!marked&&inPolygon(px-dx,py-dy,polygon))marked=true;
-   }
-   if(marked)ink=tone;
-  }
+  let ink=data[y*size+x];
   if(id==='ucp'){
    // Restrained interlocking digital bits, most 1–3 source pixels wide.
    // Deterministic periodic arithmetic (no RNG, blur or subpixel marks).
@@ -1225,7 +1235,7 @@ function computeHeadwearCamoIndices(id:HeadwearCamoId):Uint8Array{
 const pixelCache=new Map<HeadwearCamoId,Uint8Array>();
 export function headwearCamoPixels(id:HeadwearCamoId):Uint8Array{
  const cached=pixelCache.get(id);if(cached)return cached;
- const recipe=HEADWEAR_CAMO_RECIPES[id],indices=headwearCamoIndices(id);
+ const recipe=HEADWEAR_CAMO_RECIPES[id],indices=cachedIndices(id);
  const bytes=new Uint8Array(indices.length*4);
  for(let k=0;k<indices.length;k++){
   const c=recipe.colors[indices[k]],o=k*4;
@@ -1235,7 +1245,7 @@ export function headwearCamoPixels(id:HeadwearCamoId):Uint8Array{
 }
 export function headwearCamoCoverage(id:HeadwearCamoId):number[]{
  const counts=HEADWEAR_CAMO_RECIPES[id].colors.map(()=>0);
- for(const i of headwearCamoIndices(id))counts[i]++;
+ for(const i of cachedIndices(id))counts[i]++;
  return counts.map(n=>n/(headwearCamoSize(id)**2));
 }
 /** Stable pixel-phase selection. No UV rescaling, mirroring or randomness at
@@ -1256,7 +1266,6 @@ function camoHash(value:string):number{
  }
  return hash>>>0;
 }
-const m81BrownIndices=headwearCamoIndices('m81-woodland');
 const placementCache=new Map<string,HeadwearCamoPlacement>();
 /** The crown is a 64px UV1 panel. At 1x the hat shows a 32px crop
  * of a 64px source; at 2x it sees the full 64px pattern. Measure the
@@ -1264,7 +1273,7 @@ const placementCache=new Map<string,HeadwearCamoPlacement>();
  */
 export function headwearCamoAppliedCoverage(id:HeadwearCamoId,
  phase:HeadwearCamoPlacement):number[]{
- const indices=headwearCamoIndices(id),size=headwearCamoSize(id);
+ const indices=cachedIndices(id),size=headwearCamoSize(id);
  const density=HEADWEAR_CAMO_DENSITY[id],counts=HEADWEAR_CAMO_RECIPES[id].colors.map(()=>0);
  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
   const ix=(Math.floor(x*density/2)+phase.offsetX)%size;
@@ -1289,10 +1298,10 @@ function belgianJigsawCutScore(phase:HeadwearCamoPlacement):number{
  * checking the tiny forward wall. Rerolls should never make a solid-color hat.
  */
 export function headwearCamoM81CrownCoverage(phase:HeadwearCamoPlacement):number[]{
- const size=headwearCamoSize('m81-woodland'),counts=[0,0,0,0];
+ const indices=cachedIndices('m81-woodland'),size=headwearCamoSize('m81-woodland'),counts=[0,0,0,0];
  for(let y=0;y<32;y++)for(let x=0;x<32;x++){
   const xx=(x+phase.offsetX)&(size-1),yy=(y+phase.offsetY)&(size-1);
-  counts[m81BrownIndices[yy*size+xx]]++;
+  counts[indices[yy*size+xx]]++;
  }
  return counts.map(c=>c/1024);
 }
@@ -1300,10 +1309,10 @@ function m81CutScore(phase:HeadwearCamoPlacement):number{
  const c=headwearCamoM81CrownCoverage(phase);
  // Small headwear front-facing print region should show at least a trace
  // of charcoal too; brown remains bounded by the original front safeguard.
- const size=headwearCamoSize('m81-woodland');
+ const indices=cachedIndices('m81-woodland'),size=headwearCamoSize('m81-woodland');
  let frontInk=0;
  for(let y=15;y<25;y++)for(let x=0;x<8;x++)
-  if(m81BrownIndices[(((y+phase.offsetY)&(size-1))*size)+
+  if(indices[(((y+phase.offsetY)&(size-1))*size)+
    ((x+phase.offsetX)&(size-1))]===3)frontInk++;
  // Prioritize recognizably dark branches throughout the crown, followed
  // by non-monolithic olive/brown/tan. Warm brown still cannot dominate front.
@@ -1315,7 +1324,7 @@ function m81CutScore(phase:HeadwearCamoPlacement):number{
   Math.max(0,.04-frontInk/80)*5;
 }
 export function headwearCamoFrontBrownFraction(phase:HeadwearCamoPlacement):number{
- const indices=m81BrownIndices,size=headwearCamoSize('m81-woodland');
+ const indices=cachedIndices('m81-woodland'),size=headwearCamoSize('m81-woodland');
  let brown=0;
  // UV1 maps the forward side onto the first eighth of the 32-pixel
  // circumference. The crown/side front shares this uninterrupted print.
