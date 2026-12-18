@@ -25,13 +25,13 @@ const lateral=(p:Pt,yaw:number,side:number,width:number):Pt=>({
 export type DistanceGaitState=FootstepScheduler&{
   accumulated:number;lastFacing:number;starvations:number;
   reachViolations:number;stepsTaken:number;lastStanceWidth:number;
-  shuffleLead:number;shuffleNext:'lead'|'follow';
+  lastTravelAt:number;shuffleLead:number;shuffleNext:'lead'|'follow';
   rejected?:{at:number;x:number;y:number;yaw:number;pelvis:number;index:0|1;mode:string;speed:number;travelYaw:number;clearanceRevision?:number};
 };
 export function createDistanceGait():DistanceGaitState{
   return Object.assign(createFootstepScheduler(),{
     accumulated:0,lastFacing:0,starvations:0,reachViolations:0,
-    stepsTaken:0,lastStanceWidth:5.6,shuffleLead:1,
+    stepsTaken:0,lastStanceWidth:5.6,lastTravelAt:-100,shuffleLead:1,
     shuffleNext:'lead' as const});
 }
 export function cloneDistanceGait(s:DistanceGaitState):DistanceGaitState{
@@ -50,7 +50,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     s.initialized=true;s.accumulated=0;s.lastTime=input.time;
     s.lastPosition=clone(input.position);s.lastFacing=facing;
     s.pelvisYaw=input.rootYaw;s.mode='idle';
-    s.lastStepAt=-100;s.lastStepFoot=1;s.resets++;
+    s.lastStepAt=-100;s.lastTravelAt=-100;s.lastStepFoot=1;s.resets++;
     s.lastStanceWidth=width;s.shuffleLead=1;s.shuffleNext='lead';s.rejected=undefined;
     s.feet.forEach((f,i)=>{
       const preferred=lateral(input.position,facing,i===0?-1:1,width);
@@ -69,6 +69,12 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     Math.sin(facing-s.lastFacing),Math.cos(facing-s.lastFacing)));
   const interval=hybridStepThreshold(input);
   s.lastStanceWidth=width;
+  const starting=travelled>0&&input.time-s.lastTravelAt>.16;
+  const startingTransfer=travelled>0&&input.speed<13&&(starting||s.lastStepAt<0)&&
+    input.startTransferAllowed!==false&&input.posture==='stand'&&input.injury<2&&
+    !input.blocked&&(input.gait===undefined||input.gait==='walk');
+  if(travelled>0)s.lastTravelAt=input.time;
+  if(startingTransfer)input={...input,startingTransfer:true};
   const previousMode=s.mode;
   s.mode=classifyLocomotion(travelled/Math.max(dt,1/60),
     facing,input.travelYaw,turning/Math.max(dt,1/60),s.mode);
@@ -105,7 +111,11 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     let index=request.index;
     let foot=s.feet[index];
     const mode=request.reason==='turn'?'pivot':s.mode;
-    let landing=hybridLanding(input,index,s.feet[1-index],foot,mode,s.pelvisYaw);
+    const stepInput=(request.reason==='turn'&&!travelled&&input.stationaryTurn||
+      input.startingTransfer||request.reason==='settle'&&input.remainingTravel!==undefined)&&
+      input.gait==='walk'&&input.posture==='stand'&&input.injury<2?
+      {...input,correctiveTransfer:true}:input;
+    let landing=hybridLanding(stepInput,index,s.feet[1-index],foot,mode,s.pelvisYaw);
     // An obstructed corrective step must not starve the opposite boot.
     // A committed airborne step is still never cancelled or rescheduled.
     const noProgress=request.reason==='settle'&&distance(landing.position,foot.plantedAt)<.5&&
@@ -113,7 +123,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     if(noProgress)landing.valid=false;
     if(!landing.valid){
       const alternate=(1-index) as 0|1;
-      const other=hybridLanding(input,alternate,foot,s.feet[alternate],mode,s.pelvisYaw);
+      const other=hybridLanding(stepInput,alternate,foot,s.feet[alternate],mode,s.pelvisYaw);
       if(other.valid&&(distance(other.position,s.feet[alternate].plantedAt)>.5||
         Math.abs(angleDifference(s.feet[alternate].worldYaw,other.targetYaw))>.05)){
         index=alternate;foot=s.feet[index];landing=other;
@@ -130,7 +140,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     foot.swingFrom=clone(foot.plantedAt);foot.swingTo=clone(target);
     foot.fromYaw=foot.worldYaw;
     foot.targetYaw=landing.targetYaw;
-    beginHybridContact(foot,input);
+    beginHybridContact(foot,stepInput);
     // A delayed transfer leaving a squeeze can start with the boot
     // already stretched. Release weight promptly before the next stride.
     if(input.watchTravel&&input.gait==='walk'&&input.speed>0){

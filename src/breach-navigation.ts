@@ -34,7 +34,7 @@ export function bodyClear(p:Pt,doors:Door[],radius=OPERATOR_RADIUS,world?:Sessio
   if(!(world?world.passable(p,radius):passable(p,radius)))return false;
   return !doors.some(door=>leafGap(p,door)<radius+1);
 }
-export function sweptBodyClear(from:Pt,to:Pt,doors:Door[],
+export function sweptBodyClear(from:Pt,to:Pt,doors:readonly Door[],
   radius=OPERATOR_RADIUS,world?:SessionWorldGeometry){
   const length=distance(from,to);
   const steps=Math.max(1,Math.ceil(length/4));

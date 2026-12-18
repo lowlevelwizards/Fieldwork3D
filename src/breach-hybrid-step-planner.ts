@@ -49,6 +49,20 @@ export function decideHybridStep(
  const trailingNeedsTransfer=!!envelope&&moving&&envelope[trailing].margin<0&&
    envelope[trailing].margin<envelope[1-trailing].margin-2.2;
  const elapsed=input.time-s.lastStepAt;
+ // Don't start a long swing on the wrong support boot after a change
+ // of direction. A hip-relative fit can still leave the other ankle
+ // outside the recorder's whole-body reach by the next transfer.
+ if(input.cornerSupport&&moving&&!narrowGap&&input.gait==='walk'&&input.speed>24&&
+    input.correctiveTransfer&&elapsed+1e-8>=.13){
+   const advance=Math.min(input.speed*.25,input.remainingTravel??Infinity);
+   const future={x:input.position.x+Math.cos(input.travelYaw)*advance,
+     y:input.position.y+Math.sin(input.travelYaw)*advance};
+   const gaps=s.feet.map(f=>Math.max(dist(f.plantedAt,input.position),dist(f.plantedAt,future)));
+   const endangered=(gaps[1]>gaps[0]?1:0) as 0|1;
+   if(gaps[endangered]>horizontalLegReach()+LEG_HIP_SIDE-.25&&
+      gaps[1-endangered]<gaps[endangered]-2.2)
+     return {index:endangered,reason:'locomotion',threshold};
+ }
  const normalReady=elapsed>=
     (input.gait==='run'?.125:input.gait==='pie'?.22:input.gait==='squeeze'?.20:.18);
  // A completed brisk transfer may release a truly overextended trailing
@@ -67,9 +81,27 @@ export function decideHybridStep(
    s.shuffleLead:1-s.shuffleLead):1-s.lastStepFoot) as 0|1;
  // At rest or during a pivot, correct the more misaligned shoe first.
  // Do not force a previously selected lead to repeat unnecessarily.
- const yawErrors=s.feet.map(f=>Math.abs(angleDifference(f.worldYaw,input.rootYaw)));
+ const goal=input.pivotGoalYaw??input.rootYaw;
+ const yawErrors=s.feet.map(f=>Math.abs(angleDifference(f.worldYaw,goal)));
  const needsYaw=!moving&&Math.max(...yawErrors)>BOOT_REPLANT_ERROR;
  if(needsYaw&&(yawErrors[next]<=BOOT_REPLANT_ERROR||yawErrors[1-next]>yawErrors[next]+.24))next=(1-next) as 0|1;
+ // Let the last weight transfer catch the known end of the stride instead of
+ // waiting for the root to stop first. Do not close an already balanced stance.
+ if(moving&&input.remainingTravel!==undefined&&input.gait==='walk'&&
+    input.remainingTravel<Math.min(13,input.speed*.24)){
+   const x=input.position.x+Math.cos(input.travelYaw)*input.remainingTravel;
+   const y=input.position.y+Math.sin(input.travelYaw)*input.remainingTravel;
+   const aim=input.facingYaw??rigYawToHeading(input.rootYaw);
+   const endReach=s.feet.map((f,i)=>{
+     const side=i===0?-LEG_HIP_SIDE:LEG_HIP_SIDE;
+     return dist(f.plantedAt,{x:x-Math.sin(aim)*side,y:y+Math.cos(aim)*side});
+   });
+   const trailing=(endReach[1]>endReach[0]?1:0) as 0|1;
+   if(endReach[trailing]>5.7&&endReach[trailing]>endReach[1-trailing]+2.2)
+     return {index:trailing,reason:'settle',threshold};
+   // Root movement is still allowed, but the feet are already there.
+   if(endReach[trailing]<=6.8)return null;
+ }
  // A scripted lead/follow can pick the fresh boot while the trailing
  // one is already out of reach. Free the endangered boot first. When
  // almost crossed, make the next actual lift a corrective plant.
@@ -92,7 +124,11 @@ export function decideHybridStep(
  const urgent=Math.max(...reaches)>horizontalLegReach()-2.1;
  const offset=supportZone(s.feet,input.position).offset;
  if(!moving&&!needsYaw&&reaches[1-next]>reaches[next]+2.2&&Math.max(...reaches)>7.5)next=(1-next) as 0|1;
- const needsSettle=!moving&&!input.travelPending&&(reaches[next]>6.8||
+ // A wide but balanced stance is not a reason to insert another step
+ // once the motor stops. Measure reach from the hip, not the root center.
+ const stanceReach=!moving&&!narrowGap&&input.gait==='walk'&&!needsYaw?
+   supportReach(s.feet,input,supported)[next].current:reaches[next];
+ const needsSettle=!moving&&!input.travelPending&&(stanceReach>6.8||
    (offset>3.8&&input.time-s.lastStepAt>.55));
  // Only intervene in a genuinely directional transition, not every
  // ordinary forward stride. Select the endangered hip-relative support
@@ -114,7 +150,7 @@ export function decideHybridStep(
  // emergency anchor replacement on the second step. The usual steady
  // cadence, one-airborne-foot rule and actual motor are unchanged.
  const runLaunch=input.gait==='run'&&s.lastStepAt<0;
- if(moving&&(runLaunch||s.accumulated>=threshold||urgent||
+ if(moving&&(input.startingTransfer||runLaunch||s.accumulated>=threshold||urgent||
     s.lastStepAt<0&&s.accumulated>=threshold*.36))
    return {index:!side&&urgent&&reaches[1-next]>reaches[next]+2?
      (1-next) as 0|1:next,reason:'locomotion',threshold};

@@ -72,7 +72,7 @@ jobs:
       - name: Record exact source identity
         run: git rev-parse HEAD
       - name: Real simulation and world-space pose trace
-        run: node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --c3 --out artifacts/release-c0/locomotion.json
+        run: node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --c3 --crisp --out artifacts/release-c0/locomotion.json
       - name: C1 geometry and facing isolation contracts
         if: success() || failure()
         run: node --experimental-strip-types --test tests/release-c1-world-orientation.test.mjs tests/breach-roadmap2-stage12-world-context.test.mjs tests/refactor-e4b-motion-allocation-parity.test.mjs tests/breach-roadmap2-stage1-contracts.test.mjs tests/breach-closeout-stage2-simulation-phases.test.mjs tests/breach-closeout-stage6-integration.test.mjs
