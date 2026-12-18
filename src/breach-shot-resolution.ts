@@ -41,7 +41,8 @@ import {weaponClearance} from './breach-weapon-clearance.ts';
 import {matchingShotSight,nearShotLane,type ShotSightPreflight}
  from './breach-fire-preflight.ts';
 import {urgentFireMode} from './breach-fire-urgency.ts';
-import {CADENCE_GROUP_WINDOW,firingRhythm} from './breach-firing-cadence.ts';
+import {CADENCE_GROUP_WINDOW,firingRhythm,serviceRifleCadence} from './breach-firing-cadence.ts';
+import {FAMILY_PARTS} from './equipment-weapon-families.ts';
 import {resolveArmorImpact} from './equipment-armor.ts';
 import {retainImpactMark,retainActorImpactArt} from './breach-impact-evidence-buffer.ts';
 import {weaponImpactProfile} from './equipment-weapon-impact.ts';
@@ -290,14 +291,17 @@ export function createShotResolver(ports:ShotResolverPorts){
   }):undefined;
   const handling=shotControlImpulse(a,mode,profile,mods.recoilKick,a.burstCount>2);
   a.recoil=handling.recoil;a.stability=handling.stability;
+  const rifleParts=!secondaryWeapon&&a.weapon==='rifle'?a.weaponConfiguration?.build?.parts:undefined;
   const next=firingRhythm({
    base:weapon.interval,range,optimalRange:weapon.optimalRange,mode,
    platform:secondaryWeapon?'pistol':a.weapon,handling:a.skills.handling,
    recoilControl:a.skills.recoilControl,recoil:a.recoil,stability:a.stability,
-   burstCount:a.burstCount,condition,enemy:a.side==='red'
+   burstCount:a.burstCount,condition,enemy:a.side==='red',
+   serviceRifle:rifleParts?serviceRifleCadence(FAMILY_PARTS[rifleParts.receiver]?.feed,
+    rifleParts.receiver==='ak-rpk74'||rifleParts.barrel==='ar-spr18'):false
   });
   a.fireCd=next.seconds;
-  if(next.rhythm==='single')a.burstCount=0;
+  if(next.resetGroup||next.rhythm==='single')a.burstCount=0;
   const shotId=s.nextShotId++;
   const region=hitRegion(shotId);
   const healthBefore=civilianHit?civilianHit.actor.health:target.health;

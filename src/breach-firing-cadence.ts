@@ -26,15 +26,22 @@ export const CADENCE_GROUP_WINDOW=.48;
 const RESET_GAP=CADENCE_GROUP_WINDOW+.025;
 const unit=clampUnit;
 
+/** Game balance only: share a service-rifle rhythm by catalog feed without
+ * changing ammo, receiver compatibility, damage, or the base fire-rate stat. */
+export function serviceRifleCadence(feed:string|undefined,marksmanOrSupport=false):boolean{
+ return !marksmanOrSupport&&(feed==='stanag'||feed==='ak545'||feed==='hk556'||
+   feed==='fnc556'||feed==='g36poly556'||feed==='ak762');
+}
+
 export type FiringRhythm='single'|'pair'|'burst'|'sustained';
 type FollowupInput={
  base:number;range:number;optimalRange:number;mode:'point'|'ads';
  platform:'pistol'|'carbine'|'smg'|'rifle'|'shotgun';
  handling:number;recoilControl:number;recoil:number;stability:number;
- burstCount:number;enemy:boolean;condition:WeaponCondition;
+ burstCount:number;enemy:boolean;condition:WeaponCondition;serviceRifle?:boolean;
 };
 
-export function firingRhythm(input:FollowupInput):{rhythm:FiringRhythm;seconds:number}{
+export function firingRhythm(input:FollowupInput):{rhythm:FiringRhythm;seconds:number;resetGroup?:boolean}{
  const {base,range,optimalRange,platform,mode,burstCount,enemy,condition}=input;
  const skill=.35*normalizedShootingSkill(input.handling)+.65*normalizedShootingSkill(input.recoilControl);
  const recoil=unit(input.recoil),settled=unit(input.stability);
@@ -46,16 +53,17 @@ export function firingRhythm(input:FollowupInput):{rhythm:FiringRhythm;seconds:n
  if(platform==='shotgun')return {rhythm:'single',
    seconds:minBase*(1+Math.max(0,strain-.17)*.32)};
 
- const automatic=platform==='carbine'||platform==='smg';
+ const compact=platform==='carbine'||platform==='smg';
+ const burstCapable=compact||(platform==='rifle'&&input.serviceRifle===true);
  const allowCloseGroup=mode==='point'&&near>.25&&strain<.36&&condition.disturbance<.72;
  // Fast strings need both a compact automatic profile and a stable enough
  // firing position. Re-evaluate after every round: strain can end it early.
- const sustained=allowCloseGroup&&automatic&&near>.52&&skill>=.72&&
+ const sustained=allowCloseGroup&&compact&&near>.52&&skill>=.72&&
    strain<.24&&condition.disturbance<.20;
  const pair=allowCloseGroup||(range<=optimalRange*.78&&
    skill>=.55&&strain<.19&&condition.disturbance<.29);
  const rhythm:FiringRhythm=sustained?'sustained':
-   (allowCloseGroup&&automatic?'burst':pair?'pair':'single');
+   (allowCloseGroup&&burstCapable?'burst':pair?'pair':'single');
  const limit=rhythm==='sustained'?5:rhythm==='burst'?3:rhythm==='pair'?2:1;
  if(burstCount<limit){
   const scale=rhythm==='sustained'?.58-near*.25-skill*.14+strain*.55:
@@ -72,5 +80,16 @@ export function firingRhythm(input:FollowupInput):{rhythm:FiringRhythm;seconds:n
   return {rhythm,seconds:deliberate};
  const pause=rhythm==='sustained'?minBase*(1.55+strain):
    rhythm==='burst'?minBase*(1.15+strain):deliberate;
- return {rhythm,seconds:Math.max(RESET_GAP+(rhythm==='single'?distance*.10:0),pause)};
+ const reset=Math.max(RESET_GAP+(rhythm==='single'?distance*.10:0),pause);
+ // A committed close contact can start a fresh group before the normal
+ // elapsed-time boundary. Loss of control blends back to deliberate pacing.
+ // Reset the group explicitly: otherwise a shorter gap keeps the previous
+ // count alive and every subsequent shot winds up stuck in the reset branch.
+ const urgency=allowCloseGroup&&rhythm!=='single'?
+   unit((75-range)/38)*unit(1-condition.disturbance/.46)*unit((.37-strain)/.21):0;
+ if(urgency>0){
+  const quick=Math.max(base*.78,.30+(1-skill)*.09+strain*.11)*(enemy?1.30:1);
+  return {rhythm,seconds:reset-Math.max(0,reset-quick)*urgency,resetGroup:true};
+ }
+ return {rhythm,seconds:reset};
 }

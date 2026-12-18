@@ -193,3 +193,25 @@ test('an unobserved down behind a closed barrier does not invalidate the local c
  assert.ok(lead.shots>0,'the concealed state must not leak into fire decisions');
  assert.ok(s.shots.every(shot=>!shot.hit&&shot.targetId===null));
 });
+
+test('area fire preserves its own pace without imposing the longer wait on a new direct target',()=>{
+ for(const confirm of [false,true]){
+  let seen=false;
+  const x=scenario('engage','none',true,(a,b)=>a===x.lead&&b===x.guard&&seen);
+  const {lead,guard,s,run}=x;
+  Object.assign(guard,{health:100,maxHealth:100});
+  const tick=()=>{lead.fireCd=Math.max(0,lead.fireCd-1/60);s.seconds+=1/60;run.fire(s,lead,1/60);};
+  tick();
+  assert.equal(s.shots[0]?.targetId,null,'starts with an area shot');
+  const first=s.shots[0].firedAt,physical=lead.fireCd;
+  seen=confirm;
+  for(let i=0;i<50&&lead.shots<2;i++)tick();
+  assert.equal(lead.shots,2);
+  const next=s.shots.find(q=>q.firedAt>first&&q.shooterId===lead.id);
+  assert.equal(next?.targetId,confirm?guard.id:null);
+  const gap=next.firedAt-first;
+  assert.ok(gap>=physical-1e-8,'direct confirmation never bypasses the shared base shot delay');
+  if(confirm)assert.ok(gap<physical*1.6,gap);
+  else assert.ok(gap>=physical*1.6,gap);
+ }
+});

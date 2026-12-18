@@ -274,9 +274,12 @@ function solidBarrierBetween(s:Session,from:Pt,to:Pt):boolean{
  return sessionWorldGeometry(s).staticWallBlocksRay(ray)||doorBlocksSightRay(s.doors,ray);
 }
 const lastFirmTarget=new WeakMap<TeamActor,{id:string;at:number}>();
+// Preserve area-fire pacing without exporting its extra wait to direct
+// contact. The normal shot cooldown still gates all follow-ups and actions.
+const nextAreaShotAt=new WeakMap<TeamActor,number>();
 function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
  condition:WeaponCondition,mods:WeaponHandlingModifiers,automatic=false,visualBacked=false){
-  if(!point||a.fireCd>0)return;
+  if(!point||a.fireCd>0||s.seconds<(nextAreaShotAt.get(a)??0))return;
   a.weaponYaw=approachAngle(a.weaponYaw,angle(a.p,point),dt*4.5*mods.turn);
   a.aim=Math.min(1,a.aim+dt*1.3);
   if(a.aim<(automatic?.48:.65)||Math.abs(angleDifference(a.weaponYaw,
@@ -330,7 +333,8 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
   damageStruckCover(s,impact.coverHits,WEAPONS[a.weapon].damage*.36,fraction,a.id);
   const materialImpacts=emitMaterialEvents(s,from,far,impact.materialHits,fraction,a.weapon==='shotgun'?'shotgun':undefined);
   const ignitionEvidence=captureIgnitionEvidence(a,d(a.p,point),a.velocity>10,false);
-  a.fireCd=WEAPONS[a.weapon].interval*1.6;
+  a.fireCd=WEAPONS[a.weapon].interval;
+  nextAreaShotAt.set(a,s.seconds+a.fireCd*1.6);
   a.magazine--;a.shots++;a.lastShotAt=s.seconds;a.burstCount=0;
   if(a.side==='blue')refreshCarriedBurden(a);
   const control=shotControlImpulse(a,'area',profile,mods.recoilKick,false);
