@@ -4,6 +4,9 @@ import {resolveHandlingDecision} from '../src/breach-handling-decision.ts';
 import {weaponClearance} from '../src/breach-weapon-clearance.ts';
 import {prepareShotSight,matchingShotSight} from '../src/breach-fire-preflight.ts';
 import {directOperatorPose} from '../src/breach-pose-director.ts';
+import {createOperatorRig,poseOperator} from '../src/breach-operator-rig.ts';
+import {weaponLandmarks} from '../src/breach-weapon-presentation.ts';
+import {Vector3} from 'three';
 
 const input={x:0,z:0,heading:0,weaponYaw:0,weapon:'carbine',aim:0,
  velocity:24,recoil:0,posture:'stand',handlingIntent:'look'};
@@ -31,18 +34,55 @@ test('incapacitation and busy hands outrank watch, stale aim and local clearance
  }
 });
 
-test('free raised fit before short stock, a valid compact fit before high/low fallback',()=>{
- const clear=display();assert.equal(clear.placement.compression,0);
- for(const [wallShape,yaw,oldCarry] of [[wall(22,60,-8),0,'high'],[wall(7,-60,4),-.5,'low']]){
-  const legacy=weaponClearance({...input,weaponYaw:yaw},[],[],[wallShape]);
-  assert.equal(legacy.carryOverride,oldCarry);
-  const compact=display({weaponYaw:yaw},[wallShape]);
-  assert.equal(compact.handling,'short');assert.equal(compact.placement.blocked,false);
-  assert.ok(compact.placement.compression>0);assert.equal(compact.reason,'wall');
-  assert.ok(['under','over'].includes(compact.placement.shortRoute));
+test('a passive wall approach keeps ready until contact, pulls back, then increases short-stock compression',()=>{
+ assert.equal(display({},[wall(34,-60,60)]).placement.shoulderPullback,undefined);
+ const pull=display({weapon:'smg'},[wall(26,-60,60)]);
+ assert.equal(pull.handling,'ready');
+ assert.ok(pull.placement.shoulderPullback>1&&pull.placement.shoulderPullback<3.2);
+ const sequence=Array.from({length:41},(_,i)=>display({weapon:'smg'},[wall(23.5-i*.25,-60,60)]));
+ assert.ok(sequence.every(d=>d.handling==='short'&&!d.placement.blocked&&d.reason==='wall'));
+ for(let i=1;i<sequence.length;i++){
+  const increment=sequence[i].placement.compression-sequence[i-1].placement.compression;
+  assert.ok(increment>=0&&increment<.06,`sample ${i}: ${increment}`);
  }
- const hard=display({},[wall(5,-60,60)]);
- assert.equal(hard.validFiringAngle,false);
+ assert.equal(display({},[wall(5,-60,60)]).validFiringAngle,false);
+});
+
+test('geometry uses the actual span: nearby jamb stays ready and a small offset avoids a tuck',()=>{
+ const nonIntersecting=display({},[wall(18,-30,-7)]);
+ assert.equal(nonIntersecting.handling,'ready');
+ assert.equal(nonIntersecting.placement.encountered,undefined);
+ const jamb=wall(7,-60,4);
+ const old=weaponClearance({...input,weaponYaw:-.5},[],[],[jamb]);
+ assert.equal(old.carryOverride,'low');
+ const adjusted=display({weaponYaw:-.5},[jamb]);
+ assert.equal(adjusted.handling,'ready');
+ assert.ok(adjusted.placement.shoulderOffset>0);
+ assert.equal(adjusted.placement.compression,0);
+ const shape=wall(29,-60,60);
+ assert.equal(display({weapon:'smg'},[shape]).placement.encountered,undefined);
+ assert.equal(display({weapon:'rifle'},[shape]).handling,'short');
+ // At this distance, the compact SMG runs out of usable compact fits
+ // but the full lower carry physically clears the wall.
+ assert.equal(display({weapon:'smg'},[wall(5,-60,60)]).handling,'low');
+});
+
+test('person crossing has immediate precedence, even with active aim and an intervening wall',()=>{
+ const friend={x:31,y:5,posture:'stand'};
+ for(const facts of [{},{aim:.9,threatRange:75,handlingIntent:'engage'}]){
+  const swept=display(facts,[],{},[{...friend,y:-20}]);
+  assert.notEqual(swept.reason,'friendly');
+  const nearby=display(facts,[],{},[friend]);
+  assert.equal(nearby.handling,'high');
+  assert.equal(nearby.reason,'friendly');
+  assert.equal(nearby.validFiringAngle,false);
+  assert.equal(nearby.placement.compression,0);
+  assert.equal(display(facts,[wall(29,-60,60)],{},[friend]).reason,'friendly');
+ }
+ const aiming={...input,aim:.9,threatRange:80,handlingIntent:'engage'};
+ const check=prepareShotSight(aiming,[],[],[],[friend]);
+ assert.equal(check.clearance.blocker,'friendly');
+ assert.equal(check.clearance.blocked,true);
 });
 
 test('preflight shares a result but does not change fixed-tick shot clearance or reuse across inputs',()=>{
@@ -65,4 +105,25 @@ test('diagnostics consume motor-owned correction and real cover contact without 
  assert.equal(d.coverRest,anchor);assert.equal(d.correction,correction);
  assert.equal(display({},[],{coverContact:{...contact,releasedAt:1}}).coverRest,null);
  assert.equal(display().correction,null);
+});
+
+
+test('the live rig raises the actual model on the first frame of a crossing',()=>{
+ const rig=createOperatorRig('stage3-crossing','blue');
+ const art=weaponLandmarks('carbine');
+ try{
+  const draw=(seconds,friends)=>{
+   const decision=display({velocity:0},[],{},friends);
+   poseOperator(rig,{...basePose,velocity:0,seconds,heading:0,shotHeading:0,travelYaw:0,
+    handlingIntent:'look',handlingDecision:decision,aimBlend:0,stride:0,injury:0,
+    posture:'stand',poseContactAudit:true,turning:0,aiming:false,firing:false,down:false,surrender:false,
+    poseSolids:{doors:[],world:{someWallNearPoint:()=>false,someCoverNearPoint:()=>false}}},1/60);
+   rig.root.updateMatrixWorld(true);
+   return rig.weapon.localToWorld(new Vector3(art.muzzle.x,art.muzzle.y,art.muzzle.z)).y;
+  };
+  const before=draw(1,[]);
+  const raised=draw(1+1/60,[{x:31,y:5,posture:'stand'}]);
+  assert.equal(rig.root.userData.fieldHandling.renderedCarry,'high');
+  assert.ok(raised-before>8,`actual muzzle heights ${before} then ${raised}`);
+ }finally{rig.dispose();}
 });

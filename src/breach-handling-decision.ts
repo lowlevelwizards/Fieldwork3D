@@ -46,7 +46,7 @@ export function resolveHandlingDecision(input:MuzzleInput,doors:readonly Door[],
   {...input,carryOverride:desired.handling,aim:0,threatRange:null}:input;
  const requested=disabled||action==='pre-open'?desired.handling:input.carryOverride??desired.handling;
  const placement=weaponClearance(sample,doors,cover,walls,friends,{
-  requested,compactFirst:context.view==='display'&&action==='free'&&input.aim<.20
+  requested,displayFree:context.view==='display'&&action==='free'
  });
  const handling=disabled?'low':placement.carryOverride??requested;
  const blend=placement.carryBlend??1;

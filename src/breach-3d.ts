@@ -3076,11 +3076,14 @@ export class TacticalScene3D{
         this.actorPhaseCosts.allyContextMs+=performance.now()-allyStart;
         this.actorPhaseCosts.allyPeerVisits+=allyPeers.length;
       }
-      if(actor.side==='blue'&&!actuallyAhead&&!activeAim){
+      if(actor.side==='blue'){
         for(const person of s.civilians){
-          if(person.health<=0||person.carriedById||!teammateAheadProjectedOffset(
-            person.p.x-actor.p.x,person.p.y-actor.p.y,fx,fy))continue;
-          if(presentCivilian(s,person,omniscient,replayDisclosurePolicy)){actuallyAhead=true;break;}
+          if(person.health<=0||person.carriedById)continue;
+          const dx=person.p.x-drawActor.x,dz=person.p.y-drawActor.z;
+          if(dx*dx+dz*dz>=90*90||!presentCivilian(s,person,omniscient,replayDisclosurePolicy))continue;
+          nearbyAllies.push(safetyBodyFor({p:person.p,posture:'stand'}));
+          if(!activeAim&&teammateAheadProjectedOffset(person.p.x-actor.p.x,person.p.y-actor.p.y,fx,fy))
+            actuallyAhead=true;
         }
       }
       if(handlingIntent==='stack'&&actuallyAhead&&!rearStack)handlingIntent='door';

@@ -35,13 +35,13 @@ export type MuzzleInput={x:number;z:number;heading:number;
   equipment?:EquipmentLoadout};
 export const MUZZLE_TIP=19.5;
 type SpanPoint={x:number;y:number;z:number};
-export type WeaponSpanSample=MuzzleSample&{rear?:SpanPoint;twoHanded?:boolean};
+export type WeaponSpanSample=MuzzleSample&{rear?:SpanPoint;grips?:readonly SpanPoint[];twoHanded?:boolean};
 export function muzzleAtShot(p:MuzzleInput):MuzzleSample{
  return sampleWeaponSpan(p,false);
 }
 /** Optional rear landmark for a clearance query. Ordinary shot events,
  * replay data and public muzzle samples keep their original shape. */
-export function sampleWeaponSpan(p:MuzzleInput,span=true):WeaponSpanSample{
+export function sampleWeaponSpan(p:MuzzleInput,span=true,grips=false):WeaponSpanSample{
   if(p.secondaryWeapon)return secondaryMuzzleAtShot({...p,weapon:p.secondaryWeapon});
   const handling=p.carryOverride??handlingPose({aim:p.aim,moving:Math.min(1,p.velocity/72),
     obstruction:!!p.obstruction,friendlyNear:!!p.friendlyNear,
@@ -86,6 +86,19 @@ export function sampleWeaponSpan(p:MuzzleInput,span=true):WeaponSpanSample{
   if(rear){
     sample.rear={x:p.x+rear.x,y:chest+rear.y,z:p.z+rear.z};
     sample.twoHanded=fit.twoHanded;
+    if(grips){
+      // The legacy fit flag precedes offset/pullback translation. A
+      // presentation candidate must check the translated contact points.
+      if(handling!=='short'&&(p.shoulderOffset||p.shoulderPullback)){
+        const reachable=(v:THREE.Vector3,z:number)=>
+          (v.x-1)**2+(v.y-4)**2+(v.z-z)**2<=19.9**2;
+        sample.twoHanded=reachable(fit.primary,7)&&reachable(fit.support,-7);
+      }
+      sample.grips=[fit.primary,fit.support].map(point=>{
+        point.applyAxisAngle(worldUp,-p.heading);
+        return {x:p.x+point.x,y:chest+point.y,z:p.z+point.z};
+      });
+    }
   }
   return sample;
 }

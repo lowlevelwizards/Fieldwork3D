@@ -195,6 +195,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     clearanceBlend:placement.carryBlend,clearanceFrom:placement.carryFrom,
     clearanceRetraction:placement.retraction,clearanceBlocked:placement.blocked,
     shoulderPullback:placement.shoulderPullback,shortRoute:placement.shortRoute,
+    shoulderOffset:placement.shoulderOffset??p.shoulderOffset,
     shortCompression:placement.obstruction?placement.compression:
       p.shortCompression??(p.handlingIntent==='squeeze'?1:undefined)};
 
@@ -1402,7 +1403,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     !p.heldRecoveryPitch&&!p.handlingOverride&&!treatmentActive&&!throwActive&&
     !equipmentActive&&!transportContact&&!physicalContact&&!p.traversalProgress&&
     p.handlingIntent!=='run'&&p.handlingIntent!=='traverse';
-  if(passiveWatchFit||automaticDoorCarry){
+  if((passiveWatchFit||automaticDoorCarry)&&placement?.blocker!=='friendly'){
     const muzzle=P(landmarks.muzzle.x*landmarks.lengthScale,landmarks.muzzle.y,landmarks.muzzle.z);
     const shoulders:[THREE.Vector3,THREE.Vector3]=[shoulderFor(0),shoulderFor(1)];
     const armsFor=(candidate:WeaponFit):[LimbSolution,LimbSolution]|undefined=>{
@@ -2015,7 +2016,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // a binary swap of the two wrists to an unrelated retention pose.
   const physicalSidearm=!!sidearmId&&!p.labPistolContacts&&!shieldHeld&&!transportStow&&
     !p.secondaryReload&&(!!sidearmShape||!!p.heldShotPose)&&switchPose.pistol>=1;
-  const pistolHandling=physicalSidearm?chooseCarry({
+  const pistolHandling=physicalSidearm&&!p.handlingDecision?chooseCarry({
     aim:aimLevel,moving,obstruction:false,friendlyNear:!!p.friendlyNear,
     friendlyAhead:p.friendlyAhead,intent:p.handlingIntent,threatRange:p.threatRange
   }).handling:handling;

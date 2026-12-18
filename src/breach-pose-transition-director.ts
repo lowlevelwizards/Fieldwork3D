@@ -84,6 +84,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
  let bends:[THREE.Vector3,THREE.Vector3]|null=null;
  let hands:[THREE.Vector3,THREE.Vector3]|null=null;
  if(p.deterministic||p.down||p.surrender||p.firing||(!field&&p.reload>0)||
+    p.handlingDecision?.placement.blocker==='friendly'||
     p.handlingTransition||p.physicalContact||p.treatmentActive||p.equipmentInteraction||
     p.primaryGrounded||p.unarmedPreview||p.secondaryReload||
     (p.secondarySwitch?.fraction??0)>0||p.transportContact||p.loadedTransport){
