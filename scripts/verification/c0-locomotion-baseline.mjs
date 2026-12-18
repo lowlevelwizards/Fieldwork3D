@@ -11,10 +11,12 @@ import {createHash} from 'node:crypto';
 import {Vector3} from 'three';
 import {captureAnatomy} from './c5-anatomy-witness.mjs';
 const observeAnatomy=process.argv.includes('--c5-anatomy');
+const verifyCrisp=process.argv.includes('--crisp');
 import {withTemporarySiteGeometry,activeSite,WALLS,COVER} from '../../src/breach-core.ts';
 import {sessionWorldGeometry} from '../../src/breach-world-context.ts';
 import {footAnchorReachable} from '../../src/breach-navigation.ts';
-import {newSession,team,planMove,planWatch,planWait,stepSession,toggling} from '../../src/breach-game.ts';
+import {newSession,team,planMove,planCivilianInteraction,planWatch,planWait,stepSession,toggling} from '../../src/breach-game.ts';
+import {createCivilian} from '../../src/breach-civilian-types.ts';
 import {MissionRecorder} from '../../src/breach-replay.ts';
 import {observeFacingTicks} from '../../src/breach-facing-authority.ts';
 import {createOperatorRig,poseOperator} from '../../src/breach-operator-rig.ts';
@@ -78,6 +80,19 @@ const cases=[
  {name:'corner-mirrored-aligned-world',alignWorld:true,settle:6,ticks:720,setup:(s,a)=>{
   for(const p of [pt(185,120),pt(185,65),pt(120,65)])
    assert.ok(planMove(s,a.id,p));
+ }},
+ {name:'post-evacuation-watch',settle:4,setup:(s,a)=>{
+  const person=createCivilian({id:'civ:movement-witness',role:'resident',persona:'steady',
+   activity:'waiting',position:pt(120,137),heading:0,roomId:'open',appearanceSeed:5});
+  person.state='compliant';s.civilians.push(person);
+  assert.ok(planCivilianInteraction(s,a.id,person.id,'evacuate'));
+  assert.ok(planWatch(s,a.id,pt(40,120),undefined,'here'));
+  assert.ok(planMove(s,a.id,pt(185,120)));
+ },check:(s,a)=>{
+   assert.ok(s.civilians[0].directedMovement?.kind==='evacuate'||
+     s.civilians[0].state==='evacuated','EVACUATE must execute before checking movement');
+   assert.deepEqual(a.aimInstruction?.point,pt(40,120));
+   assert.ok(a.p.x>175);
  }},
  {name:'hinged-threshold-aligned-world',alignWorld:true,site:stage1DoorSite(),settle:3,ticks:900,setup:(s,a)=>{
   assert.ok(planMove(s,a.id,pt(310,350)));
@@ -230,6 +245,7 @@ function summarize(rows,diagnostics){
 }
 const reports=[];
 for(const scenario of cases){
+ if(scenario.name==='post-evacuation-watch'&&!verifyCrisp)continue;
  const result=withTemporarySiteGeometry(scenario.alignWorld?structuredClone(scenario.site??site):null,()=>{
   const s=newSession(0,undefined,'full-view','standard','hold',structuredClone(scenario.site??site));
   const a=team(s)[0];a.heading=0;a.weaponYaw=0;
@@ -273,6 +289,7 @@ for(const scenario of cases){
     if(a.plan.length===0)break;
    }
    assert.ok(frames.length>10,'scenario did not execute: '+scenario.name);
+   scenario.check?.(s,a);
    // A repeat/backward lookup must not alter recorded contact evidence.
    const end=frames.at(-1).t;
    const t=end*.5;
@@ -309,6 +326,29 @@ const worldControls=[
  return {reference,control,sameOutcomes:a.outcomeHash===b.outcomeHash,
    sameContacts:a.contactHash===b.contactHash};
 });
+if(verifyCrisp){
+ const scenario=name=>reports.find(r=>r.name===name);
+ for(const name of ['forward-stop','watch-moving-lateral','watch-moving-reverse']){
+   const {frames,summary}=scenario(name);
+   const start=frames.find(f=>Math.hypot(f.root[0]-frames[0].root[0],f.root[1]-frames[0].root[1])>.02);
+   const unload=frames.find(f=>f.feet.some(foot=>foot.phase==='unloading'));
+   assert.ok(start&&unload&&unload.t-start.t<=.05,name+' initial weight transfer lag');
+   assert.equal(summary.sourceInvalidFrames,0,name+' slipped out of reach');
+ }
+ for(const name of ['watch-pivot-180-extended','watch-pivot-opposite']){
+   const {summary}=scenario(name);
+   assert.ok(summary.terminalCoherentStanceAt!==null&&summary.terminalCoherentStanceAt<1.5,
+     name+' slow turn settle');
+   assert.ok(summary.acceptedSteps<=7,name+' excessive pivot steps');
+ }
+ for(const name of ['corner-reversal-extended','corner-reversal-mirrored','post-evacuation-watch']){
+   const {summary}=scenario(name);
+   assert.equal(summary.sourceInvalidFrames,0,name+' invalid support');
+   assert.equal(summary.supportIdentityDriftFrames,0,name+' sliding planted support');
+   assert.equal(summary.displayedAnkleCrossFrames+summary.displayedKneeCrossFrames,0,name+' legs crossed');
+   assert.ok(summary.terminalCoherentStanceAt!==null,name+' never settled');
+ }
+}
 const report={schema:1,stage:'C4.3',baseline:'1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed',
  clock:'simulation 60Hz; deterministic rig at exact tick; no interpolated scene',
  environment:{node:process.version,platform:process.platform,arch:process.arch},
@@ -317,7 +357,8 @@ const report={schema:1,stage:'C4.3',baseline:'1b531e5b87e1cebc4d4f4a48aed322f0b3
  'Consecutive contact can include a full phase transition; investigate trace before classifying drift.',
  'CPU timings are observational. Existing defects are reported, not hidden by new thresholds.',
  'Aligned-world controls intentionally activate matching legacy geometry; reference cases retain prior setup. Extra session clearance probes are diagnostic only.'],
- cases:reports,parity,worldControls};
+ cases:reports.filter(c=>c.name!=='post-evacuation-watch'),parity,worldControls,
+ ...(verifyCrisp?{firstPass:reports.filter(c=>c.name==='post-evacuation-watch')}:{})};
 const outArg=process.argv.indexOf('--out');
 if(outArg>=0){const file=process.argv[outArg+1];assert.ok(file);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,JSON.stringify(report,null,2)+'\n');}
 console.log(JSON.stringify(reports.map(({name,summary,outcomeHash,contactHash})=>({name,summary,outcomeHash,contactHash})),null,2));

@@ -3,9 +3,10 @@
  * No frame-by-frame bone transforms or duplicate gait implementation.
  */
 import type {TeamActor} from './breach-game.ts';
-import type {Door} from './breach-core.ts';
+import {OPERATOR_RADIUS,type Door} from './breach-core.ts';
 import type {SessionWorldGeometry} from './breach-world-context.ts';
-import {footAnchorReachable,footSwingClear} from './breach-navigation.ts';
+import {approachingNarrowThreshold} from './breach-passage.ts';
+import {footAnchorReachable,footSwingClear,sweptBodyClear} from './breach-navigation.ts';
 import {sampleContactPhase} from './breach-hybrid-contact.ts';
 import {headingToRigYaw} from './breach-foot-yaw.ts';
 import {classifyContactAnchor,type FootTarget,type FootstepInput,type StepReason,type ContactValidity} from './breach-footsteps.ts';
@@ -28,7 +29,7 @@ type ActorTrack={
   events:[FootEvent[],FootEvent[]];last:{x:number;y:number;t:number};
   /** Replay-only interval lookup. False for old/out-of-order foot history. */
   orderedTouchdowns:[boolean,boolean];
-  travelYaw:number;lastStepAt:number;
+  travelYaw:number;lastStepAt:number;cornerSupportUntil?:number;
   travelYawEvents:{at:number;yaw:number}[];
   pelvisYawEvents:{at:number;yaw:number}[];
 };
@@ -242,14 +243,53 @@ export class ReplayMotionRecorder{
       // use the waypoint when the actual motion is directly toward it.
       // MOVE completes within five units of the goal in order movement.
       let remainingTravel:number|undefined;
-      if(nextOrder?.kind==='move'&&(!followingOrder||followingOrder.kind==='wait')){
+      // Read one proven next leg for the landing forecast; this never
+      // shortcuts a route or substitutes a doorway traversal.
+      let travelCorner:FootstepInput['travelCorner'];
+      if(world&&actor.side==='blue'&&nextOrder?.kind==='move'&&
+         actuallyMoving>9&&!actor.squeeze&&!actor.traversal&&!actor.traversalPending&&
+         !actor.fireRetreatTarget&&!actor.autoSidestep&&!actor.carryingId&&
+         !actor.doorTraversal&&!nextOrder.entryDoorId&&actor.blockedTime<.12){
+        const bend=actor.nav[0]??nextOrder.p;
+        const end=actor.nav[1]??(bend!==nextOrder.p&&Math.hypot(bend.x-nextOrder.p.x,bend.y-nextOrder.p.y)>.25?
+          nextOrder.p:followingOrder?.kind==='move'&&!followingOrder.entryDoorId?followingOrder.p:undefined);
+        const dx=bend.x-position.x,dy=bend.y-position.y;
+        const length=Math.hypot(dx,dy);
+        if(end&&length>1&&length<16&&
+           (dx*Math.cos(track.travelYaw)+dy*Math.sin(track.travelYaw))/length>.985){
+          const x=end.x-bend.x,y=end.y-bend.y,d=Math.hypot(x,y);
+          if(d>5){
+            const yaw=Math.atan2(y,x),dot=Math.cos(yaw-track.travelYaw);
+            const preview={x:bend.x+x/d*Math.min(d,12),y:bend.y+y/d*Math.min(d,12)};
+            if(dot>-.30&&dot<.92&&
+               !approachingNarrowThreshold(position,bend,doors)&&
+               !approachingNarrowThreshold(bend,preview,doors)&&
+               sweptBodyClear(position,bend,doors,OPERATOR_RADIUS,world)&&
+               sweptBodyClear(bend,preview,doors,OPERATOR_RADIUS,world))
+              travelCorner={distance:length,yaw};
+            if(travelCorner&&!watchTravel)track.cornerSupportUntil=time+.58;
+          }
+        }
+      }
+      if(!travelCorner&&nextOrder?.kind==='move'&&(!followingOrder||followingOrder.kind==='wait')){
         const dx=nextOrder.p.x-position.x,dy=nextOrder.p.y-position.y;
         const remaining=Math.hypot(dx,dy);
         if(remaining<16&&remaining>0&&
            (dx*Math.cos(track.travelYaw)+dy*Math.sin(track.travelYaw))/remaining>.97)
           remainingTravel=Math.max(0,remaining-5);
       }
-      const input:FootstepInput={time,position,rootYaw,watchTravel,remainingTravel,
+      const stationaryTurn=!!world&&actuallyMoving<1&&!actor.traversal&&
+        !actor.traversalPending&&!actor.squeeze&&!actor.fireRetreatTarget&&
+        (nextOrder?.kind==='look'||(!nextOrder||nextOrder.kind==='wait')&&
+          actor.aimInstruction?.mode==='track'&&actor.aimInstruction.source!=='stack');
+      const input:FootstepInput={time,position,rootYaw,watchTravel,remainingTravel,travelCorner,
+        startTransferAllowed:nextOrder?.kind==='move'&&!actor.traversal&&!actor.traversalPending&&
+          !actor.doorTraversal&&!nextOrder.entryDoorId&&!actor.carryingId&&
+          (actuallyMoving>=13||!approachingNarrowThreshold(position,nextOrder.p,doors)),
+        cornerSupport:!watchTravel&&!actor.doorTraversal&&!actor.squeeze&&!actor.traversal&&
+          !actor.traversalPending&&nextOrder?.kind==='move'&&time<=(track.cornerSupportUntil??-1),
+        stationaryTurn,pivotGoalYaw:actor.pivotEpisode&&stationaryTurn?
+          headingToRigYaw(actor.pivotEpisode.goal):undefined,
         facingYaw:actor.heading,
         turnSide:actor.pivotEpisode?.side===1?-1:actor.pivotEpisode?.side===-1?1:undefined,
         travelYaw:track.travelYaw,speed:Math.min(actor.velocity,actuallyMoving),

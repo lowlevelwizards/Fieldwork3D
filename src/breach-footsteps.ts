@@ -41,6 +41,19 @@ export type FootstepInput={
   travelPending?:boolean;
   /** Remaining ground travel before a planned stop, if known. */
   remainingTravel?:number;
+  /** Distance to a nearby route bend and heading of its proven next leg.
+   * Forecast only: the motor still follows exactly the original route. */
+  travelCorner?:{distance:number;yaw:number};
+  /** Short support window around a validated bend. */
+  cornerSupport?:boolean;
+  /** Existing stationary motor commitment, in rig yaw. */
+  pivotGoalYaw?:number;
+  /** No travel or traversal owns this turn. */
+  stationaryTurn?:boolean;
+  /** Bounded first weight transfer after actual motion restarts. */
+  startingTransfer?:boolean;
+  /** Restrict anticipatory starts to ordinary movement away from doorway choreography. */
+  startTransferAllowed?:boolean;
   /** A high-speed, support-limited directional transfer, selected by gait. */
   correctiveTransfer?:boolean;
   /** Existing session index revision, for invalidating blocked candidate retries. */

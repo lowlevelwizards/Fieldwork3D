@@ -27,16 +27,31 @@ export function hybridLanding(input:FootstepInput,index:number,
  // Landing is constrained in the support frame, not the motor's as-yet
  // unsupported heading. Forecast only one bounded orientation increment.
  const transitional=Math.abs(lag)>.35;
- const facing=transitional?rigYawToHeading(supportedYaw+Math.max(-.35,Math.min(.35,lag))):motorFacing;
+ const stationaryPivot=mode==='pivot'&&input.stationaryTurn&&input.speed<6&&input.gait==='walk'&&
+   input.posture==='stand'&&input.injury<2;
+ const goal=stationaryPivot?(input.pivotGoalYaw??input.rootYaw):input.rootYaw;
+ const shortest=angleDifference(supportedYaw,goal);
+ const pivotArc=input.turnSide&&Math.abs(shortest)>Math.PI-.22?
+   input.turnSide*Math.abs(shortest):shortest;
+ const placementYaw=supportedYaw+Math.max(-.64,Math.min(.64,pivotArc));
+ const facing=stationaryPivot?rigYawToHeading(placementYaw):
+   transitional?rigYawToHeading(supportedYaw+Math.max(-.35,Math.min(.35,lag))):motorFacing;
  const policy=directionalFootPlan(input,mode,index as 0|1,stepFoot.worldYaw);
  const d=hybridPhaseDurations(input);
  // Bounded motor-velocity projection for an airborne foot, never a
  // presentation-layer position correction.
  const horizon=d.unload+d.swing+d.landing*.5;
- const expected=Math.min(input.speed*horizon*policy.travelProjection,
+ const pace=input.startingTransfer?input.speed+Math.min(21,180*horizon*.5):input.speed;
+ const expected=Math.min(pace*horizon*policy.travelProjection,
    horizontalLegReach()*.89,input.remainingTravel??Infinity);
- const future={x:input.position.x+Math.cos(input.travelYaw)*expected,
-   y:input.position.y+Math.sin(input.travelYaw)*expected};
+ const project=(distance:number)=>{
+   const corner=input.travelCorner;
+   const before=Math.min(distance,corner?.distance??Infinity);
+   const after=distance-before,yaw=corner?.yaw??input.travelYaw;
+   return {x:input.position.x+Math.cos(input.travelYaw)*before+Math.cos(yaw)*after,
+     y:input.position.y+Math.sin(input.travelYaw)*before+Math.sin(yaw)*after};
+ };
+ const future=project(expected);
  const sign=index===0?-1:1,width=input.gait==='squeeze'?2.6:
   input.posture==='crouch'?6.2:5.6;
  const futureHip=lateral(future,facing,sign*LEG_HIP_SIDE);
@@ -46,11 +61,10 @@ export function hybridLanding(input:FootstepInput,index:number,
  const travelLead=(transitional||input.correctiveTransfer)&&input.speed>34&&input.gait!=='pie'&&input.gait!=='squeeze'&&input.injury<2?
    Math.max(policy.travelLead,Math.min(horizontalLegReach()*.48,input.speed*(d.unload+d.swing)*.75)):
    policy.travelLead;
- const boundedLead=Math.min(travelLead,Math.max(0,(input.remainingTravel??Infinity)-expected));
- const projected={
-   x:future.x+Math.cos(input.travelYaw)*boundedLead,
-   y:future.y+Math.sin(input.travelYaw)*boundedLead};
- const preferred=lateral(projected,transitional?facing:policy.landingFacing,
+ const launchLead=input.startingTransfer&&input.posture==='stand'&&input.injury<2?3.5:0;
+ const boundedLead=Math.min(travelLead+launchLead,Math.max(0,(input.remainingTravel??Infinity)-expected));
+ const projected=project(expected+boundedLead);
+ const preferred=lateral(projected,stationaryPivot||transitional?facing:policy.landingFacing,
    sign*width+policy.sideBias);
  const otherSide=dotSide(future,other.plantedAt,facing);
  const wanted=dotSide(future,preferred,facing);
@@ -90,12 +104,13 @@ export function hybridLanding(input:FootstepInput,index:number,
    {position:other.plantedAt,worldYaw:other.worldYaw});
  // Both feet must take the same route around a reversal. A boot still
  // trailing the pelvis can otherwise take the opposite arc across ±pi.
- const turnTarget=transitional?supportedYaw+Math.max(-1.15,Math.min(1.15,lag)):input.rootYaw;
+ const turnTarget=stationaryPivot?supportedYaw+Math.max(-1.45,Math.min(1.45,pivotArc)):
+   transitional?supportedYaw+Math.max(-1.15,Math.min(1.15,lag)):input.rootYaw;
  const standardYaw=plannedBootYaw(stepFoot.worldYaw,turnTarget,undefined,input.turnSide);
  // Test a purposeful larger stationary replant first, then the normal
  // conservative increment if the physical candidate cannot accommodate it.
  let targetYaw=mode==='pivot'&&input.speed<6&&input.gait!=='squeeze'&&input.gait!=='pie'&&input.injury<2?
-   plannedBootYaw(stepFoot.worldYaw,turnTarget,BOOT_CORRECTIVE_MAX_STEP_YAW,input.turnSide):standardYaw;
+   plannedBootYaw(stepFoot.worldYaw,turnTarget,stationaryPivot?1.1:BOOT_CORRECTIVE_MAX_STEP_YAW,input.turnSide):standardYaw;
  const clearSwing=(p:Pt)=>{
    let prior=initialClearance;
    for(const t of [.2,.4,.6,.8,1]){

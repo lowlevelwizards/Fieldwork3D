@@ -20,8 +20,8 @@ export function supportReach(feet:readonly [FootstepState,FootstepState],
  const facing=rigYawToHeading(pelvisYaw),sx=-Math.sin(facing)*LEG_HIP_SIDE,
   sy=Math.cos(facing)*LEG_HIP_SIDE;
  const d=hybridPhaseDurations(input),horizon=d.unload+d.swing;
- const dx=Math.cos(input.travelYaw)*Math.max(0,input.speed)*horizon,
-  dy=Math.sin(input.travelYaw)*Math.max(0,input.speed)*horizon;
+ const advance=Math.min(Math.max(0,input.speed)*horizon,input.remainingTravel??Infinity);
+ const dx=Math.cos(input.travelYaw)*advance,dy=Math.sin(input.travelYaw)*advance;
  const reach=horizontalLegReach();
  return ([0,1] as const).map(i=>{
   const anchor=feet[i].plantedAt,sign=i===0?-1:1;
