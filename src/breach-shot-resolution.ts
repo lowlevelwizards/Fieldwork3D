@@ -1,3 +1,5 @@
+import {actorActionOwner,hasArmedDrag} from './breach-action-handoff.ts';
+import {resolveHandlingDecision} from './breach-handling-decision.ts';
 import {coverRestAtShot,COVER_REST_SPREAD_REDUCTION} from './breach-cover-weapon-rest.ts';
 import {recordReactiveArea} from './breach-reactive-area.ts';
 import {captureIgnitionEvidence} from './breach-shot-evidence.ts';
@@ -41,7 +43,7 @@ import {shotDispersionCone} from './breach-shot-ignition.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {matchingShotSight,nearShotLane,type ShotSightPreflight}
  from './breach-fire-preflight.ts';
-import {urgentFireMode} from './breach-fire-urgency.ts';
+import {compactSpreadScale,urgentFireMode} from './breach-fire-urgency.ts';
 import {CADENCE_GROUP_WINDOW,firingRhythm,serviceRifleCadence} from './breach-firing-cadence.ts';
 import {FAMILY_PARTS} from './equipment-weapon-families.ts';
 import {resolveArmorImpact} from './equipment-armor.ts';
@@ -97,7 +99,9 @@ export function createShotResolver(ports:ShotResolverPorts){
   shatterStruckWindows,damageStruckCoverings}=ports;
  function commitShot(s:Session,a:TeamActor,target:TeamActor,
   ctx:ShotCommitContext):void{
-  if(!activeCombatant(a)||!activeCombatant(target))return;
+  if(!activeCombatant(a)||!activeCombatant(target)||a.firePolicy==='hold'||
+     actorActionOwner(a,s.seconds,!!ctx.secondaryWeapon&&!!a.carryingId&&
+       (hasArmedDrag(a,s.operators)||hasArmedDrag(a,s.civilians)))!=='free')return;
   const {mode,range,moving,mods,weapon,profile,condition,secondaryWeapon}=ctx;
   // An unissued, half-drawn or reloading pistol cannot fire.
   const pistol=secondaryWeapon?a.equipment?.secondary:undefined;
@@ -121,7 +125,7 @@ export function createShotResolver(ports:ShotResolverPorts){
   // deliberately forces a fresh settled solve here for safety and parity.
   let sightClearance=matchingShotSight(ctx.preflight,sightInput,
     s.doors,COVER,WALLS,friends)??
-    weaponClearance(sightInput,s.doors,COVER,WALLS,friends);
+    resolveHandlingDecision(sightInput,s.doors,COVER,WALLS,friends,{view:'shot'}).placement;
   if(sightClearance.blocked){
     a.lastFireBlock=sightClearance.blocker;
     if(sightClearance.blocker==='friendly')
@@ -144,8 +148,7 @@ export function createShotResolver(ports:ShotResolverPorts){
    a.lastFireBlock='cover';requestClearFireStep(s,a,target,'muzzle');return;
   }
   const threatYaw=Math.atan2(target.p.y-a.p.y,target.p.x-a.p.x);
-  if(sightClearance.carryOverride==='short'&&
-    urgentFireMode(mode,a.aim,sightClearance,threatYaw)!=='point')return;
+  if(urgentFireMode(mode,a.aim,sightClearance,threatYaw)===null)return;
   if(observedCivilianFireLane(s,a,
      {x:sightMuzzle.x,y:sightMuzzle.z},sightMuzzle.y,
      target.p,effectiveAimHeight(target))){
@@ -181,8 +184,7 @@ export function createShotResolver(ports:ShotResolverPorts){
   const optic=roomAwareLighting(s)&&nvgOperational(a)?issuedNightVision(a.equipment)??false:false;
   const unsupportedCone=shotDispersionCone(a,mode,range,moving,mods,
     weapon.optimalRange,profile,condition)*
-    (sightClearance.carryOverride==='short'?
-      1.30+Math.max(0,sightClearance.compression)*.38:1)*
+    compactSpreadScale(sightClearance)*
     (roomAwareLighting(s)?lowLightDispersion(nightVisionLightingLevel(s,target.id,optic),optic,range):1);
   // If the dispersed sample leaves the top, use ordinary ballistics
   // with the same RNG draws; never reroll for a better supported path.
@@ -196,17 +198,20 @@ export function createShotResolver(ports:ShotResolverPorts){
       proposedYaw=shotYaw(a.weaponYaw,cone,magnitudeRoll,directionRoll);
     }
   }
-  const shotClearance=weaponClearance({x:a.p.x,z:a.p.y,heading:a.heading,
+  const shotDecision=resolveHandlingDecision({x:a.p.x,z:a.p.y,heading:a.heading,
     weaponYaw:proposedYaw,shoulderOffset:rest?.side??a.aimSideOffset??0,sampleEjection:true,
     coverRestLift:rest?.lift,shoulderPullback:rest?.pullback,weapon:a.weapon,secondaryWeapon,
     weaponConfiguration:a.weaponConfiguration,equipment:a.equipment,aim:a.aim,posture:a.posture,coverStanceDrop:a.coverStanceDrop??0,
     velocity:a.velocity,recoil:a.recoil,threatRange:range},s.doors,COVER,WALLS,
-    friends);
+    friends,{view:'shot'});
+  const shotClearance=shotDecision.placement;
   if(shotClearance.blocked){
     a.lastFireBlock=shotClearance.blocker;return;
   }
-  if(shotClearance.carryOverride==='short'&&
-    urgentFireMode(mode,a.aim,shotClearance,threatYaw)!=='point'){
+  const ignitionMode=urgentFireMode(mode,a.aim,shotClearance,threatYaw);
+  // A dispersed ADS sample that needs a point-only tuck cannot use the
+  // earlier ADS authorization. Wait for a fresh centered point solution.
+  if(!shotDecision.validFiringAngle||ignitionMode!==mode){
     a.lastFireBlock=shotClearance.blocker;return;
   }
   const muzzle=shotClearance.muzzle;
@@ -216,10 +221,6 @@ export function createShotResolver(ports:ShotResolverPorts){
   // Spread may put another teammate in the actual bullet corridor.
   const shotTarget=muzzleEndpoint(muzzlePoint,yaw,
     Math.max(1,d(muzzlePoint,target.p)));
-  if(observedCivilianFireLane(s,a,muzzlePoint,muzzle.y,
-     shotTarget,effectiveAimHeight(target))){
-    civilianShotWithheld(s,a);return;
-  }
   if(assessFriendlyLane(muzzlePoint,muzzle.y,shotTarget,
     effectiveAimHeight(target),friends).blocker==='friendly'){
     a.lastFireBlock='friendly';return;
@@ -241,6 +242,9 @@ export function createShotResolver(ports:ShotResolverPorts){
   if(assessFriendlyLane(muzzlePoint,muzzle.y,far,strikeHeight,
     friends).blocker==='friendly'){
     a.lastFireBlock='friendly';return;
+  }
+  if(observedCivilianFireLane(s,a,muzzlePoint,muzzle.y,far,strikeHeight)){
+    civilianShotWithheld(s,a);return;
   }
   const muzzleReach=strikeSurface(a.p,muzzlePoint,s,
     muzzle.y,muzzle.y);

@@ -6,6 +6,7 @@ export type BashRole='push'|'receive'|'glass'|null;
 export type GlassBashContact={x:number;y:number;height:number};
 export const GLASS_BASH_IMPACT=.28;
 export const GLASS_BASH_DURATION=.62;
+export const BODY_CONTACT_DURATION=.53;
 export type ContactReaction={active:boolean;weight:number;
   lean:number;reach:number;head:number;brace:number};
 const clamp=(x:number,a:number,b:number)=>Math.min(b,Math.max(a,x));
@@ -24,8 +25,8 @@ export function contactReaction(age:number,role:BashRole,
     return {active,weight:Math.max(windup,strike),lean:.11*windup-.21*strike,
       reach:5.2*strike,head:.08*strike,brace:blocked?.35:0};
   }
-  const progress=clamp(age/.53,0,1);
-  const active=role!==null&&age>=0&&age<.53;
+  const progress=clamp(age/BODY_CONTACT_DURATION,0,1);
+  const active=role!==null&&age>=0&&age<BODY_CONTACT_DURATION;
   const weight=active?Math.sin(Math.PI*progress):0;
   return {active,weight,
     lean:active?weight*(role==='push'?-.14:.19):0,

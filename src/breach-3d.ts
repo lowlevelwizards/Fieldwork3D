@@ -1,3 +1,4 @@
+import {actorActionOwner,isArmedDragPatient,KICK_POSE_SECONDS} from './breach-action-handoff.ts';
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
 import {presentedWeaponSeat} from './rendering/breach-presented-weapon-seat.ts';
 import {authoredAttentionHeading,boundedAttentionBearing,npcAttentionHeading} from './breach-order-lifecycle.ts';
@@ -2954,9 +2955,9 @@ export class TacticalScene3D{
       const activeDoor=plannedDoor??(actor.lastDoorId?
         this.frameDoorsById.get(actor.lastDoorId):undefined);
       const handle=activeDoor?
-        actor.lastDoorMethod==='kick'&&actor.kickImpactPoint&&activeDoor.id===actor.lastDoorId&&s.seconds-actor.lastDoorAt<.76?
+        actor.lastDoorMethod==='kick'&&actor.kickImpactPoint&&activeDoor.id===actor.lastDoorId&&s.seconds-actor.lastDoorAt<KICK_POSE_SECONDS?
           actor.kickImpactPoint:
-        actor.lastDoorMethod==='kick'&&activeDoor.id===actor.lastDoorId&&s.seconds-actor.lastDoorAt<.76?
+        actor.lastDoorMethod==='kick'&&activeDoor.id===actor.lastDoorId&&s.seconds-actor.lastDoorAt<KICK_POSE_SECONDS?
           (()=>{const leaf=doorLeafSegment(activeDoor);
             return {x:leaf.a.x+(leaf.b.x-leaf.a.x)*.78,
               y:leaf.a.y+(leaf.b.y-leaf.a.y)*.78};})():
@@ -3016,7 +3017,9 @@ export class TacticalScene3D{
             entryToolVerdict(lockpickDoor,'pick').seconds:1.5))):0;
       const threat=actor.targetId?
         this.frameActorsById.get(actor.targetId):null;
-      const activeAim=!!firing||!!threat&&threat.health>0&&!threat.surrendered;
+      const ownsAction=actorActionOwner(actor,s.seconds,!!carriedSubject&&isArmedDragPatient(actor,carriedSubject));
+      const activeAim=ownsAction==='free'&&
+        (!!firing||!!threat&&threat.health>0&&!threat.surrendered);
       const threatRange=activeAim&&threat?Math.hypot(threat.p.x-actor.p.x,
         threat.p.y-actor.p.y):null;
       const presentationAim=activeAim?actor.aim:0;
@@ -3111,11 +3114,9 @@ export class TacticalScene3D{
         friendlyAhead:actuallyAhead,handlingIntent
       },s.doors,s.coverState,sessionWorldGeometry(s).walls,nearbyAllies,{
         view:'display',previousShortRoute:hint?.route,previousReady:hint?.ready,attentionYaw:passiveAttention,coverContact:physicalContact,overhead:siteReadyOverhead(s.site),
-        action:actor.health<=0||actor.surrendered?'incapacitated':
-          actor.reload>0||actor.secondaryReload||actor.treatmentActive||actor.carryingId||actor.transportContact||lockpickActive?'busy-hands':
-          previewPreOpen||!activeAim&&physicalContact?.releasedAt===null&&
-            (physicalContact.intent==='environment'||physicalContact.intent==='covering'||
-              physicalContact.intent==='door'&&physicalContact.anchor.id.endsWith(':pre-open'))?'pre-open':'free',
+        action:ownsAction==='down'?'incapacitated':
+          previewPreOpen||ownsAction==='door'?'pre-open':
+          ownsAction==='free'||ownsAction==='traverse'?'free':'busy-hands',
         correction:actor.fireRetreatTarget&&actor.fireRetreatReason?
           {point:actor.fireRetreatTarget,reason:actor.fireRetreatReason}:null
       });
@@ -3332,11 +3333,11 @@ export class TacticalScene3D{
         custodyWalking:actor.surrendered&&!!actor.escortLeaderId||
           actor.surrendered&&actor.suspectEscapeMode==='flee',
         aiming:!actor.traversal&&presentationAim>.20,
-        turning:interpolatedPoseScalar(actor,renderFrame,'turning'),firing:!!firing&&!actor.traversal,
-        aimBlend:firing?actor.aim:activeAim?interpolatedPoseScalar(actor,renderFrame,'aim'):0,recoil:actor.recoil*6,
+        turning:interpolatedPoseScalar(actor,renderFrame,'turning'),firing:!!firing&&activeAim,
+        aimBlend:activeAim&&firing?actor.aim:activeAim?interpolatedPoseScalar(actor,renderFrame,'aim'):0,recoil:actor.recoil*6,
         shotHeading:previewPreOpen?doorFacing:carryYaw,
         attentionHeading:handlingIntent==='look'?passiveAttention??undefined:undefined,
-        heldShotPose:!actor.traversal&&firing&&(drawnPistol?
+        heldShotPose:activeAim&&firing&&(drawnPistol?
           firing.secondaryWeapon===actor.equipment?.secondary?.weapon:firing.weapon===actor.weapon)?
           heldShotPose(firing,flashCue.duration):undefined,
         heldRecoveryPitch:followThrough,

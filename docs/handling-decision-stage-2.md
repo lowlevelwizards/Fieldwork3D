@@ -41,3 +41,32 @@ Known nearby people are checked independently of materials. The display tries hi
 - The handling decision can keep ready/aim on the verified top rather than tucking because there is cover nearby. The rig seats one rigid held model and both grip targets; it still rejects a fit that collides with art or exceeds arm reach. The existing physical contact clock blends the seat and is recorded in replay. Movement, turning away, occupied hands and losing the top release it.
 - Settled direct ADS shots can receive up to 8% less in-game dispersion; the rig also reduces weapon drift. Recoil impulse and recovery, weapon differences, area fire, shot authorization, and teammate/civilian checks are unchanged. Ignition rechecks the actual lane and perturbed aim; if that sample leaves support it uses ordinary spread from the same RNG draws.
 - Focused tests run the actual Session and rig: held WATCH and ADS, grip seating, supported vs unsupported spread, blocked and unsafe lanes, moved/broken cover, release, and replay seeking. Numerical tuning is a first pass, not an all-map playtest.
+
+## Stage 9: ignition and action handoffs
+
+The fixed-tick action owner is read by combat and presentation. It reads existing
+order, grip, equipment and retention clocks; it doesn't move hands, start another
+animation, save a redundant WATCH instruction or approve a shot. Starting an
+approach is not the same as taking physical contact. Return to stored LOOK/WATCH
+when the hand owner releases and normal attention is eligible, otherwise resume
+ordinary carry. A new player order still wins.
+
+| Action | Entry and active hand/weapon owner | Release and firing |
+| --- | --- | --- |
+| Primary or sidearm reload | Existing reload transaction; firing hand keeps the held model and support hand owns ammunition. A portable light stows during sidearm reload. | Return on reload completion or existing cancel path; no fire during reload. |
+| Open/close/hold or kick | Support hand owns an actual leaf contact, firing hand supports the raised retained weapon. Kick uses the existing planted-foot/body pose and a held, non-firing weapon. | No fire through the existing grip/motion release. |
+| Lockpick and utility use | Keyway/tool gesture owns the applicable hand(s); restraint borrows both. Existing retention decides whether the weapon is held, slung, holstered or physically placed. | Release follows the recorded contact or action clock; no fire while occupied. |
+| Treatment | Medical owns both hands; the existing retention/placement transaction handles the released weapon. | Transport/medical owners and retrieval/redraw must release before firing. |
+| Carry/drag | Transport owns the hands except for a reciprocal, already-settled one-hand pistol drag. Weapon placement/retention stays with inventory. | No fire in pickup/set-down, two-hand drag or carry. The settled pistol exception uses normal policy and lane checks. |
+| Traversal/squeeze | Motor and authored traversal pose own body/support hands; no aiming while vaulting and the squeeze keeps its compact pose. | Validated movement release returns to the prior eligible intent; no fire during either. |
+| Injury/down/surrender | An injury guard is a passive rig pose and yields to an eligible active aim; no separate injury fire policy. Down/surrender own visible release, with the world firearm registry retaining item ownership. | Down or surrender cannot fire; do not automatically re-arm incapacitated actors. |
+| Sidearm and handheld flashlight | Transfer owns combat hands until the selected weapon settles. Already-drawn pistol can fire in its right hand with a compatible light in its left; a held primary does not borrow a second light hand. | Light toggle remains authored through temporary stow. The existing light transition controls when the lamp returns and emits. |
+
+Direct and area fire continue from a fixed-tick resolved muzzle. A centered and
+a dispersed fit do not share permission. High/low holds and invalid compact
+fits cannot ignite; a valid short-stock can authorize direct point fire, with
+dispersion rising continuously as compression increases. Full outgoing rays
+recheck allies and **observed** civilians; material interception and the original
+acquisition, disclosure and fire-policy rules remain in their respective owners.
+The shot event drives the firing pose, never the other way around. Replay
+uses recorded action windows and shot poses, not live browser-frame history.

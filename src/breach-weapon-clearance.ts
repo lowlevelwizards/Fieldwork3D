@@ -215,7 +215,10 @@ export function weaponClearance(input:MuzzleInput,
     }
     return {...best,muzzle:tip(best.muzzle)};
   }
-  return {...fallback!,muzzle:tip(fallback!.muzzle)};
+  // We reached the fallback only when no candidate could hold both
+  // required contacts. A clear barrel alone is not a valid shooting pose.
+  return {...fallback!,blocked:true,blocker:fallback!.blocked?fallback!.blocker:encountered,
+    muzzle:tip(fallback!.muzzle)};
 }
 
 // Presentation candidates reuse the same weapon landmarks and fit as the rig.

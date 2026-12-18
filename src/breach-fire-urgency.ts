@@ -55,12 +55,19 @@ export const SHORT_STOCK_FIRE_YAW_LIMIT=.42;
 export function urgentFireMode(normal:FiringMode|null,aim:number,
  clearance:Pick<ClearanceResult,'blocked'|'carryOverride'|'muzzle'>,
  targetYaw:number):FiringMode|null{
- if(clearance.blocked)return null;
+ if(clearance.blocked||clearance.carryOverride==='high'||clearance.carryOverride==='low')return null;
  if(clearance.carryOverride!=='short')return normal;
  if(aim<.34||Math.abs(angleDelta(clearance.muzzle.yaw,targetYaw))>
    SHORT_STOCK_FIRE_YAW_LIMIT||
    Math.abs(clearance.muzzle.pitch)>.46)return null;
  return 'point';
+}
+
+/** Interpolate this game-only penalty from an uncompressed hold to the
+ * fully folded pose. A shallow tuck no longer pays a full entry surcharge. */
+export function compactSpreadScale(clearance:Pick<ClearanceResult,'carryOverride'|'compression'>):number{
+ return clearance.carryOverride==='short'?
+  1+.68*Math.max(0,Math.min(1,clearance.compression)):1;
 }
 
 /** Game-only defensive eligibility for an already identified NPC. Visibility,

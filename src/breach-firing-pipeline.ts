@@ -1,6 +1,7 @@
 import {geometricallyVisible,observerBodyVisible} from './breach-visual-acquisition.ts';
 import {shotPressureAtActor} from './breach-shot-pressure.ts';
 import {reactiveAreaResponse,consumeReactiveAreaRound,defenderReactiveAreaResponse} from './breach-reactive-area.ts';
+import {actorActionOwner,hasArmedDrag} from './breach-action-handoff.ts';
 import {captureIgnitionEvidence} from './breach-shot-evidence.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
@@ -284,11 +285,11 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
   const spread=shotDispersionCone(a,'ads',range,a.velocity>10,mods,
     WEAPONS[a.weapon].optimalRange,profile,condition)*.9;
   const proposedYaw=shotYaw(a.weaponYaw,spread,random(s),random(s));
-  const clearance=weaponClearance({x:a.p.x,z:a.p.y,
+  const {clearance,decision}=prepareShotSight({x:a.p.x,z:a.p.y,
     heading:a.heading,weaponYaw:proposedYaw,shoulderOffset:a.aimSideOffset??0,sampleEjection:true,
     weapon:a.weapon,weaponConfiguration:a.weaponConfiguration,equipment:a.equipment,aim:a.aim,posture:a.posture,coverStanceDrop:a.coverStanceDrop??0,
-    velocity:a.velocity,recoil:a.recoil},s.doors,areaWorld.cover,areaWorld.walls);
-  if(clearance.blocked)return;
+    velocity:a.velocity,recoil:a.recoil},s.doors,areaWorld.cover,areaWorld.walls,friends);
+  if(!decision.validFiringAngle||urgentFireMode('ads',a.aim,clearance,angle(a.p,point))!=='ads')return;
   const muzzle=clearance.muzzle;
   const yaw=muzzle.yaw;
   const from={x:muzzle.x,y:muzzle.z};
@@ -616,7 +617,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(a.secondaryReload&&(a.plan[0]?.kind!=='reload'||
       a.plan[0].id!==a.secondaryReload.orderId))a.secondaryReload=null;
   if(!a.carryingId&&a.plan[0]?.kind==='evacuate'&&a.plan[0].transportArmed){a.aim=0;return;}
-  const armedTransport=!!a.carryingId&&[...s.operators,...s.civilians].some(p=>p.id===a.carryingId&&p.carriedById===a.id&&p.transportMode==='drag')&&a.transportArmed===true&&a.secondarySwitch?.active==='secondary'&&a.secondarySwitch.desired==='secondary'&&a.secondarySwitch.fraction>=1&&!!a.equipment?.secondary?.weapon;
+  const armedTransport=!!a.carryingId&&(hasArmedDrag(a,s.operators)||hasArmedDrag(a,s.civilians));
   if(a.transportContact||a.carryingId&&!armedTransport){a.aim=0;a.aimSideTarget=0;return;}
   if(a.retentionHolstering){a.aim=0;return;}
   if(a.primaryPlacement&&(a.primaryPlacement.kind==='place'||a.primaryPlacement.kind==='retrieve'||((a.primaryPlacement.kind==='placed'||a.primaryPlacement.kind==='retrieved')&&a.primaryPlacement.point&&a.primaryPlacement.elapsed<.48))&&a.reload<=0){a.aim=0;return;}
@@ -663,6 +664,11 @@ function fire(s:Session,a:TeamActor,dt:number){
       a.secondarySwitch?.desired==='secondary')&&!sidearm){
     a.aimSideTarget=0;a.burstCount=0;return;
   }
+  // Sidearm auto-reload is also a handover; no insertion may begin
+  // while an existing interaction or its release owns a hand.
+  if(sidearm&&actorActionOwner(a,s.seconds,armedTransport)!=='free'){
+    a.aim=Math.max(0,a.aim-dt*3);a.targetId=null;a.aimSideTarget=0;return;
+  }
   if(sidearm){
     a.aimSideTarget=0;a.aimSideOffset=0;
     if(a.secondaryReload)return;
@@ -700,6 +706,15 @@ function fire(s:Session,a:TeamActor,dt:number){
   // Reload independently of sprint/no-target exits. An empty gun begins
   // its emergency reload as soon as both hands are available.
   if(a.reload>0){advanceReload(s,a,dt);return;}
+  // Only the fixed-step action releases the hands. Do not reacquire,
+  // start an emergency reload, or start either fire path mid-handoff.
+  const owner=actorActionOwner(a,s.seconds,armedTransport);
+  if(owner!=='free'){
+    a.aim=Math.max(0,a.aim-dt*3);a.aimSideTarget=0;
+    a.targetId=null;a.burstCount=0;
+    if(a.squeeze)settlePassiveBearing(s,a,dt);
+    return;
+  }
   if(!sidearm&&a.magazine<=0){
      status('EMPTY');
     if(a.reserve>0&&!a.traversal&&!a.squeeze&&!a.carryingId&&
@@ -713,16 +728,6 @@ function fire(s:Session,a:TeamActor,dt:number){
     else a.aim=Math.max(0,a.aim-dt*2);
     settlePassiveBearing(s,a,dt);return;
   }
-  // Medical intervention occupies both hands; no free shots while treating.
-  if(a.plan[0]?.kind==='treat'||a.treatmentActive){
-    a.aim=Math.max(0,a.aim-dt*3);return;
-  }
-  // Hands are supporting a vault or window climb. Suppress firing until
-  // the verified landing; otherwise muzzle traces would originate at floor
-  // height while the body is airborne.
-  if(a.traversal){a.aim=Math.max(0,a.aim-dt*3);return;}
-  // Shoulder-first passage keeps the long weapon tucked until clear.
-  if(a.squeeze){a.aim=Math.max(0,a.aim-dt*2);settlePassiveBearing(s,a,dt);return;}
   // Sprinting is a traversal decision, not free accurate fire on the move.
   if(a.pace==='run'||a.plan[0]?.moveMode==='sprint'){
     a.burstCount=0;
@@ -1094,8 +1099,8 @@ function fire(s:Session,a:TeamActor,dt:number){
     recoil:a.recoil,threatRange:range,coverStanceDrop:a.coverStanceDrop??0
   },s.doors,world.cover,world.walls,friends);
   const muzzle=shotPreflight.clearance;
-  const mode=urgentFireMode(readyMode(range,a.aim,sidearm?'smg':a.weapon),
-    a.aim,muzzle,desiredYaw);
+  const mode=shotPreflight.decision.validFiringAngle?
+    urgentFireMode(readyMode(range,a.aim,sidearm?'smg':a.weapon),a.aim,muzzle,desiredYaw):null;
   const canImproveTuck=!sidearm&&!muzzle.blocked&&muzzle.carryOverride==='short'&&
     muzzle.compression>=.50&&a.aim>=.34&&
     Math.abs(angleDifference(desiredYaw,a.weaponYaw))<=.38;

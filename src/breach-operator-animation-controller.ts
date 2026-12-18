@@ -1,3 +1,4 @@
+import {KICK_POSE_SECONDS,inActionWindow} from './breach-action-handoff.ts';
 import {REST_GRIP_HEIGHT,REST_PULLBACK,REST_SHOULDER_REACH,restShoulderOffset} from './breach-cover-rest-fit.ts';
 import {assessFriendlyLane} from './breach-fire-safety.ts';
 import {groundedFall,groundDistanceToSegment} from './breach-ground-geometry.ts';
@@ -306,7 +307,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     frame.chest.position.x+=balance.chestForward;
   }
   const kickAge=p.seconds-p.lastDoorAt;
-  const kick=!p.down&&!p.surrender&&p.doorMethod==='kick'&&kickAge>=0&&kickAge<.76?
+  const kick=!p.down&&!p.surrender&&p.doorMethod==='kick'&&inActionWindow(kickAge,KICK_POSE_SECONDS)?
     kickMotion(kickAge):null;
   const {handling}=preparedDecision;
   // The existing transition sampler remains the ONLY rig-owned historical

@@ -1,3 +1,4 @@
+import {actorActionOwner} from './breach-action-handoff.ts';
 /** Fieldwork's fixed-step, two-hand COVER REST. A surface contact grants
  * neither a new order nor a shot. The contact clock also drives replay. */
 import type {Obstacle,Pt} from './breach-core.ts';
@@ -33,14 +34,11 @@ function stableTop(o:Obstacle):boolean{
 
 export function coverRestEligible(s:Session,a:TeamActor):boolean{
  const order=a.plan[0];
- return a.health>0&&!a.surrendered&&!a.restrained&&a.velocity<=2&&Math.abs(a.turning)<=.25&&
+ return actorActionOwner(a,s.seconds,false)==='free'&&!a.restrained&&a.velocity<=2&&Math.abs(a.turning)<=.25&&
    a.aim>=.10&&Math.cos(a.heading-a.weaponYaw)>.87&&
    (!!a.targetId||!!a.aimInstruction&&a.aimInstruction.source!=='stack'&&a.aimInstruction.source!=='entry')&&
-   !a.traversal&&!a.traversalPending&&!a.squeeze&&!a.fireRetreatTarget&&a.pace!=='run'&&
-   !a.reload&&!a.secondaryReload&&a.magazine>0&&!a.treatmentActive&&!a.doorHandContact&&
-   !a.transportContact&&!a.carryingId&&!a.carriedById&&a.flashUntil<=s.seconds&&
-   s.seconds-a.lastThrowAt>=.70&&s.seconds-a.lastBashAt>=.62&&
-   (s.seconds-a.lastDoorAt>=1.12||a.lastDoorMethod==='kick')&&!a.retentionHolstering&&
+   !a.traversalPending&&!a.fireRetreatTarget&&a.pace!=='run'&&
+   a.magazine>0&&a.flashUntil<=s.seconds&&s.seconds-a.lastBashAt>=.62&&
    (!a.secondarySwitch||a.secondarySwitch.active==='primary'&&a.secondarySwitch.desired==='primary'&&a.secondarySwitch.fraction===0)&&
    (!order||order.kind==='look'||order.kind==='wait'||order.kind==='sync')&&
    !shieldIsHeld(a.shieldState??undefined)&&!handheldLightHeld(a,s.seconds)&&
