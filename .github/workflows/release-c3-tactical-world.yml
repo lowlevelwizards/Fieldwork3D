@@ -269,8 +269,25 @@ jobs:
           (cd c3-go-exact-base && node --experimental-strip-types scripts/audit-release-c11-missions.mjs ../c3-go-exact-base-missions.json)
           node scripts/compare-veh-mission-parity.mjs c3-before-missions.json c3-go-exact-base-missions.json c3-after-missions.json c3-go-historical-delta.json
           node scripts/compare-release-c11-missions.mjs c3-go-exact-base-missions.json c3-after-missions.json c3-go-exact-delta.json
-      - name: Reject exact historic mission world regression (non-authoring changes)
-        if: ${{ (github.head_ref != 'feature/veh-vehicle-overhaul' && github.head_ref != 'feature/veh11-art-refinement' && github.head_ref != 'feature/veh12-identity-palette' && github.head_ref != 'feature/ad0-ad1-architectural-diversity' && github.head_ref != 'sd2-functional-programs' && github.head_ref != 'sd3-architectural-transitions' && github.head_ref != 'sd4-circulation-journeys' && github.head_ref != 'sd5-residential-architecture' && github.head_ref != 'sd6-public-architecture' && github.head_ref != 'sd7-industrial-service' && github.head_ref != 'sd8-whole-zone-furnishing' && github.head_ref != 'sd9-specialized-installations') && github.head_ref != 'ir0-ir2-interaction-reliability' && github.head_ref != 'release/gameplay-coherence-g-o' }}
+      # Ordinary non-authoring releases compare against current production,
+      # because released SD/VEH authoring intentionally changed old coordinates.
+      # Retain historical drift evidence and the separate historic map gate.
+      - name: Checkout exact PR base for ordinary non-authoring releases
+        if: ${{ github.event_name == 'pull_request' && ((github.head_ref != 'feature/veh-vehicle-overhaul' && github.head_ref != 'feature/veh11-art-refinement' && github.head_ref != 'feature/veh12-identity-palette' && github.head_ref != 'feature/ad0-ad1-architectural-diversity' && github.head_ref != 'sd2-functional-programs' && github.head_ref != 'sd3-architectural-transitions' && github.head_ref != 'sd4-circulation-journeys' && github.head_ref != 'sd5-residential-architecture' && github.head_ref != 'sd6-public-architecture' && github.head_ref != 'sd7-industrial-service' && github.head_ref != 'sd8-whole-zone-furnishing' && github.head_ref != 'sd9-specialized-installations') && github.head_ref != 'ir0-ir2-interaction-reliability' && github.head_ref != 'release/gameplay-coherence-g-o') }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: c3-current-exact-base
+      - name: Reject exact current mission world regression and report historic drift
+        if: ${{ github.event_name == 'pull_request' && ((github.head_ref != 'feature/veh-vehicle-overhaul' && github.head_ref != 'feature/veh11-art-refinement' && github.head_ref != 'feature/veh12-identity-palette' && github.head_ref != 'feature/ad0-ad1-architectural-diversity' && github.head_ref != 'sd2-functional-programs' && github.head_ref != 'sd3-architectural-transitions' && github.head_ref != 'sd4-circulation-journeys' && github.head_ref != 'sd5-residential-architecture' && github.head_ref != 'sd6-public-architecture' && github.head_ref != 'sd7-industrial-service' && github.head_ref != 'sd8-whole-zone-furnishing' && github.head_ref != 'sd9-specialized-installations') && github.head_ref != 'ir0-ir2-interaction-reliability' && github.head_ref != 'release/gameplay-coherence-g-o') }}
+        run: |
+          ln -s "$PWD/node_modules" c3-current-exact-base/node_modules
+          cp scripts/audit-release-c11-missions.mjs c3-current-exact-base/scripts/audit-release-c11-missions.mjs
+          (cd c3-current-exact-base && node --experimental-strip-types scripts/audit-release-c11-missions.mjs ../c3-current-exact-base-missions.json)
+          node scripts/compare-veh-mission-parity.mjs c3-before-missions.json c3-current-exact-base-missions.json c3-after-missions.json c3-current-historical-delta.json
+          node scripts/compare-release-c11-missions.mjs c3-current-exact-base-missions.json c3-after-missions.json c3-mission-delta.json
+      - name: Historical mission world comparison (manual)
+        if: github.event_name == 'workflow_dispatch'
         run: node scripts/compare-release-c11-missions.mjs c3-before-missions.json c3-after-missions.json c3-mission-delta.json
       - name: TypeScript and production Vite build
         run: npm run build
@@ -286,6 +303,8 @@ jobs:
             c3-before-missions.json
             c3-after-missions.json
             c3-mission-delta.json
+            c3-current-exact-base-missions.json
+            c3-current-historical-delta.json
             c3-go-exact-base-missions.json
             c3-go-historical-delta.json
             c3-go-exact-delta.json

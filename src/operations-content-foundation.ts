@@ -31,6 +31,7 @@ add('weapon-preset','eastern',4,['ak-ak105']);
 add('weapon-preset','shared',4,['r870-police-wood','r870-police-synthetic','r870-police-extended'],'Shared imported specialist shotgun');
 add('weapon-preset','shared',5,['r870-tactical-magpul','r870-mcs-cqb','r870-mcs-breacher','r870-tac14','hk-mp5a2','hk-mp5a3'],'Shared imported specialist options; actual model names retained');
 add('equipment','shared',1,['primary-none','primary-rifle','head-none','head-cap','head-helmet','armor-none','armor-soft','rig-none','rig-light','rig-full','belt-none','belt-light','belt-standard','backpack-none','backpack-field','top-uniform','top-light','legs-field','hands-none','hands-gloves','feet-boots','feet-leather','feet-hiking-boots','medical-none','medical-basic','medical-trauma','backpack-medical','utility-radio','tactical-none','utility-none','utility-light']);
+add('equipment','shared',2,['utility-web-light']);
 add('equipment','shared',2,['primary-carbine','belt-battle','belt-padded','backpack-day','backpack-expedition','backpack-comms','tactical-smoke']);
 add('equipment','shared',3,['armor-carrier','backpack-assault','backpack-hydration','tactical-flash','utility-wedge']);
 add('equipment','shared',4,['primary-smg','primary-shotgun','backpack-panel','utility-breach','utility-pry','utility-cutter','utility-camera']);

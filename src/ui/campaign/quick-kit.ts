@@ -203,7 +203,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     (slot==='armor'?profile.torso.label:profile.head.label)+' · '+Math.round(carriedEquipmentSummary(kit,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies}).mobility*100)+'% mobility · ':
     slot==='medical'?medicalSupplyCount(kitMedicalSupplies(kit))+' supply capacity · ':'';
    return {value:item.id,label:item.name,disabled,
-    hint:item.id==='backpack-none'?'Moves gear to available rig, belt or pocket space.':(item.id===current?'Equipped · ':gearChangeHint(c,candidate,item.id))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below · '+equipmentPurposeHint(item.id):item.id==='utility-light'?'Handheld · free hand or fitted helmet mount':item.id==='utility-ir'?'NVG only · replaces utility tool':equipmentPurposeHint(item.id)||item.description)};
+    hint:item.id==='backpack-none'?'Moves gear to available rig, belt or pocket space.':(item.id===current?'Equipped · ':gearChangeHint(c,candidate,item.id))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below · '+equipmentPurposeHint(item.id):item.id==='utility-web-light'?'Chest webbing · hands free':item.id==='utility-light'?'Handheld · free hand or fitted helmet mount':item.id==='utility-ir'?'NVG only · replaces utility tool':equipmentPurposeHint(item.id)||item.description)};
   }).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
   field(label,visualChoice({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
    value:current,choices:[currentChoice],controlledLabel:true,

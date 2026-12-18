@@ -685,7 +685,7 @@ async function assessOperationsTeam(browser){
   check(await team.getByRole('button',{name:'Stand down · advance one day'}).isEnabled(),'Operations stand-down missing');
   check(await team.locator('.cxr-touch-recruit summary').isVisible(),'Operations recruitment missing');
   const assigned=team.locator('.cxr-team-deployment .cxr-touch-tile[data-operator-id="'+fixture.injured+'"] .campaign-uxr-slot-main');
-  check(await assigned.getAttribute('data-readiness')==='recovering','Operations injury incorrectly shown as deployable');
+  check(await assigned.getAttribute('data-readiness')==='restricted','Operations two-day injury must retain restricted-duty status');
   await team.locator('.cxr-touch-reserves .cxr-touch-tile[data-operator-id="'+fixture.reserve+'"] .campaign-uxr-slot-main').click();
   await assigned.click();
   const replacement=team.locator('.cxr-team-deployment .cxr-touch-tile[data-operator-id="'+fixture.reserve+'"]');

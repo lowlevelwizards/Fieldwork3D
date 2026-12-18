@@ -326,6 +326,9 @@ export function createOperatorRig(id:string,side:'blue'|'red',
   medicalItem.visible=false;
   const equipmentDetails=createOperatorEquipmentDetails(
     medicalPouch,radioUnit,flashCanister,utilityTool,vest,boot,steel);
+  // The wearable light stays on the chest regardless of utility carry settings.
+  chest.add(equipmentDetails.webLight);
+  equipmentDetails.webLight.position.set(4.3,3.4,-4.2);
   // Meshes remain stable attachment nodes; their child models provide the
   // silhouette instead of a large generic steel box under every tool.
   utilityTool.geometry.dispose();

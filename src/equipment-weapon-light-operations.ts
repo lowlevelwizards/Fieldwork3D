@@ -46,7 +46,7 @@ export const portableLightFitted=(a:Pick<WeaponLightOwner,'equipment'>|undefined
  a?.equipment?.slots.utility==='utility-light';
 export const infraredLightFitted=(a:Pick<WeaponLightOwner,'equipment'>|undefined)=>a?.equipment?.slots.utility==='utility-ir';
 export type DroppedFlashlight={p:Pt;heading:number;on:boolean};
-export type OperatorLightKind='infrared'|'mounted'|'helmet'|'headlamp'|'portable';
+export type OperatorLightKind='infrared'|'mounted'|'helmet'|'headlamp'|'portable'|'webbing';
 /** An appearance option describes the mount, not an issued lamp. */
 export function helmetLightFitted(a:Pick<WeaponLightOwner,'equipment'|'wardrobe'>|undefined):boolean{
  if(!portableLightFitted(a)||a?.equipment?.slots.head!=='head-helmet'||!a.wardrobe?.helmetField)return false;
@@ -63,6 +63,7 @@ export function headlampFitted(a:Pick<WeaponLightOwner,'side'|'npcHeadlamp'|'equ
 }
 export function operatorLightKind(a:Pick<WeaponLightOwner,'equipment'|'wardrobe'|'weaponConfiguration'|'side'|'npcHeadlamp'>|undefined):OperatorLightKind|null{
  if(infraredLightFitted(a))return 'infrared';
+ if(a?.equipment?.slots.utility==='utility-web-light')return 'webbing';
  if(fittedWeaponLight(a))return 'mounted';
  if(helmetLightFitted(a))return 'helmet';
  if(headlampFitted(a))return 'headlamp';
@@ -90,6 +91,7 @@ export function portableLightBlocker(a:WeaponLightOwner,seconds?:number):string|
 }
 export function effectiveOperatorLightKind(a:WeaponLightOwner|undefined,seconds?:number):OperatorLightKind|null{
  if(!a||a.health<=0||a.surrendered||a.restrained)return null;
+ if(a.equipment?.slots.utility==='utility-web-light')return 'webbing';
  if(infraredLightFitted(a))return 'infrared';
  if(fittedWeaponLight(a)&&primaryLightHeld(a))return 'mounted';
  if(!a.droppedFlashlight&&helmetLightFitted(a))return 'helmet';

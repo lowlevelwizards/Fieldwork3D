@@ -36,15 +36,16 @@ export function infraredLightBeam(actor:{p:Pt;heading:number}){
 }
 /** Presentation color is not a perception modifier. Keep original portable tint. */
 export const OPERATOR_LIGHT_TINT:Readonly<Record<OperatorLightKind,number>>={
- mounted:0xc5e0ff,portable:0xd8e8dc,helmet:0xd4e5e6,headlamp:0xd8e8dc,infrared:0xd8e8dc
+ webbing:0xe7d6b0,mounted:0xc5e0ff,portable:0xd8e8dc,helmet:0xd4e5e6,headlamp:0xd8e8dc,infrared:0xd8e8dc
 };
 export const OPERATOR_LIGHT_WARMTH:Readonly<Record<OperatorLightKind,number>>={
- mounted:-.45,portable:0,helmet:-.12,headlamp:0,infrared:0
+ webbing:.35,mounted:-.45,portable:0,helmet:-.12,headlamp:0,infrared:0
 };
 export function operatorLightBeam(actor:WeaponLightOwner&{p:Pt;heading:number},
  muzzle:{x:number;z:number;yaw:number},modern=false):{p:Pt;heading:number;range:number;halfAngle:number;intensity:number;profile?:LightProfile;kind:OperatorLightKind}{
  const kind=effectiveOperatorLightKind(actor)??operatorLightKind(actor)??'portable';
  if(kind==='infrared')return {...infraredLightBeam(actor),kind};
+ if(kind==='webbing')return {kind,p:{x:actor.p.x+Math.cos(actor.heading)*4,y:actor.p.y+Math.sin(actor.heading)*4},heading:actor.heading,range:90,halfAngle:.58,intensity:.65,...(modern?{profile:'portable' as const}:{})};
  if(kind==='mounted'&&actor.weaponConfiguration)return {
   kind,
   p:weaponLightEmitter(muzzle,actor.weaponConfiguration),heading:muzzle.yaw,range:modern?LIGHT_BEAM_RANGE*1.12:LIGHT_BEAM_RANGE,halfAngle:LIGHT_BEAM_HALF_ANGLE,intensity:modern?1:.92,...(modern?{profile:'mounted' as const}:{})
