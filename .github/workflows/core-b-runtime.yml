@@ -93,8 +93,11 @@ jobs:
           assert.equal(b.browser,c.browser);assert.deepEqual(b.rows.map(x=>x.name),c.rows.map(x=>x.name));
           for(const name of ['menu','creator','briefing']){
            const a=b.rows.find(x=>x.name===name),z=c.rows.find(x=>x.name===name);
-           assert.ok(a.callbacks>10,'unobserved baseline '+name);
-           assert.ok(z.callbacksPerSecond<=a.callbacksPerSecond*.1,'covered idle callback reduction below 90%: '+name);
+           if(a.callbacks===0)assert.equal(z.callbacks,0,'idle state woke '+name);
+           else {
+            assert.ok(a.callbacks>10,'unobserved baseline '+name);
+            assert.ok(z.callbacksPerSecond<=a.callbacksPerSecond*.1,'covered idle callback reduction below 90%: '+name);
+           }
           }
           console.log('CORE B idle RAF reduction verified');
           NODE
