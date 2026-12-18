@@ -82,7 +82,7 @@ test('119: timestamp discontinuities reset contacts, routine ticks do not',()=>{
   assert.equal(state.resets,2);
   assert.ok(state.feet.every(f=>f.contact));
   assert.deepEqual(state.feet[0].plantedAt,{
-    x:900-Math.sin(1)*-5.6,y:900+Math.cos(1)*-5.6});
+    x:900-Math.sin(-1)*-5.6,y:900+Math.cos(-1)*-5.6});
 });
 
 test('119: the live rig renders contact at its recorded world-space anchor',async()=>{
