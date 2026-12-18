@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {Box3,Ray,Vector3} from 'three';
+import {weaponLandmarks} from '../src/breach-weapon-presentation.ts';
 import {weaponClearance} from '../src/breach-weapon-clearance.ts';
 import {muzzleAtShot} from '../src/breach-muzzle.ts';
 import {segmentsCross} from '../src/breach-core.ts';
@@ -134,4 +136,53 @@ test('standing teammates cannot be cleared by lifting or folding the stock',()=>
  const result=weaponClearance(sample,[],[],[],[{x:18,y:0,posture:'stand'}]);
  assert.equal(result.blocked,true);
  assert.equal(result.blocker,'friendly');
+});
+
+test('stationary WATCH does not tuck to clear a prop beside the real barrel',()=>{
+ const sample={...input,aim:0,weaponYaw:-.7};
+ const chair={x:9,y:-4,w:6,h:16,topHeight:32,fixture:'office-chair'};
+ const result=weaponClearance(sample,[],[chair],[]);
+ assert.equal(result.compression,0);
+ assert.equal(result.carryOverride,undefined);
+ assert.deepEqual(result.muzzle,muzzleAtShot(sample));
+ const obstructed=weaponClearance(sample,[],[],[span(6,-75,75)]);
+ assert.equal(obstructed.carryOverride,'short','real obstruction still requires clearance');
+});
+
+test('paused WATCH at an oblique office doorway keeps its rifle outside the torso and both wrists attached',()=>{
+ const weapon='rifle';
+ const configuration=selectWeaponFamilyPreset(initialWeaponConfiguration(weapon),'ar-m16a4');
+ const sample={...input,weapon,weaponConfiguration:configuration,aim:0,weaponYaw:-1};
+ const walls=[span(16,-65,-16),span(16,16,65)];
+ const fit=probe(sample,walls);
+ const rig=createOperatorRig('office-watch','blue');
+ const art=weaponLandmarks(weapon,configuration);
+ const V=(x,y,z)=>new Vector3(x,y,z);
+ try{
+  const draw=(seconds,phase)=> {
+   poseOperator(rig,{...sample,seconds,stride:0,injury:0,reload:0,reloadDuration:1.8,
+    lastDoorAt:-100,lastThrowAt:-100,down:false,surrender:false,aiming:false,
+    aimBlend:0,firing:false,turning:0,deterministic:true,contactTimeline:phase,
+    shotHeading:sample.weaponYaw,attentionHeading:sample.weaponYaw,poseContactAudit:true,
+    obstruction:fit.obstruction,clearanceBlocked:fit.blocked,clearanceCarry:fit.carryOverride,
+    clearanceBlend:fit.carryBlend,clearanceFrom:fit.carryFrom,shortRoute:fit.shortRoute,
+    shortCompression:fit.obstruction?fit.compression:undefined,
+    poseSolids:{doors:[],world:{
+     someWallNearPoint:(_p,_r,visit)=>walls.some(visit),someCoverNearPoint:()=>false
+    }}},0);
+   rig.root.updateMatrixWorld(true);
+   const local=point=>rig.chest.worldToLocal(rig.weapon.localToWorld(V(point.x,point.y,point.z)));
+   const stock=local(art.stock),muzzle=local(art.muzzle);
+   const body=new Box3(V(-5.1,-6,-5.15),V(5.45,6.3,5.15));
+   const along=muzzle.clone().sub(stock);
+   const crossing=new Ray(stock,along.clone().normalize()).intersectBox(body,V(0,0,0));
+   assert.ok(!body.containsPoint(stock)&&(!crossing||stock.distanceTo(crossing)>along.length()),
+    'the published carry cannot cross the chest');
+   const grip=rig.root.userData.fieldworkGripWitness;
+   assert.ok(grip.supportGap!=null&&grip.supportGap<.15);
+   assert.ok(grip.firingGap!=null&&grip.firingGap<.15);
+   return [stock.toArray(),muzzle.toArray()];
+  };
+  assert.deepEqual(draw(13,'live'),draw(13,'replay'));
+ }finally{rig.dispose();}
 });

@@ -3,7 +3,7 @@ import {doorLeafSegment} from './breach-core.ts';
 import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
 import type {Segment} from './breach-core.ts';
 import {chooseCarry} from './breach-carry-policy.ts';
-import {clearCarriedStock,fitHeldShot,heldSolidCorrection,pitchHeldFit,settleHeldFit,type HeldFit} from './breach-held-item-fit.ts';
+import {clearCarriedStock,fitHeldShot,heldSolidCorrection,pitchHeldFit,settleHeldFit,usablePassiveCarry,type HeldFit} from './breach-held-item-fit.ts';
 import {boundPassiveChestYaw} from './breach-coherent-anatomy.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {initialShieldState,shieldIsHeld,shieldImpactAccent} from './breach-shield-state.ts';
@@ -1344,7 +1344,49 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       !transportContact&&!physicalContact&&!p.down&&!p.surrender?
       clearCarriedStock(fit,clearPrimary):clearPrimary(fit);
   }
-  const carryTransitionActive=carryTransition.active;
+  // A jamb projection can push the whole gun through the chest, even
+  // when the shared clearance probe selected a clear ready pose. Give a
+  // passive WATCH a real alternative carry instead of publishing that fit.
+  // The head keeps its authored WATCH direction; aim, shots and actions
+  // keep their existing owners.
+  let watchCarryFallback=false;
+  const passiveWatchFit=primaryOwnsBothHands&&p.handlingIntent==='look'&&
+    aimLevel<.01&&!p.aiming&&!p.firing&&p.threatRange==null&&!p.handlingOverride&&
+    !treatmentActive&&!throwActive&&!equipmentActive&&!transportContact&&!physicalContact&&
+    (fit!==beforeSolids||handling==='short');
+  if(passiveWatchFit){
+    const muzzle=P(landmarks.muzzle.x*landmarks.lengthScale,landmarks.muzzle.y,landmarks.muzzle.z);
+    const shoulders:[THREE.Vector3,THREE.Vector3]=[shoulderFor(0),shoulderFor(1)];
+    const currentUsable=usablePassiveCarry(fit,muzzle,shoulders);
+    if(!currentUsable||handling==='short'&&clearPrimary){
+      const yaw=clamp(relativeYaw,-.30,.30);
+      let bodySafe:WeaponFit|undefined;
+      search:for(const candidateYaw of [yaw,0]){
+        for(const carry of ['ready','low','high'] as const){
+          const candidate=fitWeaponPose({
+            weapon:p.weapon,configuration:p.weaponConfiguration,handling:carry,
+            yaw:candidateYaw,recoil:0,aimBlend:0,shoulderOffset:carry==='ready'?.8:0,armorPush:equipmentStockPush(p.equipment)});
+          if(currentUsable){
+            // Only leave a valid tuck if the alternative actually fits
+            // without translating the item through a nearby solid.
+            if(clearPrimary?.(candidate)===candidate&&usablePassiveCarry(candidate,muzzle,shoulders)){
+              bodySafe=candidate;break search;
+            }
+          }else{
+            if(!bodySafe&&usablePassiveCarry(candidate,muzzle,shoulders))bodySafe=candidate;
+            const projected=clearPrimary?clearCarriedStock(candidate,clearPrimary):candidate;
+            if(usablePassiveCarry(projected,muzzle,shoulders)){
+              bodySafe=projected;break search;
+            }
+          }
+        }
+      }
+      // In geometrically impossible overlaps, prioritize the torso and
+      // hand contacts over pushing the barrel farther away from a jamb.
+      if(bodySafe){fit=bodySafe;watchCarryFallback=true;}
+    }
+  }
+  const carryTransitionActive=!watchCarryFallback&&carryTransition.active;
   const carryTransitionAlpha=carryTransition.alpha;
   const carryTransitionBends=carryTransition.bends;
   const carryTransitionHands=carryTransition.hands;
@@ -1682,7 +1724,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   // The base hold is calculated from the very same ready/aim source used
   // by shot-time geometry. No previous-frame elbow memory; replay is pure.
-  const manualCarry=p.clearanceBlend===undefined&&!authoredOwner&&!consolidated&&!cohesiveGrip&&(handling==='high'||handling==='low')&&
+  const manualCarry=!watchCarryFallback&&p.clearanceBlend===undefined&&!authoredOwner&&!consolidated&&!cohesiveGrip&&(handling==='high'||handling==='low')&&
     !p.unarmedPreview&&!p.down&&!p.surrender&&!reloadActive&&
     !treatmentActive&&!throwActive&&!doorActive&&
     !p.traversalProgress&&!p.firing&&
@@ -2099,32 +2141,31 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         p.labPistolPitch??0,p.labPistolStance==='retention',handoff?secondaryTarget.weight:1);
       continue;
     }
-    const automaticTuck=manualShort&&p.handlingOverride!=='short';
-    if((!authoredOwner||automaticTuck)&&!transportContact&&!p.primaryGrounded&&!retention&&
-       (manualShort||manualCarry)&&manualSourceFit&&!equipmentActive&&(!p.poseSolids||automaticTuck)){
+    const automaticTuck=manualShort&&fit.handling==='short'&&p.handlingOverride!=='short';
+    if(watchCarryFallback||(!authoredOwner||automaticTuck)&&!transportContact&&!p.primaryGrounded&&!retention&&
+       (manualShort&&fit.handling==='short'||manualCarry)&&manualSourceFit&&!equipmentActive&&(!p.poseSolids||automaticTuck)){
       const startShoulder=shoulderFor(i);
-      const targetShoulder=new THREE.Vector3(
-        ...manualPose!.targets[
-          i===0?'supportShoulder':'firingShoulder']);
-      const shoulder=startShoulder.clone().lerp(targetShoulder,manualPhase);
-      const oldWrist=carryTransitionActive&&carryTransitionHands?
-        carryTransitionHands[i]:
-        i===0?manualSourceFit.support:manualSourceFit.primary;
-      const requested=authoredPoint(i===0?'supportHand':'firingHand');
-      const wrist=alignFiringPose||automaticTuck?(i===0?fit.support:fit.primary):
-        oldWrist.clone().lerp(requested,manualPhase);
-      const normalProfile=handlingProfile(manualSource,p.weapon);
-      const natural=elbowCorridor(manualSource,
-        sign as -1|1,normalProfile);
-      const authoredGuide=automaticTuck&&p.shortRoute==='over'?
-        (i===0?P(9,-2,-5):P(-3,1,14)):
-        authoredPoint(i===0?'supportElbow':'firingElbow');
+      const shoulder=watchCarryFallback?startShoulder:
+        startShoulder.clone().lerp(new THREE.Vector3(...manualPose!.targets[
+          i===0?'supportShoulder':'firingShoulder']),manualPhase);
+      let wrist=i===0?fit.support:fit.primary;
+      if(!watchCarryFallback&&!alignFiringPose&&!automaticTuck){
+        const oldWrist=carryTransitionActive&&carryTransitionHands?
+          carryTransitionHands[i]:
+          i===0?manualSourceFit!.support:manualSourceFit!.primary;
+        wrist=oldWrist.clone().lerp(authoredPoint(i===0?'supportHand':'firingHand'),manualPhase);
+      }
+      const source=watchCarryFallback?fit.handling:manualSource;
+      const natural=elbowCorridor(source,sign as -1|1,handlingProfile(source,p.weapon));
       const normalGuide=P(natural.x,natural.y,natural.z);
+      const authoredGuide=watchCarryFallback?normalGuide:
+        automaticTuck&&p.shortRoute==='over'?(i===0?P(9,-2,-5):P(-3,1,14)):
+          authoredPoint(i===0?'supportElbow':'firingElbow');
       // The derived MP5 short-stock endpoint inherits rifle elbow guides.
       // Keep its actual wrist/stock targets, but use the compact anatomical
       // bend corridor and a continuous transition for the un-authored SMG.
       // Explicit authored runtime poses remain owned by their original path.
-      const derivedCompact=manualShort&&p.weapon==='smg'&&
+      const derivedCompact=!watchCarryFallback&&manualShort&&p.weapon==='smg'&&
         (!p.weaponConfiguration?.build||p.weaponConfiguration.build.family==='hk');
       const pole=normalGuide.lerp(authoredGuide,manualPhase).sub(shoulder);
       if(derivedCompact&&i===1){

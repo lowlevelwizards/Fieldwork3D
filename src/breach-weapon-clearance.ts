@@ -60,6 +60,7 @@ export function weaponClearance(input:MuzzleInput,
       compression:0,retraction:0,blocker,muzzle};
   }
   const from:Pt={x:input.x,y:input.z};
+  const passiveWatch=input.handlingIntent==='look'&&input.threatRange==null;
   const check=(sample:WeaponSpanSample,tip:Pt={x:sample.x,y:sample.z},height=sample.y):FireBlock=>{
     if(combatCostDiagnosticsEnabled)combatCostCounts.clearanceProbes++;
     // A line from the actor center to the muzzle cuts across the jamb on
@@ -68,8 +69,11 @@ export function weaponClearance(input:MuzzleInput,
     const architecture=assessFireLane(rear?{x:rear.x,y:rear.z}:from,
       rear?.y??height,tip,height,cover,walls,doors,NONE,'weapon').blocker;
     if(architecture!=='clear')return architecture;
-    // Preserve the conservative teammate and furniture approach envelope.
-    return assessFireLane(from,height,tip,height,cover,NONE,NONE,friends,'weapon').blocker;
+    // In passive WATCH, nearby low furniture beside the stock cannot
+    // intersect an imaginary second weapon anchored in the actor's hips.
+    // Keep the existing envelope for actual shots and for all teammates.
+    return assessFireLane(from,height,tip,height,passiveWatch?NONE:cover,
+      NONE,NONE,friends,'weapon').blocker;
   };
   const squeezing=input.handlingIntent==='squeeze';
   const base={...input,obstruction:false,clearanceRetraction:0,shortCompression:undefined,
