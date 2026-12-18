@@ -74,6 +74,8 @@ export function secondaryUpperBodyTargets(input:Readonly<{
  /** Live passive posture from the shared carry decision, not a Lab override. */
  liveStance?:'high'|'low'|'ready'|'retention';
  liveFrom?:'high'|'low'|'ready';
+ /** Display-only retract toward the existing close-contact pocket. */
+ compact?:number;
  /** Lab-only transition toward the requested ready posture. */
  stanceBlend?:number;
  /** Lab-only model-specific G19/G26/M9 contacts. */
@@ -103,7 +105,7 @@ export function secondaryUpperBodyTargets(input:Readonly<{
  const retention:Anchor3=laboratory?
   LAB_CLOSE_RETENTION.firing:{x:5.7,y:-5.7,z:4.9};
  const firing=input.obstructed||stance==='retention'?retention:
-  blend(ready,extended,ads);
+  blend(blend(ready,extended,ads),retention,clamp(input.compact??0));
  const supportBase:Anchor3=laboratory?
   {x:9.4,y:.15,z:1.1}:{x:12.1,y:-.5,z:1.0};
  const supportAt=(stance:string|undefined):Anchor3=>stance==='high'?

@@ -130,7 +130,7 @@ import {pixelSign,type PixelSignKind} from './rendering/pixel-signage.ts';
 import {pixelOverlay,type PixelOverlay} from './rendering/pixel-overlays.ts';
 import {roofShouldShow} from './worldgen/roof-cutaways.ts';
 import {W,H,WALLS,doorCenter,doorLeafSegment,activeSite,type Pt,type Segment} from './breach-core.ts';
-import {resolveHandlingDecision} from './breach-handling-decision.ts';
+import {resolveHandlingDecision,type HandlingDecision} from './breach-handling-decision.ts';
 import {siteReadyOverhead} from './breach-clearance-overhead.ts';
 import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
@@ -884,6 +884,8 @@ export class TacticalScene3D{
   private exteriorKnownFog!:THREE.Mesh;
   private actors=new Map<string,{side:TeamActor['side'];root:THREE.Group;flash:THREE.Mesh;
     beam:THREE.Mesh;beamLast:{x:number;y:number;yaw:number;tick:number;kind:string}|null;
+    shortCarry?:{route:NonNullable<HandlingDecision['placement']['shortRoute']>;session:Session;at:number;
+      loadout:TeamActor['equipment'];configuration:TeamActor['weaponConfiguration']};
     pack:THREE.Mesh;
     weapon:THREE.Group;status:THREE.Mesh;physical:OperatorRig;
     selectionRing:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>|null;
@@ -3091,6 +3093,10 @@ export class TacticalScene3D{
       const friendlyAhead=actuallyAhead;
       // Physical contact is queried from the actual interpolated barrel,
       // never from a long ray projected along the feet/body heading.
+      const recentShort=object.shortCarry;
+      const previousShortRoute=!replay&&recentShort?.session===s&&poseSeconds>=recentShort.at&&
+        poseSeconds-recentShort.at<.25&&recentShort.configuration===actor.weaponConfiguration&&
+        recentShort.loadout===actor.equipment?recentShort.route:undefined;
       const handlingDecision=resolveHandlingDecision({
         x:drawActor.x,z:drawActor.z,heading:drawActor.heading,
         weaponYaw:drawActor.weaponYaw,shoulderOffset:actor.aimSideOffset??0,
@@ -3102,7 +3108,7 @@ export class TacticalScene3D{
         threatRange,friendlyNear:friendlyAhead,
         friendlyAhead:actuallyAhead,handlingIntent
       },s.doors,s.coverState,sessionWorldGeometry(s).walls,nearbyAllies,{
-        view:'display',attentionYaw:passiveAttention,coverContact:physicalContact,overhead:siteReadyOverhead(s.site),
+        view:'display',previousShortRoute,attentionYaw:passiveAttention,coverContact:physicalContact,overhead:siteReadyOverhead(s.site),
         action:actor.health<=0||actor.surrendered?'incapacitated':
           actor.reload>0||actor.secondaryReload||actor.treatmentActive||actor.carryingId||actor.transportContact||lockpickActive?'busy-hands':
           previewPreOpen||!activeAim&&physicalContact?.releasedAt===null&&
@@ -3112,6 +3118,9 @@ export class TacticalScene3D{
           {point:actor.fireRetreatTarget,reason:actor.fireRetreatReason}:null
       });
       const clearance=handlingDecision.placement;
+      object.shortCarry=!replay&&clearance.visualCompact&&!clearance.blocked&&clearance.shortRoute?
+        {route:clearance.shortRoute,session:s,at:poseSeconds,loadout:actor.equipment,
+          configuration:actor.weaponConfiguration}:undefined;
       const laserMode=(!replay&&!replayDisclosurePolicy||omniscient&&!personalDisclosure)&&object.root.visible?visibleLaserMode(actor,!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)):null;
       if(laserMode){
        laserBlockers??=lightBeamBlockers(sessionWorldGeometry(s).walls,s.doors,s.coverState,windowCoveringSightSegments(s));

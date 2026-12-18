@@ -10,7 +10,7 @@ import {secondaryMuzzleAtShot} from './secondary-shot-geometry.ts';
 import type {Handling,HandlingIntent,ShortRoute} from './breach-weapon-pose.ts';
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {weaponLandmarks} from './breach-weapon-presentation.ts';
-import {fitWeaponPose,handlingPose,
+import {assessVisualCompactFit,fitWeaponPose,handlingPose,
   shortStockSourceHandling} from './breach-weapon-pose.ts';
 import {equipmentStockPush} from './breach-anatomy.ts';
 import {legRestRise} from './breach-leg-geometry.ts';
@@ -25,7 +25,7 @@ export type MuzzleInput={x:number;z:number;heading:number;
   recoil:number;obstruction?:boolean;friendlyNear?:boolean;
   sampleEjection?:boolean;
   threatRange?:number|null;clearanceRetraction?:number;
-  shortCompression?:number;shortFrom?:Handling;shortRoute?:ShortRoute;
+  visualCompact?:boolean;pistolCompact?:number;shortCompression?:number;shortFrom?:Handling;shortRoute?:ShortRoute;
   handlingIntent?:HandlingIntent;friendlyAhead?:boolean;
   /** Explicit clearance carry selected by same shared policy. */
   carryOverride?:Handling;carryBlend?:number;carryFrom?:Handling;progressiveReady?:boolean;
@@ -35,7 +35,7 @@ export type MuzzleInput={x:number;z:number;heading:number;
   equipment?:EquipmentLoadout};
 export const MUZZLE_TIP=19.5;
 type SpanPoint={x:number;y:number;z:number};
-export type WeaponSpanSample=MuzzleSample&{rear?:SpanPoint;grips?:readonly SpanPoint[];twoHanded?:boolean};
+export type WeaponSpanSample=MuzzleSample&{rear?:SpanPoint;grips?:readonly SpanPoint[];twoHanded?:boolean;compactCost?:()=>number|undefined};
 export function muzzleAtShot(p:MuzzleInput):MuzzleSample{
  return sampleWeaponSpan(p,false);
 }
@@ -54,7 +54,7 @@ export function sampleWeaponSpan(p:MuzzleInput,span=true,grips=false):WeaponSpan
     shoulderOffset:p.shoulderOffset,
     shoulderPullback:p.shoulderPullback,
     aimBlend:p.aim,clearanceRetraction:p.clearanceRetraction,
-    shortCompression:p.shortCompression,shortRoute:p.shortRoute,
+    visualCompact:grips&&p.visualCompact,shortCompression:p.shortCompression,shortRoute:p.shortRoute,
     shortFrom:p.shortFrom??shortStockSourceHandling(p.aim,
       Math.min(1,p.velocity/72),p.weapon,!!p.friendlyNear),
     armorPush:equipmentStockPush(p.equipment),
@@ -87,6 +87,21 @@ export function sampleWeaponSpan(p:MuzzleInput,span=true,grips=false):WeaponSpan
     sample.rear={x:p.x+rear.x,y:chest+rear.y,z:p.z+rear.z};
     sample.twoHanded=fit.twoHanded;
     if(grips){
+      if(p.visualCompact&&handling==='short'){
+        // Evaluate against unchanged chest-local landmarks only after
+        // the cheaper geometry probe passes.
+        const localFit={...fit,stock:rear.clone().applyAxisAngle(worldUp,p.heading),
+          primary:fit.primary.clone(),support:fit.support.clone()};
+        let assessed=false,cost:number|undefined;
+        sample.compactCost=()=>{
+          if(!assessed){
+            cost=assessVisualCompactFit({weapon:p.weapon,configuration,
+              armorPush:equipmentStockPush(p.equipment)},localFit)?.cost;
+            assessed=true;
+          }
+          return cost;
+        };
+      }
       // The legacy fit flag precedes offset/pullback translation. A
       // presentation candidate must check the translated contact points.
       if(handling!=='short'&&(p.shoulderOffset||p.shoulderPullback)){

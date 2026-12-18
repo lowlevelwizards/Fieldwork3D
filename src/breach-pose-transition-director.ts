@@ -66,13 +66,13 @@ type CarryBlendState={
  lastExplicitHandling:Handling|null;
  lastContactMode:string|null;
  lastConfiguration:OperatorPose['weaponConfiguration'];
- from:WeaponFit|null;fromBends:[THREE.Vector3,THREE.Vector3]|null;
+ lastCompact:boolean;compactBridge:boolean;from:WeaponFit|null;fromBends:[THREE.Vector3,THREE.Vector3]|null;
  fromHands:[THREE.Vector3,THREE.Vector3]|null;
  started:number;duration:number;lastSeconds:number;lastVisualSeconds:number;
 };
 const carryStates=new WeakMap<OperatorRig,CarryBlendState>();
 export type CarryTransitionSample={
- fit:WeaponFit;active:boolean;alpha:number;
+ fit:WeaponFit;active:boolean;alpha:number;compact?:boolean;
  bends:[THREE.Vector3,THREE.Vector3]|null;
  hands:[THREE.Vector3,THREE.Vector3]|null;
 };
@@ -80,7 +80,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
  fit:WeaponFit,coupled:boolean):CarryTransitionSample{
  const field=!!p.poseSolids&&!p.handlingOverride;
  const contactMode=field?(p.reload>0?'reload':p.shortRoute??p.clearanceCarry??'free'):null;
- let active=false,alpha=1;
+ let active=false,alpha=1,compact=false;
  let bends:[THREE.Vector3,THREE.Vector3]|null=null;
  let hands:[THREE.Vector3,THREE.Vector3]|null=null;
  if(p.deterministic||p.down||p.surrender||p.firing||(!field&&p.reload>0)||
@@ -99,7 +99,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
    if(!bridge){
      bridge={lastCoupled:coupled,lastFit:null,lastWeapon:null,
        lastExplicitHandling:p.handlingOverride??null,lastContactMode:contactMode,lastConfiguration:p.weaponConfiguration,
-       from:null,fromBends:null,fromHands:null,
+       lastCompact:false,compactBridge:false,from:null,fromBends:null,fromHands:null,
        started:visualSeconds,duration:.25,lastSeconds:p.seconds,lastVisualSeconds:visualSeconds};
      carryStates.set(r,bridge);
    }
@@ -107,7 +107,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
       p.seconds-bridge.lastSeconds>1.2||visualSeconds<bridge.lastVisualSeconds-.01||
       bridge.lastWeapon!==null&&bridge.lastWeapon!==p.weapon||bridge.lastConfiguration!==p.weaponConfiguration){
      bridge.from=null;bridge.fromBends=null;bridge.fromHands=null;
-     bridge.lastFit=null;bridge.lastCoupled=coupled;
+     bridge.lastFit=null;bridge.lastCoupled=coupled;bridge.lastCompact=false;bridge.compactBridge=false;
      bridge.lastExplicitHandling=p.handlingOverride??null;
      bridge.lastContactMode=contactMode;
    }
@@ -120,8 +120,10 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
    // In the field, bridge the rigid fit before IK rather than blending
    // independently solved limbs at a clearance or reload handoff.
    const contactHandoff=contactMode!==bridge.lastContactMode;
+   const compactTarget=!!p.handlingDecision?.placement.visualCompact;
    if(bridge.lastFit&&(bridge.lastCoupled!==coupled||directSwitch||contactHandoff)){
      bridge.from=bridge.lastFit;
+     bridge.compactBridge=compactTarget||bridge.lastCompact;
      bridge.fromBends=[r.arms[0].bend.clone(),r.arms[1].bend.clone()];
      bridge.fromHands=field?null:[r.arms[0].hand.position.clone(),
        r.arms[1].hand.position.clone()];
@@ -142,10 +144,18 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
        alpha=lowReadyBlendPhase(t);
        bends=bridge.fromBends;
        hands=bridge.fromHands;
-       fit=interpolateWeaponCarry(bridge.from,fit,t);
+       compact=bridge.compactBridge;
+       fit=interpolateWeaponCarry(bridge.from,fit,t,compact);
      }
    }
-   bridge.lastFit=fit;
+   bridge.lastFit=fit;bridge.lastCompact=compact||compactTarget;
  }
- return {fit,active,alpha,bends,hands};
+ return {fit,active,alpha,bends,hands,compact};
+}
+
+/** Remember what survived final world/art fitting, not the rejected
+ * interpolant. Only live free carry has a bridge to remember. */
+export function rememberDisplayedCarry(r:OperatorRig,fit:WeaponFit){
+ const state=carryStates.get(r);
+ if(state)state.lastFit=fit;
 }

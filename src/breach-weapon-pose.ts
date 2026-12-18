@@ -21,7 +21,8 @@ import {supportContactAt}
  from './breach-weapon-contact-zones.ts';
 import {hasShoulderStock,weaponLandmarks} from './breach-weapon-presentation.ts';
 import {cohesiveCarryContacts,cohesiveSupportFit} from './breach-cohesive-carry.ts';
-import {usablePassiveCarry} from './breach-held-item-fit.ts';
+import {usablePassiveCarry,translateHeldFit} from './breach-held-item-fit.ts';
+import {compactCarryArms,COMPACT_SHOULDERS} from './breach-carry-elbow.ts';
 export type ShortRoute='under'|'over';
 export type Handling='low'|'high'|'ready'|'point'|'ads'|'short';
 export type WeaponGrip={lengthScale:number;stockX:number;
@@ -287,6 +288,8 @@ export type WeaponPoseInput={weapon:WeaponId;handling:Handling;
   blendFrom?:Handling;blendAlpha?:number;
   /** Display-only range beyond the authored high/low carry. */
   progressiveReady?:boolean;
+  /** Display-only fit, including a separate stockless cap posture. */
+  visualCompact?:boolean;
   blendSnapshot?:{origin:THREE.Vector3;rotation:THREE.Euler}};
 /** Rigid contact fit in chest-local space. The candidate search uses scalar
  * maths: allocating dozens of vectors per actor per render caused mobile GC
@@ -297,7 +300,7 @@ export type WeaponPoseInput={weapon:WeaponId;handling:Handling;
  * A3.2's few-centimeter translation never authorizes an unsafe shot.
  */
 export function fitWeaponPose(input:WeaponPoseInput):WeaponFit{
- const fit=input.progressiveReady?fitProgressiveReady(input):fitWeaponPoseBase(input);
+ const fit=input.visualCompact&&input.handling==='short'?fitVisualCompact(input):input.progressiveReady?fitProgressiveReady(input):fitWeaponPoseBase(input);
  const requestedSide=Math.max(-3.2,Math.min(3.2,input.shoulderOffset??0));
  // Do not pull a fully tucked butt back inboard through the avatar when
  // applying the existing shoulder adjustment. Fade that limit during fold.
@@ -306,6 +309,19 @@ export function fitWeaponPose(input:WeaponPoseInput):WeaponFit{
    Math.max(requestedSide,Math.min(0,7.6-fit.stock.z)*fold+requestedSide*(1-fold)):
    requestedSide;
  const back=Math.max(0,Math.min(3.2,input.shoulderPullback??0));
+ if(input.visualCompact&&input.handling==='short'){
+  // The compact fitter already phases depth in after lateral egress.
+  // Reapply actual handguard constraints only after the whole assembly moves.
+  const contacts=cohesiveCarryContacts(input.weapon,input.configuration);
+  if(!contacts)return fit;
+  // A deep tuck moves the receiver back; keep the support palm farther
+  // forward on the same furniture so its elbow need not cross the chest.
+  const far=contacts.support.far;
+  const forward=new THREE.Vector3(far.x*contacts.scale,far.y,far.z)
+   .applyEuler(fit.rotation).add(fit.origin);
+  const support=fit.support.clone().lerp(forward,clamp(fold*1.6,0,.92));
+  return cohesiveSupportFit({...fit,support},contacts,COMPACT_SHOULDERS[0]);
+ }
  if(Math.abs(lateral)<.0001&&back<.0001)return fit;
  // Move the entire rigid gun, stock and BOTH actual hand-contact sockets
  // together. This is in torso coordinates; fore/aft pullback is not an
@@ -317,6 +333,40 @@ export function fitWeaponPose(input:WeaponPoseInput):WeaponFit{
   primary:fit.primary.clone().add(shift),
   support:fit.support.clone().add(shift)
  };
+}
+export function assessVisualCompactFit(input:Pick<WeaponPoseInput,'weapon'|'configuration'|'armorPush'>,fit:WeaponFit){
+ const art=weaponLandmarks(input.weapon,input.configuration);
+ const tip=new THREE.Vector3(art.muzzle.x*art.lengthScale,art.muzzle.y,art.muzzle.z);
+ if(!usablePassiveCarry(fit,tip,COMPACT_SHOULDERS,input.armorPush))return undefined;
+ const arms=compactCarryArms(fit.support,fit.primary,input.armorPush??0);
+ return arms.valid?arms:undefined;
+}
+function fitVisualCompact(input:WeaponPoseInput):WeaponFit{
+ const phase=authoredShortPhase(input.shortCompression);
+ if(hasShoulderStock(input.configuration)){
+  const fit=fitWeaponPoseLegacy(input);
+  // Small initial pullback inherits the preceding candidate; deeper
+  // compression is admitted only as the butt clears the avatar's side.
+  const back=clamp(input.shoulderPullback??0,0,3.2);
+  const bodyFront=5.6+(input.armorPush??0)*1.7;
+  const depth=fit.stock.z>=6.3+(input.armorPush??0)*.7?1:
+   Math.min(1,Math.max(0,fit.stock.x-bodyFront)/Math.max(.01,back));
+  return back>0?translateHeldFit(fit,new THREE.Vector3(-back*depth,0,0)):fit;
+ }
+ // A cap isn't a buttplate: remain in front, draw both contacts in
+ // together and preserve the existing art and handguard landmarks.
+ const from=fitWeaponPoseBase({...input,handling:input.shortFrom??'ready'});
+ const back=clamp(input.shoulderPullback??0,0,3.2);
+ const pitch=from.rotation.clone();
+ pitch.z-=.18*phase;
+ const rear=from.stock.clone().add(new THREE.Vector3(-back-5.5*phase,-3.0*phase,3.7*phase));
+ const armor=input.armorPush??0;
+ const outside=clamp((rear.z-(5.7+armor*.7))/1.4,0,1);
+ rear.x=Math.max(5.6+armor*1.7-(2.6+armor)*outside,rear.x);
+ const inverse=new THREE.Quaternion().setFromEuler(from.rotation).invert();
+ const move=(p:THREE.Vector3)=>p.clone().sub(from.stock).applyQuaternion(inverse).applyEuler(pitch).add(rear);
+ return {...from,handling:'short',stock:rear,rotation:pitch,origin:move(from.origin),
+  primary:move(from.primary),support:move(from.support)};
 }
 // On the same rigid transform as the normal carry, remap 0..1 from
 // source to authored silhouette and then toward a bounded steep hold.
@@ -386,6 +436,7 @@ function fitWeaponPoseBase(input:WeaponPoseInput):WeaponFit{
  const rg=Math.max(0,primary.distanceTo(new THREE.Vector3(1,4,7))-LIMIT),lg=Math.max(0,support.distanceTo(new THREE.Vector3(1,4,-7))-LIMIT);
  return {...base,origin,rotation,stock,primary,support,twoHanded:rg===0&&lg===0,primaryReachable:rg===0,contactError:rg+lg};
 }
+const backBeforeEgress=(x:number,z:number,armor:number)=>x<5.6+armor*1.7&&z<5.9+armor*.7;
 function fitWeaponPoseLegacy(input:WeaponPoseInput):WeaponFit{
   // User-authored M4A1/AKM pose family. All physical weapon builds have
   // one cached underarm tuck, derived from their *real* grip sockets.
@@ -406,16 +457,26 @@ function fitWeaponPoseLegacy(input:WeaponPoseInput):WeaponFit{
     const requestedStock=authored.targets.stock;
     const endpoint=new THREE.Vector3(...requestedStock);
     if(over)endpoint.set(Math.max(-9,endpoint.x),9.8,7.8);
+    else if(input.visualCompact)endpoint.x=Math.max(-7.7,endpoint.x);
     const stock=from.stock.clone().lerp(endpoint,phase);
     // Clear the outside of the shoulder BEFORE drawing the butt rearward.
     // Keep manual Workbench references exact. In play, constrain the
     // receiver as well as the butt, even when the chest trails WATCH.
     if(input.shortRoute){
-      const outside=over?7.8:Math.max(8.6,endpoint.z);
+      const armor=input.visualCompact?(input.armorPush??0):0;
+      const outside=(over?7.8:Math.max(8.6,endpoint.z))+armor*.55;
       const open=Math.min(1,phase*3);
       stock.z=Math.max(stock.z,from.stock.z+(outside-from.stock.z)*open);
       stock.x=from.stock.x+(endpoint.x-from.stock.x)*phase*open;
+      if(input.visualCompact&&backBeforeEgress(stock.x,stock.z,armor)){
+        stock.x=Math.max(stock.x,5.6+armor*1.7);
+      }
       if(over)stock.y=from.stock.y+(endpoint.y-from.stock.y)*open;
+      else if(input.visualCompact){
+        // Drop into the valid elbow workspace earlier instead of
+        // pulling the wrist straight back into a folded joint.
+        stock.y=from.stock.y+(endpoint.y-from.stock.y)*Math.min(1,phase*1.65);
+      }
     }
     const targetRotation=over?new THREE.Euler(-.12,clamp(input.yaw,-.12,.055),-.09,'XYZ'):
       new THREE.Euler(deg(angles[0]),input.yaw+deg(angles[1]),deg(angles[2]),'XYZ');
@@ -448,7 +509,7 @@ function fitWeaponPoseLegacy(input:WeaponPoseInput):WeaponFit{
     const compact=input.shortRoute||input.aimBlend!==undefined?weaponGrips(input.weapon,input.configuration,'short'):data;
     const offsets=resolveRuntimeContacts(input.weapon,input.configuration)?.contacts;
     const f=offsets?.firing??[0,0,0],h=offsets?.support??[0,0,0];
-    const primary=world(local(from.primary).lerp(
+    const primary=input.visualCompact?world(local(from.primary)):world(local(from.primary).lerp(
       new THREE.Vector3((data.primaryX+f[0])*data.lengthScale,data.primaryY+f[1],1.8+f[2]),phase));
     const support=world(local(from.support).lerp(
       new THREE.Vector3((compact.supportX+h[0])*data.lengthScale,compact.supportY+h[1],-1.6+h[2]),phase));

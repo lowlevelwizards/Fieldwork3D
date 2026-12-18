@@ -46,15 +46,21 @@ const CARRY_TORSO=new Box3(new Vector3(-5.1,-6,-5.15),new Vector3(5.45,6.3,5.15)
  * The shoulder seat may touch the body; the stock-to-muzzle core may not
  * cross it. This is presentation-only and never edits a recorded shot. */
 export function usablePassiveCarry(fit:WeaponFit,muzzle:Vector3,
- shoulders:readonly [Vector3,Vector3]):boolean{
+ shoulders:readonly [Vector3,Vector3],armorPush=0):boolean{
+ const torso=armorPush>0?CARRY_TORSO.clone():CARRY_TORSO;
+ if(armorPush>0){
+  torso.max.x+=armorPush*1.7;
+  torso.max.z+=armorPush*.7;
+  torso.min.z-=armorPush*.7;
+ }
  const [left,right]=shoulders;
  if(fit.stock.x<-11.5||!fitsBothArms(fit,left,right)||
     fit.support.distanceTo(left)<MIN_CARRY_REACH||
-    fit.primary.distanceTo(right)<MIN_CARRY_REACH||CARRY_TORSO.containsPoint(fit.stock))return false;
+    fit.primary.distanceTo(right)<MIN_CARRY_REACH||torso.containsPoint(fit.stock))return false;
  const delta=muzzle.clone().applyEuler(fit.rotation).add(fit.origin).sub(fit.stock);
  const length=delta.length();
  const hit=new Ray(fit.stock,delta.multiplyScalar(1/Math.max(length,1e-6)))
-  .intersectBox(CARRY_TORSO,delta.clone());
+  .intersectBox(torso,delta.clone());
  return !hit||hit.distanceToSquared(fit.stock)>=length*length;
 }
 
