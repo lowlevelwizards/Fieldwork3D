@@ -5,6 +5,7 @@ import {activateSite} from '../src/breach-core.ts';
 import {MissionRecorder,applyReplayFrame} from '../src/breach-replay.ts';
 import {heldShotPose} from '../src/breach-shot-pose.ts';
 import {initialSecondaryEquipment} from '../src/secondary-equipment.ts';
+import {initialWeaponConfiguration,selectWeaponFamilyPreset} from '../src/equipment-weapon-assemblies.ts';
 import {initialEquipmentLoadout} from '../src/equipment-loadouts.ts';
 
 const dt=1/60;
@@ -201,10 +202,11 @@ test('a walking WATCH operator still responds before routine movement',t=>{
  assert.ok(watch.shot<routine.shot);
 });
 
-function cadenceTrace({range,sidearm=false,platform='carbine',skill=.92,interrupt,ticks=175}){
+function cadenceTrace({range,sidearm=false,platform='carbine',preset,skill=.92,interrupt,ticks=240}){
  const {s,lead,guard}=scene({range});
  try{
   lead.weapon=platform;
+  if(preset)lead.weaponConfiguration=selectWeaponFamilyPreset(initialWeaponConfiguration(platform),preset);
   lead.skills={...lead.skills,handling:skill,recoilControl:skill};
   Object.assign(lead,{aim:1,stability:1,magazine:12});
   if(sidearm)Object.assign(lead,{
@@ -229,19 +231,24 @@ function cadenceTrace({range,sidearm=false,platform='carbine',skill=.92,interrup
 
 test('live game cadence distinguishes sustained fire, bursts, pairs and singles',t=>{
  const cases=[
-  ['sustained carbine',{range:28},5],
-  ['short carbine burst',{range:52},3],
+  ['sustained carbine',{range:28},5,.46],
+  ['short carbine burst',{range:52},3,.48],
   ['aimed carbine pair',{range:105},2],
   ['distant carbine singles',{range:235},1],
-  ['Glock close pair',{range:30,sidearm:true},2],
+  ['Glock close pair',{range:30,sidearm:true},2,.45],
+  ['service rifle close burst',{range:35,platform:'rifle',preset:'fnc-service'},3,.49],
+  ['heavy rifle close pair',{range:35,platform:'rifle',preset:'fal-5000'},2,.50],
   ['shotgun singles',{range:35,platform:'shotgun'},1]
  ];
- for(const [label,options,count] of cases){
+ for(const [label,options,count,maxReset] of cases){
   const {events,gaps}=cadenceTrace(options);
   t.diagnostic(label+' '+gaps.map(n=>n.toFixed(3)).join(', '));
   assert.ok(gaps.length>=count,label+' needs a full group and the next shot');
   for(const gap of gaps.slice(0,count-1))assert.ok(gap<.44,label+' grouped round');
-  assert.ok(gaps[count-1]>.48,label+' reset');
+  if(maxReset){
+   assert.ok(gaps[count-1]>=.30&&gaps[count-1]<maxReset,label+' short reset');
+   if(gaps.length>count)assert.ok(gaps[count]<gaps[count-1],label+' cleanly starts another group');
+  }else assert.ok(gaps[count-1]>.48,label+' deliberate gap');
   if(options.sidearm)assert.ok(events.every(e=>e.secondaryWeapon==='glock-g19x'));
  }
 });
