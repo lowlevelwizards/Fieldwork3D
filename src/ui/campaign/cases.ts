@@ -37,6 +37,7 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  if(operations){
   const pressure=Object.entries(c.regionalPressure).filter(([,value])=>value!==0);
   root.append(node('p','campaign-note',(operationsForce(c)?'Recon support':'Intelligence')+' · '+campaignIntelBalance(c)));
+  root.append(node('p','campaign-note','Command offers two orders early and up to three as your detachment gains experience. Recovery and linked orders may add urgent choices.'));
   if(pressure.length)root.append(node('p','campaign-note','Regional pressure · '+pressure.map(([region,value])=>region+' '+(value>0?'+':'')+value).join(' · ')));
  }
  const accepted=c.contracts.find(k=>k.id===c.activeContractId&&k.status==='accepted');
