@@ -18,7 +18,7 @@ export function correctionStaysOnDoorSide(from:Pt,to:Pt,doors:readonly Door[]):b
  return !doors.some(door=>segmentsCross({a:from,b:to},door)||pointToSegment(to,door)<.01);
 }
 export function correctionMotorClear(a:TeamActor,goal:Pt,s:Session,world:SessionWorldGeometry):boolean{
- return (!(a.fireRetreatPosture||a.fireRetreatReason==='forward')||
+ return (!(a.fireRetreatPosture||a.fireRetreatWatch||a.fireRetreatReason==='forward')||
    correctionStaysOnDoorSide(a.p,goal,s.doors))&&sweptBodyClear(a.p,goal,s.doors,OPERATOR_RADIUS,world);
 }
 export type FireCorrectionStop='incapacitated'|'physical-action'|
@@ -47,6 +47,11 @@ export function fireCorrectionStopReason(a:TeamActor,now:number,
  if(n?.moveMode==='sprint'||n&&
     !['move','look','wait'].includes(n.kind))
   return 'authored-action';
+ if(a.fireRetreatWatch){
+  if(a.aimInstruction!==a.fireRetreatWatch)return 'plan-changed';
+  if(a.targetId!=null||a.firePolicy==='suppress')return 'fire-policy';
+  return now>a.fireRetreatUntil?'expired':null;
+ }
  if(a.side==='blue'&&(a.firePolicy==='hold'||
     a.firePolicy==='suppress'||a.firePolicy==='return'&&
       !defensiveContactEvidence(now,a,contact??{lastShotAt:-Infinity})))
@@ -63,6 +68,7 @@ export function cancelFireCorrection(a:TeamActor):void{
  a.fireRetreatTarget=null;
  a.fireRetreatReason=null;
  a.fireRetreatPosture=false;
+ a.fireRetreatWatch=null;
  a.fireRetreatPlanId=null;
  a.fireRetreatContactId=null;
  a.fireRetreatPlanPoint=null;
@@ -76,6 +82,6 @@ export function cancelFireCorrection(a:TeamActor):void{
  */
 export function correctionContactChanged(a:TeamActor,
  confirmedContactId:string|null):boolean{
- return !!a.fireRetreatTarget&&!!a.fireRetreatContactId&&
-   a.fireRetreatContactId!==confirmedContactId;
+ return !!a.fireRetreatTarget&&(!!a.fireRetreatWatch&&confirmedContactId!==null||
+   !!a.fireRetreatContactId&&a.fireRetreatContactId!==confirmedContactId);
 }

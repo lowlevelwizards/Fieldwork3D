@@ -1,11 +1,12 @@
 /** Final presentation correction. Project cached artwork support points
  * against nearby solid faces after carry blending, before both arm solves. */
-import {Euler,Quaternion,Vector3,type Object3D} from 'three';
+import {Box3,Euler,Quaternion,Ray,Vector3,type Object3D} from 'three';
 import {doorLeafSegment,type Segment,type Door,type Obstacle} from './breach-core.ts';
 import type {SessionWorldGeometry} from './breach-world-context.ts';
 import type {HeldShotPose} from './breach-shot-pose.ts';
 import type {WeaponFit} from './breach-weapon-pose.ts';
 import {coverHeight} from './breach-cover-height.ts';
+import {ARM_LIMITS} from './breach-ik.ts';
 import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
 
 export type HeldFit=Pick<WeaponFit,'origin'|'rotation'|'stock'|'primary'|'support'>;
@@ -39,6 +40,24 @@ export function clearCarriedStock(fit:WeaponFit,clear:(fit:WeaponFit)=>WeaponFit
 }
 
 const HOLD_REACH=19.90;
+const MIN_CARRY_REACH=20*Math.cos(ARM_LIMITS.maxBend*.5);
+const CARRY_TORSO=new Box3(new Vector3(-5.1,-6,-5.15),new Vector3(5.45,6.3,5.15));
+/** Reject a passive carry that was translated or pivoted through the ribs.
+ * The shoulder seat may touch the body; the stock-to-muzzle core may not
+ * cross it. This is presentation-only and never edits a recorded shot. */
+export function usablePassiveCarry(fit:WeaponFit,muzzle:Vector3,
+ shoulders:readonly [Vector3,Vector3]):boolean{
+ const [left,right]=shoulders;
+ if(fit.stock.x<-11.5||!fitsBothArms(fit,left,right)||
+    fit.support.distanceTo(left)<MIN_CARRY_REACH||
+    fit.primary.distanceTo(right)<MIN_CARRY_REACH||CARRY_TORSO.containsPoint(fit.stock))return false;
+ const delta=muzzle.clone().applyEuler(fit.rotation).add(fit.origin).sub(fit.stock);
+ const length=delta.length();
+ const hit=new Ray(fit.stock,delta.multiplyScalar(1/Math.max(length,1e-6)))
+  .intersectBox(CARRY_TORSO,delta.clone());
+ return !hit||hit.distanceToSquared(fit.stock)>=length*length;
+}
+
 function fitsBothArms(fit:HeldFit,left:Vector3,right:Vector3):boolean{
  return fit.primary.distanceTo(right)<=HOLD_REACH&&fit.support.distanceTo(left)<=HOLD_REACH;
 }
@@ -148,12 +167,12 @@ export function heldSolidCorrection<T extends HeldFit>(shape:readonly Vector3[],
 }
 
 export function itemCorrection(shape:readonly Vector3[],scale:number,solids:PoseSolids,
- x:number,z:number,transform:()=>{base:Vector3;rotation:Quaternion},preciseCover=false,reach=44){
+ x:number,z:number,transform:()=>{base:Vector3;rotation:Quaternion},preciseSolids=false,reach=44){
  const p={x,y:z};
  let dx=0,dz=0;
  // Construct the transform lazily. Empty rooms need no support projections.
  let base:Vector3,orientation:Quaternion,axis:Vector3,up:Vector3;
- function face(px:number,pz:number,width:number,height=Infinity,cover?:Obstacle){
+ function face(px:number,pz:number,width:number,height=Infinity,cover?:Obstacle,edge?:Segment){
   const gap=Math.hypot(px-x,pz-z);
   if(gap>reach||gap<.001)return;
   if(!base){
@@ -163,7 +182,17 @@ export function itemCorrection(shape:readonly Vector3[],scale:number,solids:Pose
    axis=new Vector3();
    up=new Vector3(0,1,0).applyQuaternion(orientation);up.x*=scale;
   }
-  if(preciseCover&&cover&&separatedFromCover(cover,height))return;
+  if(preciseSolids&&cover&&separatedFromCover(cover,height))return;
+  // A doorway jamb is finite, not a plane through the whole opening.
+  // First reject weapons whose complete artwork fits past either end.
+  if(preciseSolids&&edge){
+   const tx=edge.b.x-edge.a.x,tz=edge.b.y-edge.a.y,length=Math.hypot(tx,tz);
+   axis.set(tx/length,0,tz/length).applyQuaternion(orientation);axis.x*=scale;
+   let min=Infinity,max=-Infinity;
+   for(const v of shape){const d=axis.dot(v);min=Math.min(min,d);max=Math.max(max,d);}
+   const start=((edge.a.x-x-base.x-dx)*tx+(edge.a.y-z-base.z-dz)*tz)/length;
+   if(max<start-width-.15||min>start+length+width+.15)return;
+  }
   const nx=(px-x)/gap,nz=(pz-z)/gap;
   axis.set(nx,0,nz).applyQuaternion(orientation);axis.x*=scale;
   let extent=-Infinity;
@@ -197,11 +226,12 @@ export function itemCorrection(shape:readonly Vector3[],scale:number,solids:Pose
   }
   return false;
  }
- function segment({a,b}:Segment,width:number){
+ function segment(edge:Segment,width:number){
+  const {a,b}=edge;
   const u=b.x-a.x,v=b.y-a.y,length=u*u+v*v;
   if(length<.001)return;
   const t=Math.min(1,Math.max(0,((x-a.x)*u+(z-a.y)*v)/length));
-  face(a.x+u*t,a.y+v*t,width);
+  face(a.x+u*t,a.y+v*t,width,Infinity,undefined,edge);
  }
  solids.world.someWallNearPoint(p,reach,w=>{segment(w,4.5);return false;});
  solids.world.someCoverNearPoint(p,reach,c=>{

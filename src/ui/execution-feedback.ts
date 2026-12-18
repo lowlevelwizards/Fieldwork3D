@@ -3,7 +3,7 @@ import type {ExecutionEvent} from '../breach-execution-events.ts';
 import {liveNoticeEligible,type LiveNoticeScope} from './execution-notice-provenance.ts';
 /** Priority-based, time-limited HUD notices from the EXISTING player-facing event log.
  * No inspection of enemy state, fog, or world geometry. */
-export type FeedbackSeverity='danger'|'contact'|'warning'|'progress'|'routine'|'state';
+export type FeedbackSeverity='danger'|'contact'|'warning'|'objective'|'progress'|'routine'|'state';
 export type ExecutionNotice={
   text:string;label:string;severity:FeedbackSeverity;priority:number;
   born:number;expires:number;recovery?:string;
@@ -13,10 +13,14 @@ export type ExecutionNotice={
   eventId?:number;eventAt?:number;reason?:string;
 };
 type Classified={label:string;severity:FeedbackSeverity;priority:number;duration:number};
+// Exact objective-transition messages already emitted by the mission.
+const objectiveMilestone=/^(OBJECTIVE SECURED|PERSON FOUND|POSITION HELD|DOCUMENTS RECOVERED|TARGET SECURED) — (EXTRACT|CONTINUE OR HAND OVER SCENE)$/;
 export function classifyExecutionNotice(message:string):Classified{
   const text=message.toUpperCase();
   if(/\b(DOWN|HEAVY WOUND|INCAPACITATED|BLEEDING|CRITICAL|MISSION FAILED|TEAM LOST)\b/.test(text))
     return {label:'URGENT',severity:'danger',priority:5,duration:5200};
+  if(objectiveMilestone.test(text))
+    return {label:'OBJECTIVE SECURED',severity:'objective',priority:4.5,duration:6500};
   if(/\b(CONTACT|SPOTTED|UNSEEN GUNFIRE)\b/.test(text))
     return {label:'CONTACT',severity:'contact',priority:4,duration:4100};
   if(/NO UNQUEUED FLASH ALLOWANCE|FLASH UNAVAILABLE|NO FLASH GRENADES REMAINING|SMOKE UNAVAILABLE|FRAG UNAVAILABLE/.test(text))
@@ -135,7 +139,8 @@ export class ExecutionNoticeFeed{
     this.priorEvents=[...events];
     this.priorPhase=phase;
     this.queue=this.queue.filter(x=>x.expires>now&&
-      (!scope||liveNoticeEligible(x,scope.actors,scope.seconds,scope.phase)));
+      (!scope||((x.severity!=='objective'||scope.mission===undefined||scope.mission==='extract')&&
+        liveNoticeEligible(x,scope.actors,scope.seconds,scope.phase))));
     // Higher-priority conditions cannot obscure a newer valid event once
     // their source order has completed or this actor has advanced.
     const ranked=this.queue.sort((a,b)=>b.priority-a.priority||b.born-a.born);
@@ -148,7 +153,9 @@ export class ExecutionNoticeFeed{
       {label:'STATE',severity:'state',priority:1,duration:1600}:
       classifyExecutionNotice(text);
     const recovery=c.severity==='warning'?recoveryAdviceFor(text)?.next:undefined;
-    this.queue.push({text,label:c.label,severity:c.severity,recovery,
+    const copy=c.severity==='objective'?
+      text.endsWith(' — EXTRACT')?'Move to extraction.':'Continue or hand over the scene.':text;
+    this.queue.push({text:copy,label:c.label,severity:c.severity,recovery,
       origin:phase?'state':'narrative',
       priority:c.priority,born:now,expires:now+c.duration});
     if(this.queue.length>8)this.queue.splice(0,this.queue.length-8);

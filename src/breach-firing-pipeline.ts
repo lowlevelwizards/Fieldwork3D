@@ -37,7 +37,7 @@ import {segmentImpact,strikeSurface} from './breach-ballistic-resolution.ts';
 import {incomingHitFacing,hitFacingInterrupted,choosePhysicalCorrection,type FireCorrectionRequest,type PhysicalCorrectionKind} from './breach-combat-reactions.ts';
 
 import {facingOwner,physicalFacingBusy} from './breach-facing-authority.ts';
-import {type Pt,segmentsCross,pointToSegment,doorBlocksSightRay} from './breach-core.ts';
+import {OPERATOR_RADIUS,type Pt,segmentsCross,pointToSegment,doorBlocksSightRay} from './breach-core.ts';
 import {length,targetAngle,angleDifference} from './breach-plan.ts';
 import {WEAPONS} from './breach-combat.ts';
 import {aimHeight,effectiveAimHeight} from './breach-cover-height.ts';
@@ -141,6 +141,17 @@ function civilianShotWithheld(s:Session,a:TeamActor):void{
    a.lastLaneWarnAt=s.seconds;
  }
 }
+function correctionHasBodySpace(from:Pt,to:Pt,people:readonly Pt[]):boolean{
+ const step={a:from,b:to};
+ for(const p of people){
+  const start=d(from,p),minimum=pointToSegment(p,step);
+  // An already tight stack may step ONLY if separation increases.
+  if(start<20){
+   if(!(d(to,p)>=start+1&&minimum>=start-.15))return false;
+  }else if(!(minimum>=20))return false;
+ }
+ return true;
+}
 /** Request one tiny *physical* firing-lane recovery, preserving tactical
  * plans, gaze/watch orders and fire policy. Both sides can solve short-stock
  * obstruction. Blue may also sidestep an allied line of fire.
@@ -191,19 +202,8 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
       !correctionStaysOnDoorSide(a.p,candidate,s.doors))return false;
    if(direction==='forward'&&n?.kind==='move'&&
       d(candidate,n.p)>d(a.p,n.p)+2)return false;
-   if(!sweptBodyClear(a.p,candidate,s.doors,8,world))return false;
-   // Avoid creating an Array.every closure per bounded candidate while
-   // keeping the exact separation constraints and iteration order.
-   for(const p of people){
-     const start=d(a.p,p),end=d(candidate,p);
-     // An already tight stack may step ONLY if separation increases.
-     if(start<20){
-       if(!(end>=start+1&&
-         pointToSegment(p,{a:a.p,b:candidate})>=start-.15))return false;
-     }else if(!(pointToSegment(p,{a:a.p,b:candidate})>=20))
-       return false;
-   }
-   return true;
+   return sweptBodyClear(a.p,candidate,s.doors,OPERATOR_RADIUS,world)&&
+     correctionHasBodySpace(a.p,candidate,people);
  };
  const legalShot=(candidate:Pt,direction:PhysicalCorrectionKind)=>{
    const candidateYaw=angle(candidate,target.p);
@@ -237,16 +237,23 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
  const correction=choosePhysicalCorrection(a.p,aimYaw,kind,
    clearBody,legalShot,true);
  if(!correction)return false;
+ commitClearanceStep(s,a,correction,target.id,kind==='posture');
+ return true;
+}
+function commitClearanceStep(s:Session,a:TeamActor,
+ correction:NonNullable<ReturnType<typeof choosePhysicalCorrection>>,
+ contactId:string|null,posture:boolean):void{
  const next=correction.point;
  a.fireRetreatTarget=next;
  a.fireRetreatReason=correction.kind;
- a.fireRetreatPosture=kind==='posture';
+ a.fireRetreatPosture=posture;
+ a.fireRetreatWatch=null;
  // A correction belongs only to the authored node and confirmed contact
  // that justified it; no per-tick target searches or plan-array signatures.
  a.fireRetreatPlanId=a.plan[0]?.id??null;
  a.fireRetreatPlanKind=a.plan[0]?.kind??null;
  a.fireRetreatPlanPoint=a.plan[0]?{...a.plan[0].p}:null;
- a.fireRetreatContactId=target.id;
+ a.fireRetreatContactId=contactId;
  // A few units of foot correction must not inherit the full duration
  // of an emergency 28-unit sidestep; preserve a deterministic upper bound.
  const correctionLength=d(a.p,next);
@@ -254,7 +261,6 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
    correctionLength/30+.50));
  a.lastFireRetreatAt=s.seconds;
  a.nav=[];a.retryRouteAt=0;
- return true;
 }
 /** Suppression is an authored area instruction: deliberate misses consume
  * real ammunition and can unsettle defenders, but never inflict an
@@ -475,6 +481,57 @@ function updateContextualCrouch(s:Session,a:TeamActor):void{
   a.posture='stand';a.autoCrouchOriginal=null;
  }
 }
+/** Move the avatar, not just the render rig, when a stationary authored
+ * WATCH needs a tuck. This only judges carry clearance, never a shot lane. */
+const watchCarryBearing=(heading:number,watch:number)=>
+ heading+Math.max(-.45,Math.min(.45,angleDifference(heading,watch)));
+const checkedWatchStep=new WeakMap<TeamActor,{watch:TeamActor['aimInstruction'];at:Pt}>();
+function tryWatchClearanceStep(s:Session,a:TeamActor):void{
+ const watch=a.aimInstruction,point=watch?.point;
+ if(!s.started||a.side!=='blue'||a.health<=0||a.surrendered||!point||
+    watch.mode!=='track'||watch.source||a.plan.length||a.targetId!=null||
+    a.firePolicy==='suppress'||a.velocity>2||a.fireRetreatTarget||
+    s.seconds-a.lastFireRetreatAt<1.05||physicalFacingBusy(a)||
+    a.traversalPending||a.carryingId||a.carriedById||a.secondaryReload||hasGroundedPrimary(a)||
+    a.flashUntil>s.seconds||(a.doorStunUntil??0)>s.seconds||a.pace==='run'||
+    a.secondarySwitch&&(a.secondarySwitch.active!=='primary'||
+      a.secondarySwitch.desired!=='primary'||a.secondarySwitch.fraction>0))return;
+ const settled=watchCarryBearing(a.heading,angle(a.p,point));
+ if(Math.abs(angleDifference(a.weaponYaw,settled))>.12)return;
+ const prior=checkedWatchStep.get(a);
+ if(prior?.watch===watch&&d(prior.at,a.p)<12)return;
+ checkedWatchStep.set(a,{watch,at:{...a.p}});
+ const world=sessionWorldGeometry(s);
+ const probe=(at:Pt,friends:ReturnType<typeof safetyBodyFor>[]=[],
+              yaw=a.weaponYaw)=>weaponClearance({
+  x:at.x,z:at.y,heading:a.heading,weaponYaw:yaw,
+  shoulderOffset:a.aimSideOffset??0,weapon:a.weapon,weaponConfiguration:a.weaponConfiguration,
+  equipment:a.equipment,aim:0,posture:a.posture,coverStanceDrop:a.coverStanceDrop??0,
+  velocity:0,recoil:a.recoil,handlingIntent:'look'
+ },s.doors,world.cover,world.walls,friends);
+ if(probe(a.p).carryOverride!=='short')return;
+ const people=s.operators.filter(other=>other!==a&&other.health>0).map(other=>other.p)
+  .concat(s.civilians.filter(person=>person.health>0).map(person=>person.p));
+ const friends=collectFriendlySafetyBodies(team(s),a);
+ const clearCarry=(at:Pt)=>{
+  const fit=probe(at,friends,watchCarryBearing(a.heading,angle(at,point)));
+  return !fit.blocked&&fit.carryOverride!=='short';
+ };
+ const correction=choosePhysicalCorrection(a.p,a.heading,'watch',next=>
+  correctionStaysOnDoorSide(a.p,next,s.doors)&&
+  sweptBodyClear(a.p,next,s.doors,OPERATOR_RADIUS,world)&&
+  correctionHasBodySpace(a.p,next,people),next=>{
+  // The transient waypoint settles within .9 units. Require clearance
+  // there as well as at the exact point so the last step isn't cosmetic.
+  const fraction=1-.9/d(a.p,next);
+  const landing={x:a.p.x+(next.x-a.p.x)*fraction,y:a.p.y+(next.y-a.p.y)*fraction};
+  return clearCarry(landing)&&clearCarry(next);
+ });
+ if(correction){
+  commitClearanceStep(s,a,correction,null,true);
+  a.fireRetreatWatch=watch;
+ }
+}
 /** A3.2: an authored LOOK/WATCH can physically sight down an empty
  * sector without inventing a hostile contact or granting shot permission.
  * The same shoulder candidate limits and real environment are used as
@@ -522,8 +579,7 @@ function passiveWatchBearing(s:Session,a:TeamActor):number|null{
     physicalFacingBusy(a)||facingOwner(a)==='physical'||facingOwner(a)==='danger')return null;
  const watch=authoredAttentionHeading(s,a);
  if(watch===null)return null;
- const delta=angleDifference(a.heading,watch);
- return a.heading+Math.max(-.45,Math.min(.45,delta));
+ return watchCarryBearing(a.heading,watch);
 }
 function settlePassiveBearing(s:Session,a:TeamActor,dt:number,
  fallback=a.heading,rate=a.velocity>3?14:11):void{
@@ -726,7 +782,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(a.side==='blue'){
     if(a.firePolicy==='hold'){
       a.targetId=null;a.burstCount=0;
-      settlePassiveAim(s,a,dt);settlePassiveBearing(s,a,dt);return;
+      settlePassiveAim(s,a,dt);settlePassiveBearing(s,a,dt);tryWatchClearanceStep(s,a);return;
     }
     if(a.firePolicy==='suppress'){
       a.targetId=null;
@@ -887,7 +943,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(!target){
     // The visible roster is already computed: losing the confirmed
     // contact ends an optional footstep without another LOS scan.
-    if(a.fireRetreatTarget)cancelFireCorrection(a);
+    if(a.fireRetreatTarget&&!a.fireRetreatWatch)cancelFireCorrection(a);
     a.aimSideTarget=0;
     a.targetId=null;a.burstCount=0;a.lastPostureStepContactId=undefined;
     // LOOK/WATCH/suspicion prepare the actual rifle even if no enemy can
@@ -924,6 +980,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       Math.abs(angleDifference(a.heading,a.clearLookBearing))<.38?
       a.clearLookBearing:a.heading;
     settlePassiveBearing(s,a,dt,alternate,profile.turnSpeed*mods.turn);
+    tryWatchClearanceStep(s,a);
     return;
   }
   if(target!==bridged){

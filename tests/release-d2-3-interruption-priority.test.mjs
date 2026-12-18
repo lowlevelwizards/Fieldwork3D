@@ -109,7 +109,7 @@ test('D2.3: ownership and no quiet-tick reactive work in fixed-tick sources',()=
  assert.match(orders,/hitAge>=.16&&hitAge<=1.2/);
  assert.match(orders,/recentHit\?\?\(visibleThreat\?angle\(a.p,visibleThreat.p\):aimHeading\(a\)\)/);
  assert.match(firing,/correctionContactChanged\(a,target.id\)/);
- assert.match(firing,/if\(a.fireRetreatTarget\)cancelFireCorrection\(a\)/);
+ assert.match(firing,/if\(a.fireRetreatTarget&&!a.fireRetreatWatch\)cancelFireCorrection\(a\)/);
  assert.doesNotMatch(source('breach-fire-recovery-policy.ts'),
   /requestAnimationFrame\(|setInterval\(|Math.random\(|weaponClearance\(/);
 });

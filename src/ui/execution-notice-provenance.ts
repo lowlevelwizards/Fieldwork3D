@@ -16,6 +16,7 @@ export type LiveNoticeScope=Readonly<{
  actors:readonly LiveNoticeActor[];
  seconds:number;
  phase:string;
+ mission?:string;
 }>;
 
 /** Events are immutable forensic facts; this helper governs ONLY banners. */
@@ -29,6 +30,7 @@ export function liveNoticeEligible(
  // Never resurrect that archival phrase when its typed order has retired.
  if(notice.origin!=='transition'&&
     historical.test(notice.text.toUpperCase()))return false;
+ if(notice.severity==='objective')return phase!=='won'&&phase!=='lost';
  if(notice.severity!=='warning')return true;
  if(notice.origin!=='transition'){
   // Narrative text has no trusted order identity, and can be replayed by the
