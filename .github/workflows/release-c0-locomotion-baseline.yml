@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/verification/c0-locomotion-baseline.mjs'
+      - 'scripts/verification/c-current-regression.mjs'
       - 'scripts/verification/c4-compare-frame.mjs'
       - 'scripts/verification/c4-compare-resolved.mjs'
       - 'src/breach-pelvis-reach.ts'
@@ -143,7 +144,19 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --no-audit --no-fund
-      - name: Exact deployed base, C1.1 geometry checkpoint and head
+      - name: Exact current-base workload parity
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p artifacts/c1-workloads
+          git worktree add --detach "$RUNNER_TEMP/current-workload-base" "$BASE_SHA"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/current-workload-base/node_modules"
+          node --experimental-strip-types "$RUNNER_TEMP/current-workload-base/scripts/audit-release-d0-workloads.mjs" "$GITHUB_WORKSPACE/artifacts/c1-workloads/base.json"
+          node --experimental-strip-types scripts/audit-release-d0-workloads.mjs artifacts/c1-workloads/head.json
+          node scripts/verification/c-current-regression.mjs workload artifacts/c1-workloads/base.json artifacts/c1-workloads/head.json
+      - name: Historical deployed base, C1.1 geometry checkpoint and head
+        if: github.event_name == 'workflow_dispatch'
         env:
           BASE_SHA: '1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed'
         run: |
@@ -226,7 +239,19 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --no-audit --no-fund
-      - name: Reproduce accepted C3 and reconciled immutable C4.0 observation, then measure resolved head
+      - name: Current-base physical contact and final leg quality
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p artifacts/c4
+          git worktree add --detach "$RUNNER_TEMP/current-contact-base" "$BASE_SHA"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/current-contact-base/node_modules"
+          node --experimental-strip-types "$RUNNER_TEMP/current-contact-base/scripts/verification/c0-locomotion-baseline.mjs" --c3 --out "$GITHUB_WORKSPACE/artifacts/c4/base.json"
+          node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --c3 --out artifacts/c4/head.json
+          node scripts/verification/c-current-regression.mjs contact artifacts/c4/base.json artifacts/c4/head.json artifacts/c4/comparison.json
+      - name: Historical C3 and immutable C4.0 observation, then measure resolved head
+        if: github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p artifacts/c4
           git worktree add --detach "$RUNNER_TEMP/c3-reference" ab00d4f54a29f411f0ea3ace33ff0e42baf1f751

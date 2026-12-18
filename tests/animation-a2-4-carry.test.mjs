@@ -93,8 +93,8 @@ test('A2.4 wall and friendly clearance resolves actual identical rigid muzzle',(
    c.name+' non-deterministic');
   assert.ok(a.compression>=0&&a.compression<=1);
   const reconstruct=muzzleAtShot({...basic,
-   carryOverride:a.carryOverride,carryBlend:a.carryBlend,
-   shoulderPullback:a.shoulderPullback,shortFrom:a.shortFrom,
+   carryOverride:a.carryOverride,carryBlend:a.carryBlend,carryFrom:a.carryFrom,
+   shoulderPullback:a.shoulderPullback,shortFrom:a.shortFrom,shortRoute:a.shortRoute,
    obstruction:a.obstruction,shortCompression:a.obstruction?
      a.compression:undefined});
   assert.ok(Math.abs(a.muzzle.x-reconstruct.x)<.000001,
@@ -116,7 +116,7 @@ test('A2.4 wall and friendly clearance resolves actual identical rigid muzzle',(
     'near teammate invokes a physical adaptation or actual safety veto');
   if(a.obstruction){
    assert.equal(a.carryOverride,'short');
-   assert.equal(a.shortFrom,'low');
+   assert.ok(a.shortFrom, 'short route retains its source pose');
   }
  }
 });

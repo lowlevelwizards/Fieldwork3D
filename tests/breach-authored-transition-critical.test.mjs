@@ -14,7 +14,7 @@ test('Lab snapshots the rendered stance and does not re-enter generic mid-transi
  assert.match(lab,/authoredFrom:presented\?/);
  assert.match(lab,/authoredArms:presented\?/);
  assert.match(director,/!c.activeTransition\|\|c.authoredLabSwitch/);
- assert.match(rig,/blendFrom:p\.clearanceCarry==='low'&&\s*p\.clearanceBlend!==undefined\?'ready':\s*authoredLabSwitch\|\|p\.shortCompression!==undefined\?\s*undefined:activeTransition\?\.from/);
+ assert.match(rig,/blendFrom:p\.clearanceBlend!==undefined\?p\.clearanceFrom\?\?'ready':\s*authoredLabSwitch\|\|p\.shortCompression!==undefined\?\s*undefined:activeTransition\?\.from/);
  assert.match(rig,/fit=interpolateWeaponCarry\(activeTransition!\.authoredFrom!,fit,/);
  assert.match(rig,/authoredBridge/);
  assert.match(rig,/if\(sourceArm&&activeTransition!\.alpha<=0\)/);

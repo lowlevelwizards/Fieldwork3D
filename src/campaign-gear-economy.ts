@@ -16,7 +16,7 @@ export const GEAR_STOCK_CAP=64;
 const prices:Readonly<Record<string,number>>={
  'head-bump':40,'head-helmet':100,'armor-soft':125,'armor-carrier':240,
  'rig-light':45,'rig-full':85,'belt-light':20,'belt-standard':35,'belt-battle':65,'belt-padded':75,
- 'medical-basic':25,'medical-trauma':65,'utility-light':35,'utility-ir':95,'utility-camera':120,
+ 'medical-basic':25,'medical-trauma':65,'utility-light':35,'utility-web-light':55,'utility-ir':95,'utility-camera':120,
  'utility-breach':75,'utility-pry':45,'utility-cutter':55,'utility-wedge':20,'utility-radio':30,
  'nvg:monocular':180,'nvg:dual-tube':360
 };

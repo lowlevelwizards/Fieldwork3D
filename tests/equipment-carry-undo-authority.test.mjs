@@ -1,3 +1,4 @@
+import {setEquipmentChoice} from '../src/equipment-loadouts.ts';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {initialRoster,moveRosterMagazine,undoRosterCarryGear} from '../src/breach-roster.ts';
 import {newCampaign,moveCampaignMagazine,undoCampaignCarryGear,acceptContract}
@@ -18,6 +19,7 @@ test('roster undo restores recorded physical magazine state exactly',()=>{
 });
 test('Campaign undo respects contract state and does not mint magazine rounds',()=>{
  const start=newCampaign(112),op=start.operators[0],id=op.magazines[0].id;
+ op.loadout=setEquipmentChoice(op.loadout,'backpack','backpack-field');
  const moved=moveCampaignMagazine(start,op.id,id,'backpack');
  assert.notEqual(moved,start);
  const before=captureCarryUndo(op.loadout,op.magazines);

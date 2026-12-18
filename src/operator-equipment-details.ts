@@ -10,7 +10,8 @@ import {bakeGearGeometryAO} from './operator-baked-gear-ao.ts';
 type ToolType='utility-camera'|'utility-light'|'utility-breach'|'utility-pry'|'utility-cutter'|'utility-wedge';
 export type OperatorEquipmentDetails={
  tools:Record<ToolType,THREE.Group>;
- medicalMark:THREE.Group;traumaHardware:THREE.Group;
+ medicalMark:THREE.Group;traumaHardware:THREE.Group;webLight:THREE.Group;
+ ensureWebLight:()=>void;
  radioTrim:THREE.Group;flashHardware:THREE.Group;smokeHardware:THREE.Group;
 };
 const box=(parent:THREE.Object3D,m:THREE.Material,
@@ -55,6 +56,17 @@ export function createOperatorEquipmentDetails(medical:THREE.Mesh,
  const traumaRoll=cylinder(traumaHardware,dark,1.0,2.65,0,1.08,3.8,8);
  traumaRoll.rotation.x=Math.PI/2;
  box(traumaHardware,mark,2.08,2.65,0,.35,1.65,.70);
+ // Optional chest-mounted light; unequipped rigs retain the cold mesh
+ // signature. Construct once on first use, then reuse for appearance changes.
+ const webLight=group(radio);webLight.visible=false;
+ const ensureWebLight=()=>{
+  if(webLight.children.length)return;
+  box(webLight,dark,1.9,0,0,1.7,4.6,1.8);
+  box(webLight,steel,2.65,1.7,0,1.5,1.6,1.9);
+  box(webLight,mark,3.44,1.7,0,.18,1.2,1.35);
+  box(webLight,fabric,2.7,-.8,0,.32,.8,2.05);
+  consolidateVisualGroup(webLight);
+ };
  const radioTrim=group(radio);
  cylinder(radioTrim,dark,-.45,4.1,0,.33,6.5,6);
  box(radioTrim,mark,1.85,1.15,0,.2,1.2,1.5);
@@ -112,7 +124,7 @@ export function createOperatorEquipmentDetails(medical:THREE.Mesh,
   smokeHardware,...Object.values(tools)])
   consolidateVisualGroup(g);
  for(const g of Object.values(tools))g.visible=false;
- return {tools,medicalMark,traumaHardware,radioTrim,flashHardware,smokeHardware};
+ return {tools,webLight,ensureWebLight,medicalMark,traumaHardware,radioTrim,flashHardware,smokeHardware};
 }
 export function updateOperatorEquipmentDetails(
  d:OperatorEquipmentDetails,slots:EquipmentLoadout['slots']|undefined,
@@ -123,6 +135,8 @@ export function updateOperatorEquipmentDetails(
   slots?.medical==='medical-trauma'||!slots;
  d.traumaHardware.visible=slots?.medical==='medical-trauma';
  d.radioTrim.visible=chosen==='utility-radio';
+ d.webLight.visible=chosen==='utility-web-light';
+ if(d.webLight.visible)d.ensureWebLight();
  d.flashHardware.visible=showFlashes??(slots?.tactical==='tactical-flash'||!slots);
  d.smokeHardware.visible=showSmoke??slots?.tactical==='tactical-smoke';
 }

@@ -174,7 +174,8 @@ test('A3: composition uses AppFlow for mode, real visibility, mission and replay
  assert.match(main,/createBreachAppFlow\(/);
  assert.match(main,/appFlow\.missionMounted\(\)/);
  // R7.1 observes phases through the Session lifecycle owner, never a HUD paint.
- assert.match(main,/observePhase:phase=>appFlow\.observePhase\(phase\)/);
+ assert.match(main,/observePhase:phase=>failureDebriefDelay\.observePhase\(phase\)/);
+ assert.match(main,/showPhase:phase=>appFlow\.observePhase\(phase\)/);
  assert.match(main,/sessionLifecycleObserver\.observe\(\{session:state,recorder,replaying\}\)/);
  assert.match(main,/appFlow\.beginReplay\(source\)/);
  assert.match(main,/appFlow\.exitReplay\(\)/);

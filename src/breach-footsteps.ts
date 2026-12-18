@@ -39,6 +39,8 @@ export type FootstepInput={
   footAllowed?:(p:GroundPoint)=>boolean;
   /** A brief zero-displacement motor tick between still-pending travel segments. */
   travelPending?:boolean;
+  /** Remaining ground travel before a planned stop, if known. */
+  remainingTravel?:number;
   /** A high-speed, support-limited directional transfer, selected by gait. */
   correctiveTransfer?:boolean;
   /** Existing session index revision, for invalidating blocked candidate retries. */
@@ -134,7 +136,7 @@ export function resetFootsteps(s:FootstepScheduler,input:FootstepInput):void{
   for(let i=0;i<2;i++){
     const foot=s.feet[i],point=input.footAllowed?
       safePlantPoint(input,i):lateral(input.position,
-        input.facingYaw??input.rootYaw,i===0?-1:1,
+        input.facingYaw??-input.rootYaw,i===0?-1:1,
         stanceWidth(input));
     foot.phase='planted';foot.plantedAt=copy(point);
     foot.swingFrom=copy(point);foot.swingTo=copy(point);

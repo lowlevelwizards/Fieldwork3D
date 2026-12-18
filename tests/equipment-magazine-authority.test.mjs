@@ -1,3 +1,4 @@
+import {setEquipmentChoice} from '../src/equipment-loadouts.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialRoster,moveRosterMagazine} from '../src/breach-roster.ts';
@@ -15,6 +16,7 @@ test('Quick Play commits the exact quoted magazines while preserving rounds',()=
 });
 test('Campaign applies the same physical quote and locks accepted contracts',()=>{
  const campaign=newCampaign(131),op=campaign.operators[0],id=op.magazines[0].id;
+ op.loadout=setEquipmentChoice(op.loadout,'backpack','backpack-field');
  const quoted=quoteOneMagazineMove(op.loadout,op.magazines,id,'backpack');
  assert.equal(quoted.ok,true,quoted.ok?'':quoted.reason);
  const moved=moveCampaignMagazine(campaign,op.id,id,'backpack');

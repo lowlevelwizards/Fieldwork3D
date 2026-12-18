@@ -234,3 +234,14 @@ test('C3 emergency cadence releases only actually overextended support after the
   assert.equal(decideHybridStep(s,p,.83,.1),null);
  }
 });
+
+test('landing forecast respects an imminent planned stop',()=>{
+ const s=createFootstepScheduler();
+ s.feet[0].plantedAt=pt(100,94);s.feet[1].plantedAt=pt(100,106);
+ const p={...input,rootYaw:0,facingYaw:0,travelYaw:0,speed:27,footAllowed:()=>true};
+ const normal=hybridLanding(p,0,s.feet[1],s.feet[0],'forward',0);
+ const stopping=hybridLanding({...p,remainingTravel:2},0,s.feet[1],s.feet[0],'forward',0);
+ assert.ok(normal.valid&&stopping.valid);
+ assert.ok(normal.futurePelvis.x>102&&normal.position.x>stopping.position.x);
+ assert.equal(stopping.futurePelvis.x,102);
+});

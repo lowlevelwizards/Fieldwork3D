@@ -93,7 +93,7 @@ import {attachChestAtWaist,doorLeanAngle,doorContactInChest} from './breach-wais
 import {authoredRuntimePose} from './breach-weapon-pose.ts';
 import {resolveRuntimeContacts} from './breach-runtime-pose-library.ts';
 import {evaluateArmConstraint} from './breach-pose-v3-constraints.ts';
-import {turnHierarchy} from './breach-turn-hierarchy.ts';
+import {turnHierarchy,authoredHeadYaw} from './breach-turn-hierarchy.ts';
 import {contactReaction,glassBashMotion} from './breach-contact-reactions.ts';
 import {kickMotion} from './breach-door-actions.ts';
 import {reloadPhase} from './breach-magazines.ts';
@@ -395,7 +395,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const bodyDelta=diff(headingYaw,-p.heading);
     const targetDelta=diff(headingYaw,-alignedCarryHeading);
     turn.chestYaw=passiveChestTurn(bodyDelta)*.82+passiveChestTurn(targetDelta)*.18;
-    turn.headYaw=passiveChestTurn(targetDelta-turn.chestYaw,.43);
+    // Preserve the authored gaze when the pelvis is still catching up
+    // with a turn. The passive locomotion target is not the watch point.
+    if(tracking&&p.attentionHeading!==undefined){
+      turn.headYaw=authoredHeadYaw(headingYaw,turn.chestYaw,p.attentionHeading);
+    }else turn.headYaw=passiveChestTurn(targetDelta-turn.chestYaw,.43);
   }
   const turns=sampleOperatorTurnAngles(r,p,turn,dt,discontinuity);
   frame.chest.rotation.y=turns.chest;
