@@ -47,7 +47,7 @@ test('F1 Campaign deployment preserves depleted medical inventory and true flash
  const op=newCampaign(44).operators[0];
  const source={...op,
   medicalSupplies:{'tourniquet':0,'field-dressing':1,'trauma-dressing':0},
-  loadout:{...op.loadout,fieldInventory:{version:1,stacks:[
+  loadout:{...setEquipmentChoice(op.loadout,'backpack','backpack-day'),fieldInventory:{version:1,stacks:[
    {itemId:'flashbang',quantity:3,location:'backpack'},
    {itemId:'zip-tie',quantity:2,location:'backpack'}]}}};
  const actor={};

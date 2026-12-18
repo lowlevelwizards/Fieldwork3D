@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import {arcFrontAccessoryFrame} from '../src/operator-helmet-field-rails.ts';
 import {createHelmetFieldLayers,updateHelmetFieldLayers}
  from '../src/operator-helmet-field-visuals.ts';
 
@@ -48,4 +49,15 @@ test('H14: historical PASGT defaults bare but later retrofit rails can be equipp
  assert.equal(kit.modules.rails.visible,false);
  updateHelmetFieldLayers(kit,{rails:true},0x5c695c,true);
  assert.equal(kit.modules.rails.visible,true);
+});
+
+test('ARC socket adjustments stay local to the accessory across repeated fittings',()=>{
+ const first=arcFrontAccessoryFrame('ach','left');
+ const expected=arcFrontAccessoryFrame('ach','left');
+ assert.deepEqual(first,expected);
+ for(const axis of ['position','normal','up','right']){
+  assert.notEqual(first[axis],expected[axis]);
+  first[axis].set(0,0,0);
+ }
+ assert.deepEqual(arcFrontAccessoryFrame('ach','left'),expected);
 });

@@ -21,8 +21,14 @@ const stations:readonly RailStation[]=[
  {u:.48,rise:.08},{u:.72,rise:-.32},{u:.96,rise:-.81}
 ];
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
+// Only the fixed track, slot and socket coordinates below call railFrame.
+// Reuse their fitted bases across rigs without retaining meshes or materials.
+const fittedFrames=new Map<string,HelmetSurfaceFrame>();
 const railFrame=(shell:AchMichCoverShell,side:Side,u:number,rise=0):
  HelmetSurfaceFrame=>{
+ const key=shell+':'+side+':'+u+':'+rise;
+ const cached=fittedFrames.get(key);
+ if(cached)return cached;
  const p=HELMET_MOUNT_PROFILES[shell];
  const z=u*(p.rear-p.front)*.40+(p.front+p.rear)*.50;
  const low=achMichHemY(shell,z);
@@ -45,6 +51,7 @@ const railFrame=(shell:AchMichCoverShell,side:Side,u:number,rise=0):
   // Smooth the manufactured centerline across cutout jumps, retaining
   // the nearest genuine shell-facing normal rather than a cloth chord.
   selected.position.y=y;
+  fittedFrames.set(key,selected);
   return selected;
  }
  throw Error('H5.2 no '+shell+' '+side+' shell rail frame at u='+u);
@@ -56,8 +63,9 @@ const railFrame=(shell:AchMichCoverShell,side:Side,u:number,rise=0):
 export function arcFrontAccessoryFrame(shell:AchMichCoverShell,side:Side):
  HelmetSurfaceFrame{
  const frame=railFrame(shell,side,-.39,.38);
- frame.position.addScaledVector(frame.normal,.42);
- return frame;
+ // Accessory owners may adjust any vector on their own mount.
+ return {position:frame.position.clone().addScaledVector(frame.normal,.42),
+  normal:frame.normal.clone(),right:frame.right.clone(),up:frame.up.clone(),region:frame.region};
 }
 const quad=(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3,
  d:THREE.Vector3,out:number[])=>{
@@ -129,8 +137,8 @@ export function addAchMichArcRails(
    slot.name='large-arc-accessory-slot';
    attach(g,f,slot,0,.41);
   }
-  for(const s of [stations[0],stations[stations.length-1]])
-   bolt(g,railFrame(shell,side,s.u,s.rise),dark,fastener);
+  bolt(g,frames[0],dark,fastener);
+  bolt(g,frames[frames.length-1],dark,fastener);
   g.userData.h12TallRearArc=true;
   g.userData.h12ExaggeratedStationCount=stations.length;
   g.userData.h9ArcFamily='ACH-ARC';

@@ -67,21 +67,19 @@ export function bakeGearGeometryAO(
  * Unlike nearest-volume AO, this detects the actual shadow ray crossing
  * the occluder's 3D bounding slab.
  */
-function castRayBox(p:THREE.Vector3,dir:THREE.Vector3,
- box:THREE.Box3,maxDist=1.85):boolean{
- let near=0,far=maxDist;
- for(const axis of ['x','y','z'] as const){
-  const d=dir[axis],o=p[axis];
-  if(Math.abs(d)<1e-7){
-   if(o<box.min[axis]||o>box.max[axis])return false;
-   continue;
-  }
-  const low=(box.min[axis]-o)/d,high=(box.max[axis]-o)/d;
-  near=Math.max(near,Math.min(low,high));
-  far=Math.min(far,Math.max(low,high));
-  if(near>far)return false;
- }
- return near>.035&&far>.045;
+// All three fixed key directions point toward positive X, Y and Z.
+// The near faces are always the box minima. Keep the same division and
+// inclusive edge tests without dynamic axis lookups per vertex and ray.
+function castRayBox(p:THREE.Vector3,dir:THREE.Vector3,box:THREE.Box3):boolean{
+ const {min,max}=box;
+ let near=Math.max(0,(min.x-p.x)/dir.x),far=Math.min(1.85,(max.x-p.x)/dir.x);
+ if(near>far)return false;
+ near=Math.max(near,(min.y-p.y)/dir.y);
+ far=Math.min(far,(max.y-p.y)/dir.y);
+ if(near>far)return false;
+ near=Math.max(near,(min.z-p.z)/dir.z);
+ far=Math.min(far,(max.z-p.z)/dir.z);
+ return near<=far&&near>.035&&far>.045;
 }
 const KEY_RAYS=[
  new THREE.Vector3(.46,.88,.07).normalize(),
@@ -159,7 +157,6 @@ export function bakeGearContactAO(group:THREE.Group):number{
    n.fromBufferAttribute(normals,i).applyMatrix3(part.normalMatrix).normalize();
    let selfOcclusion=0,externalOcclusion=0;
    for(const neighbor of neighbors){
-    if(neighbor===part)continue;
     const box=neighbor.box;
     // Broad phase: no interaction beyond this actual contact radius.
     const dx=p.x<box.min.x?box.min.x-p.x:p.x>box.max.x?p.x-box.max.x:0;
@@ -191,9 +188,9 @@ export function bakeGearContactAO(group:THREE.Group):number{
     if(n.dot(light)<.035)continue;
     let own=false,external=false;
     for(const neighbor of neighbors){
-     if(neighbor===part||!castRayBox(rayOrigin,light,neighbor.box))
-      continue;
-     if(neighbor.partId===part.partId)own=true;
+     const samePart=neighbor.partId===part.partId;
+     if((samePart?own:external)||!castRayBox(rayOrigin,light,neighbor.box))continue;
+     if(samePart)own=true;
      else external=true;
      if(own&&external)break;
     }

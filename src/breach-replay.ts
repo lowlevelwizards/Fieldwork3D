@@ -226,7 +226,9 @@ export function snapshot(s:Session,seenGround?:string[],
         const {secondary:_secondary,fieldInventory:_fieldInventory,...base}=a.equipment;
         return reuseFrozenReplayValue(base,prior?.equipmentBase??undefined,()=>structuredClone(base));
       })():null;
-      return {id:a.id,equipmentBase,p:position(a.p),
+      // Keep the large common record a single literal. Mid-record spreads
+      // force the engine to add dozens of remaining fields individually.
+      const frame:ReplayActorFrame={id:a.id,equipmentBase,p:position(a.p),
       plan:reuseFrozenReplayValue(a.plan,prior?.plan,()=>copyNodes(a.plan)),
       actionTimer:a.actionTimer,
       heading:a.heading,health:a.health,velocity:a.velocity,
@@ -241,7 +243,6 @@ export function snapshot(s:Session,seenGround?:string[],
       lastNoiseAt:a.lastNoiseAt,
       lastReportAt:a.side==='red'?a.lastReportAt:undefined,
       magazine:a.magazine,reserve:a.reserve,reload:a.reload,
-      ...(a.side==='blue'&&a.equipment?{loadMovementScale:a.loadMovementScale}:{}),
       primaryFirearmId:a.primaryFirearmId??null,
       primaryFirearmOriginId:a.primaryFirearmOriginId??null,
       secondaryFirearmId:a.secondaryFirearmId??null,
@@ -249,7 +250,6 @@ export function snapshot(s:Session,seenGround?:string[],
        primaryPlacement:a.primaryPlacement?{...a.primaryPlacement,point:a.primaryPlacement.point?position(a.primaryPlacement.point):undefined}:undefined,
        retentionTransition:a.retentionTransition?{...a.retentionTransition}:undefined,
        retentionHolstering:a.retentionHolstering===true,
-       ...(a.shieldState?{shieldState:reuseFrozenReplayValue(a.shieldState,prior?.shieldState,()=>structuredClone(a.shieldState!))}:{}),
        secondarySwitch:a.secondarySwitch?{...a.secondarySwitch}:initialSecondarySwitch(),
       secondaryEquipment:a.equipment?.secondary?
         reuseFrozenReplayValue(a.equipment.secondary,prior?.secondaryEquipment,
@@ -301,7 +301,6 @@ export function snapshot(s:Session,seenGround?:string[],
        laserOn:a.laserOn===true,
        droppedFlashlight:a.droppedFlashlight?{...a.droppedFlashlight,p:position(a.droppedFlashlight.p)}:null,
        npcHeadlamp:a.npcHeadlamp===true,
-       ...(a.npcAmbientLight?{npcAmbientLight:true}:{}),
        nvgDeployed:a.nvgDeployed===true,
       armorIntegrity:a.armorIntegrity,helmetIntegrity:a.helmetIntegrity,
       flashCharges:a.flashCharges,
@@ -351,6 +350,11 @@ export function snapshot(s:Session,seenGround?:string[],
       aimInstruction:a.aimInstruction?{...a.aimInstruction,
         point:a.aimInstruction.point?position(a.aimInstruction.point):undefined}:null,
       intentKind:a.intent?.kind,awarenessCount:Object.keys(a.awareness.contacts).length};
+      if(a.side==='blue'&&a.equipment)frame.loadMovementScale=a.loadMovementScale;
+      if(a.shieldState)frame.shieldState=reuseFrozenReplayValue(
+        a.shieldState,prior?.shieldState,()=>structuredClone(a.shieldState!));
+      if(a.npcAmbientLight)frame.npcAmbientLight=true;
+      return frame;
     }),
     civilianHarmEvents:reuseFrozenReplayValue(
       s.civilianHarmEvents,priorEffects?.civilianHarmEvents,
