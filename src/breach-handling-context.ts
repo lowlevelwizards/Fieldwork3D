@@ -35,12 +35,12 @@ export function handlingIntentForMovement(p:HandlingContext):HandlingIntent{
  // WATCH pose on ordinary travel or a manual watch on a generated stack.
  if(p.hasAuthoredWatch||p.order?.kind==='look')return 'look';
  if(p.order?.stackDoorId)return 'stack';
- if(p.doorAhead)return 'door';
+ if(p.doorAhead&&p.order?.kind!=='move'&&p.speed<=10)return 'door';
  // Authored squad templates use different muzzle presentation while
  // stacking versus advancing into distinct clearing sectors.
  if(p.order?.entryDoorId)return 'entry';
  if(p.order?.kind==='pie')return 'pie';
- return p.speed>10?'move':'hold';
+ return p.order?.kind==='move'||p.speed>10?'move':'hold';
 }
 
 /** Directional, near-body muzzle courtesy for passive visual stances.

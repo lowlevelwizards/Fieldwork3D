@@ -1,6 +1,6 @@
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
 import {presentedWeaponSeat} from './rendering/breach-presented-weapon-seat.ts';
-import {authoredAttentionHeading,npcAttentionHeading} from './breach-order-lifecycle.ts';
+import {authoredAttentionHeading,boundedAttentionBearing,npcAttentionHeading} from './breach-order-lifecycle.ts';
 import {placeGroundedBodyOnFloor} from './breach-grounded-body-presentation.ts';
 import {ShotEffectPools} from './rendering/breach-shot-effect-pools.ts';
 import {fixtureTemplatePolicy} from './rendering/breach-fixture-template.ts';
@@ -3020,19 +3020,22 @@ export class TacticalScene3D{
       const threatRange=activeAim&&threat?Math.hypot(threat.p.x-actor.p.x,
         threat.p.y-actor.p.y):null;
       const presentationAim=activeAim?actor.aim:0;
+      // Tactical weapon readiness is presentation-only. Derive intent from
+      // existing authored orders rather than mutating the movement plan.
+      // Replays use the same pure rule on their recorded actor state.
+      const passiveAttention=!activeAim?(actor.side==='blue'?
+        authoredAttentionHeading(s,actor):npcAttentionHeading(s,actor)):null;
+      // Keep display interpolation within the same body-relative allowance.
+      const carryYaw=actor.side==='blue'&&passiveAttention!==null?
+        boundedAttentionBearing(drawActor.heading,drawActor.weaponYaw):drawActor.weaponYaw;
       // Only remembered or currently disclosed door geometry contributes.
-      const fx=Math.cos(actor.weaponYaw),fy=Math.sin(actor.weaponYaw);
+      const fx=Math.cos(carryYaw),fy=Math.sin(carryYaw);
       const doorAhead=!activeAim&&actor.side==='blue'&&s.doors.some(door=>{
         if(!s.intel.doorMemory.has(door.id))return false;
         const x=(door.a.x+door.b.x)/2-actor.p.x,y=(door.a.y+door.b.y)/2-actor.p.y;
         const forward=x*fx+y*fy;
         return forward>0&&forward<65&&Math.abs(x*fy-y*fx)<12;
       });
-      // Tactical weapon readiness is presentation-only. Derive intent from
-      // existing authored orders rather than mutating the movement plan.
-      // Replays use the same pure rule on their recorded actor state.
-      const passiveAttention=!activeAim?(actor.side==='blue'?
-        authoredAttentionHeading(s,actor):npcAttentionHeading(s,actor)):null;
       let handlingIntent=handlingIntentForMovement({
         order:actor.plan[0],running:actor.pace==='run',
         squeezing:actor.squeeze,traversing:!!actor.traversal,
@@ -3098,7 +3101,7 @@ export class TacticalScene3D{
         prior.loadout===actor.equipment?prior:undefined;
       const handlingDecision=resolveHandlingDecision({
         x:drawActor.x,z:drawActor.z,heading:drawActor.heading,
-        weaponYaw:drawActor.weaponYaw,shoulderOffset:actor.aimSideOffset??0,
+        weaponYaw:carryYaw,shoulderOffset:actor.aimSideOffset??0,
         weapon:actor.weapon,
          secondaryWeapon:drawnPistol?actor.equipment?.secondary?.weapon??undefined:undefined,
          weaponConfiguration:actor.weaponConfiguration,
@@ -3331,7 +3334,7 @@ export class TacticalScene3D{
         aiming:!actor.traversal&&presentationAim>.20,
         turning:interpolatedPoseScalar(actor,renderFrame,'turning'),firing:!!firing&&!actor.traversal,
         aimBlend:firing?actor.aim:activeAim?interpolatedPoseScalar(actor,renderFrame,'aim'):0,recoil:actor.recoil*6,
-        shotHeading:previewPreOpen?doorFacing:drawActor.weaponYaw,
+        shotHeading:previewPreOpen?doorFacing:carryYaw,
         attentionHeading:handlingIntent==='look'?passiveAttention??undefined:undefined,
         heldShotPose:!actor.traversal&&firing&&(drawnPistol?
           firing.secondaryWeapon===actor.equipment?.secondary?.weapon:firing.weapon===actor.weapon)?

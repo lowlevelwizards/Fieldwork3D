@@ -63,7 +63,7 @@ export type FireCorrectionRequest='friendly'|'muzzle'|'posture'|'watch';
 const FORWARD=pattern(0,-1,'forward');
 const LOCAL_LENGTHS=[4,7,10] as const;
 const WATCH_PATTERNS=FRIENDLY_PATTERNS.slice(0,2);
-const POSTURE_PATTERNS=[...WATCH_PATTERNS,pattern(0,1,'back'),FORWARD];
+const LOCAL_PATTERNS=[...WATCH_PATTERNS,pattern(0,1,'back'),FORWARD];
 const LIVE_MUZZLE_PATTERNS=[...MUZZLE_PATTERNS,FORWARD];
 export function choosePhysicalCorrection(p:Pt,aimYaw:number,
  reason:FireCorrectionRequest,canMove:(next:Pt,kind:PhysicalCorrectionKind)=>boolean,
@@ -72,7 +72,7 @@ export function choosePhysicalCorrection(p:Pt,aimYaw:number,
  let tests=0;
  const lateral={x:-Math.sin(aimYaw),y:Math.cos(aimYaw)};
  const lengths=reason==='posture'||reason==='watch'?LOCAL_LENGTHS:reason==='friendly'?FRIENDLY_LENGTHS:MUZZLE_LENGTHS;
- const patterns=reason==='watch'?WATCH_PATTERNS:reason==='posture'?POSTURE_PATTERNS:reason==='friendly'?FRIENDLY_PATTERNS:
+ const patterns=reason==='watch'||reason==='posture'?LOCAL_PATTERNS:reason==='friendly'?FRIENDLY_PATTERNS:
    allowForward?LIVE_MUZZLE_PATTERNS:MUZZLE_PATTERNS;
  const forward={x:Math.cos(aimYaw),y:Math.sin(aimYaw)};
  // Existing directions keep their rank at each length. Only the live

@@ -1,3 +1,4 @@
+import {playerAimInstruction} from './breach-order-lifecycle.ts';
 /** Build 121: replay pose facts recorded at fixed simulation time.
  * A bounded step-event stream reconstructs contacts from *time*, not render dt.
  * No frame-by-frame bone transforms or duplicate gait implementation.
@@ -234,8 +235,7 @@ export class ReplayMotionRecorder{
       const rootYaw=headingToRigYaw(actor.heading);
       const actuallyMoving=track.last.t<time?
         distance/Math.max(1e-3,time-track.last.t):0;
-      const watchTravel=!!world&&actor.side==='blue'&&actor.aimInstruction?.mode==='track'&&
-        actor.aimInstruction.source!=='stack'&&!actor.traversal&&!actor.traversalPending&&
+      const watchTravel=!!world&&actor.side==='blue'&&playerAimInstruction(actor.aimInstruction)&&!actor.traversal&&!actor.traversalPending&&
         !actor.carryingId&&actor.pace!=='run'&&
         (actor.plan[0]?.kind==='move'&&actor.plan[0].moveMode!=='sprint'||!!actor.fireRetreatTarget);
       const nextOrder=actor.plan[0],followingOrder=actor.plan[1];
@@ -281,7 +281,7 @@ export class ReplayMotionRecorder{
       const stationaryTurn=!!world&&actuallyMoving<1&&!actor.traversal&&
         !actor.traversalPending&&!actor.squeeze&&!actor.fireRetreatTarget&&
         (nextOrder?.kind==='look'||(!nextOrder||nextOrder.kind==='wait')&&
-          actor.aimInstruction?.mode==='track'&&actor.aimInstruction.source!=='stack');
+          playerAimInstruction(actor.aimInstruction));
       const input:FootstepInput={time,position,rootYaw,watchTravel,remainingTravel,travelCorner,
         startTransferAllowed:nextOrder?.kind==='move'&&!actor.traversal&&!actor.traversalPending&&
           !actor.doorTraversal&&!nextOrder.entryDoorId&&!actor.carryingId&&

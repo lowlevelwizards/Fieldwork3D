@@ -6,7 +6,7 @@ import type {Session,TeamActor} from './breach-game.ts';
 import {snapshotDoorInterruption,interruptedDoorApproachSide}
  from './breach-door-interruption.ts';
 import type {PlanNode} from './breach-plan.ts';
-import {copyPoint,targetAngle,angleDifference,interruptsWatch,clearsWatch} from './breach-plan.ts';
+import {copyPoint,targetAngle,type AimInstruction,angleDifference,interruptsWatch,clearsWatch} from './breach-plan.ts';
 import {bodyClear} from './breach-navigation.ts';
 import {pathFor} from './breach-plan-authoring.ts';
 import type {Door,Pt} from './breach-core.ts';
@@ -14,26 +14,36 @@ const d=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
 export {rotate} from './breach-facing-authority.ts';
 /** Aim targets are recomputed after EVERY movement tick, not on waypoint entry. */
-export function aimHeading(a:TeamActor):number|null{
-  const instruction=a.aimInstruction;
-  if(!instruction||a.pace==='run')return null;
-  if(instruction.mode==='free')return null;
-  if(instruction.mode==='fixed')return instruction.angle??a.heading;
-  if(!instruction.point||d(a.p,instruction.point)<2)return a.heading;
-  return angle(a.p,instruction.point);
+export const READY_WALK_SCALE=.70;
+export const PASSIVE_WEAPON_LEAD=.45;
+/** Template gaze guides its own approach; it is not a player LOOK/WATCH. */
+export function playerAimInstruction(instruction:AimInstruction|null|undefined):instruction is AimInstruction{
+ return !!instruction&&instruction.mode!=='free'&&instruction.source!=='stack'&&instruction.source!=='entry';
 }
-/** Dispatch attention is player-owned unless the existing danger response
- * is active. LOOK settles at HERE, then releases on subsequent travel.
+export function boundedAttentionBearing(body:number,bearing:number):number{
+ return body+Math.max(-PASSIVE_WEAPON_LEAD,Math.min(PASSIVE_WEAPON_LEAD,angleDifference(body,bearing)));
+}
+export function attentionInstructionHeading(instruction:AimInstruction|null,p:Pt,heading:number):number|null{
+  if(!instruction)return null;
+  if(instruction.mode==='free')return null;
+  if(instruction.mode==='fixed')return instruction.angle??heading;
+  if(!instruction.point||d(p,instruction.point)<2)return heading;
+  return angle(p,instruction.point);
+}
+export function aimHeading(a:TeamActor):number|null{
+ return a.pace==='run'?null:attentionInstructionHeading(a.aimInstruction,a.p,a.heading);
+}
+/** Attention is player-owned unless the existing danger response
+ * is active. Fixed LOOK holds a heading; WATCH holds a world point.
  * No new reaction clock, target identity or independent aim state. */
 export function authoredAttentionHeading(s:Session,a:TeamActor,observedDanger=false):number|null{
- if(a.side!=='blue'||a.pace==='run'||a.haltOnContact||a.squeeze||a.traversal||a.traversalPending||a.transportContact||a.carryingId&&!a.transportArmed||
+ if(a.side!=='blue'||a.pace==='run'||a.squeeze||a.traversal||a.traversalPending||a.transportContact||a.carryingId&&!a.transportArmed||
     observedDanger||a.suppression>=.10||s.seconds-a.lastHitAt<=3)return null;
  const n=a.plan[0];
  if(n?.kind==='look'&&n.aimLabel==='look'&&n.facing!==undefined&&d(a.p,n.p)<5)return n.facing;
  if(n?.kind==='look'&&n.aimMode==='track'&&n.aimPoint&&d(a.p,n.p)<5)return angle(a.p,n.aimPoint);
- if(a.aimInstruction?.source==='stack'||!a.aimInstruction||!s.manualCloseout&&a.aimInstruction.mode!=='track'&&a.aimInstruction.source!=='look')return null;
+ if(!playerAimInstruction(a.aimInstruction))return null;
  if(n&&interruptsWatch(n,a.pace))return null;
- if(a.aimInstruction.source==='look'&&n?.kind==='move')return null;
  return aimHeading(a);
 }
 /** Read the direction the NPC controller already owns. A generic alert
@@ -61,7 +71,7 @@ export function settledAttention(a:TeamActor,heading:number|null,bearing:number)
   if(n.aimLabel==='look')return 'look';
   if(n.aimMode==='track')return n.stackDoorId&&n.aimLabel==='pie'?null:'watch';
  }
- if(!a.aimInstruction||a.aimInstruction.source==='stack')return null;
+ if(!playerAimInstruction(a.aimInstruction))return null;
  return a.aimInstruction.mode==='track'?'watch':'look';
 }
 /** Only called for settled WATCH on a directly visible contact. Use the
@@ -79,8 +89,7 @@ export function applyAimNode(a:TeamActor,n:PlanNode){
   // A player's explicit persistent WATCH on the stack takes precedence
   // through arrival; merely reaching an entry MOVE must not cancel it.
   if(n.entryDoorId&&n.aimMode==='fixed'&&
-     a.aimInstruction?.mode==='track'&&
-     a.aimInstruction.source!=='stack')return;
+     playerAimInstruction(a.aimInstruction))return;
   if(n.aimMode==='free')a.aimInstruction=null;
   else if(n.aimMode==='track'&&n.aimPoint)
     a.aimInstruction={mode:'track',point:copyPoint(n.aimPoint),
@@ -88,7 +97,7 @@ export function applyAimNode(a:TeamActor,n:PlanNode){
       // template's PIE-labelled stack pivot may yield to an entry sector.
       ...(n.stackDoorId&&n.aimLabel==='pie'?{source:'stack' as const}:{})};
   else if(n.aimMode==='fixed'&&n.facing!==undefined)
-    a.aimInstruction={mode:'fixed',angle:n.facing};
+    a.aimInstruction={mode:'fixed',angle:n.facing,...(n.entryDoorId?{source:'entry' as const}:{})};
   else if(n.facing!==undefined)
     a.aimInstruction={mode:'fixed',angle:n.facing};
 }

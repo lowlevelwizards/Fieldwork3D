@@ -75,3 +75,44 @@ test('changing the WATCH point cancels a sidestep before the motor moves',()=>{
   assert.deepEqual(actor.p,origin);
  }finally{activateSite(site);}
 });
+
+test('a nearby wall can warrant one small backstep, never a repeated shuffle',()=>{
+ try{
+  const {s,actor,instruction}=prepared([{a:p(180,40),b:p(180,180)}]);
+  stepSession(s,1/60);
+  assert.equal(actor.fireRetreatReason,'back');
+  assert.ok(actor.fireRetreatTarget.x<origin.x&&actor.fireRetreatTarget.x>=origin.x-10);
+  const firedAt=actor.lastFireRetreatAt;
+  for(let i=0;i<160;i++)stepSession(s,1/60);
+  assert.ok(actor.p.x<origin.x);
+  assert.equal(actor.lastFireRetreatAt,firedAt);
+  assert.equal(actor.fireRetreatTarget,null);
+  assert.strictEqual(actor.aimInstruction,instruction);
+ }finally{activateSite(site);}
+});
+test('a queued MOVE preempts the optional step and leaves its WATCH attached',()=>{
+ try{
+  const {s,actor,instruction}=prepared([left]);
+  stepSession(s,1/60);
+  assert.ok(actor.fireRetreatTarget);
+  const move={id:909,kind:'move',p:p(128,110)};
+  actor.plan=[move];
+  stepSession(s,1/60);
+  assert.equal(actor.fireRetreatTarget,null);
+  assert.strictEqual(actor.plan[0],move);
+  assert.strictEqual(actor.aimInstruction,instruction);
+ }finally{activateSite(site);}
+});
+
+test('editing the held marker in place invalidates the existing correction lease',()=>{
+ try{
+  const {s,actor,instruction}=prepared([left]);
+  stepSession(s,1/60);
+  assert.ok(actor.fireRetreatTarget);
+  instruction.point.x=105;
+  stepSession(s,1/60);
+  assert.equal(actor.fireRetreatTarget,null);
+  assert.deepEqual(actor.p,origin);
+  assert.strictEqual(actor.aimInstruction,instruction);
+ }finally{activateSite(site);}
+});
