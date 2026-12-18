@@ -4,7 +4,8 @@ import {Box3,Ray,Vector3} from 'three';
 import {weaponLandmarks} from '../src/breach-weapon-presentation.ts';
 import {weaponClearance} from '../src/breach-weapon-clearance.ts';
 import {muzzleAtShot} from '../src/breach-muzzle.ts';
-import {segmentsCross} from '../src/breach-core.ts';
+import {doorLeafSegment,segmentsCross} from '../src/breach-core.ts';
+import {carryElbowViolation} from '../src/breach-anatomy.ts';
 import {fitWeaponPose} from '../src/breach-weapon-pose.ts';
 import {createOperatorRig,poseOperator} from '../src/breach-operator-rig.ts';
 import {initialWeaponConfiguration,selectWeaponFamilyPreset} from '../src/equipment-weapon-assemblies.ts';
@@ -251,4 +252,60 @@ test('paused WATCH finds a raised two-hand pose by either wall edge and over nea
    assert.deepEqual(draw('live'),draw('replay'));
   }
  }finally{rig.dispose();}
+});
+
+test('an open door leaf allows a raised carry where it fits, without accepting a backward elbow',()=>{
+ const V=(x=0,y=0,z=0)=>new Vector3(x,y,z);
+ const cases=[
+  {weapon:'rifle',handlingIntent:'look',x:24,z:2,yaw:0,raised:true},
+  {weapon:'rifle',handlingIntent:'move',x:24,z:2,yaw:.45,raised:true},
+  {weapon:'shotgun',handlingIntent:'look',x:24,z:5,yaw:.45,raised:true},
+  {weapon:'smg',handlingIntent:'hold',x:16,z:5,yaw:.45},
+  {weapon:'rifle',handlingIntent:'look',x:16,z:5,yaw:.45}
+ ];
+ for(const {weapon,handlingIntent,x,z,yaw,raised} of cases){
+  const door={id:'open-leaf',a:{x,y:z},b:{x:x+60,y:z},
+   hinge:'a',kind:'hinged',swing:-1,open:true,openFraction:1,openedAt:0};
+  const doors=[door],leaf=doorLeafSegment(door),art=weaponLandmarks(weapon);
+  const sample={...input,weapon,handlingIntent,aim:0,weaponYaw:yaw,
+   velocity:handlingIntent==='move'?11:0};
+  const c=weaponClearance(sample,doors,[],[]);
+  assert.equal(c.carryOverride,'short');
+  const rig=createOperatorRig('door-leaf-'+weapon,'blue');
+  try{
+   const draw=contactTimeline=>{
+    poseOperator(rig,{...sample,seconds:21,stride:0,injury:0,reload:0,reloadDuration:1.8,
+     lastDoorAt:-100,lastThrowAt:-100,down:false,surrender:false,aiming:false,aimBlend:0,
+     firing:false,turning:0,deterministic:true,contactTimeline,shotHeading:yaw,attentionHeading:yaw,
+     poseContactAudit:true,obstruction:c.obstruction,clearanceBlocked:c.blocked,
+     clearanceCarry:c.carryOverride,clearanceShortFrom:c.shortFrom,shortRoute:c.shortRoute,
+     shortCompression:c.compression,poseSolids:{doors,world:{
+      someWallNearPoint:()=>false,someCoverNearPoint:()=>false
+     }}},0);
+    rig.root.updateMatrixWorld(true);
+    const point=a=>rig.weapon.localToWorld(V(a.x,a.y,a.z));
+    const stock=point(art.stock),muzzle=point(art.muzzle);
+    const along=muzzle.clone().sub(stock).normalize();
+    if(raised){
+     assert.ok(along.y>.45,`${weapon} ${handlingIntent} should raise beside leaf`);
+     assert.equal(segmentsCross({a:{x:stock.x,y:stock.z},b:{x:muzzle.x,y:muzzle.z}},leaf),false,
+      'the raised model does not cross the open leaf');
+    }
+    const elbows=rig.arms.map((arm,i)=>{
+     const joint=arm.lower.position.clone().multiplyScalar(2).sub(arm.hand.position);
+     const shoulder=arm.upper.position.clone().multiplyScalar(2).sub(joint);
+     assert.ok(carryElbowViolation(shoulder,joint,i===0?-1:1)<.015,
+      `${weapon} ${handlingIntent}, elbow ${i}: ${joint.toArray()}`);
+     assert.ok(Math.abs(joint.distanceTo(shoulder)-10)<.05);
+     assert.ok(Math.abs(joint.distanceTo(arm.hand.position)-10)<.05);
+     return joint.toArray();
+    });
+    const grip=rig.root.userData.fieldworkGripWitness;
+    assert.ok(grip.supportGap!=null&&grip.supportGap<.15);
+    assert.ok(grip.firingGap!=null&&grip.firingGap<.15);
+    return [stock.toArray(),muzzle.toArray(),elbows];
+   };
+   assert.deepEqual(draw('live'),draw('replay'));
+  }finally{rig.dispose();}
+ }
 });

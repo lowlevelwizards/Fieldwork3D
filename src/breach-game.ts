@@ -180,6 +180,7 @@ import {type FiringMode} from './breach-ballistics.ts';
 
 import {advanceRescueEscort,type RescueEscort} from './breach-rescue-escort.ts';
 import {exteriorBriefedAt} from './breach-site-footprint.ts';
+import {smartDeploymentEnabled,smartDeploymentPlan,smartSlotClear,SMART_NEAR_DIST} from './breach-smart-deployment.ts';
 import {verifiedDeploymentChoices,type DeploymentChoice,type DeploymentPlacement} from './breach-deployment.ts';
 import type {OperationKind} from './breach-operations.ts';
 
@@ -622,7 +623,8 @@ export function configureDeploymentStrength(s:Session,count:number):boolean{
  if(!s.site||s.started||s.phase!=='planning'||!Number.isInteger(count)||count<1||count>MAX_DEPLOYMENT_SIZE)return false;
  const current=team(s);
  if(current.length===count)return true;
- const spots=expandedDeploymentSpots(s,s.site.spawn,count);
+ const fallback=expandedDeploymentSpots(s,s.site.spawn,count);
+ const spots=fallback.length===count?fallback:smartDeploymentPlan(s,'FRONT',s.site.spawn,count);
  if(spots.length!==count||!current.length)return false;
  if(count<current.length){
   const remove=new Set(current.slice(count).map(a=>a.id));
@@ -634,42 +636,49 @@ export function configureDeploymentStrength(s:Session,count:number):boolean{
  }
  return true;
 }
+function startingSpots(s:Session,id:string,base:readonly Pt[],count:number,legacy=false){
+ const smart=(!legacy&&smartDeploymentEnabled(s))?smartDeploymentPlan(s,id,base,count):[];
+ return {smart:smart.length===count,spots:smart.length===count?smart:expandedDeploymentSpots(s,base,count)};
+}
 export function availableDeployments(s:Session):DeploymentChoice[]{
  if(!s.site)return [];
  const choices=verifiedDeploymentChoices(s.site,sessionWorldGeometry(s));
+ // Do not build a solved preview for every marker. Most choices already
+ // have enough body-clear exterior slots under the baseline rules.
  if(team(s).length<=4)return choices;
- return choices.flatMap(c=>{
-  const spots=expandedDeploymentSpots(s,c.spots,team(s).length);
-  return spots.length===team(s).length?[{...c,spots}]:[];
- });
+ return choices.filter(c=>expandedDeploymentSpots(s,c.spots,team(s).length).length===team(s).length||
+  (smartDeploymentEnabled(s)&&smartDeploymentPlan(s,c.id,c.spots,team(s).length).length===team(s).length));
 }
-export function deploymentPlacements(s:Session,id:string):DeploymentPlacement[]{
+export function deploymentPlacements(s:Session,id:string,legacy=false):DeploymentPlacement[]{
  if(!s.site)return [];
- const choice=id==='FRONT'?undefined:availableDeployments(s).find(c=>c.id===id);
+ const choice=id==='FRONT'?undefined:verifiedDeploymentChoices(s.site,sessionWorldGeometry(s)).find(c=>c.id===id);
  if(id!=='FRONT'&&!choice)return [];
  const portal=choice?.portal??s.site.entrance;
- const spots=expandedDeploymentSpots(s,choice?.spots??s.site.spawn,team(s).length);
+ const {spots,smart}=startingSpots(s,id,choice?.spots??s.site.spawn,team(s).length,legacy);
  if(spots.length<team(s).length)return [];
- return team(s).map((a,i)=>({id:a.id,p:clone(spots[i]),heading:angle(spots[i],portal),posture:a.posture}));
+ return team(s).map((a,i)=>({id:a.id,p:clone(spots[i]),heading:angle(spots[i],portal),posture:a.posture,
+  ...(smartDeploymentEnabled(s)&&!legacy?{staging:smart?(d(spots[i],portal)<=SMART_NEAR_DIST?'near':'back'):'fallback'} as const:{})}));
 }
 /** Pre-GO formation edits are atomic, exterior-only, and bounded to the
  * verified staging footprint. No movement through hidden geometry. */
-export function validDeploymentPlacements(s:Session,id:string,placements:readonly DeploymentPlacement[]):boolean{
+export function validDeploymentPlacements(s:Session,id:string,placements:readonly DeploymentPlacement[],legacy=false):boolean{
  if(!s.site||s.started||s.phase!=='planning'||team(s).some(a=>a.plan.length))return false;
- const baseline=deploymentPlacements(s,id),world=sessionWorldGeometry(s);
+ const baseline=deploymentPlacements(s,id,legacy),world=sessionWorldGeometry(s);
  if(!baseline.length||baseline.length!==placements.length)return false;
  const valid=placements.every((p,i)=>p.id===baseline[i].id&&Number.isFinite(p.p.x)&&Number.isFinite(p.p.y)&&Number.isFinite(p.heading)&&
   (p.posture==='stand'||p.posture==='crouch')&&d(p.p,baseline[i].p)<=32&&world.passable(p.p,8)&&exteriorBriefedAt(s.site,p.p)&&
+  (!baseline[i].staging||baseline[i].staging==='fallback'||smartSlotClear(s,id,p.p))&&
   sweptBodyClear(baseline[i].p,p.p,s.doors,8,world)&&placements.every((other,j)=>j===i||d(p.p,other.p)>=20));
  return valid;
 }
-export function selectDeployment(s:Session,id:string,placements?:readonly DeploymentPlacement[]):boolean{
+export function selectDeployment(s:Session,id:string,placements?:readonly DeploymentPlacement[],options?:{recorded?:boolean;silent?:boolean}):boolean{
  if(!s.site||s.started||s.phase!=='planning'||team(s).some(a=>a.plan.length))
   return false;
  const choice=id==='FRONT'?null:availableDeployments(s).find(c=>c.id===id);
  if(id!=='FRONT'&&!choice)return false;
- const positions=placements?.map(p=>p.p)??expandedDeploymentSpots(s,choice?.spots??s.site.spawn,team(s).length);
- if(placements&&!validDeploymentPlacements(s,id,placements))return false;
+ const positions=placements?.map(p=>p.p)??deploymentPlacements(s,id).map(p=>p.p);
+ if(placements&&!validDeploymentPlacements(s,id,placements)&&
+   !(options?.recorded&&validDeploymentPlacements(s,id,placements,true)))return false;
  if(positions.length<team(s).length||!team(s).every((_,i)=>sessionWorldGeometry(s).passable(positions[i],8)&&
   exteriorBriefedAt(s.site,positions[i])&&positions.slice(0,i).every(p=>d(p,positions[i])>=20)))
   return false;
@@ -686,7 +695,7 @@ export function selectDeployment(s:Session,id:string,placements?:readonly Deploy
  s.seenGround.clear();s.seenGroundRevision++;s.known.clear();s.intelObservedAt=-100;
  s.squadEntryUndo=null;s.squadEntryRedo=null;
  observe(s);
- notify(s,'DEPLOYMENT SET — '+(choice?.id??'FRONT'));
+ if(!options?.silent)notify(s,'DEPLOYMENT SET — '+(choice?.id??'FRONT'));
  return true;
 }
 /** A short, already-routable gesture may use a nearby KNOWN real portal.

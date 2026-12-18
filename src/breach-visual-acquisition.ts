@@ -115,11 +115,11 @@ export function observeActorContactEvidence(s:Session,inSight:SightTest):void{
 /** Shared read-only visibility authority. The game facade re-exports these
  * same functions for compatibility; outcome assessment no longer imports
  * the entire simulation controller to ask about disclosed contacts. */
-export function unobstructed(a:Pt,b:Pt,s:Session,lowBlocks:boolean){
+export function unobstructed(a:Pt,b:Pt,s:Session,lowBlocks:boolean,doors=s.doors){
   const ray={a,b};
   const world=sessionWorldGeometry(s);
   if(world.staticWallBlocksRay(ray))return false;
-  if(doorBlocksSightRay(s.doors,ray))return false;
+  if(doorBlocksSightRay(doors,ray))return false;
   if(windowCoveringsBlockSight(s,a,b,lowBlocks?22:32))return false;
   // The broadphase only excludes distant static obstacles; the final
   // slab and optical tests remain authoritative at any framerate.

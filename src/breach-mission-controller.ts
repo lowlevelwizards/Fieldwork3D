@@ -9,6 +9,7 @@ import {adoptPresentationWorldSession,setPresentationWorldSession}
 import {
   newSession,team,availableDeployments,selectDeployment,type Session
 } from './breach-game.ts';
+import {enableSmartDeployment} from './breach-smart-deployment.ts';
 import type {DeploymentPlacement} from './breach-deployment.ts';
 import type {Site,SiteScale} from './breach-site.ts';
 import type {IntelMode} from './breach-intel.ts';
@@ -151,6 +152,10 @@ export class BreachMissionController{
     if(recovery&&!installMissingPersonRecovery(session,recovery.operatorId,recovery.appearanceSeed))
       throw Error('Unable to restore named recovery objective');
     this.selectedInsertion='FRONT';
+    if(session.site&&!session.site.training){
+      enableSmartDeployment(session);
+      if(!request.restartStart)selectDeployment(session,'FRONT',undefined,{silent:true});
+    }
     this.currentStart=captureMissionStart(session,prefs.requestedSiteScale);
     this.deploymentSession=null;
     this.deploymentOptions=[];
@@ -211,7 +216,7 @@ export class BreachMissionController{
     this.selectedInsertion='FRONT';
     const placements=start.squad.map(a=>({id:a.id,p:{...a.p},heading:a.heading,posture:a.posture}));
     if(session.site){
-      if(selectDeployment(session,start.entryId,placements))this.selectedInsertion=start.entryId;
+      if(selectDeployment(session,start.entryId,placements,{recorded:true}))this.selectedInsertion=start.entryId;
       else if(selectDeployment(session,start.entryId))this.selectedInsertion=start.entryId;
       else onInvalidEntry?.(start.entryId);
     }
