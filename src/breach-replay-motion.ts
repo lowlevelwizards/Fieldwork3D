@@ -46,6 +46,9 @@ export type ReplayMotionArchiveV1={
   doors:{id:string;events:{at:number;fraction:number}[]}[];
 };
 export type ReplayPresentation={
+  /** Already-known friendly muzzle cues recorded between world snapshots.
+   * Never apply these to the Session's historical outcomes or disclosure. */
+  friendlyShotCues?:readonly import('./breach-game.ts').ShotEvent[];
   feet:Record<string,ReplayFeet>;
   travelYaw:Record<string,number>;
   pelvisYaw:Record<string,number>;

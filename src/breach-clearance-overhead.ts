@@ -5,9 +5,10 @@ import type {Site} from './breach-site.ts';
 import {DOOR_CLEAR_VISUAL_HEIGHT as HEADER,doorProportions} from './breach-door-proportions.ts';
 import {planFacadeAwnings} from './worldgen/facade-awnings.ts';
 export type ReadyOverhead=Readonly<{x:number;y:number;w:number;h:number;bottom:number;top:number;angle?:number}>;
+const NO_OVERHEAD:readonly ReadyOverhead[]=[];
 const awnings=new WeakMap<Site,readonly ReadyOverhead[]>();
 export function siteReadyOverhead(site:Site|null|undefined):readonly ReadyOverhead[]{
- if(!site)return [];
+ if(!site)return NO_OVERHEAD;
  const cached=awnings.get(site);if(cached)return cached;
  const planned=planFacadeAwnings(site).map(a=>({x:a.x,y:a.y,w:a.w,h:a.h,bottom:HEADER+.70,top:HEADER+3.25}));
  awnings.set(site,planned);return planned;

@@ -637,6 +637,20 @@ export class MissionRecorder{
     for(const actor of actors)
       presentation.travelYaw[actor.id]=actor.travelYaw??actor.heading;
     const delta=t-previous.t;
+    // The 60 Hz recording knows the exact instant of friendly ignition;
+    // the 20 Hz world sample still owns health, impacts, and intel. Do not
+    // insert hostile cues or mutate frame.shots for a catch-up flash.
+    if(delta>0&&this.ballistics.shots.length){
+      const friendlyShotCues:ShotEvent[]=[];
+      for(const cue of this.ballistics.between(previous.t,t)){
+        if(cue.side!=='blue'||cue.firedAt===undefined||cue.firedAt<=previous.t||
+          cue.firedAt>t||!Number.isFinite(cue.firedAt)||!Number.isFinite(cue.muzzleHeight)||
+          !previous.actors.some(a=>a.id===cue.shooterId)||
+          previous.shots.some(s=>s.id===cue.id))continue;
+        friendlyShotCues.push({...shotCopy(cue),age:t-cue.firedAt});
+      }
+      if(friendlyShotCues.length)presentation.friendlyShotCues=friendlyShotCues;
+    }
     const nextDoors=new Map<string,(typeof next.doors)[number]>();
     for(const door of next.doors)nextDoors.set(door.id,door);
     const doors=previous.doors.map(d=>{

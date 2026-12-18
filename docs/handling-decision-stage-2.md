@@ -70,3 +70,57 @@ recheck allies and **observed** civilians; material interception and the origina
 acquisition, disclosure and fire-policy rules remain in their respective owners.
 The shot event drives the firing pose, never the other way around. Replay
 uses recorded action windows and shot poses, not live browser-frame history.
+
+## Stage 10: bounded presentation work, film compatibility, rollout
+
+The display solver reuses the session's wall/cover index and exact narrowphase
+tests. Moving leaves are projected once per frame instead of once per weapon,
+grip, and candidate. The existing bounded lateral/pullback/compact/tilt search
+and geometry priority are unchanged. A single live rig-local slot reuses the
+exact result when stationary inputs repeat; changed pose, equipment fit, action,
+people, door geometry or cover revision invalidates it. No cached presentation
+choice is used by fixed-tick ignition or replay seeking.
+
+**Recording contract.** The archive keeps ignition time, world muzzle/height,
+bore, shot identity and outcome. Film frames retain historical pose/action and
+world facts, including doors, equipment, and disclosure. Ordinary carry/short
+route/ready blend is reconstructed from the sampled film with no carried-over
+live hint. A recorded friendly ignition between world samples can restore its
+muzzle cue, not advance impacts, actor outcomes or intel. No hostile sample is
+promoted between frames; personal playback still requires its existing recorded
+effect evidence. During a disclosed flash the light and effect use the archived
+muzzle; the rig consumes the same ignition facts with its normal fit constraints.
+Old archives lacking muzzle evidence keep the sampled rig fallback. No archive,
+save, or loadout schema changed.
+
+**Profile**, exact Stage 9 head `cb35d1b` versus Stage 10, Chromium 158,
+390×844, 4× CPU slowdown, 300 warmed samples per case, fixed-candidate display
+solver batches (milliseconds, not actual frame intervals):
+
+| Batch | Stage 9 p50 / p95 | Stage 10 p50 / p95 |
+| --- | ---: | ---: |
+| Open space, four settled actors | 0.30 / 2.60 | <0.10 / <0.10 |
+| Crowded doorway, eight settled actors | 25.10 / 49.20 | <0.10 / 0.10 |
+| Crowded doorway, swinging leaf and moving peer | 29.20 / 49.90 | 16.10 / 27.10 |
+
+Steady-state placement probes across 300 samples: 3,600 → 0 open and 88,500 → 0
+settled doorway. Moving doorway: 84,783 → 84,567, with cheaper world checks and
+only exact safe reuse. Crowded motion is still costly: the isolated p95 is above
+a 60 FPS frame budget under this profile. These results are a constrained
+browser CPU witness, not a native Safari/GPU or full-scene FPS claim. Reproduce
+the Node workload with
+`node --experimental-strip-types scripts/verification/handling-stage10-profile.mjs 300`
+in each checkout (copy the same harness to the baseline). In a Vite Chromium
+page send CDP `Emulation.setCPUThrottlingRate` with `rate:4` and import its
+`profile(300)` in the page. The harness returns matching first-pose witnesses,
+first/steady probe counts and latency distributions.
+
+**Rollout witness.** Dispatch, Operations, Wasteland and the default tactical
+path share the scene and fixed-tick Session. Two seeded firefights per ruleset
+made contact and fired without reported motor/film issues. A phone-sized Chromium
+smoke went into execution on the production-built Quick Play entry point.
+Legacy, Western and Eastern Operations saves preserved issued slots, builds and
+serials through the existing reader. 59 focused tests passed; the unrelated
+Operations starter medic expects a trauma kit instead of the basic kit on both
+Stage 9 and Stage 10. Native-device mixed-action/replay and crowded-door frame
+pacing are still release verification items. No new toggles or mode forks.
