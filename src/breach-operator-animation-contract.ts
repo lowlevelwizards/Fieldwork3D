@@ -19,7 +19,7 @@ import type {ReplayFeet} from './breach-replay-motion.ts';
 import type {MomentumEnvelope,MomentumChoreography} from './breach-motion-transitions.ts';
 import type {ReloadMode} from './breach-magazines.ts';
 import type {BashRole,GlassBashContact} from './breach-contact-reactions.ts';
-import type {Handling,HandlingIntent} from './breach-weapon-pose.ts';
+import type {Handling,HandlingIntent,ShortRoute} from './breach-weapon-pose.ts';
 import type {HandlingTransition} from './breach-handling-transition.ts';
 import type {WoundRegion,FallPose} from './breach-wounds.ts';
 import type {EquipmentLoadout} from './equipment-loadouts.ts';
@@ -153,7 +153,7 @@ export type OperatorPose={
   handlingTransition?:HandlingTransition;
   obstruction?:boolean;friendlyNear?:boolean;friendlyAhead?:boolean;
   clearanceRetraction?:number;clearanceBlocked?:boolean;
-  shortCompression?:number;
+  shortCompression?:number;shortRoute?:ShortRoute;
   /** Same physical clearance stage/source as the shot-time muzzle. */
   clearanceCarry?:Handling;clearanceShortFrom?:Handling;
   clearanceBlend?:number;clearanceFrom?:Handling;

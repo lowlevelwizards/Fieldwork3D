@@ -63,23 +63,33 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
     focus==='look'?1.25:1;
    const readinessGain=observer.side==='red'?perceptualReadiness(
      observer.encounterReadiness??'attentive'):1;
+   // Near silhouettes were paying both the darkness and distance penalty
+   // twice (detection and recognition). Taper close adaptation out by 8 m.
+   const operator=observer.side==='blue';
+   const lightGain=perception?.gain??observerLightVisibilityGain(level,optic);
+   const near=operator&&perception?Math.min(1,Math.max(0,(160-range)/100)):0;
    const signal=visible?visualGain(range,
     angleDifference(observer.heading,bearing),
     subject.velocity>10,subject.posture==='crouch')*
-    (perception?.gain??observerLightVisibilityGain(level,optic))*
+    Math.max(lightGain,.24*near)*
     (subject.weaponLightOn&&visibleLightEmitting(subject,s.seconds)?1.18:1)*
     (focus?Math.max(attentionGain,readinessGain):readinessGain):0;
    const old=observer.awareness.visualProgress[subject.id]??0;
-   const rate=visible?identificationRate(range)*(perception?.recognition??1):1;
-   const belief=s.manualCloseout&&visible?observer.awareness.contacts?.[subject.id]:undefined;
+   const rate=visible?identificationRate(range)*Math.max(perception?.recognition??1,.65*near):1;
+   // An operator's own observations and visible flashes have the same
+   // meaning in Operations, Quick Play and Dispatch.
+   const usesEvidence=operator||s.manualCloseout;
+   const belief=usesEvidence&&visible?observer.awareness.contacts?.[subject.id]:undefined;
    const knownRecently=visible&&belief?.lastSeenAt!=null&&
     belief.lastSeenAt<=s.seconds&&s.seconds-belief.lastSeenAt<=2&&belief.confidence>.5;
    // A shot in current direct view is a game visual cue. Never use a
    // hidden shooter's coordinates or a teammate's recognition.
    const witnessedShot=visible&&subject.lastShotAt>=0&&subject.lastShotAt<=s.seconds&&
     s.seconds-subject.lastShotAt<=.24;
-   observer.awareness.visualProgress[subject.id]=s.manualCloseout?
-    dispatchRecognition(old,dt,signal,visible,rate,knownRecently,witnessedShot):
+   const tracking=operator&&knownRecently&&observer.targetId===subject.id&&
+    s.seconds-belief.lastSeenAt!<=.5;
+   observer.awareness.visualProgress[subject.id]=usesEvidence?
+    dispatchRecognition(old,dt,signal,visible,rate,knownRecently,witnessedShot,tracking):
     advanceSight(old,dt,signal,visible,rate);
   }
  }

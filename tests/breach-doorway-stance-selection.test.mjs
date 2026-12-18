@@ -94,3 +94,44 @@ test('a blended high or low carry applies the shoulder adjustment once',()=>{
   assert.ok(Math.abs(b[key].x-a[key].x+.8)<1e-8);
  }
 });
+
+test('real cover height selects between underarm and over-shoulder while a hard wall still vetoes',()=>{
+ const aimed={...input,aim:.82,handlingIntent:'engage',threatRange:80};
+ const cover={x:16,y:0,w:2,h:80,topHeight:36};
+ const under=probe(aimed,[span(26,-60,60)]);
+ const over=weaponClearance(aimed,[],[cover],[]);
+ assert.equal(under.shortRoute,'under');
+ assert.equal(over.shortRoute,'over');
+ assert.ok(over.muzzle.y>cover.topHeight);
+ assert.ok(probe(aimed,[span(16,-60,60)]).blocked);
+ for(const result of [under,over]){
+  assert.equal(result.blocked,false);
+  assert.equal(result.carryOverride,'short');
+  const sample={...aimed,obstruction:true,shortRoute:result.shortRoute,
+   carryOverride:result.carryOverride,shortFrom:result.shortFrom,shortCompression:result.compression};
+  assert.deepEqual(result.muzzle,muzzleAtShot(sample));
+ }
+});
+
+test('automatic short-stock keeps the rigid receiver outside the torso on WATCH turns',()=>{
+ for(const weapon of ['carbine','smg','rifle','shotgun']){
+  for(const shortRoute of ['under','over'])for(const yaw of [-.45,0,.45]){
+   for(const t of [.4,.55,.75,1]){
+    const fit=fitWeaponPose({weapon,shortRoute,handling:'short',shortFrom:'point',
+      shortCompression:t,yaw,recoil:0,aimBlend:.82,shoulderOffset:-3.2});
+    const {stock,origin}=fit;
+    const edge=stock.z+(origin.z-stock.z)*(4-stock.x)/(origin.x-stock.x);
+    assert.ok(Math.min(stock.z,edge)>=(shortRoute==='over'?6.5:7.25),
+     [weapon,shortRoute,yaw,t,stock.z,edge].join(' '));
+    if(shortRoute==='over')assert.ok(stock.y>8.5);
+   }
+  }
+ }
+});
+
+test('standing teammates cannot be cleared by lifting or folding the stock',()=>{
+ const sample={...input,aim:.82,handlingIntent:'engage',threatRange:80};
+ const result=weaponClearance(sample,[],[],[],[{x:18,y:0,posture:'stand'}]);
+ assert.equal(result.blocked,true);
+ assert.equal(result.blocker,'friendly');
+});

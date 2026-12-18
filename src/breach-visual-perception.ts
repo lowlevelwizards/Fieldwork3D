@@ -49,9 +49,13 @@ export const confirmedSight=(progress:number)=>progress>=.999;
  * reacquisition only while current geometry is valid. A witnessed flash
  * is a short visual cue, not a wall-penetrating audio target. */
 export function dispatchRecognition(previous:number,dt:number,gain:number,visible:boolean,
- recognition:number,knownRecently:boolean,witnessedShot:boolean):number{
+ recognition:number,knownRecently:boolean,witnessedShot:boolean,tracking=false):number{
  if(!visible)return 0;
  const seed=knownRecently?Math.max(previous,.76):previous;
  const progress=advanceSight(seed,dt,gain,true,recognition);
- return witnessedShot?Math.min(1,Math.max(progress,previous+dt*8)):progress;
+ // A personally identified actor returning to direct view can recover
+ // full recognition within the existing contact grace period. Memory
+ // alone still cannot grant a shot through a blocked sight line.
+ if(witnessedShot)return Math.min(1,Math.max(progress,previous+dt*8));
+ return tracking&&knownRecently&&gain>0?Math.min(1,Math.max(progress,seed+dt*2)):progress;
 }

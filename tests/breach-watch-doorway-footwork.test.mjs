@@ -13,7 +13,7 @@ import {createLiveGait,advanceLiveGait} from '../src/breach-live-gait.ts';
 import {classifyContactAnchor} from '../src/breach-footsteps.ts';
 
 const p=(x,y)=>({x,y}),wall=(a,b)=>({a,b});
-const watch=p(150,220),goal=p(230,120);
+const defaultWatch=p(150,220),goal=p(230,120);
 function doorway(width,y=112){
  const edge=120-width/2,end=120+width/2;
  return {seed:1807,name:'WATCH DOOR',layout:'corridor',training:true,rooms:[],roomCount:0,
@@ -24,8 +24,11 @@ function doorway(width,y=112){
   bounds:{minX:0,minY:0,maxX:420,maxY:330}};
 }
 
-for(const [width,spawnY,squeezes] of [[21,112,false],[18.5,112,true],[18.5,130,true]]){
- test('WATCH and recorded boots survive a '+(squeezes?'required squeeze':'normal off-center doorway turn')+' from y='+spawnY,()=>{
+for(const [width,spawnY,squeezes,watchPoint=defaultWatch] of [
+ [21,112,false],[18.5,112,true],[18.5,130,true],
+ [18.5,130,true,p(175,125)],[18.5,112,true,p(120,32)],[18.5,106,true,p(230,60)]]){
+ const watch=watchPoint;
+ test('WATCH and recorded boots survive a '+(squeezes?'required squeeze':'normal off-center doorway turn')+' from y='+spawnY+' towards '+watch.x+','+watch.y,()=>{
   const s=newSession(0,undefined,'full-view','standard','hold',doorway(width,spawnY));
   const a=team(s)[0],world=sessionWorldGeometry(s),motion=new ReplayMotionRecorder();
   try{
@@ -34,7 +37,7 @@ for(const [width,spawnY,squeezes] of [[21,112,false],[18.5,112,true],[18.5,130,t
    assert.ok(planMove(s,a.id,goal));
    toggling(s);
    let previous,squeezed=false,firstClearTick=0,swings=0,checked=0,lastFeet,consecutiveCrossed=0;
-   for(let i=0;i<330;i++){
+   for(let i=0;i<390;i++){
     stepSession(s,1/60);
     motion.record(s.seconds,[a],s.doors,world);
     const feet=motion.contactEvidence(a.id,s.seconds,a.p);
@@ -58,7 +61,7 @@ for(const [width,spawnY,squeezes] of [[21,112,false],[18.5,112,true],[18.5,130,t
     }
     consecutiveCrossed=uncrossed(feet[0].target.position,feet[1].target.position,-yaw,0)?
      0:consecutiveCrossed+1;
-    assert.ok(consecutiveCrossed<17,'a turn recovers from crossed support before it becomes a dragged pose');
+    assert.ok(consecutiveCrossed===0,'a turn recovers from crossed support before it becomes a dragged pose');
     previous=feet;lastFeet={feet,yaw};
    }
    assert.equal(squeezed,squeezes);
@@ -112,4 +115,22 @@ test('passive tracked gaze follows the order instead of dragging the weapon pose
  assert.equal(tracking.extraWeaponYaw,regular.extraWeaponYaw);
  const combat={...args,aiming:true};
  assert.deepEqual(turnHierarchy({...combat,attentionHeading:.72}),turnHierarchy(combat));
+});
+
+test('a brisk WATCH reversal settles both boots without repeating a stationary shuffle',()=>{
+ for(const [speed,turn,travel] of [[50,2,0],[50,-3.14,0],[34,3.14,3.14]]){
+  const gait=createLiveGait(),position=p(0,0);
+  let settled;
+  for(let i=0;i<340;i++){
+   const heading=turn*Math.max(0,Math.min(1,(i-24)/26)),v=i<134?speed:0;
+   position.x+=v*Math.cos(travel)/60;position.y+=v*Math.sin(travel)/60;
+   const feet=advanceLiveGait(gait,{time:i/60,position,rootYaw:-heading,facingYaw:heading,
+    travelYaw:travel,speed:v,watchTravel:v>0,turning:0,posture:'stand',injury:0,down:false,gait:'walk'});
+   assert.ok(feet.every(f=>classifyContactAnchor(position,f)==='valid'));
+   assert.ok(uncrossed(feet[0].position,feet[1].position,-gait.pelvisYaw,0));
+   if(i===280)settled=gait.stepsTaken;
+  }
+  assert.equal(gait.stepsTaken,settled);
+  assert.ok(Math.abs(angleDifference(gait.pelvisYaw,-turn))<.1);
+ }
 });

@@ -7,7 +7,7 @@ import type {CasingPort} from './breach-casing-sockets.ts';
 import type {WeaponId} from './breach-combat.ts';
 import type {GlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
 import {secondaryMuzzleAtShot} from './secondary-shot-geometry.ts';
-import type {Handling,HandlingIntent} from './breach-weapon-pose.ts';
+import type {Handling,HandlingIntent,ShortRoute} from './breach-weapon-pose.ts';
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {weaponLandmarks} from './breach-weapon-presentation.ts';
 import {fitWeaponPose,handlingPose,
@@ -25,7 +25,7 @@ export type MuzzleInput={x:number;z:number;heading:number;
   recoil:number;obstruction?:boolean;friendlyNear?:boolean;
   sampleEjection?:boolean;
   threatRange?:number|null;clearanceRetraction?:number;
-  shortCompression?:number;shortFrom?:Handling;
+  shortCompression?:number;shortFrom?:Handling;shortRoute?:ShortRoute;
   handlingIntent?:HandlingIntent;friendlyAhead?:boolean;
   /** Explicit clearance carry selected by same shared policy. */
   carryOverride?:Handling;carryBlend?:number;carryFrom?:Handling;
@@ -54,7 +54,7 @@ export function sampleWeaponSpan(p:MuzzleInput,span=true):WeaponSpanSample{
     shoulderOffset:p.shoulderOffset,
     shoulderPullback:p.shoulderPullback,
     aimBlend:p.aim,clearanceRetraction:p.clearanceRetraction,
-    shortCompression:p.shortCompression,
+    shortCompression:p.shortCompression,shortRoute:p.shortRoute,
     shortFrom:p.shortFrom??shortStockSourceHandling(p.aim,
       Math.min(1,p.velocity/72),p.weapon,!!p.friendlyNear),
     armorPush:equipmentStockPush(p.equipment),
@@ -78,10 +78,14 @@ export function sampleWeaponSpan(p:MuzzleInput,span=true):WeaponSpanSample{
   local.applyAxisAngle(worldUp,-p.heading);
   // Must agree with the visible neutral chest: no render-time history.
   const rear=span?fit.stock.applyAxisAngle(worldUp,-p.heading):undefined;
-  return {x:p.x+local.x,y:chest+local.y,
+  const sample:WeaponSpanSample={x:p.x+local.x,y:chest+local.y,
     z:p.z+local.z,
     yaw:Math.atan2(axis.z,axis.x),
     pitch:Math.atan2(axis.y,Math.hypot(axis.x,axis.z)),
-    ...(ejection?{ejection}:{}),
-    ...(rear?{rear:{x:p.x+rear.x,y:chest+rear.y,z:p.z+rear.z},twoHanded:fit.twoHanded}:{})};
+    ...(ejection?{ejection}:{})};
+  if(rear){
+    sample.rear={x:p.x+rear.x,y:chest+rear.y,z:p.z+rear.z};
+    sample.twoHanded=fit.twoHanded;
+  }
+  return sample;
 }

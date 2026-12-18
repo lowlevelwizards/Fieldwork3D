@@ -3371,11 +3371,11 @@ export class TacticalScene3D{
         threatRange,
         obstruction:clearance.obstruction,
         clearanceCarry:clearance.carryOverride,
-        clearanceShortFrom:clearance.shortFrom,
+        clearanceShortFrom:clearance.shortFrom,shortRoute:clearance.shortRoute,
         clearanceBlend:clearance.carryBlend,clearanceFrom:clearance.carryFrom,
         clearanceRetraction:clearance.retraction,
-        shortCompression:handlingIntent==='squeeze'?1:
-          clearance.obstruction?clearance.compression:
+        shortCompression:clearance.obstruction?clearance.compression:
+          handlingIntent==='squeeze'?1:
           passagePose&&passagePose.weight>.35?passagePose.weight:undefined,
         clearanceBlocked:clearance.blocked,
         hitRegion:actor.lastHitRegion,hitYaw:actor.lastHitYaw,

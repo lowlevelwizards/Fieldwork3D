@@ -24,7 +24,7 @@ export type RiflePoseContacts={family:'ar'|'ak'|'hk'|'fal'|'fnc'|'g36'|'r870';st
  * A real foregrip/handstop retains its explicit physical socket.
  */
 export const UNDERHAND_PALM_DROP=Object.freeze({
- ar:.88,ak:.65,hk:.48,fal:.65,fnc:.60,g36:.78
+ ar:.88,ak:.65,hk:.48,fal:.65,fnc:.60,g36:.78,r870:R870_P07.supportY-R870_P07.supportPalmY
 } as const);
 export const UNDERHAND_PALM_Z=-1.60;
 import {AR_HANDGUARD_START,arHandguardEnd,akHandguardStart} from './weapons/geometry/handguard-art-landmarks.ts';
