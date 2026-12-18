@@ -27,7 +27,7 @@ import {setTransientRoute} from './breach-route-transition.ts';
 import {provisionalRouteAccepted} from './breach-movement-recovery.ts';
 import {autoSidestepFacing} from './breach-auto-sidestep.ts';
 import {approachingNarrowThreshold} from './breach-passage.ts';
-import {completeOrder,failCurrentOrder,rotate,aimHeading,applyAimNode}
+import {completeOrder,failCurrentOrder,rotate,aimHeading,applyAimNode,playerAimInstruction,READY_WALK_SCALE}
  from './breach-order-lifecycle.ts';
 import type {OrderExecutionPort} from './breach-order-execution-port.ts';
 const d=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -346,6 +346,9 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
   const settle=retained??newlySettled;
   if(settle&&!settledAt){
     move(a,settle,dt,s,.72);
+    const held=!interruptsWatch(n,a.pace)&&!a.squeeze&&!a.traversal&&!a.traversalPending?
+      aimHeading(a):null;
+    if(held!==null)rotate(a,held,dt,s,'attention');
     return true;
   }
   const at=settledAt||arrivedAtLinkedGeneratedSync||near(a.p,n.p,5)||(
@@ -364,14 +367,17 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     return false;
   if(!at&&(n.kind==='move'||n.kind==='door'||n.kind==='sync')&&
      !mayHandoffOpenedDoorOrder(n,a.p,s.doors)){
-    // Running cancels WATCH rather than merely suspending it.
-    if(clearsWatch(n,a.pace)||n.kind==='move'&&a.aimInstruction?.source==='look')a.aimInstruction=null;
+    // Running cancels attention rather than suspending it. A generated
+    // entry sector expires on normal travel; authored LOOK/WATCH survives.
+    if(clearsWatch(n,a.pace)||n.kind==='move'&&!n.entryDoorId&&a.aimInstruction?.source==='entry')
+      a.aimInstruction=null;
     // A persistent tracking/PIE stance stays cautious on every segment,
     // not only on explicitly marked strafe nodes.
     const running=n.moveMode==='sprint'||a.pace==='run';
     const tracking=!running&&!interruptsWatch(n,a.pace)&&(a.aimInstruction?.mode==='track'||
       n.aimMode==='track');
-    const cautious=!running&&(n.moveMode==='strafe'||tracking);
+    const playerReady=!running&&!interruptsWatch(n,a.pace)&&playerAimInstruction(a.aimInstruction);
+    const cautious=!running&&(n.moveMode==='strafe'||tracking||playerReady);
     // Physical actions suspend tracking; running clears it intentionally.
     // Q6: generated STACK positions are often far from the operator.
     // Use ordinary walk while traversing the clear long approach; resume
@@ -379,14 +385,14 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     // Explicit player WATCH/strafe remains at the authored cautious pace.
     const distantTemplateStack=n.kind==='move'&&!!n.stackDoorId&&
       n.aimLabel==='pie'&&d(a.p,n.p)>36&&
-      (!a.aimInstruction||a.aimInstruction.source==='stack');
+      !playerAimInstruction(a.aimInstruction);
     // The untouched four-person entry template transitions into a flowing
     // controlled walk after the squad's GO, rather than applying a perpetual
     // 30% slow-down from the earlier stack WATCH. An explicit player-authored
     // WATCH still has its own cautious speed and facing priority.
     const templateEntry=n.kind==='move'&&!!n.entryDoorId&&
       n.aimMode==='fixed'&&
-      (!a.aimInstruction||a.aimInstruction.source==='stack');
+      !playerAimInstruction(a.aimInstruction);
     // EQA3.1: a healthy real civilian walks at 43u/s, and a wounded
     // escort at 22u/s; ordinary 53u/s operator travel otherwise outruns
     // the FOLLOW contract and repeatedly triggers ESCORT SEPARATED.
@@ -408,7 +414,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     const escortScale=escortWalkMultiplier(a,escorted);
     const prisonerScale=physicalEscortWalkMultiplier(a,escortedSuspect);
     move(a,generatedSyncPoint??n.p,dt,s,(running?1.40:distantTemplateStack?1:
-      templateEntry?.90:cautious?.70:1)*Math.min(escortScale,prisonerScale));
+      templateEntry?.90:cautious?READY_WALK_SCALE:1)*Math.min(escortScale,prisonerScale));
     // Unmodified movement follows its route, while an explicit fixed STRAFE
     // or PIE/TRACK instruction persists until LOOK releases it.
     // While wedged sideways, the physical shoulder axis has priority
@@ -423,7 +429,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     // the already-authored entry sector. Explicit WATCH has no 'stack'
     // provenance and retains priority; visible threats still win.
     const handoff=clearedEntryLook&&
-      (a.aimInstruction===null||a.aimInstruction?.source==='stack');
+      !playerAimInstruction(a.aimInstruction);
     const suspended=interruptsWatch(n,a.pace)||!!a.carryingId&&!a.transportArmed;
     const held=!suspended&&recentHit!==null?recentHit:
       !suspended&&visibleThreat?angle(a.p,visibleThreat.p):
@@ -479,8 +485,8 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
   if(n.kind==='move'||n.kind==='look'){
     if(!interruptsWatch(n,a.pace))applyAimNode(a,n);
     if(n.aimMode==='free'&&n.facing!==undefined){
-      // LOOK deliberately orients at this node, then releases any tracking
-      // or fixed strafe constraint. The next move faces the travel direction.
+      // LOOK replaces tracking with a fixed heading after settling. A
+      // later ordinary MOVE keeps that heading without tracking a point.
       if(recentHit!==null||actionableDanger&&visibleThreat){rotate(a,recentHit??angle(a.p,visibleThreat!.p),dt,s,'danger');return true;}
       if(!rotate(a,n.facing,dt,s,'attention'))return true;
       // Briefly settle the sightline, allowing normal time-based acquisition.

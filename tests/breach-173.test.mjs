@@ -22,7 +22,10 @@ test('173: render never advances simulation or adds another foot-placement write
  const scene=readFileSync(new URL('../src/breach-3d.ts',import.meta.url),'utf8');
  assert.match(runtime,/previousRenderActors=renderSnapshot\(state\.operators\)/);
  assert.match(scene,/interpolatedActor\(actor,renderFrame\)/);
- assert.match(scene,/shotHeading:previewPreOpen\?doorFacing:drawActor\.weaponYaw/);
- assert.match(scene,/heading:transport\?\.heading\?\?\(previewPreOpen\?/);
- assert.match(scene,/handlingOverride:previewPreOpen\?'high':undefined/);
+ assert.match(scene,/shotHeading:previewPreOpen\?doorFacing:carryYaw/);
+ assert.match(scene,/boundedAttentionBearing\(drawActor\.heading,drawActor\.weaponYaw\):drawActor\.weaponYaw/);
+ assert.match(scene,/transport\?\.heading\?\?\(previewPreOpen\?/);
+ assert.match(scene,/previewPreOpen\|\|ownsAction==='door'\?'pre-open'/);
+ const handling=readFileSync(new URL('../src/breach-handling-decision.ts',import.meta.url),'utf8');
+ assert.match(handling,/action==='pre-open'\?\{handling:'high',reason:'door-entry'/);
 });

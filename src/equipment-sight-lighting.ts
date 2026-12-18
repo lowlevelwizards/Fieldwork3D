@@ -55,6 +55,7 @@ export function roomAwarePerception(illumination:number,optic:boolean|NightVisio
 export type LocalIlluminationField={key:string;staticKey:string;portableKey:string;
  sample:(p:Pt)=>number;sampleInfrared:(p:Pt)=>number;sampleStatic:(p:Pt)=>number;
  samplePortable:(p:Pt,tint?:{weighted:number;total:number})=>number;
+ samplePortableWith:(sources:readonly IlluminationSource[],p:Pt,tint?:{weighted:number;total:number})=>number;
  /** Immutable-by-convention source snapshots for bounded presentation work. */
  portableSources:readonly IlluminationSource[];infraredSources:readonly IlluminationSource[];
  visibleKey:string;infraredKey:string;ambient:number;roomTemperature:ReadonlyMap<string,number>;roomFill:ReadonlyMap<string,number>;enclosedFloor:number};
@@ -86,13 +87,14 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
    {cover:session.coverState,walls:site.walls},staticLighting.roomAware,session.seconds);
  const ambient=program.ambient,roomAware=staticLighting.roomAware;
  const sampleStatic=(p:Pt)=>illuminationAt(p,staticLighting.nearSources(p),blockers,roomAware?roomAmbientAt(site,p,ambient,roomFill):ambient);
- const samplePortable=(p:Pt,tint?:{weighted:number;total:number})=>{
+ const samplePortableWith=(sources:readonly IlluminationSource[],p:Pt,tint?:{weighted:number;total:number})=>{
   if(tint){tint.weighted=0;tint.total=0;}
-  return portable.length?illuminationAt(p,portable,blockers,0,tint?(source,level)=>{
+  return sources.length?illuminationAt(p,sources,blockers,0,tint?(source,level)=>{
    tint.weighted+=(source.kind?OPERATOR_LIGHT_WARMTH[source.kind]:0)*level;
    tint.total+=level;
   }:undefined):0;
  };
+ const samplePortable=(p:Pt,tint?:{weighted:number;total:number})=>samplePortableWith(portable,p,tint);
  const sample=(p:Pt)=>Math.min(1,sampleStatic(p)+samplePortable(p));
  const levels=new Map<string,number>();
  const infrared=new Map<string,number>();
@@ -111,7 +113,7 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   get infraredKey(){return infraredKey??=JSON.stringify(irSources);},
   get portableKey(){return portableKey??='['+this.visibleKey+','+this.infraredKey+']';},
   get key(){return this.staticKey+'/'+this.portableKey;},
-  sample,sampleStatic,samplePortable,ambient,roomTemperature,roomFill,enclosedFloor:enclosedAmbient(ambient),
+  sample,sampleStatic,samplePortable,samplePortableWith,ambient,roomTemperature,roomFill,enclosedFloor:enclosedAmbient(ambient),
   sampleInfrared:p=>irSources.length?illuminationAt(p,irSources,blockers,0):0
  };
  snapshots.set(session,{field,site,powerIdentity:power,bucket,revision:session.objectRevision,

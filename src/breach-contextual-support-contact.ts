@@ -1,3 +1,6 @@
+import {BODY_CONTACT_DURATION,GLASS_BASH_DURATION} from './breach-contact-reactions.ts';
+import {actorActionOwner,doorHandoffOwner,inActionWindow,THROW_HAND_SECONDS} from './breach-action-handoff.ts';
+import {coverRestEligible,sampleCoverWeaponRest} from './breach-cover-weapon-rest.ts';
 import {handheldLightHeld} from './equipment-weapon-light-operations.ts';
 import {shieldIsHeld} from './breach-shield-state.ts';
 import {isCoveringAction} from './breach-window-covering-interaction.ts';
@@ -261,13 +264,11 @@ export function chooseTeammateSupport(
 }
 function contactOwnersForActor(s:Session,a:TeamActor):ContactOwners{
  const now=s.seconds;
- const throwActive=now-a.lastThrowAt>=0&&now-a.lastThrowAt<.70;
- const doorActive=!!a.doorHandContact||
-   now-a.lastDoorAt>=0&&now-a.lastDoorAt<1.12&&
-     a.lastDoorMethod!=='kick';
+ const throwActive=inActionWindow(now-a.lastThrowAt,THROW_HAND_SECONDS);
+ const doorActive=doorHandoffOwner(a,now)==='door';
  const bashAge=now-a.lastBashAt;
- const pushActive=bashAge>=0&&((a.lastBashRole==='push'&&bashAge<.53)||
-   (a.lastBashRole==='glass'&&bashAge<.62));
+ const pushActive=bashAge>=0&&((a.lastBashRole==='push'&&bashAge<BODY_CONTACT_DURATION)||
+   (a.lastBashRole==='glass'&&bashAge<GLASS_BASH_DURATION));
  const guardActive=woundedHandGuard({
   down:a.health<=0,injury:a.injuryStage,hitRegion:a.lastHitRegion,
   aiming:a.aim>.20,
@@ -303,7 +304,7 @@ export function contextualSupportAllowed(
   a.plan[0]?.kind==='door'||a.plan[0]?.kind==='move'&&
     !a.plan[0]?.stackDoorId||a.plan[0]?.moveMode==='sprint')
   return false;
- return owners.action==='hold'&&owners.left==='weapon';
+ return owners.action==='hold'&&owners.left==='weapon'&&actorActionOwner(a,s.seconds,false)==='free';
 }
 /** Called exactly once after the actual motor phase, never on render.
  * All anchors are observational; this only changes the support hand pose.
@@ -391,6 +392,19 @@ export function advanceContextualSupportContacts(s:Session):void{
    continue;
   }
   const owners=contactOwnersForActor(s,a);
+  const restAllowed=owners.action==='hold'&&owners.left==='weapon'&&owners.right==='weapon'&&
+    coverRestEligible(s,a);
+  if(current?.intent==='weapon-rest'||restAllowed){
+   const next=restAllowed?sampleCoverWeaponRest(s,a,geometry(),current):null;
+   if(next&&(!current||current.intent==='weapon-rest')){
+    a.physicalContact=next.contact;
+    continue;
+   }
+   if(current?.intent==='weapon-rest'){
+    a.physicalContact=releasePhysicalContact(current,s.seconds);
+    continue;
+   }
+  }
   const allowed=contextualSupportAllowed(s,a,owners);
   if(!allowed){
    if(current?.releasedAt===null)

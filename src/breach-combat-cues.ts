@@ -39,8 +39,12 @@ export class RecentMuzzleShotFrameIndex<T extends {shooterId:string;age:number}>
  private readonly byShooter=new Map<string,T[]>();
  private readonly maxAge:number;
  constructor(maxAge=MAX_MUZZLE_FLASH_AGE){this.maxAge=maxAge;}
- rebuild(shots:readonly T[]):void{
+ rebuild(shots:readonly T[],follow?:readonly T[]):void{
   for(const list of this.byShooter.values())list.length=0;
+  this.append(shots);
+  if(follow?.length)this.append(follow);
+ }
+ private append(shots:readonly T[]):void{
   for(const shot of shots){
    // Dates in the future and expired cues cannot affect this frame.
    if(!(shot.age>=0&&shot.age<this.maxAge))continue;

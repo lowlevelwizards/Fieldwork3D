@@ -1,4 +1,7 @@
-import {authoredAttentionHeading,npcAttentionHeading} from './breach-order-lifecycle.ts';
+import {actorActionOwner,isArmedDragPatient,KICK_POSE_SECONDS} from './breach-action-handoff.ts';
+import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
+import {presentedWeaponSeat} from './rendering/breach-presented-weapon-seat.ts';
+import {authoredAttentionHeading,boundedAttentionBearing,npcAttentionHeading} from './breach-order-lifecycle.ts';
 import {placeGroundedBodyOnFloor} from './breach-grounded-body-presentation.ts';
 import {ShotEffectPools} from './rendering/breach-shot-effect-pools.ts';
 import {fixtureTemplatePolicy} from './rendering/breach-fixture-template.ts';
@@ -130,7 +133,9 @@ import {pixelSign,type PixelSignKind} from './rendering/pixel-signage.ts';
 import {pixelOverlay,type PixelOverlay} from './rendering/pixel-overlays.ts';
 import {roofShouldShow} from './worldgen/roof-cutaways.ts';
 import {W,H,WALLS,doorCenter,doorLeafSegment,activeSite,type Pt,type Segment} from './breach-core.ts';
-import {weaponClearance} from './breach-weapon-clearance.ts';
+import {DisplayClearanceGeometry} from './breach-display-clearance-geometry.ts';
+import {resolveHandlingDecision,StableDisplayHandling,type HandlingDecision} from './breach-handling-decision.ts';
+import {siteReadyOverhead} from './breach-clearance-overhead.ts';
 import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
 import {weaponLandmarks} from './breach-weapon-presentation.ts';
@@ -177,7 +182,7 @@ import {hostilePhysicalityAt} from './breach-hostile-physicality.ts';
 import {WEAPONS} from './breach-combat.ts';
 import {IMPACT_MARK_LIMIT,impactProfile} from './breach-effects.ts';
 import {TransientLightPreview,transientVisualScale} from './rendering/breach-transient-light-preview.ts';
-import {HELD_RECOVERY_TAIL,heldRecoveryPitch,heldShotPose} from './breach-shot-pose.ts';
+import {HELD_RECOVERY_TAIL,heldRecoveryPitch,heldShotPose,recordedFlashOrigin} from './breach-shot-pose.ts';
 import {createMuzzleFlashGeometry,muzzleFlashAspect} from './rendering/breach-muzzle-flash-art.ts';
 import {puffCount,samplePuff,type PuffSample} from './rendering/breach-dust-puffs.ts';
 import type {PuffKind} from './breach-atmosphere-evidence.ts';
@@ -349,7 +354,8 @@ export class TacticalScene3D{
     new URLSearchParams(location.search).get('fogDebug')==='palette'?
       'palette':'normal';
   /** Scratch list for occluding operators; avoids two arrays per RAF. */
-  private readonly nearbyAllyScratch:Pt[]=[];
+  private readonly nearbyAllyScratch:ReturnType<typeof safetyBodyFor>[]=[];
+  private readonly displayClearanceGeometry=new DisplayClearanceGeometry();
   private fogMemoryPaints=0;
   private fogSightPaints=0;
   /** Dirtied CanvasTexture versions, not measured completed GPU uploads. */
@@ -883,6 +889,9 @@ export class TacticalScene3D{
   private exteriorKnownFog!:THREE.Mesh;
   private actors=new Map<string,{side:TeamActor['side'];root:THREE.Group;flash:THREE.Mesh;
     beam:THREE.Mesh;beamLast:{x:number;y:number;yaw:number;tick:number;kind:string}|null;
+    handlingMemo?:StableDisplayHandling;
+    carryHint?:{route?:HandlingDecision['placement']['shortRoute'];ready?:'high'|'low';session:Session;at:number;
+      loadout:TeamActor['equipment'];configuration:TeamActor['weaponConfiguration']};
     pack:THREE.Mesh;
     weapon:THREE.Group;status:THREE.Mesh;physical:OperatorRig;
     selectionRing:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>|null;
@@ -2265,7 +2274,8 @@ export class TacticalScene3D{
     }
     const localOptic=!replay&&!replayDisclosurePolicy?s.operators.find(a=>a.id===selected&&a.side==='blue'):undefined;
     const opticMode=nvgOperational(localOptic)?issuedNightVision(localOptic?.equipment)==='dual-tube'?2:1:0;
-    const localLighting=this.localIllumination.update(s,!personalDisclosure,opticMode);
+    const localLighting=!personalDisclosure&&roomAwareLighting(s)&&!!s.site;
+    const drawnLightSeats=new Map<string,{p:Pt;heading:number}>();
     this.fixtureLights.update(s,omniscient,personalDisclosure,
       personalGroundEvidence,localLighting);
     for(const [index,group] of this.coverGroups){
@@ -2782,7 +2792,7 @@ export class TacticalScene3D{
     this.markScenePhase('disclosure');
     // One history pass per drawn frame, rather than rewalking all retained
     // shots for every friendly, hostile and recently undisclosed rig.
-    this.recentMuzzleShots.rebuild(s.shots);
+    this.recentMuzzleShots.rebuild(s.shots,personalDisclosure?undefined:replay?.friendlyShotCues);
     this.frameShotDisclosure.clear();
     rebuildFrameIdIndex(this.frameActorsById,s.operators);
     rebuildFrameIdIndex(this.frameDoorsById,s.doors);
@@ -2799,6 +2809,9 @@ export class TacticalScene3D{
     // A newly visible actor always bypasses this and poses immediately.
     const tacticalLighting=!this.photoClean&&!replay&&!replayDisclosurePolicy&&
       !bodycamAudition&&!physicalDirector?actorLightingLevels(s):null;
+    const poseWorld=sessionWorldGeometry(s);
+    this.displayClearanceGeometry.update(poseWorld,s.doors);
+    const overhead=siteReadyOverhead(s.site);
     this.laserCues.begin();
     let laserBlockers:ReturnType<typeof lightBeamBlockers>|undefined;
     let coldPrewarmBuilt=0;
@@ -2929,10 +2942,6 @@ export class TacticalScene3D{
       }
       object.flash.visible=flashCue.active&&actor.health>0;
       if(flashCue.active)this.muzzleFlashMaterial.opacity=this.reducedFlashMedia.matches?.32:.94;
-      if(this.transientLights&&!personalDisclosure&&visible&&object.flash.visible&&firing&&
-        (omniscient||this.presentationSight.query(s,'effect','muzzle-light:'+firing.id,firing.start)))
-        this.transientLights.offer('muzzle',firing.id,firing.start.x,firing.muzzleHeight??15,
-          firing.start.y,firing.age,flashCue.lightStrength*transientVisualScale(undefined,this.reducedFlashMedia.matches));
       const gunTip=weaponLandmarks(actor.weapon,actor.weaponConfiguration).muzzle;
       object.flash.position.set(gunTip.x,gunTip.y,gunTip.z);
       if(flashCue.active){
@@ -2952,9 +2961,9 @@ export class TacticalScene3D{
       const activeDoor=plannedDoor??(actor.lastDoorId?
         this.frameDoorsById.get(actor.lastDoorId):undefined);
       const handle=activeDoor?
-        actor.lastDoorMethod==='kick'&&actor.kickImpactPoint&&activeDoor.id===actor.lastDoorId&&s.seconds-actor.lastDoorAt<.76?
+        actor.lastDoorMethod==='kick'&&actor.kickImpactPoint&&activeDoor.id===actor.lastDoorId&&s.seconds-actor.lastDoorAt<KICK_POSE_SECONDS?
           actor.kickImpactPoint:
-        actor.lastDoorMethod==='kick'&&activeDoor.id===actor.lastDoorId&&s.seconds-actor.lastDoorAt<.76?
+        actor.lastDoorMethod==='kick'&&activeDoor.id===actor.lastDoorId&&s.seconds-actor.lastDoorAt<KICK_POSE_SECONDS?
           (()=>{const leaf=doorLeafSegment(activeDoor);
             return {x:leaf.a.x+(leaf.b.x-leaf.a.x)*.78,
               y:leaf.a.y+(leaf.b.y-leaf.a.y)*.78};})():
@@ -3014,23 +3023,28 @@ export class TacticalScene3D{
             entryToolVerdict(lockpickDoor,'pick').seconds:1.5))):0;
       const threat=actor.targetId?
         this.frameActorsById.get(actor.targetId):null;
-      const activeAim=!!firing||!!threat&&threat.health>0&&!threat.surrendered;
+      const ownsAction=actorActionOwner(actor,s.seconds,!!carriedSubject&&isArmedDragPatient(actor,carriedSubject));
+      const activeAim=ownsAction==='free'&&
+        (!!firing||!!threat&&threat.health>0&&!threat.surrendered);
       const threatRange=activeAim&&threat?Math.hypot(threat.p.x-actor.p.x,
         threat.p.y-actor.p.y):null;
       const presentationAim=activeAim?actor.aim:0;
+      // Tactical weapon readiness is presentation-only. Derive intent from
+      // existing authored orders rather than mutating the movement plan.
+      // Replays use the same pure rule on their recorded actor state.
+      const passiveAttention=!activeAim?(actor.side==='blue'?
+        authoredAttentionHeading(s,actor):npcAttentionHeading(s,actor)):null;
+      // Keep display interpolation within the same body-relative allowance.
+      const carryYaw=actor.side==='blue'&&passiveAttention!==null?
+        boundedAttentionBearing(drawActor.heading,drawActor.weaponYaw):drawActor.weaponYaw;
       // Only remembered or currently disclosed door geometry contributes.
-      const fx=Math.cos(actor.weaponYaw),fy=Math.sin(actor.weaponYaw);
+      const fx=Math.cos(carryYaw),fy=Math.sin(carryYaw);
       const doorAhead=!activeAim&&actor.side==='blue'&&s.doors.some(door=>{
         if(!s.intel.doorMemory.has(door.id))return false;
         const x=(door.a.x+door.b.x)/2-actor.p.x,y=(door.a.y+door.b.y)/2-actor.p.y;
         const forward=x*fx+y*fy;
         return forward>0&&forward<65&&Math.abs(x*fy-y*fx)<12;
       });
-      // Tactical weapon readiness is presentation-only. Derive intent from
-      // existing authored orders rather than mutating the movement plan.
-      // Replays use the same pure rule on their recorded actor state.
-      const passiveAttention=!activeAim?(actor.side==='blue'?
-        authoredAttentionHeading(s,actor):npcAttentionHeading(s,actor)):null;
       let handlingIntent=handlingIntentForMovement({
         order:actor.plan[0],running:actor.pace==='run',
         squeezing:actor.squeeze,traversing:!!actor.traversal,
@@ -3076,20 +3090,27 @@ export class TacticalScene3D{
         this.actorPhaseCosts.allyContextMs+=performance.now()-allyStart;
         this.actorPhaseCosts.allyPeerVisits+=allyPeers.length;
       }
-      if(actor.side==='blue'&&!actuallyAhead&&!activeAim){
+      if(actor.side==='blue'){
         for(const person of s.civilians){
-          if(person.health<=0||person.carriedById||!teammateAheadProjectedOffset(
-            person.p.x-actor.p.x,person.p.y-actor.p.y,fx,fy))continue;
-          if(presentCivilian(s,person,omniscient,replayDisclosurePolicy)){actuallyAhead=true;break;}
+          if(person.health<=0||person.carriedById)continue;
+          const dx=person.p.x-drawActor.x,dz=person.p.y-drawActor.z;
+          if(dx*dx+dz*dz>=90*90||!presentCivilian(s,person,omniscient,replayDisclosurePolicy))continue;
+          nearbyAllies.push(safetyBodyFor({p:person.p,posture:'stand'}));
+          if(!activeAim&&teammateAheadProjectedOffset(person.p.x-actor.p.x,person.p.y-actor.p.y,fx,fy))
+            actuallyAhead=true;
         }
       }
       if(handlingIntent==='stack'&&actuallyAhead&&!rearStack)handlingIntent='door';
       const friendlyAhead=actuallyAhead;
       // Physical contact is queried from the actual interpolated barrel,
       // never from a long ray projected along the feet/body heading.
-      const clearance=weaponClearance({
+      const prior=object.carryHint;
+      const hint=!replay&&prior?.session===s&&poseSeconds>=prior.at&&
+        poseSeconds-prior.at<.25&&prior.configuration===actor.weaponConfiguration&&
+        prior.loadout===actor.equipment?prior:undefined;
+      const handlingInput={
         x:drawActor.x,z:drawActor.z,heading:drawActor.heading,
-        weaponYaw:drawActor.weaponYaw,shoulderOffset:actor.aimSideOffset??0,
+        weaponYaw:carryYaw,shoulderOffset:actor.aimSideOffset??0,
         weapon:actor.weapon,
          secondaryWeapon:drawnPistol?actor.equipment?.secondary?.weapon??undefined:undefined,
          weaponConfiguration:actor.weaponConfiguration,
@@ -3097,58 +3118,25 @@ export class TacticalScene3D{
         posture:actor.posture,coverStanceDrop:actor.coverStanceDrop??0,
         threatRange,friendlyNear:friendlyAhead,
         friendlyAhead:actuallyAhead,handlingIntent
-      },s.doors,s.coverState,sessionWorldGeometry(s).walls,nearbyAllies);
-      const laserMode=(!replay&&!replayDisclosurePolicy||omniscient&&!personalDisclosure)&&object.root.visible?visibleLaserMode(actor,!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)):null;
-      if(laserMode){
-       laserBlockers??=lightBeamBlockers(sessionWorldGeometry(s).walls,s.doors,s.coverState,windowCoveringSightSegments(s));
-       const cue=laserGameTrace(clearance.muzzle,laserMode,laserBlockers);
-       if(omniscient||this.presentationSight.query(s,'effect','laser:'+actor.id,cue.end))this.laserCues.show(actor.id,cue,laserMode);
-      }
-      const lightOn=(visibleLightEmitting(actor,s.seconds)||!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)&&infraredLightEmitting(actor))&&object.root.visible;
-      // The shared receiver already shades the floor, walls, props and actors.
-      // Retain the polygon only for the legacy/personal replay fallback.
-      object.beam.visible=lightOn&&!localLighting;
-      if(object.beam.visible){
-       const tick=Math.floor(s.seconds*8),siteSeed=s.site?.seed??-1;
-       const signature=beamDoorSignature??=(s.doors.map(d=>d.id+':'+
-        (d.openFraction??(d.open?1:0)).toFixed(4)+':'+
-        (d.glassShattered?1:0)).join('|'));
-       if(tick!==this.beamBlockerTick||siteSeed!==this.beamBlockerSite||
-          this.beamBlockerRevision!==s.objectRevision||
-          this.beamBlockerSignature!==signature){
-        const geometry=sessionWorldGeometry(s);
-        this.beamBlockers=lightBeamBlockers(geometry.walls,s.doors,s.coverState,windowCoveringSightSegments(s));
-        this.beamBlockerSignature=signature;
-        // Same-tick replay/door updates must not reuse stale actor polygons.
-        for(const visible of this.actors.values())visible.beamLast=null;
-        this.beamBlockerTick=tick;this.beamBlockerSite=siteSeed;
-        this.beamBlockerRevision=s.objectRevision;
-       }
-       const beam=operatorLightBeam(actor,clearance.muzzle);
-       const angle=beam.heading;
-       const emitter=beam.p;
-       const bx=emitter.x,by=emitter.y;
-       const prev=object.beamLast;
-       if(!prev||prev.kind!==beam.kind||Math.hypot(prev.x-bx,prev.y-by)>.7||
-          Math.abs(Math.atan2(Math.sin(prev.yaw-angle),Math.cos(prev.yaw-angle)))>.025||
-          prev.tick!==tick){
-        const polygon=lightBeamFootprint({x:bx,y:by},angle,this.beamBlockers,beam.range,beam.halfAngle,11);
-        const positions=object.beam.geometry.getAttribute('position') as THREE.BufferAttribute;
-        const values=positions.array as Float32Array;
-        for(let i=0;i<11-1;i++){
-         const a=polygon[0],p=polygon[i+1],q=polygon[i+2],n=i*9;
-         values[n]=a.x;values[n+1]=.38;values[n+2]=a.y;
-         values[n+3]=p.x;values[n+4]=.38;values[n+5]=p.y;
-         values[n+6]=q.x;values[n+7]=.38;values[n+8]=q.y;
-        }
-        positions.needsUpdate=true;
-        (object.beam.material as THREE.MeshBasicMaterial).color.setHex(OPERATOR_LIGHT_TINT[beam.kind]);
-        const soft=object.beam.userData.softBeam;
-        soft.origin.value.set(bx,by);soft.direction.value.set(Math.cos(angle),Math.sin(angle));
-        soft.edge.value.set(Math.cos(beam.halfAngle),Math.cos(beam.halfAngle*.64));
-        object.beamLast={x:bx,y:by,yaw:angle,tick,kind:beam.kind};
-       }
-      }
+      };
+      const handlingContext={
+        view:'display',displayGeometry:this.displayClearanceGeometry,previousShortRoute:hint?.route,previousReady:hint?.ready,attentionYaw:passiveAttention,coverContact:physicalContact,overhead,
+        action:ownsAction==='down'?'incapacitated':
+          previewPreOpen||ownsAction==='door'?'pre-open':
+          ownsAction==='free'||ownsAction==='traverse'?'free':'busy-hands',
+        correction:actor.fireRetreatTarget&&actor.fireRetreatReason?
+          {point:actor.fireRetreatTarget,reason:actor.fireRetreatReason}:null
+      } satisfies import('./breach-handling-decision.ts').HandlingDecisionContext;
+      const handlingDecision=replay||replayDisclosurePolicy?
+        resolveHandlingDecision(handlingInput,s.doors,s.coverState,poseWorld.walls,nearbyAllies,handlingContext):
+        (object.handlingMemo??=new StableDisplayHandling()).resolve(handlingInput,s.doors,s.coverState,poseWorld.walls,nearbyAllies,handlingContext);
+      const clearance=handlingDecision.placement;
+      const hintRoute=clearance.visualCompact?clearance.shortRoute:undefined;
+      const hintReady=clearance.progressiveReady&&(clearance.carryOverride==='high'||clearance.carryOverride==='low')?
+        clearance.carryOverride:undefined;
+      object.carryHint=!replay&&!clearance.blocked&&(hintRoute||hintReady)?
+        {route:hintRoute,ready:hintReady,session:s,at:poseSeconds,loadout:actor.equipment,
+          configuration:actor.weaponConfiguration}:undefined;
       // The quality tier is selected from screen pixels, not absolute world
       // distance. No new directional light or actor-specific shadow map.
       const shadowDetail=frameShadowDetail;
@@ -3209,11 +3197,11 @@ export class TacticalScene3D{
       if(this.profileSceneUpdate)
         this.actorPhaseCosts.posePrepMs+=poseStart-posePrepStart;
       poseOperator(object.physical,{
-        poseSolids:{world:sessionWorldGeometry(s),doors:s.doors},
+        poseSolids:{world:poseWorld,doors:s.doors},
         x:drawActor.x,z:drawActor.z,
         heading:transportPatientPose?.release?drawActor.heading:transport?.heading??(previewPreOpen?
           doorFacing:loadedHeading??drawActor.heading),
-        handlingOverride:previewPreOpen?'high':undefined,
+        handlingDecision,posePeople:nearbyAllies,
         velocity:actor.traversal?0:interpolatedPoseScalar(actor,renderFrame,'velocity'),
         seconds:poseSeconds,idleLifeSeconds:actorIdleSeconds,
         precontact,
@@ -3355,29 +3343,21 @@ export class TacticalScene3D{
         custodyWalking:actor.surrendered&&!!actor.escortLeaderId||
           actor.surrendered&&actor.suspectEscapeMode==='flee',
         aiming:!actor.traversal&&presentationAim>.20,
-        turning:interpolatedPoseScalar(actor,renderFrame,'turning'),firing:!!firing&&!actor.traversal,
-        aimBlend:firing?actor.aim:activeAim?interpolatedPoseScalar(actor,renderFrame,'aim'):0,recoil:actor.recoil*6,
-        shotHeading:previewPreOpen?doorFacing:drawActor.weaponYaw,
+        turning:interpolatedPoseScalar(actor,renderFrame,'turning'),firing:!!firing&&activeAim,
+        aimBlend:activeAim&&firing?actor.aim:activeAim?interpolatedPoseScalar(actor,renderFrame,'aim'):0,recoil:actor.recoil*6,
+        shotHeading:previewPreOpen?doorFacing:carryYaw,
         attentionHeading:handlingIntent==='look'?passiveAttention??undefined:undefined,
-        heldShotPose:!actor.traversal&&firing&&(drawnPistol?
+        heldShotPose:activeAim&&firing&&(drawnPistol?
           firing.secondaryWeapon===actor.equipment?.secondary?.weapon:firing.weapon===actor.weapon)?
           heldShotPose(firing,flashCue.duration):undefined,
         heldRecoveryPitch:followThrough,
         shoulderOffset:actor.aimSideOffset??0,
-        shoulderPullback:clearance.shoulderPullback,
         hitAge,hitFade,downProgress,
         handlingIntent:passagePose&&passagePose.weight>.35?'squeeze':handlingIntent,
         personnelPassTurn:passagePose?.turn,
         threatRange,
-        obstruction:clearance.obstruction,
-        clearanceCarry:clearance.carryOverride,
-        clearanceShortFrom:clearance.shortFrom,shortRoute:clearance.shortRoute,
-        clearanceBlend:clearance.carryBlend,clearanceFrom:clearance.carryFrom,
-        clearanceRetraction:clearance.retraction,
-        shortCompression:clearance.obstruction?clearance.compression:
-          handlingIntent==='squeeze'?1:
-          passagePose&&passagePose.weight>.35?passagePose.weight:undefined,
-        clearanceBlocked:clearance.blocked,
+        // Passage choreography owns its compression while the person is alongside.
+        shortCompression:passagePose&&passagePose.weight>.35?passagePose.weight:undefined,
         hitRegion:actor.lastHitRegion,hitYaw:actor.lastHitYaw,
         hitSeverity:actor.lastHitSeverity,downPose:actor.downPose,
         downClearance:actor.downClearance,
@@ -3396,7 +3376,83 @@ export class TacticalScene3D{
         object.physical.weapon,object.flash,object.physical.hip,
         actor.equipment?.secondary,
         drawnPistol?actor.secondarySwitch!.fraction:0,
-        gunTip.x,gunTip.y);
+        gunTip.x,gunTip.y,gunTip.z);
+      // A sought frame can show a differently interpolated torso. Its
+      // disclosed flash and light still belong to the archived world muzzle,
+      // not to a newly projected barrel/target or a later frame's aim.
+      const recordedOrigin=replay&&firing&&object.flash.visible?recordedFlashOrigin(firing):undefined;
+      if(recordedOrigin&&object.flash.parent){
+       object.flash.position.set(recordedOrigin.x,recordedOrigin.y,recordedOrigin.z);
+       object.flash.parent.worldToLocal(object.flash.position);
+      }
+      if(this.transientLights&&!personalDisclosure&&visible&&object.flash.visible&&firing&&
+        (omniscient||this.presentationSight.query(s,'effect','muzzle-light:'+firing.id,firing.start)))
+      {
+        const visibleTip=object.flash.getWorldPosition(new THREE.Vector3());
+        if(omniscient||this.presentationSight.query(s,'effect','display-muzzle:'+firing.id,{x:visibleTip.x,y:visibleTip.z}))
+          this.transientLights.offer('muzzle',firing.id,visibleTip.x,visibleTip.y,
+            visibleTip.z,firing.age,flashCue.lightStrength*transientVisualScale(undefined,this.reducedFlashMedia.matches));
+      }
+      const laserMode=(!replay&&!replayDisclosurePolicy||omniscient&&!personalDisclosure)&&object.root.visible?visibleLaserMode(actor,!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)):null;
+      if(laserMode&&object.physical.weapon.visible){
+       const lens=actor.weaponConfiguration&&mountedAccessorySeat(actor.weaponConfiguration,'laser')?.lens;
+       const socket=presentedWeaponSeat(object.physical.weapon,lens??gunTip);
+       laserBlockers??=lightBeamBlockers(sessionWorldGeometry(s).walls,s.doors,s.coverState,windowCoveringSightSegments(s));
+       const cue=laserGameTrace(socket,laserMode,laserBlockers);
+       if(omniscient||this.presentationSight.query(s,'effect','laser:'+actor.id,cue.end))this.laserCues.show(actor.id,cue,laserMode);
+      }
+      const lightOn=(visibleLightEmitting(actor,s.seconds)||!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)&&infraredLightEmitting(actor))&&object.root.visible;
+      const lens=lightOn&&object.physical.weapon.visible?object.physical.weaponLightLens:null;
+      const seat=lens?presentedWeaponSeat(lens,{x:0,y:0,z:0}):null;
+      const drawnSeat=seat?{p:{x:Math.round(seat.x*2)/2,y:Math.round(seat.z*2)/2},
+        heading:Math.round(seat.yaw*40)/40}:null;
+      if(localLighting&&drawnSeat)drawnLightSeats.set('weapon:'+actor.id,drawnSeat);
+      // The shared receiver already shades the floor, walls, props and actors.
+      // Retain the polygon only for the legacy/personal replay fallback.
+      object.beam.visible=lightOn&&!localLighting;
+      if(object.beam.visible){
+       const tick=Math.floor(s.seconds*8),siteSeed=s.site?.seed??-1;
+       const signature=beamDoorSignature??=(s.doors.map(d=>d.id+':'+
+        (d.openFraction??(d.open?1:0)).toFixed(4)+':'+
+        (d.glassShattered?1:0)).join('|'));
+       if(tick!==this.beamBlockerTick||siteSeed!==this.beamBlockerSite||
+          this.beamBlockerRevision!==s.objectRevision||
+          this.beamBlockerSignature!==signature){
+        const geometry=sessionWorldGeometry(s);
+        this.beamBlockers=lightBeamBlockers(geometry.walls,s.doors,s.coverState,windowCoveringSightSegments(s));
+        this.beamBlockerSignature=signature;
+        // Same-tick replay/door updates must not reuse stale actor polygons.
+        for(const visible of this.actors.values())visible.beamLast=null;
+        this.beamBlockerTick=tick;this.beamBlockerSite=siteSeed;
+        this.beamBlockerRevision=s.objectRevision;
+       }
+       const beam=operatorLightBeam(actor,clearance.muzzle);
+       const useDrawnSeat=beam.kind==='mounted'&&seat;
+       const angle=useDrawnSeat?seat.yaw:beam.heading;
+       const emitter=useDrawnSeat?{x:seat.x,y:seat.z}:beam.p;
+       const bx=emitter.x,by=emitter.y;
+       const prev=object.beamLast;
+       if(!prev||prev.kind!==beam.kind||Math.hypot(prev.x-bx,prev.y-by)>.7||
+          Math.abs(Math.atan2(Math.sin(prev.yaw-angle),Math.cos(prev.yaw-angle)))>.025||
+          prev.tick!==tick){
+        const polygon=lightBeamFootprint({x:bx,y:by},angle,this.beamBlockers,beam.range,beam.halfAngle,11);
+        const positions=object.beam.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const values=positions.array as Float32Array;
+        for(let i=0;i<11-1;i++){
+         const a=polygon[0],p=polygon[i+1],q=polygon[i+2],n=i*9;
+         values[n]=a.x;values[n+1]=.38;values[n+2]=a.y;
+         values[n+3]=p.x;values[n+4]=.38;values[n+5]=p.y;
+         values[n+6]=q.x;values[n+7]=.38;values[n+8]=q.y;
+        }
+        positions.needsUpdate=true;
+        (object.beam.material as THREE.MeshBasicMaterial).color.setHex(OPERATOR_LIGHT_TINT[beam.kind]);
+        const soft=object.beam.userData.softBeam;
+        soft.origin.value.set(bx,by);soft.direction.value.set(Math.cos(angle),Math.sin(angle));
+        soft.edge.value.set(Math.cos(beam.halfAngle),Math.cos(beam.halfAngle*.64));
+        object.beamLast={x:bx,y:by,yaw:angle,tick,kind:beam.kind};
+       }
+      }
+
       // Read-only, evidence-scoped head-only investigation. Apply AFTER
       // the existing weapon/IK owner resolves its pose; never rotate the
       // root or weapon, or grant an unseen source position in replay.
@@ -3474,6 +3530,7 @@ export class TacticalScene3D{
     // Hidden and removed operators never leak an undisclosed position.
     this.contactShadowBatch.sync();
     this.syncEvidenceHandoffs(s,!!replay||!!replayDisclosurePolicy);
+    this.localIllumination.update(s,!personalDisclosure,opticMode,drawnLightSeats);
     this.markScenePhase('actors');
     if(this.transientLights&&!personalDisclosure)
       for(const burst of s.flashBursts){

@@ -4,7 +4,7 @@ import {advanceGroundRecovery} from './breach-grounded-primary.ts';
 import {defensiveContactEvidence} from './breach-fire-urgency.ts';
 import {beginRetentionTick,restoreTemporarySidearm} from './breach-weapon-retention-live.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
-import {fireCorrectionStopReason,correctionMotorClear,cancelFireCorrection}
+import {fireCorrectionStopReason,correctionMotorClear,cancelFireCorrection,watchCorrectionStillUseful}
  from './breach-fire-recovery-policy.ts';
 /** Stage 8: one fixed-tick tactical order dispatcher.
  * Branch priority is exactly the former breach-game.runOrders priority:
@@ -81,11 +81,14 @@ export function createOrderExecutor(port:OrderExecutionPort){
     // this exceptional path looks up its existing target; no idle scan.
     const contact=a.firePolicy==='return'&&a.fireRetreatContactId?
       s.operators.find(e=>e.id===a.fireRetreatContactId&&e.side==='red'&&e.health>0&&!e.surrendered):undefined;
+    const world=sessionWorldGeometry(s);
     if(fireCorrectionStopReason(a,s.seconds,false,contact)||d(a.p,goal)<.9||
-       !correctionMotorClear(a,goal,s,sessionWorldGeometry(s))){
+       !correctionMotorClear(a,goal,s,world)||!watchCorrectionStillUseful(s,a,goal,world)){
       cancelFireCorrection(a);
     }else{
       port.approach(a,goal,dt,s,.64);
+      const held=aimHeading(a);
+      if(held!==null&&!physicalFacingBusy(a))rotate(a,held,dt,s,'attention');
       return;
     }
   }
@@ -118,7 +121,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
   // Preserve a recognized contact across adjacent ticks instead of chasing
   // the closest silhouette when the firing system already owns a target.
   else if(retainedThreat)visibleThreat=retainedThreat;
-  if(authoredAttentionHeading(s,a,observedDanger)!==null)visibleThreat=undefined;
+  if(authoredAttentionHeading(s,a,observedDanger||!!(a.haltOnContact&&visibleThreat))!==null)visibleThreat=undefined;
   if(profile)profile('threat-scan',performance.now()-threatStart);
   const orderStart=profile?performance.now():0;
   // One measured scope encloses every early return from authored-order

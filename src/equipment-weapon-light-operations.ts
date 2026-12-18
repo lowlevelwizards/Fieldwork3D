@@ -1,3 +1,4 @@
+import {doorHandoffOwner,inActionWindow,THROW_HAND_SECONDS} from './breach-action-handoff.ts';
 /** L1.4 — one fitted-light contract for input, display and illumination.
  * This is equipment validation only: no extra sight/AI or independent light.
  */
@@ -11,7 +12,7 @@ import {handheldLightPhase,requestHandheldLightTransition,type HandheldLightTran
 import {weaponAttachmentAllowed,
  type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
-export type WeaponLightOwner={
+export type WeaponLightOwner=Parameters<typeof doorHandoffOwner>[0]&{
  health:number;weaponLightOn:boolean;weaponConfiguration?:WeaponConfiguration;
  handheldLightTransition?:HandheldLightTransition;
  equipment?:EquipmentLoadout;
@@ -82,7 +83,8 @@ export function portableLightBlocker(a:WeaponLightOwner,seconds?:number):string|
  if(a.health<=0||a.surrendered||a.restrained)return 'UNAVAILABLE';
  if(primaryLightHeld(a))return 'LONG GUN';
  if(a.retentionHolstering||a.retentionTransition?.weight||a.secondarySwitch&&!secondarySwitchSettled(a.secondarySwitch))return 'SWITCHING';
- if(seconds!==undefined&&a.lastThrowAt!==undefined&&seconds>=a.lastThrowAt&&seconds-a.lastThrowAt<.70)return 'HANDS BUSY';
+ if(seconds!==undefined&&(doorHandoffOwner(a,seconds)||
+   a.lastThrowAt!==undefined&&inActionWindow(seconds-a.lastThrowAt,THROW_HAND_SECONDS)))return 'HANDS BUSY';
  if(a.secondaryReload||a.reload||a.treatmentActive||a.carryingId||a.carriedById||
   a.transportContact||a.traversal||a.squeeze||a.physicalContact||shieldIsHeld(a.shieldState)||
   ['door','tool','treat','reload','flash','interact','evacuate'].includes(a.plan?.[0]?.kind??''))

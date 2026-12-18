@@ -1,6 +1,7 @@
 import {geometricallyVisible,observerBodyVisible} from './breach-visual-acquisition.ts';
 import {shotPressureAtActor} from './breach-shot-pressure.ts';
 import {reactiveAreaResponse,consumeReactiveAreaRound,defenderReactiveAreaResponse} from './breach-reactive-area.ts';
+import {actorActionOwner,hasArmedDrag} from './breach-action-handoff.ts';
 import {captureIgnitionEvidence} from './breach-shot-evidence.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
@@ -22,7 +23,8 @@ import {chooseMicroAimOffset,approachMicroAimOffset,allowMicroAim}
 import {canContextuallyCrouch,validRearStack,contextualCrouchRecovery}
  from './breach-contextual-crouch.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
-import {cancelFireCorrection,correctionContactChanged,correctionStaysOnDoorSide}
+import {cancelFireCorrection,correctionContactChanged,correctionMotorClear,
+ watchCorrectionPlacement,watchCorrectionBodies,watchCorrectionReady,rememberWatchCorrection}
  from './breach-fire-recovery-policy.ts';
 import {createShotResolver} from './breach-shot-resolution.ts';
 import {createShotEnvironmentCommitter} from './breach-shot-environment.ts';
@@ -32,12 +34,12 @@ import {createShotEnvironmentCommitter} from './breach-shot-environment.ts';
  */
 import type {Session,TeamActor} from './breach-game.ts';
 import type {BattleEvent} from './breach-combat.ts';
-import {rotate,authoredAttentionHeading,npcAttentionHeading,settledAttention,watchContactProximity,AUTHORED_ATTENTION_SECTOR} from './breach-order-lifecycle.ts';
+import {rotate,authoredAttentionHeading,attentionInstructionHeading,boundedAttentionBearing,playerAimInstruction,npcAttentionHeading,settledAttention,watchContactProximity,AUTHORED_ATTENTION_SECTOR} from './breach-order-lifecycle.ts';
 import {segmentImpact,strikeSurface} from './breach-ballistic-resolution.ts';
 import {incomingHitFacing,hitFacingInterrupted,choosePhysicalCorrection,type FireCorrectionRequest,type PhysicalCorrectionKind} from './breach-combat-reactions.ts';
 
 import {facingOwner,physicalFacingBusy} from './breach-facing-authority.ts';
-import {OPERATOR_RADIUS,type Pt,segmentsCross,pointToSegment,doorBlocksSightRay} from './breach-core.ts';
+import {type Pt,segmentsCross,doorBlocksSightRay} from './breach-core.ts';
 import {length,targetAngle,angleDifference} from './breach-plan.ts';
 import {WEAPONS} from './breach-combat.ts';
 import {aimHeight,effectiveAimHeight} from './breach-cover-height.ts';
@@ -141,17 +143,6 @@ function civilianShotWithheld(s:Session,a:TeamActor):void{
    a.lastLaneWarnAt=s.seconds;
  }
 }
-function correctionHasBodySpace(from:Pt,to:Pt,people:readonly Pt[]):boolean{
- const step={a:from,b:to};
- for(const p of people){
-  const start=d(from,p),minimum=pointToSegment(p,step);
-  // An already tight stack may step ONLY if separation increases.
-  if(start<20){
-   if(!(d(to,p)>=start+1&&minimum>=start-.15))return false;
-  }else if(!(minimum>=20))return false;
- }
- return true;
-}
 /** Request one tiny *physical* firing-lane recovery, preserving tactical
  * plans, gaze/watch orders and fire policy. Both sides can solve short-stock
  * obstruction. Blue may also sidestep an allied line of fire.
@@ -188,22 +179,16 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
  // One live roster scan replaces three filter/map/spread passes. Keep
  // original operator-then-civilian ordering and every real body as a blocker.
  const friends:ReturnType<typeof safetyBodyFor>[]=[];
- const people:Pt[]=[];
  for(const other of s.operators){
   if(other===a||other.health<=0)continue;
   if(other.side===a.side)friends.push(safetyBodyFor(other));
-  people.push(other.p);
  }
- for(const civil of s.civilians)if(civil.health>0)people.push(civil.p);
  const world=sessionWorldGeometry(s);
  const aimYaw=angle(a.p,target.p);
  const clearBody=(candidate:Pt,direction:PhysicalCorrectionKind)=>{
-   if((kind==='posture'||direction==='forward')&&
-      !correctionStaysOnDoorSide(a.p,candidate,s.doors))return false;
    if(direction==='forward'&&n?.kind==='move'&&
       d(candidate,n.p)>d(a.p,n.p)+2)return false;
-   return sweptBodyClear(a.p,candidate,s.doors,OPERATOR_RADIUS,world)&&
-     correctionHasBodySpace(a.p,candidate,people);
+   return correctionMotorClear(a,candidate,s,world);
  };
  const legalShot=(candidate:Pt,direction:PhysicalCorrectionKind)=>{
    const candidateYaw=angle(candidate,target.p);
@@ -300,11 +285,11 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null,
   const spread=shotDispersionCone(a,'ads',range,a.velocity>10,mods,
     WEAPONS[a.weapon].optimalRange,profile,condition)*.9;
   const proposedYaw=shotYaw(a.weaponYaw,spread,random(s),random(s));
-  const clearance=weaponClearance({x:a.p.x,z:a.p.y,
+  const {clearance,decision}=prepareShotSight({x:a.p.x,z:a.p.y,
     heading:a.heading,weaponYaw:proposedYaw,shoulderOffset:a.aimSideOffset??0,sampleEjection:true,
     weapon:a.weapon,weaponConfiguration:a.weaponConfiguration,equipment:a.equipment,aim:a.aim,posture:a.posture,coverStanceDrop:a.coverStanceDrop??0,
-    velocity:a.velocity,recoil:a.recoil},s.doors,areaWorld.cover,areaWorld.walls);
-  if(clearance.blocked)return;
+    velocity:a.velocity,recoil:a.recoil},s.doors,areaWorld.cover,areaWorld.walls,friends);
+  if(!decision.validFiringAngle||urgentFireMode('ads',a.aim,clearance,angle(a.p,point))!=='ads')return;
   const muzzle=clearance.muzzle;
   const yaw=muzzle.yaw;
   const from={x:muzzle.x,y:muzzle.z};
@@ -483,53 +468,41 @@ function updateContextualCrouch(s:Session,a:TeamActor):void{
 }
 /** Move the avatar, not just the render rig, when a stationary authored
  * WATCH needs a tuck. This only judges carry clearance, never a shot lane. */
-const watchCarryBearing=(heading:number,watch:number)=>
- heading+Math.max(-.45,Math.min(.45,angleDifference(heading,watch)));
-const checkedWatchStep=new WeakMap<TeamActor,{watch:TeamActor['aimInstruction'];at:Pt}>();
+
+const checkedWatchStep=new WeakMap<TeamActor,{watch:TeamActor['aimInstruction'];at:Pt;revision:number}>();
 function tryWatchClearanceStep(s:Session,a:TeamActor):void{
- const watch=a.aimInstruction,point=watch?.point;
- if(!s.started||a.side!=='blue'||a.health<=0||a.surrendered||!point||
-    watch.mode!=='track'||watch.source||a.plan.length||a.targetId!=null||
-    a.firePolicy==='suppress'||a.velocity>2||a.fireRetreatTarget||
+ const watch=a.aimInstruction,n=a.plan[0];
+ if(!s.started||a.side!=='blue'||a.health<=0||a.surrendered||!playerAimInstruction(watch)||
+    n&&(n.kind!=='wait'&&n.kind!=='holdClear'||a.activeNode!==n.id||d(a.p,n.p)>=5)||
+    a.targetId!=null||a.firePolicy==='suppress'||a.velocity>2||a.fireRetreatTarget||
     s.seconds-a.lastFireRetreatAt<1.05||physicalFacingBusy(a)||
-    a.traversalPending||a.carryingId||a.carriedById||a.secondaryReload||hasGroundedPrimary(a)||
+    a.traversalPending||a.carryingId||a.carriedById||a.reload>0||a.secondaryReload||hasGroundedPrimary(a)||
     a.flashUntil>s.seconds||(a.doorStunUntil??0)>s.seconds||a.pace==='run'||
     a.secondarySwitch&&(a.secondarySwitch.active!=='primary'||
       a.secondarySwitch.desired!=='primary'||a.secondarySwitch.fraction>0))return;
- const settled=watchCarryBearing(a.heading,angle(a.p,point));
- if(Math.abs(angleDifference(a.weaponYaw,settled))>.12)return;
+ const bearing=attentionInstructionHeading(watch,a.p,a.heading);
+ if(bearing===null||Math.abs(angleDifference(a.heading,bearing))>.38||
+    Math.abs(angleDifference(a.weaponYaw,boundedAttentionBearing(a.heading,bearing)))>.12)return;
  const prior=checkedWatchStep.get(a);
- if(prior?.watch===watch&&d(prior.at,a.p)<12)return;
- checkedWatchStep.set(a,{watch,at:{...a.p}});
- const world=sessionWorldGeometry(s);
- const probe=(at:Pt,friends:ReturnType<typeof safetyBodyFor>[]=[],
-              yaw=a.weaponYaw)=>weaponClearance({
-  x:at.x,z:at.y,heading:a.heading,weaponYaw:yaw,
-  shoulderOffset:a.aimSideOffset??0,weapon:a.weapon,weaponConfiguration:a.weaponConfiguration,
-  equipment:a.equipment,aim:0,posture:a.posture,coverStanceDrop:a.coverStanceDrop??0,
-  velocity:0,recoil:a.recoil,handlingIntent:'look'
- },s.doors,world.cover,world.walls,friends);
- if(probe(a.p).carryOverride!=='short')return;
- const people=s.operators.filter(other=>other!==a&&other.health>0).map(other=>other.p)
-  .concat(s.civilians.filter(person=>person.health>0).map(person=>person.p));
- const friends=collectFriendlySafetyBodies(team(s),a);
- const clearCarry=(at:Pt)=>{
-  const fit=probe(at,friends,watchCarryBearing(a.heading,angle(at,point)));
-  return !fit.blocked&&fit.carryOverride!=='short';
- };
- const correction=choosePhysicalCorrection(a.p,a.heading,'watch',next=>
-  correctionStaysOnDoorSide(a.p,next,s.doors)&&
-  sweptBodyClear(a.p,next,s.doors,OPERATOR_RADIUS,world)&&
-  correctionHasBodySpace(a.p,next,people),next=>{
-  // The transient waypoint settles within .9 units. Require clearance
-  // there as well as at the exact point so the last step isn't cosmetic.
+ if(prior?.watch===watch&&d(prior.at,a.p)<12&&prior.revision===s.objectRevision)return;
+ checkedWatchStep.set(a,{watch,at:{...a.p},revision:s.objectRevision});
+ const world=sessionWorldGeometry(s),friends=watchCorrectionBodies(s,a);
+ const current=watchCorrectionPlacement(s,a,world,watch,a.p,friends);
+ // An easy shoulder offset or pullback does not justify moving the feet.
+ // Do not walk around a person just to make an idle display barrel straighter.
+ if(watchCorrectionReady(current)||current.blocker==='friendly'||
+   !(current.visualCompact||current.progressiveReady||current.blocked))return;
+ const clearCarry=(at:Pt)=>watchCorrectionReady(watchCorrectionPlacement(s,a,world,watch,at,friends));
+ const correction=choosePhysicalCorrection(a.p,bearing,'watch',
+  next=>correctionMotorClear(a,next,s,world),next=>{
+  // Test both the physical settle radius and the exact destination.
   const fraction=1-.9/d(a.p,next);
   const landing={x:a.p.x+(next.x-a.p.x)*fraction,y:a.p.y+(next.y-a.p.y)*fraction};
   return clearCarry(landing)&&clearCarry(next);
  });
  if(correction){
   commitClearanceStep(s,a,correction,null,true);
-  a.fireRetreatWatch=watch;
+  rememberWatchCorrection(s,a,watch);
  }
 }
 /** A3.2: an authored LOOK/WATCH can physically sight down an empty
@@ -575,17 +548,17 @@ function updatePassiveWatchMicroAim(s:Session,a:TeamActor):void{
  * remains authoritative: collision/contact may take it for this tick.
  * Bound the torso/weapon lead and never touch active acquisition or fire. */
 function passiveWatchBearing(s:Session,a:TeamActor):number|null{
- if(a.aimInstruction?.mode!=='track'||a.aimInstruction.source==='stack'||
-    physicalFacingBusy(a)||facingOwner(a)==='physical'||facingOwner(a)==='danger')return null;
+ if(physicalFacingBusy(a)||facingOwner(a)==='physical'||facingOwner(a)==='danger')return null;
  const watch=authoredAttentionHeading(s,a);
  if(watch===null)return null;
- return watchCarryBearing(a.heading,watch);
+ return boundedAttentionBearing(a.heading,watch);
 }
 function settlePassiveBearing(s:Session,a:TeamActor,dt:number,
  fallback=a.heading,rate=a.velocity>3?14:11):void{
  const watch=passiveWatchBearing(s,a);
  a.weaponYaw=approachAngle(a.weaponYaw,watch??fallback,
    dt*(watch===null?rate:a.velocity>3?14:11));
+ if(watch!==null)a.weaponYaw=boundedAttentionBearing(a.heading,a.weaponYaw);
 }
 /** Passive readiness remains useful under HOLD/RETURN orders; shot policy
  * stays authoritative and never grants a target or actual fire permission. */
@@ -644,7 +617,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(a.secondaryReload&&(a.plan[0]?.kind!=='reload'||
       a.plan[0].id!==a.secondaryReload.orderId))a.secondaryReload=null;
   if(!a.carryingId&&a.plan[0]?.kind==='evacuate'&&a.plan[0].transportArmed){a.aim=0;return;}
-  const armedTransport=!!a.carryingId&&[...s.operators,...s.civilians].some(p=>p.id===a.carryingId&&p.carriedById===a.id&&p.transportMode==='drag')&&a.transportArmed===true&&a.secondarySwitch?.active==='secondary'&&a.secondarySwitch.desired==='secondary'&&a.secondarySwitch.fraction>=1&&!!a.equipment?.secondary?.weapon;
+  const armedTransport=!!a.carryingId&&(hasArmedDrag(a,s.operators)||hasArmedDrag(a,s.civilians));
   if(a.transportContact||a.carryingId&&!armedTransport){a.aim=0;a.aimSideTarget=0;return;}
   if(a.retentionHolstering){a.aim=0;return;}
   if(a.primaryPlacement&&(a.primaryPlacement.kind==='place'||a.primaryPlacement.kind==='retrieve'||((a.primaryPlacement.kind==='placed'||a.primaryPlacement.kind==='retrieved')&&a.primaryPlacement.point&&a.primaryPlacement.elapsed<.48))&&a.reload<=0){a.aim=0;return;}
@@ -691,6 +664,11 @@ function fire(s:Session,a:TeamActor,dt:number){
       a.secondarySwitch?.desired==='secondary')&&!sidearm){
     a.aimSideTarget=0;a.burstCount=0;return;
   }
+  // Sidearm auto-reload is also a handover; no insertion may begin
+  // while an existing interaction or its release owns a hand.
+  if(sidearm&&actorActionOwner(a,s.seconds,armedTransport)!=='free'){
+    a.aim=Math.max(0,a.aim-dt*3);a.targetId=null;a.aimSideTarget=0;return;
+  }
   if(sidearm){
     a.aimSideTarget=0;a.aimSideOffset=0;
     if(a.secondaryReload)return;
@@ -728,6 +706,15 @@ function fire(s:Session,a:TeamActor,dt:number){
   // Reload independently of sprint/no-target exits. An empty gun begins
   // its emergency reload as soon as both hands are available.
   if(a.reload>0){advanceReload(s,a,dt);return;}
+  // Only the fixed-step action releases the hands. Do not reacquire,
+  // start an emergency reload, or start either fire path mid-handoff.
+  const owner=actorActionOwner(a,s.seconds,armedTransport);
+  if(owner!=='free'){
+    a.aim=Math.max(0,a.aim-dt*3);a.aimSideTarget=0;
+    a.targetId=null;a.burstCount=0;
+    if(a.squeeze)settlePassiveBearing(s,a,dt);
+    return;
+  }
   if(!sidearm&&a.magazine<=0){
      status('EMPTY');
     if(a.reserve>0&&!a.traversal&&!a.squeeze&&!a.carryingId&&
@@ -741,16 +728,6 @@ function fire(s:Session,a:TeamActor,dt:number){
     else a.aim=Math.max(0,a.aim-dt*2);
     settlePassiveBearing(s,a,dt);return;
   }
-  // Medical intervention occupies both hands; no free shots while treating.
-  if(a.plan[0]?.kind==='treat'||a.treatmentActive){
-    a.aim=Math.max(0,a.aim-dt*3);return;
-  }
-  // Hands are supporting a vault or window climb. Suppress firing until
-  // the verified landing; otherwise muzzle traces would originate at floor
-  // height while the body is airborne.
-  if(a.traversal){a.aim=Math.max(0,a.aim-dt*3);return;}
-  // Shoulder-first passage keeps the long weapon tucked until clear.
-  if(a.squeeze){a.aim=Math.max(0,a.aim-dt*2);settlePassiveBearing(s,a,dt);return;}
   // Sprinting is a traversal decision, not free accurate fire on the move.
   if(a.pace==='run'||a.plan[0]?.moveMode==='sprint'){
     a.burstCount=0;
@@ -1122,8 +1099,8 @@ function fire(s:Session,a:TeamActor,dt:number){
     recoil:a.recoil,threatRange:range,coverStanceDrop:a.coverStanceDrop??0
   },s.doors,world.cover,world.walls,friends);
   const muzzle=shotPreflight.clearance;
-  const mode=urgentFireMode(readyMode(range,a.aim,sidearm?'smg':a.weapon),
-    a.aim,muzzle,desiredYaw);
+  const mode=shotPreflight.decision.validFiringAngle?
+    urgentFireMode(readyMode(range,a.aim,sidearm?'smg':a.weapon),a.aim,muzzle,desiredYaw):null;
   const canImproveTuck=!sidearm&&!muzzle.blocked&&muzzle.carryOverride==='short'&&
     muzzle.compression>=.50&&a.aim>=.34&&
     Math.abs(angleDifference(desiredYaw,a.weaponYaw))<=.38;

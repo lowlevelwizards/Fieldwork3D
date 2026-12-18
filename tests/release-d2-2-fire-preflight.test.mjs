@@ -78,8 +78,11 @@ test('D2.2c post-spread safety, shot RNG and authored control remain in the reso
  assert.match(fire,/const shotPreflight=prepareShotSight/);
  assert.match(fire,/preflight:shotPreflight/);
  assert.match(shot,/matchingShotSight\(ctx\.preflight,sightInput/);
- assert.match(shot,/const proposedYaw=shotYaw\(a\.weaponYaw,cone,random\(s\),random\(s\)\)/);
- assert.match(shot,/const shotClearance=weaponClearance/);
+ assert.match(shot,/const magnitudeRoll=random\(s\),directionRoll=random\(s\);/);
+ assert.match(shot,/proposedYaw=shotYaw\(a\.weaponYaw,cone,magnitudeRoll,directionRoll\)/);
+ assert.match(shot,/const shotDecision=resolveHandlingDecision\(\{[\s\S]*?weaponYaw:proposedYaw,[\s\S]*?view:'shot'/);
+ assert.match(shot,/const shotClearance=shotDecision\.placement/);
+ assert.match(shot,/const yaw=muzzle\.yaw/);
  assert.match(shot,/if\(observedCivilianFireLane\(s,a,muzzlePoint,muzzle\.y/);
  assert.match(shot,/if\(assessFriendlyLane\(muzzlePoint,muzzle\.y,far,strikeHeight/);
  assert.match(shot,/const shotLane=assessFireLane\(muzzlePoint,muzzle\.y,/);

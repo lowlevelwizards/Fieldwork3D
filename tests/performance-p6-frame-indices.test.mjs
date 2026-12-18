@@ -78,7 +78,7 @@ test('P6.B: index preserves Array.find first-match identity, refreshes on replay
 });
 test('P6.A–B: tactical renderer amortizes only presentation searches',()=>{
  const text=readFileSync(new URL('../src/breach-3d.ts',import.meta.url),'utf8');
- assert.match(text,/recentMuzzleShots\.rebuild\(s\.shots\)/);
+ assert.match(text,/recentMuzzleShots\.rebuild\(s\.shots,personalDisclosure\?undefined:replay\?\.friendlyShotCues\)/);
  assert.match(text,/recentMuzzleShots\.forShooter\(actor\.id\)/);
  assert.match(text,/rebuildFrameIdIndex\(this\.frameActorsById,s\.operators\)/);
  assert.match(text,/rebuildFrameIdIndex\(this\.frameDoorsById,s\.doors\)/);

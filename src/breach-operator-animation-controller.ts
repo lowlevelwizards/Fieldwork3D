@@ -1,3 +1,6 @@
+import {KICK_POSE_SECONDS,inActionWindow} from './breach-action-handoff.ts';
+import {REST_GRIP_HEIGHT,REST_PULLBACK,REST_SHOULDER_REACH,restShoulderOffset} from './breach-cover-rest-fit.ts';
+import {assessFriendlyLane} from './breach-fire-safety.ts';
 import {groundedFall,groundDistanceToSegment} from './breach-ground-geometry.ts';
 import {doorLeafSegment,pointToSegment} from './breach-core.ts';
 import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
@@ -24,7 +27,7 @@ import {handheldLightPhase} from './breach-handheld-light-gesture.ts';
 import {groundActionWeight,groundWeaponWeight,groundGripWeight,GROUND_PRIMARY_HEIGHT} from './breach-ground-action-pose.ts';
 import {presentHandheldFlashlight} from './rendering/breach-handheld-flashlight-presenter.ts';
 import {presentSecondaryDraw,presentSecondaryReload,secondaryHeldShape} from './secondary-holster-visual.ts';
-import {secondaryUpperBodyTargets,secondaryCarryPitch,LAB_CLOSE_RETENTION}
+import {secondaryUpperBodyTargets,secondaryReadyPitch,secondaryReadyBlend,LAB_CLOSE_RETENTION}
  from './secondary-upper-body-pose.ts';
 /** Roadmap 2 Stage 11: presentation-only operator pose orchestrator.
  * This is the compatibility-preserving home for the existing pose evaluation;
@@ -114,7 +117,9 @@ import {handlingProfile} from './breach-handling-profiles.ts';
 import {authoredShortPhase}
  from './breach-authored-m4a1-short-stock.ts';
 import {handlingBendGuide,handoffShoulder,handoffPalmYaw,handlingContinuityAllowed} from './breach-handling-continuity.ts';
-import {sampleHandlingTransition,sampleCarryTransition}
+import {hitsReadyOverhead,readyDoorLintel,siteReadyOverhead} from './breach-clearance-overhead.ts';
+import {compactCarryArms,COMPACT_SHOULDERS} from './breach-carry-elbow.ts';
+import {sampleHandlingTransition,sampleCarryTransition,rememberDisplayedCarry}
  from './breach-pose-transition-director.ts';
 import {fallAngles,hitStagger}
   from './breach-wounds.ts';
@@ -187,6 +192,19 @@ function resolvedGroundPose(r:OperatorRig,p:OperatorPose){
  return result;
 }
 export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
+  // Normalize once at the rig boundary. Intrinsic fit and transition code
+  // also accepts direct Lab poses, which have no world handling decision.
+  const placement=p.handlingDecision?.placement;
+  if(placement)p={...p,obstruction:placement.obstruction,
+    clearanceCarry:placement.carryOverride,clearanceShortFrom:placement.shortFrom,
+    clearanceBlend:placement.carryBlend,clearanceFrom:placement.carryFrom,
+    progressiveReady:placement.progressiveReady,
+    clearanceRetraction:placement.retraction,clearanceBlocked:placement.blocked,
+    shoulderPullback:placement.shoulderPullback,shortRoute:placement.shortRoute,
+    shoulderOffset:placement.shoulderOffset??p.shoulderOffset,
+    shortCompression:placement.obstruction?placement.compression:
+      p.shortCompression??(p.handlingIntent==='squeeze'?1:undefined)};
+
   const groundWeight=p.down||p.surrender?0:groundActionWeight(p.primaryPlacement);
   // A low rest is a grounded squat, not fabricated chair contact. It is
   // excluded immediately by active movement or an exclusive action.
@@ -289,7 +307,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     frame.chest.position.x+=balance.chestForward;
   }
   const kickAge=p.seconds-p.lastDoorAt;
-  const kick=!p.down&&!p.surrender&&p.doorMethod==='kick'&&kickAge>=0&&kickAge<.76?
+  const kick=!p.down&&!p.surrender&&p.doorMethod==='kick'&&inActionWindow(kickAge,KICK_POSE_SECONDS)?
     kickMotion(kickAge):null;
   const {handling}=preparedDecision;
   // The existing transition sampler remains the ONLY rig-owned historical
@@ -627,6 +645,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // The single chest cadence owns all passive body motion; remove the
   // second chest height contribution from instantaneous contact reach.
   if(consolidated){torso.pelvisY=0;}
+  const weaponRest=physicalContact?.contact.intent==='weapon-rest'&&
+    (!placement||placement.coverRest||physicalContact.contact.releasedAt!==null)?physicalContact:null;
   const carrySway=consolidated||cohesiveGrip?0:steadyCarryMotion?.32*(1-.75*cohesion):1;
   frame.chest.position.y=26-crouch+idleLife.breathe+torso.pelvisY+
     torso.chestLift*freeMotion-
@@ -997,7 +1017,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const shoulderWeight=handling==='low'&&
       !!p.weaponConfiguration?.build?0:poseWeight;
     const target=P(base.x+shoulderWeight*(i===0?
-      profile.supportShoulderForward:profile.firingShoulderForward),
+      profile.supportShoulderForward:profile.firingShoulderForward)+(i===0?REST_SHOULDER_REACH*(weaponRest?.weight??0):0),
       base.y+shoulderWeight*profile.shoulderLift,
       base.z-sign*shoulderWeight*profile.shoulderInward);
     // Existing modular low ready uses fixed anatomical anchors. Blend
@@ -1049,7 +1069,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     poseClearanceEnvelope(clothing.armorStyle,clothing.rigStyle,clothing.top):null;
   let coupled:CoupledLowReadySolution|null=null;
   let reloadSeed:CoupledLowReadySolution|null=null;
-  if(eligible&&coupledConfig){
+  if(eligible&&coupledConfig&&!p.progressiveReady){
     const look=clothing;
     const shoulders:[THREE.Vector3,THREE.Vector3]=[
       shoulderFor(0),shoulderFor(1)];
@@ -1114,11 +1134,12 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       0:relativeYaw,
     recoil,clearanceRetraction:p.clearanceRetraction,
     shortCompression:manualRaw??p.shortCompression,shortRoute:p.shortRoute,
+    visualCompact:placement?.visualCompact,
     shortFrom:p.clearanceShortFrom??shortStockSourceHandling(
       p.aimBlend??(p.aiming?1:0),moving,p.weapon,!!p.friendlyNear),
     relaxedLowReady,
-    swayYaw:authoringCarry?0:motion.weaponYaw*freeMotion*carrySway,
-    swayPitch:authoringCarry?0:motion.weaponPitch*freeMotion*carrySway,
+    swayYaw:authoringCarry?0:motion.weaponYaw*freeMotion*carrySway*(1-.35*(weaponRest?.weight??0)),
+    swayPitch:authoringCarry?0:motion.weaponPitch*freeMotion*carrySway*(1-.35*(weaponRest?.weight??0)),
     armorPush:equipmentStockPush(p.equipment),
     // Non-firing movement and manipulation cannot retain stale visual ADS.
     // This affects only carry presentation, never shot-time muzzle authority.
@@ -1129,6 +1150,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     blendFrom:p.clearanceBlend!==undefined?p.clearanceFrom??'ready':
       authoredLabSwitch||p.shortCompression!==undefined?
       undefined:activeTransition?.from,
+    progressiveReady:p.progressiveReady,
     blendAlpha:p.clearanceBlend!==undefined?
       p.clearanceBlend:
       authoredLabSwitch||p.shortCompression!==undefined?
@@ -1308,7 +1330,14 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   if(authoredBridge)
     fit=interpolateWeaponCarry(activeTransition!.authoredFrom!,fit,
       activeTransition!.alpha);
-  const carryTransition=manualShort&&!p.poseSolids?
+  const primaryOwnsBothHands=(p.secondarySwitch?.fraction??0)<1&&!p.down&&!p.surrender&&
+    !p.primaryGrounded&&!p.unarmedPreview&&!p.worldWeaponReleased&&!loaded&&
+    !reloadActive&&!doorActive&&handOwners.left==='weapon'&&handOwners.right==='weapon';
+  const pathOwned=primaryOwnsBothHands&&!!placement&&!!p.poseSolids&&!p.deterministic&&
+    !p.handlingOverride&&!p.firing&&!p.heldRecoveryPitch&&!p.physicalContact&&!p.treatmentActive&&
+    !p.transportContact&&!p.equipmentInteraction&&!p.traversalProgress&&
+    !p.aiming&&aimLevel<.2&&(placement.blocker!=='friendly'||!!p.posePeople);
+  let carryTransition:ReturnType<typeof sampleCarryTransition>=(pathOwned||manualShort&&!p.poseSolids)?
     {fit,active:false,alpha:1,bends:null,hands:null}:
     sampleCarryTransition(r,p,fit,!!coupled);
   fit=carryTransition.fit;
@@ -1320,9 +1349,6 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   // Refit gun and both hand targets together; leave the motor, fire path
   // and environmental clearance owners alone.
-  const primaryOwnsBothHands=(p.secondarySwitch?.fraction??0)<1&&!p.down&&!p.surrender&&
-    !p.primaryGrounded&&!p.unarmedPreview&&!p.worldWeaponReleased&&!loaded&&
-    !reloadActive&&!doorActive&&handOwners.left==='weapon'&&handOwners.right==='weapon';
   const alignFiringPose=primaryOwnsBothHands&&p.firing&&!!p.heldShotPose;
   const finalizeWeaponChest=()=>{
     // Body-assisted V3 preview keeps the firearm world-fixed by applying
@@ -1347,10 +1373,63 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // Fit against the chest that will be published, including crouch, hip
   // and torso offsets. One geometry clearance path for carry and shots.
   finalizeWeaponChest();
-  const beforeSolids=fit;
+  let beforeSolids=fit;
   const clearPrimary=p.poseSolids&&(!p.down&&!p.surrender||downProgress<.30)&&!p.primaryGrounded&&!p.unarmedPreview?
     heldSolidCorrection<WeaponFit>(r.weaponBody.userData.heldShape??[],data.lengthScale,
       p.poseSolids,p.x,p.z,frame.chest):undefined;
+  // Validate each intermediate rigid fit against the same assembled art
+  // envelope, local body fit, vertical surfaces and disclosed nearby people.
+  const armor=equipmentStockPush(p.equipment);
+  const muzzle=P(landmarks.muzzle.x*landmarks.lengthScale,landmarks.muzzle.y,landmarks.muzzle.z);
+  const overhead=siteReadyOverhead(p.poseSolids?.world.site);
+  const lintels=p.poseSolids?.doors??[];
+  const carryGeometryClear=(candidate:WeaponFit,compact:boolean)=>{
+    if(clearPrimary&&clearPrimary(candidate)!==candidate)return false;
+    if(!usablePassiveCarry(candidate,muzzle,compact?COMPACT_SHOULDERS:[shoulderFor(0),shoulderFor(1)],armor))return false;
+    if(compact&&!compactCarryArms(candidate.support,candidate.primary,armor).valid)return false;
+    const stock=frame.chest.localToWorld(candidate.stock.clone());
+    if(stock.y<.85)return false;
+    const rear={x:stock.x,y:stock.z};
+    for(const end of [muzzle.clone().applyEuler(candidate.rotation).add(candidate.origin),
+      candidate.support.clone(),candidate.primary.clone()]){
+      frame.chest.localToWorld(end);
+      const to={x:end.x,y:end.z};
+      if(end.y<.85||overhead.some(o=>hitsReadyOverhead(rear,stock.y,to,end.y,o)))return false;
+      if(Math.max(stock.y,end.y)>49&&lintels.some(d=>{
+        const o=readyDoorLintel(d);return o!==null&&hitsReadyOverhead(rear,stock.y,to,end.y,o);
+      }))return false;
+      if(p.posePeople?.length&&assessFriendlyLane(rear,stock.y,to,end.y,p.posePeople).blocker!=='clear')return false;
+    }
+    return true;
+  };
+  if(pathOwned){
+    const destination=clearPrimary?clearCarriedStock(fit,clearPrimary):fit;
+    carryTransition=sampleCarryTransition(r,p,destination,!!coupled,{
+      dt,valid:candidate=>carryGeometryClear(candidate,candidate.handling==='short')
+    });
+    fit=beforeSolids=carryTransition.fit;
+  }
+  // Keep the existing rigid mount and both IK sockets. This is a small
+  // vertical seat onto the top, not the old off-gun support-hand gesture.
+  let restSeated=false;
+  if(weaponRest&&primaryOwnsBothHands&&fit.handling!=='short'&&fit.handling!=='low'&&fit.handling!=='high'){
+    const anchor=weaponRest.contact.anchor.point;
+    const shift=Math.max(0,REST_PULLBACK-(p.shoulderPullback??0))*weaponRest.weight;
+    const side=p.shoulderOffset??0;
+    const backed=translateHeldFit(fit,P(-shift,0,restShoulderOffset(side,weaponRest.weight)-side));
+    const grip=cohesiveCarryContacts(p.weapon,config);
+    const supportFit=grip?cohesiveSupportFit(backed,grip,shoulderFor(0)):backed;
+    const palm=frame.chest.localToWorld(supportFit.support.clone());
+    const gap=anchor.y+REST_GRIP_HEIGHT-palm.y;
+    if(Math.abs(gap)<=4.5&&Math.hypot(anchor.x-palm.x,anchor.z-palm.z)<=4){
+      const to=frame.chest.worldToLocal(P(palm.x,palm.y+gap*weaponRest.weight,palm.z));
+      const seated=translateHeldFit(supportFit,to.sub(supportFit.support));
+      if(carryGeometryClear(seated,false)){
+        fit=beforeSolids=seated;
+        restSeated=true;
+      }
+    }
+  }
   if(alignFiringPose){
     fit=fitHeldShot(fit,frame.chest,p.heldShotPose!,
       P(landmarks.muzzle.x*landmarks.lengthScale,landmarks.muzzle.y,landmarks.muzzle.z),
@@ -1358,7 +1437,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }else if(primaryOwnsBothHands&&p.heldRecoveryPitch){
     fit=pitchHeldFit(fit,p.heldRecoveryPitch,{shoulders:[shoulderFor(0),shoulderFor(1)],
       seated:!!landmarks.shoulderContact,clear:clearPrimary});
-  }else if(clearPrimary){
+  }else if(clearPrimary&&!pathOwned){
     fit=(primaryOwnsBothHands||reloadActive)&&!p.firing&&!p.handlingOverride&&
       !transportContact&&!physicalContact&&!p.down&&!p.surrender?
       clearCarriedStock(fit,clearPrimary):clearPrimary(fit);
@@ -1373,6 +1452,25 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   let clearanceCarryArms:{shoulders:[THREE.Vector3,THREE.Vector3];
     arms:[LimbSolution,LimbSolution]}|undefined;
   let watchCarryFallback=false;
+  // Fit the compact carry and bridge with the same anatomical contacts
+  // used by selection. Reject an unsafe intermediate rather than crossing
+  // the mesh just to maintain a blend; use the clear destination instead.
+  let compactArms:ReturnType<typeof compactCarryArms>|undefined;
+  if(primaryOwnsBothHands&&!p.firing&&!p.heldRecoveryPitch&&
+    (placement?.visualCompact||carryTransition.compact)){
+    const physical=cohesiveCarryContacts(p.weapon,config);
+    const resolve=(candidate:WeaponFit)=>{
+      const adjusted=physical?cohesiveSupportFit(candidate,physical,COMPACT_SHOULDERS[0]):candidate;
+      if(!carryGeometryClear(adjusted,true))return undefined;
+      const arms=compactCarryArms(adjusted.support,adjusted.primary,armor);
+      return arms.valid?{adjusted,arms}:undefined;
+    };
+    const accepted=resolve(beforeSolids)??(fit!==beforeSolids?resolve(fit):undefined)??resolve(authoredDestinationFit);
+    if(accepted){
+      fit=beforeSolids=accepted.adjusted;
+      compactArms=accepted.arms;
+    }
+  }
   const doorRelevant=primaryOwnsBothHands&&!p.firing&&
     (fit!==beforeSolids||fit.handling==='short'||handling==='short'||
       !!p.clearanceBlend&&(p.clearanceCarry==='low'||p.clearanceCarry==='high'));
@@ -1391,7 +1489,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     !p.heldRecoveryPitch&&!p.handlingOverride&&!treatmentActive&&!throwActive&&
     !equipmentActive&&!transportContact&&!physicalContact&&!p.traversalProgress&&
     p.handlingIntent!=='run'&&p.handlingIntent!=='traverse';
-  if(passiveWatchFit||automaticDoorCarry){
+  if(!carryTransition.active&&!compactArms&&(passiveWatchFit||automaticDoorCarry||primaryOwnsBothHands&&!p.firing&&placement?.visualCompact)&&placement?.blocker!=='friendly'){
     const muzzle=P(landmarks.muzzle.x*landmarks.lengthScale,landmarks.muzzle.y,landmarks.muzzle.z);
     const shoulders:[THREE.Vector3,THREE.Vector3]=[shoulderFor(0),shoulderFor(1)];
     const armsFor=(candidate:WeaponFit):[LimbSolution,LimbSolution]|undefined=>{
@@ -1415,7 +1513,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const viable=(candidate:WeaponFit)=>automaticDoorCarry?!!armsFor(candidate):
       usablePassiveCarry(candidate,muzzle,shoulders);
     const currentUsable=viable(fit);
-    if(!currentUsable||clearPrimary){
+    if(!currentUsable||clearPrimary&&!p.progressiveReady){
       const fallbackYaw=clamp(relativeYaw,-.30,.30);
       const range=automaticDoorCarry?.55:.45;
       const readyYaw=clamp(relativeYaw,-range,range);
@@ -1456,7 +1554,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       if(!bodySafe){
         // Retain the current good high/low/compact pose when no ready
         // alternative exists. Only project a fallback to rescue a bad fit.
-        if(currentUsable&&handling==='short'&&clearPrimary){
+        if(currentUsable&&handling==='short'&&clearPrimary&&!p.handlingDecision){
           relaxed:for(const candidateYaw of [fallbackYaw,0])for(const carry of ['low','high'] as const){
             const candidate=make(carry,candidateYaw,0);
             if(clearPrimary(candidate)===candidate&&viable(candidate)){
@@ -1510,10 +1608,22 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       }else if(bodySafe){fit=bodySafe;watchCarryFallback=true;}
     }
   }
+  const guardedSupport=primaryOwnsBothHands&&!p.firing&&!p.heldRecoveryPitch&&
+    !compactArms&&!clearanceCarryArms&&!!(pathOwned&&carryTransition.releaseSupport&&
+      (placement?.blocked||placement?.visualCompact||placement?.progressiveReady)||
+      placement?.visualCompact&&fit.support.distanceTo(shoulderFor(0))>19.65);
   const carryTransitionActive=!watchCarryFallback&&carryTransition.active;
   const carryTransitionAlpha=carryTransition.alpha;
   const carryTransitionBends=carryTransition.bends;
   const carryTransitionHands=carryTransition.hands;
+  if(diagnosticsEnabled)r.root.userData.fieldHandling=p.handlingDecision?{
+    decision:p.handlingDecision,renderedCarry:fit.handling,coverRestSeated:restSeated,
+    compactFit:compactArms?{stock:fit.stock.toArray(),support:fit.support.toArray(),
+      primary:fit.primary.toArray(),bridge:!!carryTransition.compact}:null,
+    presentationAccommodation:watchCarryFallback, supportHand:guardedSupport?'guard':'grip',
+    transitionActive:carryTransition.active,gripError:fit.contactError,
+    stockError:fit.stockError
+  }:null;
   r.gripError=fit.contactError;
   r.stockError=fit.stockError;
   // Contact coordinates and visible weapon use one rigid transform.
@@ -1521,6 +1631,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   droppedWeapon.scale.set(data.lengthScale,1,1);
   equipment.weaponEuler.copy(fit.rotation);
   heldWeapon.quaternion.setFromEuler(equipment.weaponEuler);
+  rememberDisplayedCarry(r,fit);
   heldWeapon.position.copy(fit.origin);
   if(p.poseV3Preview&&diagnosticsEnabled){
     // Snapshot the actual rendered rigid weapon, including any active
@@ -1999,12 +2110,16 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // a binary swap of the two wrists to an unrelated retention pose.
   const physicalSidearm=!!sidearmId&&!p.labPistolContacts&&!shieldHeld&&!transportStow&&
     !p.secondaryReload&&(!!sidearmShape||!!p.heldShotPose)&&switchPose.pistol>=1;
-  const pistolHandling=physicalSidearm?chooseCarry({
+  const pistolHandling=physicalSidearm&&!p.handlingDecision?chooseCarry({
     aim:aimLevel,moving,obstruction:false,friendlyNear:!!p.friendlyNear,
     friendlyAhead:p.friendlyAhead,intent:p.handlingIntent,threatRange:p.threatRange
   }).handling:handling;
   const livePistolStance=p.handlingIntent&&
     (pistolHandling==='low'||pistolHandling==='high'||pistolHandling==='ready')?pistolHandling:undefined;
+  const pistolProgress=p.progressiveReady?p.clearanceBlend:undefined;
+  const pistolFrom=p.clearanceFrom==='low'||p.clearanceFrom==='high'||p.clearanceFrom==='ready'?p.clearanceFrom:undefined;
+  const pistolCompact=physicalSidearm&&!p.firing?placement?.pistolCompact??0:0;
+  const pistolPitch=secondaryReadyPitch(livePistolStance,pistolProgress,pistolFrom)-pistolCompact*.12;
    const secondaryTarget=sidearmId&&
     switchPose.pistol>.08&&
     !p.unarmedPreview&&!p.down&&!p.surrender&&!treatmentActive&&
@@ -2016,8 +2131,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       authoredManipulation:manipulationAccent,
       reloadProgress:p.secondaryReload?
         p.secondaryReload.elapsed/Math.max(.001,p.secondaryReload.duration):null,
-      stance:p.labPistolStance,liveStance:livePistolStance,
-      stanceBlend:p.labPistolStanceBlend,
+      stance:p.labPistolStance,liveStance:livePistolStance,compact:pistolCompact,
+      liveFrom:pistolProgress===undefined?undefined:pistolFrom,
+      stanceBlend:p.labPistolStanceBlend??(pistolProgress===undefined?undefined:secondaryReadyBlend(pistolProgress)),
       labContacts:p.labPistolContacts,
       labSlideRack:p.labPistolSlideRack,
       labPitch:p.labPistolPitch
@@ -2033,7 +2149,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const chestWorld=frame.chest.getWorldQuaternion(new THREE.Quaternion());
     const rotation=chestWorld.clone().invert()
       .multiply(new THREE.Quaternion().setFromAxisAngle(P(0,1,0),-alignedCarryHeading))
-      .multiply(new THREE.Quaternion().setFromAxisAngle(P(0,0,1),secondaryCarryPitch(livePistolStance)));
+      .multiply(new THREE.Quaternion().setFromAxisAngle(P(0,0,1),pistolPitch));
     const f=secondaryTarget.firing;
     // The carry recipe historically places the art pivot at the wrist.
     // Keep that visual starting point, but solve both true artwork grips.
@@ -2261,6 +2377,27 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       if(p.labPistolContacts)
        orientLabPistolHand(scratch,i as 0|1,
         p.labPistolPitch??0,p.labPistolStance==='retention',handoff?secondaryTarget.weight:1);
+      continue;
+    }
+    if(i===0&&guardedSupport&&!retention&&!releaseLeft){
+      const shoulder=shoulderFor(0);
+      const rest=shoulder.clone().add(P(3,-12,-1.8));
+      const solved=stabilizeHeldElbow(shoulder,
+        solveTwoBone(shoulder,rest,10,10,P(1,-3,-5),ARM_LIMITS),
+        arm.bend,-1,jointContinuityDt,legacyArmorFront);
+      arm.bend.copy(solved.bendPlane);arm.outOfReach=false;
+      setOperatorArmSegments(scratch,0,shoulder,solved.joint,solved.effector,scratch.sides[0]);
+      setOperatorHandPose(scratch,0,solved.effector,-.12);
+      continue;
+    }
+    if(compactArms&&!retention&&!releaseLeft&&!releaseRight){
+      const shoulder=COMPACT_SHOULDERS[i];
+      const solved=stabilizeHeldElbow(shoulder,compactArms.arms[i],
+        arm.bend,sign as -1|1,jointContinuityDt,legacyArmorFront,undefined,'compact');
+      arm.bend.copy(solved.bendPlane);arm.outOfReach=false;
+      r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
+      setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);
+      setOperatorHandPose(scratch,i as 0|1,solved.effector,fit.rotation.y);
       continue;
     }
     if(clearanceCarryArms&&!retention&&!releaseLeft&&!releaseRight){
@@ -2722,7 +2859,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // The fixed-step fraction also gives deterministic replay and reversal.
   presentSecondaryDraw(r.hip,r.arms[1].hand,p.equipment?.secondary,
     restraintActive?0:switchPose.pistol,!p.down&&!p.surrender,
-    alignedCarryHeading,p.labPistolPitch??secondaryCarryPitch(livePistolStance),p.labPistolScale,
+    alignedCarryHeading,p.labPistolPitch??pistolPitch,p.labPistolScale,
     p.labPistolContacts?.primaryFromPivot,sidearmPresentation);
   presentSecondaryReload(r.hip,r.arms[0].hand,p.equipment?.secondary,
     !p.down&&!p.surrender?p.secondaryReload:null,

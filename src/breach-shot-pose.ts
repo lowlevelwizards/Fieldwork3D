@@ -28,3 +28,11 @@ export function heldRecoveryPitch(age:number,flashDuration:number):number{
  return .045*(elapsed<peak?smooth(elapsed/peak):
   1-smooth((elapsed-peak)/(HELD_RECOVERY_TAIL-peak)));
 }
+
+/** Modern archives carry the actual world muzzle; old archives lacking a
+ * height retain their original rig-socket fallback. No target is inferred. */
+export function recordedFlashOrigin(shot:ShotEvent):Readonly<{x:number;y:number;z:number}>|undefined{
+ const {x,y:z}=shot.start,y=shot.muzzleHeight;
+ if(y===undefined||!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))return undefined;
+ return {x,y,z};
+}

@@ -8,13 +8,16 @@ import {doorGripWeight} from './breach-pose-door-hand.ts';
 
 export type ContactPoint3={x:number;y:number;z:number};
 export type ContactTarget='door'|'surface'|'teammate';
-export type ContactIntent='door'|'tool'|'brace'|'teammate'|'covering'|'environment';
+export type ContactIntent='door'|'tool'|'weapon-rest'|'brace'|'teammate'|'covering'|'environment';
 export type ContactLimb='support-hand'|'firing-hand'|'support-forearm'|'shoulder';
 export type ContactAnchor={
  readonly target:ContactTarget;
  readonly id:string;
  /** Distinguish two shoulder contacts without changing the teammate ID. */
  readonly shoulderSide?:1|-1;
+ /** World bearing at weapon-rest acquisition. */
+ readonly restYaw?:number;
+ readonly restLift?:number;
  /** World coordinates: x/z ground plane, y height. */
  readonly point:ContactPoint3;
  /** Unit normal directed toward the actor contacting the surface. */
@@ -49,7 +52,7 @@ const smooth=(x:number)=>{
  const a=Math.max(0,Math.min(1,x));return a*a*(3-2*a);
 };
 export function validContactAnchor(a:ContactAnchor):boolean{
- if(!a||!a.id||!['door','surface','teammate'].includes(a.target)||
+ if(!a||!a.id||a.restYaw!==undefined&&!finite(a.restYaw)||a.restLift!==undefined&&!finite(a.restLift)||!['door','surface','teammate'].includes(a.target)||
     !vecFinite(a.point)||!vecFinite(a.normal))return false;
  const length=Math.hypot(a.normal.x,a.normal.y,a.normal.z);
  return length>=.95&&length<=1.05;
@@ -58,12 +61,12 @@ export function validPhysicalContact(c:PhysicalContact,now:number):boolean{
  if(!c||!finite(now)||!finite(c.startedAt)||c.startedAt>now||
     (c.releasedAt!==null&&(!finite(c.releasedAt)||
       c.releasedAt<c.startedAt))||
-    !['door','tool','brace','teammate','covering','environment'].includes(c.intent)||
+    !['door','tool','weapon-rest','brace','teammate','covering','environment'].includes(c.intent)||
     !['support-hand','firing-hand','support-forearm','shoulder'].includes(c.limb)||
     !validContactAnchor(c.anchor))return false;
  return (c.intent==='door'&&c.anchor.target==='door')||
         (c.intent==='tool'&&c.anchor.target==='door')||
-        ((c.intent==='brace'||c.intent==='covering'||c.intent==='environment')&&c.anchor.target==='surface')||
+        ((c.intent==='weapon-rest'||c.intent==='brace'||c.intent==='covering'||c.intent==='environment')&&c.anchor.target==='surface')||
         (c.intent==='teammate'&&c.anchor.target==='teammate');
 }
 export function sameContact(a:PhysicalContact,b:PhysicalContact):boolean{
@@ -93,13 +96,14 @@ export function contactAllowedByOwners(c:PhysicalContact,
  if(c.intent==='door'||c.intent==='tool'||c.intent==='covering'||c.intent==='environment')return owners.action==='door'&&
    c.limb==='support-hand'&&owners.left==='door';
  if(owners.action!=='hold')return false;
+ if(c.intent==='weapon-rest')return c.limb==='support-forearm'&&owners.left==='weapon'&&owners.right==='weapon';
  if(c.limb==='support-hand')return owners.left==='weapon'||
    owners.left==='free';
  if(c.limb==='firing-hand')return owners.right==='free';
  return true;
 }
 const priority=(c:PhysicalContact)=>c.intent==='door'||c.intent==='tool'||c.intent==='covering'||c.intent==='environment'?0:
- c.intent==='brace'?1:2;
+ c.intent==='weapon-rest'?0:c.intent==='brace'?1:2;
 const identity=(c:PhysicalContact)=>c.anchor.target+':'+c.anchor.id+
  ':'+c.limb;
 /** Fixed ordering; a previously planted contact wins ties. One limb can
@@ -152,9 +156,11 @@ export function physicalContactWeight(c:PhysicalContact|null|undefined,
    point:{x:c.anchor.point.x,y:c.anchor.point.z},
    mode:'panel',startedAt:c.startedAt,releasedAt:c.releasedAt
  },now);
- const reach=c.intent==='brace'?.18:.24;
- const release=c.intent==='brace'?.24:.30;
- const a=smooth((now-c.startedAt)/reach);
+ const reach=c.intent==='weapon-rest'?.30:c.intent==='brace'?.18:.24;
+ const release=c.intent==='weapon-rest'?.16:c.intent==='brace'?.24:.30;
+ const settleTime=c.intent==='weapon-rest'&&c.releasedAt!==null?
+   Math.min(now,c.releasedAt):now;
+ const a=smooth((settleTime-c.startedAt)/reach);
  return a*(c.releasedAt===null?1:
    1-smooth((now-c.releasedAt)/release));
 }

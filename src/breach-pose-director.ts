@@ -35,7 +35,10 @@ export function directOperatorPose(p:OperatorPose,context:PoseDirectorContext){
     !p.down&&!p.surrender&&!p.firing&&!p.aiming&&
     p.reload<=0&&!p.treatmentActive&&!p.obstruction;
   const handling:Handling=p.treatmentActive?'low':
-    p.handlingOverride??p.clearanceCarry??(queuedOpen?'high':handlingPose({
+    p.handlingOverride??(p.handlingDecision?
+      (p.personnelPassTurn!==undefined&&p.handlingIntent==='squeeze'?'short':
+       p.handlingDecision.handling):
+      p.clearanceCarry??(queuedOpen?'high':handlingPose({
       aim:p.aimBlend??(p.aiming?1:0),
       moving:context.moving,
       obstruction:!!p.obstruction||context.receivingBash,
@@ -44,7 +47,7 @@ export function directOperatorPose(p:OperatorPose,context:PoseDirectorContext){
       weapon:p.weapon,
       previous:p.deterministic?undefined:context.previousHandling,
       heldFor:p.seconds-context.previousHandlingAt
-    }));
+    })));
   return {handling,action};
 }
 

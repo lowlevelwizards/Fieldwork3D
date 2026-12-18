@@ -4,7 +4,8 @@
  * Actual randomized shot yaw and full-length ally/civilian safety are never
  * supplied by or authorized by this preview.
  */
-import {weaponClearance,type ClearanceResult} from './breach-weapon-clearance.ts';
+import type {ClearanceResult} from './breach-weapon-clearance.ts';
+import {resolveHandlingDecision,type HandlingDecision} from './breach-handling-decision.ts';
 import {assessFireLane,assessFriendlyLane,type FireLane}
  from './breach-fire-safety.ts';
 import type {MuzzleInput} from './breach-muzzle.ts';
@@ -17,13 +18,14 @@ export type ShotSightPreflight={
  readonly cover:readonly Obstacle[];
  readonly walls:readonly Segment[];
  readonly friends:readonly FriendlySafetyBody[];
+ readonly decision:HandlingDecision;
  readonly clearance:ClearanceResult;
 };
 export function prepareShotSight(input:MuzzleInput,doors:readonly Door[],
  cover:readonly Obstacle[],walls:readonly Segment[],
  friends:readonly FriendlySafetyBody[]):ShotSightPreflight{
- return {input,doors,cover,walls,friends,
-  clearance:weaponClearance(input,doors,cover,walls,friends)};
+ const decision=resolveHandlingDecision(input,doors,cover,walls,friends,{view:'shot'});
+ return {input,doors,cover,walls,friends,decision,clearance:decision.placement};
 }
 /** For the ordinary synchronous handoff this avoids one full bounded
  * clearance solve. If any pose, weapon, target range or world input differs,
@@ -44,6 +46,7 @@ export function matchingShotSight(preflight:ShotSightPreflight|undefined,
   p.equipment===input.equipment&&p.aim===input.aim&&
   p.posture===input.posture&&
   (p.coverStanceDrop??0)===(input.coverStanceDrop??0)&&
+  p.coverRestLift===input.coverRestLift&&
   p.velocity===input.velocity&&p.recoil===input.recoil&&
   p.threatRange===input.threatRange&&
   p.obstruction===input.obstruction&&

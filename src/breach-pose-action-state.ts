@@ -1,3 +1,4 @@
+import {DOOR_HAND_SECONDS,THROW_HAND_SECONDS,inActionWindow} from './breach-action-handoff.ts';
 import {shieldIsHeld} from './breach-shield-state.ts';
 /** Unified, time-sampled action windows and hand ownership.
  * The gameplay state determines whether an action exists. This reader is
@@ -24,7 +25,7 @@ export function resolveOperatorActionState(
    Math.max(0,Math.min(1,1-p.reload/p.reloadDuration)):0;
  const reloadMode=p.reloadMode??(p.weapon==='shotgun'?'shells':'emergency');
  const throwAge=p.seconds-p.lastThrowAt;
- const throwActive=throwAge>=0&&throwAge<.70;
+ const throwActive=inActionWindow(throwAge,THROW_HAND_SECONDS);
  const doorAge=p.seconds-p.lastDoorAt;
  const anchorWeight=p.physicalContact?.intent==='door'||
    p.physicalContact?.intent==='tool'||p.physicalContact?.intent==='covering'||p.physicalContact?.intent==='environment'?
@@ -32,7 +33,7 @@ export function resolveOperatorActionState(
  const gripWeight=anchorWeight>0?anchorWeight:
    doorGripWeight(p.doorGrip,p.seconds);
  const doorActive=gripWeight>0||
-   (doorAge>=0&&doorAge<1.12&&!!p.doorPoint&&
+   (inActionWindow(doorAge,DOOR_HAND_SECONDS)&&!!p.doorPoint&&
    p.doorMethod!=='kick')||!!p.lockpickActive&&!!p.doorPoint;
  const woundedGuard=woundedHandGuard({down:p.down,injury:p.injury,
   hitRegion:p.hitRegion,aiming:p.aiming,firing:p.firing,
@@ -53,7 +54,7 @@ export function resolveOperatorActionState(
    throwActive:throwActive||equipmentActive,pushActive,woundedGuard,
    doorActive:doorActive&&!equipmentActive
  });
- const optionalSupport=p.physicalContact?.intent==='brace'||p.physicalContact?.intent==='teammate';
+ const optionalSupport=p.physicalContact?.intent==='weapon-rest'||p.physicalContact?.intent==='brace'||p.physicalContact?.intent==='teammate';
  const occupied=p.handheldLightHeld||shieldIsHeld(p.shieldState??undefined)||equipmentActive;
  const physicalContact=optionalSupport&&occupied?null:resolvePhysicalContactPose(
    p.physicalContact,originalOwners,p.seconds);

@@ -40,10 +40,12 @@ test('enemy morale candidate reuse preserves exact sequential shock and witness 
 });
 test('combat correction retains real cover, friend and civilian safety while avoiding duplicate scans',()=>{
  const code=source('src/breach-firing-pipeline.ts');
- assert.match(code,/const people:Pt\[\]=\[\]/);
- assert.match(code,/for\(const civil of s\.civilians\)if\(civil\.health>0\)people\.push\(civil\.p\)/);
+ const recovery=source('src/breach-fire-recovery-policy.ts');
  assert.match(code,/const world=sessionWorldGeometry\(s\);\n const aimYaw/);
- assert.match(code,/sweptBodyClear\(a\.p,candidate,s\.doors,8,world\)/);
+ assert.match(code,/return correctionMotorClear\(a,candidate,s,world\)/);
+ assert.match(recovery,/sweptBodyClear\(from,goal,s\.doors,OPERATOR_RADIUS,world\)/);
+ assert.match(recovery,/s\.operators\.some\(other=>other!==a&&other\.health>0&&overlaps\(other\.p\)\)/);
+ assert.match(recovery,/s\.civilians\.some\(other=>other\.health>0&&overlaps\(other\.p\)\)/);
  assert.match(code,/collectFriendlySafetyBodies\(allies,a,rear\)/);
  const safety=source('src/breach-friendly-safety-volume.ts');
  assert.match(safety,/for\(const other of roster\)if\(other!==actor&&other!==secondExcluded&&other\.health>0\)/);

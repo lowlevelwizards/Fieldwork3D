@@ -46,3 +46,14 @@ test('C5: drop is unique, remains in world through owner motion/down, and is rep
  applyReplayFrame(s,dropped);assert.deepEqual(a.droppedFlashlight.p,p);
  assert.equal(a.weaponLightOn,false);
 });
+
+test('portable light waits for the door hand, including release, without losing the toggle',()=>{
+ const {a}=setup();
+ a.lastDoorId='test-door';a.lastDoorAt=8;a.lastDoorMethod='open';
+ assert.equal(handheldLightHeld(a,9.05),false);
+ assert.equal(handheldLightHeld(a,9.2),true);
+ a.doorHandContact={mode:'leaf',point:{x:0,y:0},startedAt:9,releasedAt:10};
+ assert.equal(handheldLightHeld(a,10.02),false);
+ assert.equal(handheldLightHeld(a,10.5),true);
+ assert.equal(a.weaponLightOn,true);
+});

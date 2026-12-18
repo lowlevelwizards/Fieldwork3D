@@ -34,10 +34,13 @@ test('firing evaluates clearance, friendlies and observed civilian safety before
  assert.match(pipeline,/knownCivilianInFireLane/);
  assert.match(pipeline,/firstCivilianAlongRay/);
  assert.match(resolution,/fireLaneReachable\(lane,laneTrace,target.p\)/);
- assert.match(resolution,/const proposedYaw=shotYaw\(a.weaponYaw,cone,random\(s\),random\(s\)\)/);
+ assert.match(resolution,/const magnitudeRoll=random\(s\),directionRoll=random\(s\)/);
+ assert.match(resolution,/let proposedYaw=shotYaw\(a.weaponYaw,cone,magnitudeRoll,directionRoll\)/);
+ assert.match(resolution,/if\(observedCivilianFireLane\(s,a,muzzlePoint,muzzle.y,far,strikeHeight\)\)/);
  assert.match(resolution,/const yaw=muzzle.yaw/);
  assert.match(pipeline,/const world=sessionWorldGeometry\(s\);\n const aimYaw/);
- assert.match(pipeline,/sweptBodyClear\(a.p,candidate,s.doors,OPERATOR_RADIUS,world\)/);
+ assert.match(pipeline,/correctionMotorClear\(a,candidate,s,world\)/);
+ assert.match(src('breach-fire-recovery-policy.ts'),/sweptBodyClear\(from,goal,s.doors,OPERATOR_RADIUS,world\)/);
 });
 
 test('physical bullet effects commit health, cover, doors, glass, suppression and replay',()=>{

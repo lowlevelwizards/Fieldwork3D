@@ -1,3 +1,4 @@
+import {DOOR_HAND_SECONDS,THROW_HAND_SECONDS} from './breach-action-handoff.ts';
 /** WR7: read the existing action/contact window, not an independent clock.
  * One-hand retention never claims the support hand from its action. */
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
@@ -14,8 +15,8 @@ export function oneHandRetentionWeight(p:OperatorPose,
   if(p.equipmentInteraction.item==='zip-tie')return 0;
   return ease(p.equipmentInteraction.elapsed/.14)*ease((1-p.equipmentInteraction.progress)/.12);
  }
- if(a.throwActive)return window(a.throwAge,.70);
- if(a.doorActive)return Math.max(clamp(a.gripWeight),window(a.doorAge,1.12));
+ if(a.throwActive)return window(a.throwAge,THROW_HAND_SECONDS);
+ if(a.doorActive)return Math.max(clamp(a.gripWeight),window(a.doorAge,DOOR_HAND_SECONDS));
  if(a.physicalContact)return clamp(a.gripWeight);
  return 0;
 }

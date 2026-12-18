@@ -138,8 +138,11 @@ test('D2.1c counters are disabled by default, opt-in, detached and resettable',(
 });
 test('D2.1c same projectile safety and RNG authority still belongs to shot resolver',()=>{
  const resolver=source('breach-shot-resolution.ts');
- assert.match(resolver,/const proposedYaw=shotYaw\(a\.weaponYaw,cone,random\(s\),random\(s\)\)/);
- assert.match(resolver,/const shotClearance=weaponClearance/);
+ assert.match(resolver,/const magnitudeRoll=random\(s\),directionRoll=random\(s\);/);
+ assert.match(resolver,/proposedYaw=shotYaw\(a\.weaponYaw,cone,magnitudeRoll,directionRoll\)/);
+ assert.match(resolver,/const shotDecision=resolveHandlingDecision\(\{[\s\S]*?weaponYaw:proposedYaw,[\s\S]*?view:'shot'/);
+ assert.match(resolver,/const shotClearance=shotDecision\.placement/);
+ assert.match(resolver,/const yaw=muzzle\.yaw/);
  assert.match(resolver,/if\(assessFriendlyLane\(muzzlePoint,muzzle\.y,far,strikeHeight/);
  assert.match(resolver,/if\(observedCivilianFireLane\(s,a,muzzlePoint,muzzle\.y/);
  const renderer=source('breach-runtime-loop.ts');

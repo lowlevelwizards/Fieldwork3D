@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import {solveTwoBone,ARM_LIMITS,intersectsTorso,
  type LimbSolution} from './breach-ik.ts';
+import {compactElbowViolation,constrainCarryElbow} from './breach-carry-elbow.ts';
+export {constrainCarryElbow} from './breach-carry-elbow.ts';
 import {anatomicalElbowCost,carryElbowViolation}
  from './breach-anatomy.ts';
 import {armorArmIntrusion,armorElbowPole}
@@ -379,43 +381,11 @@ export function solveUnifiedFallbackArm(req:FallbackArmRequest):
  return finish(solved,dynamic,'generic');
 }
 
-/** Keep the contact and both bones intact while rejecting backward/winged
- * carry elbows. The same bounded pole set serves general and compact carry. */
-export function constrainCarryElbow(shoulder:THREE.Vector3,wrist:THREE.Vector3,
- solution:LimbSolution,side:-1|1,armorFront:number,outboardFiring?:boolean,
- scanCircle=false):LimbSolution{
- const measure=(limb:LimbSolution)=>carryElbowViolation(shoulder,limb.joint,side);
- if(measure(solution)<.001)return solution;
- let best=solution,bestScore=measure(solution)*100+
-   anatomicalElbowCost(shoulder,solution.joint,solution.effector,side,outboardFiring);
- const poles:readonly [number,number,number][]=[
-   [5,-9,side*1.2],[7,-7,side*.7],[4,-9,side*3],[6,-6,side*2],[3,-7,side*.25]
- ];
- const consider=(pole:THREE.Vector3)=>{
-   const candidate=solveTwoBone(shoulder,wrist,10,10,pole,ARM_LIMITS);
-   if(!candidate.reached)return;
-   const score=measure(candidate)*100+
-     anatomicalElbowCost(shoulder,candidate.joint,candidate.effector,side,outboardFiring)+
-     armorArmIntrusion(shoulder,candidate.joint,candidate.effector,armorFront)*.08;
-   if(score<bestScore-.001){best=candidate;bestScore=score;}
- };
- for(const [x,y,z] of poles)consider(new THREE.Vector3(x,y,z));
- if(scanCircle&&measure(best)>.001&&solution.reached){
-   // A compact contact can place the valid arc between the familiar
-   // ready poles. Rotate around the fixed wrist axis before giving up.
-   const axis=wrist.clone().sub(shoulder).normalize();
-   const start=best.bendPlane.clone();
-   for(let i=1;i<=6;i++)for(const direction of [-1,1])
-     consider(start.clone().applyAxisAngle(axis,i*Math.PI/6*direction));
- }
- return best;
-}
-
 /** Keep the wrist fixed on its owner while changing elbow planes.
  * If the gradual route would add hard clipping, use the valid solve. */
 export function stabilizeHeldElbow(shoulder:THREE.Vector3,target:LimbSolution,
  previousBend:THREE.Vector3,side:-1|1,dt:number,armorFront:number,
- envelope?:PoseClearanceEnvelope,carryCorridor=false):LimbSolution{
+ envelope?:PoseClearanceEnvelope,carryCorridor:boolean|'compact'=false):LimbSolution{
  if(dt<=0)return target;
  const from=solveTwoBone(shoulder,target.effector,10,10,previousBend,ARM_LIMITS);
  const angle=from.bendPlane.angleTo(target.bendPlane);
@@ -438,7 +408,7 @@ export function stabilizeHeldElbow(shoulder:THREE.Vector3,target:LimbSolution,
    from.bendPlane.dot(target.bendPlane));
  const direction=Math.sign(signedAngle)||side;
  const clear=(candidate:LimbSolution)=>candidate.reached&&
-   (!carryCorridor||carryElbowViolation(shoulder,candidate.joint,side)<.001)&&
+   (!carryCorridor||(carryCorridor==='compact'?compactElbowViolation:carryElbowViolation)(shoulder,candidate.joint,side)<.001)&&
    intrusion(candidate)<=maxIntrusion&&hardDepth(candidate)<=maxHardDepth&&
    (!intersectsTorso(candidate.joint,.25)||intersectsTorso(target.joint,.25));
  for(const advance of [weight,weight+(1-weight)*.18,weight+(1-weight)*.36,
