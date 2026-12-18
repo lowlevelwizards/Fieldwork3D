@@ -423,7 +423,7 @@ export function createTacticalHudController(
     const notice=liveExecutionNotice(noticeFeed.update(
       events,phase,performance.now(),executionEvents,
       session?{session,actors:currentOrders??[],seconds:session.seconds,
-        phase}:undefined),currentOrders??[],seconds,phase);
+        phase,mission:session.mission}:undefined),currentOrders??[],seconds,phase);
     writeDomHidden(node,!notice||replaying);
     if(!notice||replaying){
       node.removeAttribute('data-notice-key');
