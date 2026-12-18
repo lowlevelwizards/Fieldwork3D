@@ -363,13 +363,25 @@ export function startingOperator(id:string,i:number,seed:number):CampaignOperato
    weaponConfiguration:issue.weaponConfiguration,armorCondition:initialArmorIntegrity(loadout)});
 }
 export function createContracts(seed:number,day:number,existing:readonly Contract[]=[],pressure:Record<string,number>={},dispatch=false,career?:CampaignState):Contract[]{
+ // Preserve recovery and linked orders, while replacing surplus ordinary
+ // offers from older saves with a smaller board. Accepted orders are sacred.
+ const conventional=!!career&&!!operationsForce(career);
+ const successes=conventional?operationsSuccessful(career!):0;
+ const target=conventional?(successes<4?2:3):3;
+ if(conventional){
+  const special=existing.filter(k=>(k.status==='accepted'||k.status==='available'&&k.deadline>=day)&&(k.recoveryOperatorId||k.continuity));
+  const capacity=Math.max(1,target-special.length);
+  const ordinary=existing.filter(k=>k.status==='available'&&k.deadline>=day&&!k.recoveryOperatorId&&!k.continuity)
+   .sort((a,b)=>(a.risk===1&&!a.followUpOf&&a.scale!=='expanded'&&a.assignment?.environment.power==='supplied'&&(a.assignment.environment.mode==='day'||a.assignment.environment.mode==='evening')?0:1)-(b.risk===1&&!b.followUpOf&&b.scale!=='expanded'&&b.assignment?.environment.power==='supplied'&&(b.assignment.environment.mode==='day'||b.assignment.environment.mode==='evening')?0:1)||a.deadline-b.deadline||a.id.localeCompare(b.id));
+  const keep=new Set(ordinary.filter(k=>successes>=2||k.risk===1).slice(0,capacity).map(k=>k.id));
+  existing=existing.map(k=>k.status==='available'&&(k.deadline<day||!k.recoveryOperatorId&&!k.continuity&&!keep.has(k.id))?{...k,status:'expired' as const}:k);
+ }
  const settled=existing.filter(c=>c.status!=='available'&&c.status!=='accepted');
  // Keep the bounded revealed graph records even after ordinary history rotates.
  const operational=career&&operationsForce(career)?operationalArchive(existing,day):null;
  const archive=[...settled.filter(c=>c.graph||operational?.retain.has(c.id)),...settled.filter(c=>!c.graph&&!operational?.members.has(c.id)).slice(-80)];
  const active=existing.filter(c=>c.status==='available'||c.status==='accepted');
  const offers:Contract[]=[...active];
- const conventional=!!career&&!!operationsForce(career);
  // A missed recovery window must not erase the unresolved veteran. Re-offer
  // the recorded physical recovery objective, never fabricate a new person.
  if(conventional&&career)for(const person of career.operators){
@@ -389,14 +401,14 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
  const countOpen=()=>offers.filter(k=>k.status==='available').length;
  // Quiet duty days need not refill the board immediately. Routine work remains available.
  const encounterPressure=careerPressureFor(career);
- const target=2;
+ const dispatchTarget=2;
  const hasVaried=()=>offers.some(k=>k.status==='available'&&!responseIsQueued(k)&&k.deadline>=day&&(k.dispatchCase?.careerBand??0)>0&&!k.recoveryOperatorId);
  const needsVariety=!!encounterPressure&&!!career?.dispatchAuthorizations&&career.dispatchDepartment!.standing>=35;
- for(let i=0;i<20&&(needsRoutine?(countOpen()<target||!hasRoutine()||needsVariety&&!hasVaried()&&!offers.some(k=>responseIsQueued(k)&&(k.dispatchCase?.careerBand??0)>0)):
-  (countOpen()<3||conventional&&!hasAccessible()||(needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))));i++){
+ for(let i=0;i<20&&(needsRoutine?(countOpen()<dispatchTarget||!hasRoutine()||needsVariety&&!hasVaried()&&!offers.some(k=>responseIsQueued(k)&&(k.dispatchCase?.careerBand??0)>0)):
+  (countOpen()<(conventional?target:3)||conventional&&!hasAccessible()||(needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))));i++){
   const s=hash(seed^Math.imul(day+i,0x9e3779b9))||1;
   const id='ct-'+day+'-'+i+'-'+s.toString(16);
-  if(offers.some(c=>c.id===id))continue;
+  if(existing.some(c=>c.id===id)||offers.some(c=>c.id===id))continue;
   const kind=CONTRACTS[(i+day+seed%5)%CONTRACTS.length];
   const region=REGIONS[(s>>>5)%REGIONS.length];
   const intensity=(pressure[region]??0)>1?1:0;
@@ -408,7 +420,7 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
    description:kind.description,risk,intel:s%3===0?'unknown':'floor-plan',
    reward:240+risk*230,deadline:day+2+(s%3),status:'available'};
   const band=needsRoutine&&!hasRoutine()?0:careerOfferBand(career,s,false,needsVariety&&!hasVaried());
-  const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):conventional&&career?assignAuthoredCampaignContract(offer,'operations',assignmentBand(operationsTier(career)),[...archive,...offers],day,!hasAccessible()):offer;
+  const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):conventional&&career?assignAuthoredCampaignContract(offer,'operations',assignmentBand(operationsTier(career)),[...archive,...offers],day,successes<2||!hasAccessible()):offer;
   const shaped=shapeIndependentCareerOffer(authored,band,encounterPressure);
   if(dispatch&&day>1&&shaped.dispatchCase)shaped.dispatchCase={...shaped.dispatchCase,environmentPolicy:2};
   if(dispatch&&day>1){
@@ -749,7 +761,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   if(c.history.some(report=>report.narrativeSnapshot!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrativeSnapshot(report.narrativeSnapshot,report.contractId))))return null;
   if(c.contracts.some(k=>responseIsQueued(k))&&!c.dispatchCareerProfile)return null;
    const normalizedBoard=reconcileDispatchCaseBoard({...c,rules:parsedRules??undefined});
-   const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'&&k.recoveryOperatorId&&repairedCustody.has(k.recoveryOperatorId)?{...k,status:'expired' as const}:k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
+   const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'&&k.recoveryOperatorId&&repairedCustody.has(k.recoveryOperatorId)?{...k,status:'expired' as const}:k.status==='available'?retainDispatchNarrative(k):k):operationsForce(c)&&!c.activeContractId?createContracts(c.seed,c.day,c.contracts,c.regionalPressure,false,c):c.contracts;
   const restoredIntel=operationsForce(c)&&!c.contracts.some(k=>k.acceptedIntel!==undefined)?restoreOperationsIntel(c):undefined;
   return reconcileCampaignWeaponOwnership({...c,...(restoredIntel!==undefined?{investigationEvidence:restoredIntel}:{}),...(operationsForce(c)?{operationsSuccessfulCount:operationsSuccessful(c),command:c.command??initialCommandState(operationsTier(c)),logistics:c.logistics??initialLogistics()}:{}),contracts,squadIds:(parsedRules?.template==='dispatch'||isOperationsCareer(c))&&!c.activeContractId?chosen.filter(id=>!repairedCustody.has(id)&&operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired')):chosen,operators,
     journal:[...c.journal,...[...repairedCustody].map(id=>({id:'custody-repair-'+id+'-'+c.day,day:c.day,operatorId:id,kind:'casualty-aftercare',detail:'Verified recovery receipt reconciled; restored to reserve without reissuing equipment'}))].slice(-1000),inventory:{
