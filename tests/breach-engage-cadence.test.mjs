@@ -259,3 +259,71 @@ test('a teammate entering the lane after ignition vetoes the rest of a string',(
  }});
  assert.equal(events.length,1);
 });
+
+import {environmentPower} from '../src/equipment-operation-environment.ts';
+import {actorLightingLevels} from '../src/equipment-sight-lighting.ts';
+import {advanceActorSightProgress,geometricallyVisible,observeActorContactEvidence} from '../src/breach-visual-acquisition.ts';
+
+function darkEncounter(){
+ const {s,lead,guard}=scene({range:55,confidence:0});
+ s.manualCloseout=false;s.lightingMode='night';
+ s.site.rooms=[{id:'dark',x:100,y:65,w:165,h:100}];
+ s.sitePower=environmentPower(s.site,{mode:'night',power:'outage'});
+ assert.ok(actorLightingLevels(s).get(guard.id)<.02);
+ return {s,lead,guard};
+}
+
+test('an operator identifies a nearby dark silhouette, with faster response to a visible flash',()=>{
+ for(const flash of [false,true]){
+  const {s,lead,guard}=darkEncounter();
+  try{
+   if(flash)guard.lastShotAt=s.seconds;
+   let ticks=0;
+   while(!inSight(lead,guard,s)&&ticks<180){
+    advanceActorSightProgress(s,dt,geometricallyVisible);
+    ticks++;s.seconds+=dt;
+   }
+   assert.ok(ticks>1&&ticks<=(flash?10:90),'identification took '+ticks+' ticks');
+   assert.equal(team(s).filter(a=>a!==lead&&a.awareness.visualProgress[guard.id]===1&&
+     !geometricallyVisible(a,guard,s)).length,0);
+  }finally{activateSite(null);}
+ }
+});
+
+test('only the engaged observer rapidly recognizes a dark contact returning to view',()=>{
+ const {s,lead,guard}=darkEncounter();
+ try{
+  lead.targetId=guard.id;
+  lead.awareness.visualProgress[guard.id]=1;
+  observeActorContactEvidence(s,inSight);
+  advanceActorSightProgress(s,dt,()=>false);
+  assert.equal(inSight(lead,guard,s),false);
+  for(let i=0;i<9;i++){
+   s.seconds+=dt;advanceActorSightProgress(s,dt,geometricallyVisible);
+  }
+  assert.equal(inSight(lead,guard,s),true);
+  assert.ok(team(s).slice(1).every(a=>!inSight(a,guard,s)));
+ }finally{activateSite(null);}
+});
+
+test('dark engagement resumes after a sight interruption and ceases on incapacitation',()=>{
+ const {s,lead,guard}=darkEncounter();
+ try{
+  guard.encounterReactionUntil=Infinity;
+  const location={...guard.p};
+  let first=-1,down=-1,rounds=0;
+  for(let tick=0;tick<320&&s.phase==='running';tick++){
+   if(guard.health>0){
+    guard.p={...location};guard.priorP={...location};
+    guard.encounterReactionUntil=Infinity;
+   }
+   if(first===tick-1&&first>=0)lead.awareness.visualProgress[guard.id]=0;
+   stepSession(s,dt);
+   if(lead.shots>0&&first<0)first=tick;
+   if(guard.health<=0&&down<0){down=tick;rounds=lead.shots;}
+   if(down>=0&&tick-down>30)break;
+  }
+  assert.ok(first>=0&&down>first&&rounds>=2,'expected multiple shots to resolve the contact');
+  assert.equal(lead.shots,rounds);
+ }finally{activateSite(null);}
+});
