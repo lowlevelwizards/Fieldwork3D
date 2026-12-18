@@ -12,7 +12,15 @@ let campaign=newCampaign(73);
 // Explicit fixture reserves; never grant stock to a shipping campaign.
 campaign={...campaign,supplies:{...campaign.supplies,smoke:2,frag:2,'door-charge':2,'chem-light':2}};
 campaign=acceptContract(campaign,campaign.contracts[0].id);
-campaign={...campaign,operators:campaign.operators.map(o=>({...o,magazines:[]}))};
+// This fixture explicitly equips the containers exercised by the smoke.
+ // The production default now starts without a backpack and may use belt slots.
+campaign={...campaign,operators:campaign.operators.map(o=>{
+ let loadout=setEquipmentChoice(o.loadout,'rig','rig-full');
+ loadout=setEquipmentChoice(loadout,'backpack','backpack-day');
+ return {...o,magazines:[],loadout:{...loadout,fieldInventory:{
+  version:1,stacks:[{itemId:'flashbang',quantity:1,location:'rig'}]
+ }}};
+})};
 let preparing=true;
 const mount=mountCampaignPreGoPrep(document.getElementById('briefingRoster')!,{
  getCampaign:()=>campaign,

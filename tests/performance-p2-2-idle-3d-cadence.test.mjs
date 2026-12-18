@@ -33,7 +33,7 @@ test('P2.2 tactical RAF, UI and camera responsiveness survive skipped idle 3D',(
   window:globalThis.window,requestAnimationFrame:globalThis.requestAnimationFrame};
  const frames=[],events=[],inputs=new Map(),sceneDeltas=[];
  const session={phase:'planning',operators:[],doors:[],seconds:0};
- const stage={setMiniatureFocusContext(){events.push('focus');},
+ const stage={prewarmPlanningEffects(){},setMiniatureFocusContext(){events.push('focus');},
   update(_s,_selected,dt){events.push('3d');sceneDeltas.push(dt);}};
  const recorder={duration:1,frames:[],motion:{stepEventCount:0,
   presentation(){return null;}},

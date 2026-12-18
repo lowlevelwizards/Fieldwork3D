@@ -119,6 +119,22 @@ try{
       .multiply(rig.root.scale).applyQuaternion(rig.root.quaternion).add(rig.root.position);
      const anchorError=pose?Math.hypot(renderedChest.x-pose.chest.x,renderedChest.y-pose.chest.y,renderedChest.z-pose.chest.z):null;
      const rootError=Math.hypot(position.x-red.p.x,position.z-red.p.y);
+     // The floor support solver can raise the root pivot to keep a rotated
+     // limb above the room deck. Inspect real rendered body vertices.
+     const physical=rig.physical;
+     let bodyFloor=Infinity;
+     physical.root.updateWorldMatrix(true,true);
+     const visit=node=>{
+      if(!node.visible||node===physical.weapon||node===physical.droppedGun)return;
+      const vertices=node.isMesh&&node.geometry.getAttribute('position');
+      if(vertices){
+       const m=node.matrixWorld.elements;
+       for(let i=0;i<vertices.count;i++)
+        bodyFloor=Math.min(bodyFloor,m[13]+m[1]*vertices.getX(i)+m[5]*vertices.getY(i)+m[9]*vertices.getZ(i));
+      }
+      node.children.forEach(visit);
+     };
+     visit(physical.root);
      ctx.setTransform(1,0,0,1,0,0);
      ctx.fillStyle='#142521';ctx.fillRect(0,0,canvas.width,canvas.height);
      renderer.sprite(blue);renderer.sprite(red);
@@ -128,7 +144,7 @@ try{
        if(Math.abs(pixels[i]-20)+Math.abs(pixels[i+1]-37)+
           Math.abs(pixels[i+2]-33)>35)painted++;
      return {position,mode,drawn2d:painted>35,painted,anchorError,rootError,
-      poseMode:pose?.mode??null,anchorY:pose?.chest.y??null};
+      poseMode:pose?.mode??null,anchorY:pose?.chest.y??null,bodyFloor};
     },mode);
     assert.ok(observation.position.visible,'real captive 3D rig missing');
     assert.ok(Number.isFinite(observation.position.y),
@@ -140,7 +156,7 @@ try{
       'image/png').split(',')[1]);
     await writeFile(base+'-floor.png',Buffer.from(frame,'base64'));
     samples[mode]={...observation.position,anchorError:observation.anchorError,
-     rootError:observation.rootError,poseMode:observation.poseMode,anchorY:observation.anchorY};
+     rootError:observation.rootError,poseMode:observation.poseMode,anchorY:observation.anchorY,bodyFloor:observation.bodyFloor};
    }
    // CT9 replaced the old vertical-only +2/+18 root offsets with a
    // rolled, translated anatomical chest anchor. Test actual rendered
@@ -155,7 +171,7 @@ try{
       'Drag and shoulder carry must retain distinct authored elevations');
    assert.ok(carry.y-drag.y>20,'Shoulder carry must elevate the actual rendered body');
    assert.equal(broken.poseMode,null,'Disconnected ownership must not supply a transport pose');
-   assert.ok(broken.rootError<.08&&broken.y>=0&&broken.y<6,
+   assert.ok(broken.rootError<.08&&broken.bodyFloor>=.04&&broken.bodyFloor<1,
       'Disconnected body must remain on its own ground position: '+JSON.stringify(samples));
    // Count actual painted pixels between the 3D visual screenshots;
    // a black screen is never a successful pose acceptance.

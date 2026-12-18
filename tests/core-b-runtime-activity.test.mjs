@@ -40,7 +40,7 @@ test('B1 actual scheduler sleeps, wakes, cancels and coalesces without changing 
   globalThis.document={...eventPort(docEvents),hidden:false,body:{append(){}},createElement:()=>({})};
   globalThis.requestAnimationFrame=cb=>{frames.set(++next,cb);return next;};
   globalThis.cancelAnimationFrame=id=>frames.delete(id);
-  const stage={setMiniatureFocusContext(){},update(){sceneDraws++;}};
+  const stage={prewarmPlanningEffects(){},setMiniatureFocusContext(){},update(){sceneDraws++;}};
   const recorder={duration:0,frames:[],motion:{stepEventCount:0,presentation:()=>null},presentation:()=>null};
   runtime=createBreachRuntimeLoop({
    boot:parseBreachBootConfig(''),getSession:()=>state,getRecorder:()=>recorder,
