@@ -57,8 +57,9 @@ export function actorActionOwner(a:TeamActor,now:number,armedDrag:boolean):Actio
    a.lastBashRole==='glass'&&inActionWindow(now-a.lastBashAt,GLASS_BASH_DURATION)||
    a.lastBashRole==='push'&&inActionWindow(now-a.lastBashAt,BODY_CONTACT_DURATION))return 'equipment';
  // Approach is not hand contact. Only a running motor action can borrow it.
+ // Door queues and sensors also use actionTimer. Only the committed
+ // door pose or live contact above can own the hands for a door order.
  if(order&&a.activeNode===order.id&&a.actionTimer>0){
-   if(order.kind==='door')return order.method==='kick'?'kick':'door';
    if(order.kind==='tool')return 'tool';
    if(order.kind==='flash'||order.kind==='interact')return 'equipment';
  }

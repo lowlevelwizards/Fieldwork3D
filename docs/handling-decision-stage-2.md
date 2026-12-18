@@ -124,3 +124,9 @@ serials through the existing reader. 59 focused tests passed; the unrelated
 Operations starter medic expects a trauma kit instead of the basic kit on both
 Stage 9 and Stage 10. Native-device mixed-action/replay and crowded-door frame
 pacing are still release verification items. No new toggles or mode forks.
+
+**Closeout.** A running door-order clock also covers waiting and queueing.
+It does not claim a hand unless the actor has committed door or kick motion,
+or has a live/releasing grip. The targeted WATCH regression covers the
+nonzero wait clock and the existing action tests cover real handoffs.
+All ten current-main fixed-step workloads matched exactly after reconciliation.

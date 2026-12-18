@@ -44,7 +44,7 @@ function release(a){
 }
 test('a queued action is not physical contact; active & released grip veto a ready shot',()=>{
  const {a,s,watch,pipeline}=fixture(),{fire}=pipeline(),ammo=a.magazine;
- activeOrder(a,'door');a.actionTimer=0;
+ activeOrder(a,'door',{method:'open'});
  assert.equal(actorActionOwner(a,s.seconds,false),'free');
  a.doorHandContact={doorId:'test',fraction:.8,mode:'handle',point:pt(163,122),
   startedAt:s.seconds-.3,releasedAt:null};
@@ -63,11 +63,18 @@ test('a queued action is not physical contact; active & released grip veto a rea
  applyReplayFrame(s,frame);
  assert.equal(actorActionOwner(a,s.seconds,false),'door','replay restores historical release');
 });
+test('waiting on a door order leaves WATCH and firing available until the action starts',()=>{
+ const {a,s,pipeline,watch}=fixture();
+ activeOrder(a,'door',{method:'open'});
+ tick(pipeline().fire,s,a,15);
+ assert.ok(a.shots>0,'a running wait clock must not claim hands');
+ assert.equal(a.aimInstruction,watch);
+});
 test('action owners withhold direct and area fire without spending ammunition',()=>{
  const actions=[
   ['reload',a=>{a.reload=.5;}],
-  ['door',a=>activeOrder(a,'door')],
-  ['kick',a=>activeOrder(a,'door',{method:'kick'})],
+  ['door',(a,s)=>{activeOrder(a,'door');Object.assign(a,{lastDoorId:'test',lastDoorAt:s.seconds-.3,lastDoorMethod:'open'});}],
+  ['kick',(a,s)=>{activeOrder(a,'door',{method:'kick'});Object.assign(a,{lastDoorId:'test',lastDoorAt:s.seconds-.3,lastDoorMethod:'kick'});}],
   ['tool',a=>activeOrder(a,'tool',{toolMethod:'pick'})],
   ['equipment',a=>activeOrder(a,'flash')],
   ['medical',a=>activeOrder(a,'treat')],
@@ -87,7 +94,7 @@ test('action owners withhold direct and area fire without spending ammunition',(
    a.firePolicy='suppress';a.suppressPoint={...b.p};
    recordReactiveArea(b.p,a.p,a,'hit',s.seconds,[],()=>true);
   }
-  setup(a);
+  setup(a,s);
   assert.equal(actorActionOwner(a,s.seconds,false),owner);
   const ammo=a.magazine,{fire}=pipeline(path==='visible');
   tick(fire,s,a,2);
