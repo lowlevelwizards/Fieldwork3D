@@ -20,6 +20,7 @@ import {lowReadyFamilyFit,lowReadyPocket} from './breach-low-ready-family-fit.ts
 import {supportContactAt}
  from './breach-weapon-contact-zones.ts';
 import {hasShoulderStock,weaponLandmarks} from './breach-weapon-presentation.ts';
+export type ShortRoute='under'|'over';
 export type Handling='low'|'high'|'ready'|'point'|'ads'|'short';
 export type WeaponGrip={lengthScale:number;stockX:number;
   primaryX:number;primaryY:number;supportX:number;supportY:number};
@@ -276,7 +277,7 @@ export type WeaponPoseInput={weapon:WeaponId;handling:Handling;
   clearanceRetraction?:number;
   /** Wall proximity 0..1; omitted for manually authored full short-stock. */
   shortCompression?:number;
-  shortFrom?:Handling;
+  shortFrom?:Handling;shortRoute?:ShortRoute;
   /** Exact equipment-driven stock seat shared with shot-time muzzle. */
   armorPush?:number;
   /** Visual-only low-ready blend; never set by shot-time muzzle code. */
@@ -297,7 +298,7 @@ export function fitWeaponPose(input:WeaponPoseInput):WeaponFit{
  // Do not pull a fully tucked butt back inboard through the avatar when
  // applying the existing shoulder adjustment. Fade that limit during fold.
  const fold=input.handling==='short'?authoredShortPhase(input.shortCompression):0;
- const lateral=requestedSide<0&&fold>0?
+ const lateral=input.shortRoute&&fold>0?0:requestedSide<0&&fold>0?
    Math.max(requestedSide,Math.min(0,7.6-fit.stock.z)*fold+requestedSide*(1-fold)):
    requestedSide;
  const back=Math.max(0,Math.min(3.2,input.shoulderPullback??0));
@@ -363,20 +364,50 @@ function fitWeaponPoseLegacy(input:WeaponPoseInput):WeaponFit{
     const data=weaponGrips(input.weapon,input.configuration,'ready');
     const deg=THREE.MathUtils.degToRad;
     const angles=authored.weaponRotation;
-    const targetRotation=new THREE.Euler(deg(angles[0]),
-      input.yaw+deg(angles[1]),deg(angles[2]),'XYZ');
+    const over=input.shortRoute==='over';
     const requestedStock=authored.targets.stock;
-    const stock=from.stock.clone().lerp(new THREE.Vector3(...requestedStock),phase);
+    const endpoint=new THREE.Vector3(...requestedStock);
+    if(over)endpoint.set(Math.max(-9,endpoint.x),9.8,7.8);
+    const stock=from.stock.clone().lerp(endpoint,phase);
+    // Clear the outside of the shoulder BEFORE drawing the butt rearward.
+    // Keep manual Workbench references exact. In play, constrain the
+    // receiver as well as the butt, even when the chest trails WATCH.
+    if(input.shortRoute){
+      const outside=over?7.8:Math.max(8.6,endpoint.z);
+      const open=Math.min(1,phase*3);
+      stock.z=Math.max(stock.z,from.stock.z+(outside-from.stock.z)*open);
+      stock.x=from.stock.x+(endpoint.x-from.stock.x)*phase*open;
+      if(over)stock.y=from.stock.y+(endpoint.y-from.stock.y)*open;
+    }
+    const targetRotation=over?new THREE.Euler(-.12,clamp(input.yaw,-.12,.055),-.09,'XYZ'):
+      new THREE.Euler(deg(angles[0]),input.yaw+deg(angles[1]),deg(angles[2]),'XYZ');
     const q=new THREE.Quaternion().setFromEuler(from.rotation)
       .slerp(new THREE.Quaternion().setFromEuler(targetRotation),phase);
     const rotation=new THREE.Euler().setFromQuaternion(q,'XYZ');
+    if(input.shortRoute){
+      const back=clamp(input.shoulderPullback??0,0,3.2);
+      const depth=Math.max(0,4.5-stock.x+back);
+      if(depth>0){
+        // Limit the inward angle along the stock-to-chest span. Keep
+        // the support grip reachable on the outward turn as well.
+        const maxYaw=Math.atan2(Math.max(0,stock.z-(over?6.8:7.6)),depth);
+        rotation.y=clamp(rotation.y,-.12,maxYaw);
+        q.setFromEuler(rotation);
+        // Roll and pitch also contribute to the horizontal projection.
+        const axis=new THREE.Vector3(1,0,0).applyQuaternion(q);
+        const inward=Math.max(0,-axis.z)*depth/Math.max(.1,axis.x);
+        stock.z=Math.max(stock.z,(over?6.8:7.6)*clamp(depth/2,0,1)+inward);
+      }
+    }
     // Seat the stock first. Interpolating the receiver origin before rotating
     // swings the rear of a long assembly through the torso during the tuck.
     const origin=stock.clone().sub(new THREE.Vector3(data.stockX*data.lengthScale,0,0).applyQuaternion(q));
     const inverseSource=new THREE.Quaternion().setFromEuler(from.rotation).invert();
     const local=(hand:THREE.Vector3)=>hand.clone().sub(from.origin).applyQuaternion(inverseSource);
     const world=(point:THREE.Vector3)=>point.applyQuaternion(q).add(origin);
-    const compact=weaponGrips(input.weapon,input.configuration,'short');
+    // Automatic clearance can slide the support hand inward. An explicit
+    // reference pose retains its authored fore-end socket throughout.
+    const compact=input.shortRoute||input.aimBlend!==undefined?weaponGrips(input.weapon,input.configuration,'short'):data;
     const offsets=resolveRuntimeContacts(input.weapon,input.configuration)?.contacts;
     const f=offsets?.firing??[0,0,0],h=offsets?.support??[0,0,0];
     const primary=world(local(from.primary).lerp(
@@ -390,7 +421,7 @@ function fitWeaponPoseLegacy(input:WeaponPoseInput):WeaponFit{
     return {origin,rotation,stock,primary,support,handling:'short',
       twoHanded:rightGap===0&&leftGap===0,primaryReachable:rightGap===0,
       contactError:rightGap+leftGap,
-      stockError:stock.distanceTo(new THREE.Vector3(...requestedStock))};
+      stockError:stock.distanceTo(endpoint)};
   }
   // SHORT has already returned through the authored rigid-weapon path.
   // Only ordinary ready/aim/low/high carries reach the legacy fitter.

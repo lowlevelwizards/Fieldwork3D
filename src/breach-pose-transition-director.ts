@@ -79,7 +79,7 @@ export type CarryTransitionSample={
 export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
  fit:WeaponFit,coupled:boolean):CarryTransitionSample{
  const field=!!p.poseSolids&&!p.handlingOverride;
- const contactMode=field?(p.reload>0?'reload':p.clearanceCarry??'free'):null;
+ const contactMode=field?(p.reload>0?'reload':p.shortRoute??p.clearanceCarry??'free'):null;
  let active=false,alpha=1;
  let bends:[THREE.Vector3,THREE.Vector3]|null=null;
  let hands:[THREE.Vector3,THREE.Vector3]|null=null;

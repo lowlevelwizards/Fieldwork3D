@@ -98,11 +98,22 @@ test('representative rigs sweep approaching a wall and returning from reload wit
     if(!pistol&&i>=74){
      p.reload=Math.max(0,1.05-(i-74)/60);p.handlingIntent='reload';
     }
-    const {obstruction,blocked,carryOverride,carryBlend,compression,retraction,shoulderPullback,shortFrom}=weaponClearance(
+    const {obstruction,blocked,carryOverride,carryBlend,compression,retraction,shoulderPullback,shortFrom,shortRoute}=weaponClearance(
       {...base,...p,weaponYaw:0,aim:0,recoil:0,secondaryWeapon:pistol?id:undefined},[],[],[wall],[]);
     const frame=draw({...p,obstruction,clearanceBlocked:blocked,clearanceCarry:carryOverride,
      clearanceBlend:carryBlend,shortCompression:obstruction?compression:undefined,
-     clearanceRetraction:retraction,shoulderPullback,clearanceShortFrom:shortFrom});
+     clearanceRetraction:retraction,shoulderPullback,shortRoute,clearanceShortFrom:shortFrom});
+    if(!pistol&&i<74){
+     // Measure actual published geometry after wall projection, including
+     // the blend into and out of the tuck (not just the requested fit).
+     const art=weaponLandmarks(weapon,base.weaponConfiguration);
+     const local=x=>rig.chest.worldToLocal(frame.node.localToWorld(V(x,0,0)));
+     const stock=local(art.stock.x),receiver=local(0);
+     if(stock.x<1&&stock.y<8.5){
+      const edge=stock.z+(receiver.z-stock.z)*(4-stock.x)/(receiver.x-stock.x);
+      assert.ok(Math.min(stock.z,edge)>=7.2,id+' enters torso at frame '+i);
+     }
+    }
     if(previous){
      const w=Math.max(...frame.wrists.map((v,j)=>v.distanceTo(previous.wrists[j])));
      const e=Math.max(...frame.elbows.map((v,j)=>v.distanceTo(previous.elbows[j])));

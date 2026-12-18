@@ -21,6 +21,23 @@ export function translateHeldFit<T extends HeldFit>(fit:T,delta:Vector3):T{
   primary:fit.primary.clone().add(delta),support:fit.support.clone().add(delta)};
 }
 
+/** The final wall projection can push even a low-ready stock behind
+ * the shoulder. Keep the entire section alongside the ribs outboard.
+ * Recheck world solids after moving the rigid item and both sockets.
+ * This is a carry correction only, never a change to a recorded shot. */
+export function clearCarriedStock(fit:WeaponFit,clear:(fit:WeaponFit)=>WeaponFit):WeaponFit{
+ const corrected=clear(fit);
+ const {stock}=corrected;
+ if(stock.x>=3.4||stock.y>=8.5||(corrected===fit&&stock.x>=1&&fit.handling!=='short'))return corrected;
+ const depth=4-stock.x;
+ const axis=new Vector3(1,0,0).applyEuler(corrected.rotation);
+ const inward=Math.max(0,-axis.z)*Math.min(42,depth/Math.max(.1,axis.x));
+ const amount=Math.min(1,(3.4-stock.x)/2.4);
+ const shift=(Math.min(13.5,7.65+inward)-stock.z)*amount;
+ if(shift<=0)return corrected;
+ return clear(translateHeldFit(corrected,new Vector3(0,0,shift)));
+}
+
 const HOLD_REACH=19.90;
 function fitsBothArms(fit:HeldFit,left:Vector3,right:Vector3):boolean{
  return fit.primary.distanceTo(right)<=HOLD_REACH&&fit.support.distanceTo(left)<=HOLD_REACH;

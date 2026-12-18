@@ -3,7 +3,7 @@ import {doorLeafSegment} from './breach-core.ts';
 import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
 import type {Segment} from './breach-core.ts';
 import {chooseCarry} from './breach-carry-policy.ts';
-import {fitHeldShot,heldSolidCorrection,pitchHeldFit,settleHeldFit,type HeldFit} from './breach-held-item-fit.ts';
+import {clearCarriedStock,fitHeldShot,heldSolidCorrection,pitchHeldFit,settleHeldFit,type HeldFit} from './breach-held-item-fit.ts';
 import {boundPassiveChestYaw} from './breach-coherent-anatomy.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {initialShieldState,shieldIsHeld,shieldImpactAccent} from './breach-shield-state.ts';
@@ -964,7 +964,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const rawRelativeYaw=-alignedCarryHeading-r.legacyYaw-
     frame.chest.rotation.y+(cohesiveGrip?torso.yaw:0);
   const relativeYaw=consolidated?0:natural||passiveFallback?passiveCarryTurn(rawRelativeYaw):rawRelativeYaw;
-  const shoulderFor=(i:number)=>{
+  const shoulderFor=(i:number,settled=false)=>{
     const sign=i===0?-1:1;
     const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
     // A modular rifle's approved low-ready shoulders are the *actual*
@@ -989,7 +989,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       const delta=requested.sub(target);const limit=referenceAim&&i===0?4.8:2;
       if(delta.length()>limit)delta.setLength(limit);target.add(delta);
     }
-    const source=authoredLabSwitch?activeTransition?.authoredArms?.[i]:null;
+    const source=authoredLabSwitch&&!settled?activeTransition?.authoredArms?.[i]:null;
     return source?source.shoulder.clone().lerp(
       target,lowReadyBlendPhase(activeTransition!.alpha)):target;
   };
@@ -1090,7 +1090,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     yaw:manualShort&&p.handlingOverride==='short'||authoringCarry?
       0:relativeYaw,
     recoil,clearanceRetraction:p.clearanceRetraction,
-    shortCompression:manualRaw??p.shortCompression,
+    shortCompression:manualRaw??p.shortCompression,shortRoute:p.shortRoute,
     shortFrom:p.clearanceShortFrom??shortStockSourceHandling(
       p.aimBlend??(p.aiming?1:0),moving,p.weapon,!!p.friendlyNear),
     relaxedLowReady,
@@ -1335,7 +1335,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }else if(primaryOwnsBothHands&&p.heldRecoveryPitch){
     fit=pitchHeldFit(fit,p.heldRecoveryPitch,{shoulders:[shoulderFor(0),shoulderFor(1)],
       seated:!!landmarks.shoulderContact,clear:clearPrimary});
-  }else if(clearPrimary)fit=clearPrimary(fit);
+  }else if(clearPrimary){
+    fit=(primaryOwnsBothHands||reloadActive)&&!p.firing&&!p.handlingOverride&&
+      !transportContact&&!physicalContact&&!p.down&&!p.surrender?
+      clearCarriedStock(fit,clearPrimary):clearPrimary(fit);
+  }
   const carryTransitionActive=carryTransition.active;
   const carryTransitionAlpha=carryTransition.alpha;
   const carryTransitionBends=carryTransition.bends;
@@ -1689,7 +1693,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     manualCarry?liveReadyCarryPose(handling as 'high'|'low',
       p.weapon,p.weaponConfiguration):null;
   const manualSource=manualShort?
-    shortStockSourceHandling(p.aimBlend??(p.aiming?1:0),moving,
+    p.clearanceShortFrom??shortStockSourceHandling(p.aimBlend??(p.aiming?1:0),moving,
       p.weapon,!!p.friendlyNear):'ready';
   const manualSourceFit=manualPose?fitWeaponPose({
     weapon:p.weapon,configuration:p.weaponConfiguration,
@@ -2108,7 +2112,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       const normalProfile=handlingProfile(manualSource,p.weapon);
       const natural=elbowCorridor(manualSource,
         sign as -1|1,normalProfile);
-      const authoredGuide=authoredPoint(i===0?'supportElbow':'firingElbow');
+      const authoredGuide=automaticTuck&&p.shortRoute==='over'?
+        (i===0?P(9,-2,-5):P(-3,1,14)):
+        authoredPoint(i===0?'supportElbow':'firingElbow');
       const normalGuide=P(natural.x,natural.y,natural.z);
       // The derived MP5 short-stock endpoint inherits rifle elbow guides.
       // Keep its actual wrist/stock targets, but use the compact anatomical
@@ -2116,11 +2122,16 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       // Explicit authored runtime poses remain owned by their original path.
       const derivedCompact=manualShort&&p.weapon==='smg'&&
         (!p.weaponConfiguration?.build||p.weaponConfiguration.build.family==='hk');
-      const pole=derivedCompact&&manualPhase>0&&manualPhase<1?
-        continuousElbowPole(shoulder,wrist,normalGuide,
-          authoredGuide,sign as -1|1,manualPhase):
-        normalGuide.lerp(authoredGuide,manualPhase).sub(shoulder);
-      const solved=solveTwoBone(shoulder,wrist,10,10,pole,ARM_LIMITS);
+      const pole=normalGuide.lerp(authoredGuide,manualPhase).sub(shoulder);
+      if(derivedCompact&&i===1){
+        // An outward guide through mid-fold avoids the two possible
+        // rotation branches when wrist and elbow poles line up.
+        pole.z+=8*Math.sin(Math.PI*manualPhase);
+      }
+      const bend=automaticTuck&&carryTransitionActive&&carryTransitionBends?
+        handlingBendGuide(shoulder,wrist,carryTransitionBends[i],pole,sign as -1|1,carryTransitionAlpha):pole;
+      const solved=stabilizeHeldElbow(shoulder,solveTwoBone(shoulder,wrist,10,10,bend,ARM_LIMITS),
+        arm.bend,sign as -1|1,automaticTuck?jointContinuityDt:0,legacyArmorFront);
       r.elbowSpread[i]=Math.max(0,
         sign*(solved.joint.z-shoulder.z));
       arm.bend.copy(solved.bendPlane);
@@ -2310,7 +2321,26 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       // toward the actual destination solver's preferred bend. There
       // is no intermediate 'ready' elbow, nor a new elbow at completion.
       let targetJoint=destinationArms?.[i]?.joint;
-      if(authoredBridge&&!targetJoint){
+      if(authoredBridge&&referenceAim&&authoredOwner){
+        // The authored ready/aim family uses different shoulders and
+        // fore-end contacts from the generic carry search below.
+        const seat=shoulderFor(i,true);
+        const palm=i===0?authoredDestinationFit.support:authoredDestinationFit.primary;
+        if(i===0){
+          const reach=Math.sqrt(Math.max(0,17.75**2-(palm.y-seat.y)**2-(palm.z-seat.z)**2));
+          seat.x=Math.max(seat.x,Math.min(5.8,palm.x-reach));
+        }
+        const guide=wanted.clone().add(shoulder).sub(seat);
+        const end=solveUnifiedFallbackArm({
+          shoulder:seat,wrist:clampReach(seat,palm,19.92),desired:palm,preferredPole:guide,previousBend:P(3,-9,sign*.5),
+          side:sign as -1|1,neutral:false,down:false,surrender:false,firing:false,
+          sourceContinuity:false,steadyBend:guide,envelope:dynamicEnvelope,
+          mode:p.aiming||handling==='ads'?'aim':'carry',
+          allowVisualOverlap:!!p.poseV3Preview&&!p.poseV3StrictContact,
+          curatedSupport:false,familyLow,legacyFront:legacyArmorFront,scratch,armIndex:i as 0|1
+        });
+        targetJoint=end.solution.joint.clone();
+      }else if(authoredBridge&&!targetJoint){
         // The coordinated search can reject a heavy or close-quarters
         // kit (notably SHORT). Compute the *same* finite fallback arm
         // as the final settled frame and make that the transition's
