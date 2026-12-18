@@ -34,7 +34,7 @@ export function hybridLanding(input:FootstepInput,index:number,
  // presentation-layer position correction.
  const horizon=d.unload+d.swing+d.landing*.5;
  const expected=Math.min(input.speed*horizon*policy.travelProjection,
-   horizontalLegReach()*.89);
+   horizontalLegReach()*.89,input.remainingTravel??Infinity);
  const future={x:input.position.x+Math.cos(input.travelYaw)*expected,
    y:input.position.y+Math.sin(input.travelYaw)*expected};
  const sign=index===0?-1:1,width=input.gait==='squeeze'?2.6:
@@ -46,9 +46,10 @@ export function hybridLanding(input:FootstepInput,index:number,
  const travelLead=(transitional||input.correctiveTransfer)&&input.speed>34&&input.gait!=='pie'&&input.gait!=='squeeze'&&input.injury<2?
    Math.max(policy.travelLead,Math.min(horizontalLegReach()*.48,input.speed*(d.unload+d.swing)*.75)):
    policy.travelLead;
+ const boundedLead=Math.min(travelLead,Math.max(0,(input.remainingTravel??Infinity)-expected));
  const projected={
-   x:future.x+Math.cos(input.travelYaw)*travelLead,
-   y:future.y+Math.sin(input.travelYaw)*travelLead};
+   x:future.x+Math.cos(input.travelYaw)*boundedLead,
+   y:future.y+Math.sin(input.travelYaw)*boundedLead};
  const preferred=lateral(projected,transitional?facing:policy.landingFacing,
    sign*width+policy.sideBias);
  const otherSide=dotSide(future,other.plantedAt,facing);

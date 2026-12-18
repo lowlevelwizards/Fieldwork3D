@@ -79,6 +79,11 @@ export function decideHybridStep(
     envelope[s.shuffleLead].current>LEG_HIP_SIDE&&trailing!==s.shuffleLead&&
     (trailingNeedsTransfer||narrowGap))
    return {index:s.shuffleLead as 0|1,reason:'locomotion',threshold};
+ // In a broad lateral transfer, repeating the still-landing trailing boot
+ // leaves the opposite support stranded. Open the planted side instead.
+ if(trailingNeedsTransfer&&!narrowGap&&!input.watchTravel&&side&&
+    s.feet[trailing].phase==='landing'&&s.feet[1-trailing].phase==='planted')
+   return {index:(1-trailing) as 0|1,reason:'locomotion',threshold};
  if(trailingNeedsTransfer||narrowGap)
    return {index:trailing,reason:narrowGap||transitional&&!input.watchTravel?'turn':'locomotion',threshold};
  if(s.feet[next].phase!=='planted'&&s.feet[next].phase!=='recovering'&&

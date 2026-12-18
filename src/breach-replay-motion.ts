@@ -237,7 +237,19 @@ export class ReplayMotionRecorder{
         actor.aimInstruction.source!=='stack'&&!actor.traversal&&!actor.traversalPending&&
         !actor.carryingId&&actor.pace!=='run'&&
         (actor.plan[0]?.kind==='move'&&actor.plan[0].moveMode!=='sprint'||!!actor.fireRetreatTarget);
-      const input:FootstepInput={time,position,rootYaw,watchTravel,
+      const nextOrder=actor.plan[0],followingOrder=actor.plan[1];
+      // The last travel segment can end before a full gait horizon. Only
+      // use the waypoint when the actual motion is directly toward it.
+      // MOVE completes within five units of the goal in order movement.
+      let remainingTravel:number|undefined;
+      if(nextOrder?.kind==='move'&&(!followingOrder||followingOrder.kind==='wait')){
+        const dx=nextOrder.p.x-position.x,dy=nextOrder.p.y-position.y;
+        const remaining=Math.hypot(dx,dy);
+        if(remaining<16&&remaining>0&&
+           (dx*Math.cos(track.travelYaw)+dy*Math.sin(track.travelYaw))/remaining>.97)
+          remainingTravel=Math.max(0,remaining-5);
+      }
+      const input:FootstepInput={time,position,rootYaw,watchTravel,remainingTravel,
         facingYaw:actor.heading,
         turnSide:actor.pivotEpisode?.side===1?-1:actor.pivotEpisode?.side===-1?1:undefined,
         travelYaw:track.travelYaw,speed:Math.min(actor.velocity,actuallyMoving),

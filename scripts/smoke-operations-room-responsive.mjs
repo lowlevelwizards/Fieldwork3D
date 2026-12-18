@@ -317,7 +317,21 @@ async function assess(browser,{name,width,height,mobile}){
    if(mobile){
     const fit=await page.locator('.campaign-cx-screen .campaign-grid').evaluate(el=>({h:el.clientHeight,scroll:el.scrollHeight}));
     console.log(name+' primary '+tab+' fit',JSON.stringify(fit));
-    check(fit.scroll<=fit.h+3,name+' primary '+tab+' requires vertical scrolling '+fit.scroll+'/'+fit.h);
+    if(tab==='personnel'&&fit.scroll>fit.h+3){
+     // The single-page team/roster workspace may scroll on a short phone.
+     // Verify real access to its end without losing the persistent tabs.
+     const access=await page.locator('.campaign-cx-screen .campaign-grid').evaluate(el=>{
+      const start=el.scrollTop,overflow=getComputedStyle(el).overflowY;
+      el.scrollTop=el.scrollHeight;
+      const reached=el.scrollTop+el.clientHeight>=el.scrollHeight-3;
+      const nav=document.querySelector('.campaign-tabs').getBoundingClientRect();
+      const tabsVisible=nav.top>=0&&nav.bottom<=innerHeight+1;
+      el.scrollTop=start;
+      return {overflow,reached,tabsVisible};
+     });
+     check(['auto','scroll'].includes(access.overflow)&&access.reached&&access.tabsVisible,
+      name+' personnel workspace cannot scroll without losing navigation '+JSON.stringify(access));
+    }else check(fit.scroll<=fit.h+3,name+' primary '+tab+' requires vertical scrolling '+fit.scroll+'/'+fit.h);
     const rect=await trigger.boundingBox();
     check(rect&&rect.height>=44,name+' '+tab+' tap target too short');
    }

@@ -39,6 +39,8 @@ export type FootstepInput={
   footAllowed?:(p:GroundPoint)=>boolean;
   /** A brief zero-displacement motor tick between still-pending travel segments. */
   travelPending?:boolean;
+  /** Remaining ground travel before a planned stop, if known. */
+  remainingTravel?:number;
   /** A high-speed, support-limited directional transfer, selected by gait. */
   correctiveTransfer?:boolean;
   /** Existing session index revision, for invalidating blocked candidate retries. */
