@@ -24,7 +24,7 @@ import {handheldLightPhase} from './breach-handheld-light-gesture.ts';
 import {groundActionWeight,groundWeaponWeight,groundGripWeight,GROUND_PRIMARY_HEIGHT} from './breach-ground-action-pose.ts';
 import {presentHandheldFlashlight} from './rendering/breach-handheld-flashlight-presenter.ts';
 import {presentSecondaryDraw,presentSecondaryReload,secondaryHeldShape} from './secondary-holster-visual.ts';
-import {secondaryUpperBodyTargets,secondaryCarryPitch,LAB_CLOSE_RETENTION}
+import {secondaryUpperBodyTargets,secondaryReadyPitch,secondaryReadyBlend,LAB_CLOSE_RETENTION}
  from './secondary-upper-body-pose.ts';
 /** Roadmap 2 Stage 11: presentation-only operator pose orchestrator.
  * This is the compatibility-preserving home for the existing pose evaluation;
@@ -193,6 +193,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   if(placement)p={...p,obstruction:placement.obstruction,
     clearanceCarry:placement.carryOverride,clearanceShortFrom:placement.shortFrom,
     clearanceBlend:placement.carryBlend,clearanceFrom:placement.carryFrom,
+    progressiveReady:placement.progressiveReady,
     clearanceRetraction:placement.retraction,clearanceBlocked:placement.blocked,
     shoulderPullback:placement.shoulderPullback,shortRoute:placement.shortRoute,
     shoulderOffset:placement.shoulderOffset??p.shoulderOffset,
@@ -1061,7 +1062,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     poseClearanceEnvelope(clothing.armorStyle,clothing.rigStyle,clothing.top):null;
   let coupled:CoupledLowReadySolution|null=null;
   let reloadSeed:CoupledLowReadySolution|null=null;
-  if(eligible&&coupledConfig){
+  if(eligible&&coupledConfig&&!p.progressiveReady){
     const look=clothing;
     const shoulders:[THREE.Vector3,THREE.Vector3]=[
       shoulderFor(0),shoulderFor(1)];
@@ -1141,6 +1142,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     blendFrom:p.clearanceBlend!==undefined?p.clearanceFrom??'ready':
       authoredLabSwitch||p.shortCompression!==undefined?
       undefined:activeTransition?.from,
+    progressiveReady:p.progressiveReady,
     blendAlpha:p.clearanceBlend!==undefined?
       p.clearanceBlend:
       authoredLabSwitch||p.shortCompression!==undefined?
@@ -1427,7 +1429,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const viable=(candidate:WeaponFit)=>automaticDoorCarry?!!armsFor(candidate):
       usablePassiveCarry(candidate,muzzle,shoulders);
     const currentUsable=viable(fit);
-    if(!currentUsable||clearPrimary){
+    if(!currentUsable||clearPrimary&&!p.progressiveReady){
       const fallbackYaw=clamp(relativeYaw,-.30,.30);
       const range=automaticDoorCarry?.55:.45;
       const readyYaw=clamp(relativeYaw,-range,range);
@@ -2022,6 +2024,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }).handling:handling;
   const livePistolStance=p.handlingIntent&&
     (pistolHandling==='low'||pistolHandling==='high'||pistolHandling==='ready')?pistolHandling:undefined;
+  const pistolProgress=p.progressiveReady?p.clearanceBlend:undefined;
+  const pistolFrom=p.clearanceFrom==='low'||p.clearanceFrom==='high'||p.clearanceFrom==='ready'?p.clearanceFrom:undefined;
+  const pistolPitch=secondaryReadyPitch(livePistolStance,pistolProgress,pistolFrom);
    const secondaryTarget=sidearmId&&
     switchPose.pistol>.08&&
     !p.unarmedPreview&&!p.down&&!p.surrender&&!treatmentActive&&
@@ -2034,7 +2039,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       reloadProgress:p.secondaryReload?
         p.secondaryReload.elapsed/Math.max(.001,p.secondaryReload.duration):null,
       stance:p.labPistolStance,liveStance:livePistolStance,
-      stanceBlend:p.labPistolStanceBlend,
+      liveFrom:pistolProgress===undefined?undefined:pistolFrom,
+      stanceBlend:p.labPistolStanceBlend??(pistolProgress===undefined?undefined:secondaryReadyBlend(pistolProgress)),
       labContacts:p.labPistolContacts,
       labSlideRack:p.labPistolSlideRack,
       labPitch:p.labPistolPitch
@@ -2050,7 +2056,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const chestWorld=frame.chest.getWorldQuaternion(new THREE.Quaternion());
     const rotation=chestWorld.clone().invert()
       .multiply(new THREE.Quaternion().setFromAxisAngle(P(0,1,0),-alignedCarryHeading))
-      .multiply(new THREE.Quaternion().setFromAxisAngle(P(0,0,1),secondaryCarryPitch(livePistolStance)));
+      .multiply(new THREE.Quaternion().setFromAxisAngle(P(0,0,1),pistolPitch));
     const f=secondaryTarget.firing;
     // The carry recipe historically places the art pivot at the wrist.
     // Keep that visual starting point, but solve both true artwork grips.
@@ -2739,7 +2745,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // The fixed-step fraction also gives deterministic replay and reversal.
   presentSecondaryDraw(r.hip,r.arms[1].hand,p.equipment?.secondary,
     restraintActive?0:switchPose.pistol,!p.down&&!p.surrender,
-    alignedCarryHeading,p.labPistolPitch??secondaryCarryPitch(livePistolStance),p.labPistolScale,
+    alignedCarryHeading,p.labPistolPitch??pistolPitch,p.labPistolScale,
     p.labPistolContacts?.primaryFromPivot,sidearmPresentation);
   presentSecondaryReload(r.hip,r.arms[0].hand,p.equipment?.secondary,
     !p.down&&!p.surrender?p.secondaryReload:null,

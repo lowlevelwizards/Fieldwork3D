@@ -62,9 +62,9 @@ test('geometry uses the actual span: nearby jamb stays ready and a small offset 
  const shape=wall(29,-60,60);
  assert.equal(display({weapon:'smg'},[shape]).placement.encountered,undefined);
  assert.equal(display({weapon:'rifle'},[shape]).handling,'short');
- // At this distance, the compact SMG runs out of usable compact fits
- // but the full lower carry physically clears the wall.
- assert.equal(display({weapon:'smg'},[wall(5,-60,60)]).handling,'low');
+ // At this distance a nominally clear muzzle can be on the wrong
+ // side of the wall. Stage 4 must also keep both arms on this side.
+ assert.equal(display({weapon:'smg'},[wall(5,-60,60)]).placement.blocked,true);
 });
 
 test('person crossing has immediate precedence, even with active aim and an intervening wall',()=>{

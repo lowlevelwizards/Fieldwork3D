@@ -6,12 +6,14 @@ import type {MuzzleInput} from './breach-muzzle.ts';
 import type {Handling} from './breach-weapon-pose.ts';
 import {chooseCarry,type CarryChoice} from './breach-carry-policy.ts';
 import {weaponClearance,type ClearanceResult} from './breach-weapon-clearance.ts';
+import type {ReadyOverhead} from './breach-clearance-overhead.ts';
 import type {PhysicalContact} from './breach-physical-contact-anchor.ts';
 
 export type HandlingAction='free'|'incapacitated'|'busy-hands'|'pre-open';
 export type HandlingDecisionContext={
  readonly view:'display'|'shot';
  readonly attentionYaw?:number|null;
+ readonly overhead?:readonly ReadyOverhead[];
  readonly action?:HandlingAction;
  /** Motor-owned committed proposal; absence does not imply a search failed. */
  readonly correction?:{readonly point:Pt;readonly reason:string}|null;
@@ -46,14 +48,14 @@ export function resolveHandlingDecision(input:MuzzleInput,doors:readonly Door[],
   {...input,carryOverride:desired.handling,aim:0,threatRange:null}:input;
  const requested=disabled||action==='pre-open'?desired.handling:input.carryOverride??desired.handling;
  const placement=weaponClearance(sample,doors,cover,walls,friends,{
-  requested,displayFree:context.view==='display'&&action==='free'
+  requested,displayFree:context.view==='display'&&action==='free',overhead:context.overhead
  });
  const handling=disabled?'low':placement.carryOverride??requested;
  const blend=placement.carryBlend??1;
  const contact=context.coverContact;
  const coverRest=contact?.intent==='brace'&&contact.releasedAt===null?contact.anchor:null;
- const reason=disabled?action:placement.blocker!=='clear'?placement.blocker:
-  placement.encountered&&placement.encountered!=='clear'?placement.encountered:desired.reason;
+ const reason=disabled?action:placement.verticalBlock??(placement.blocker!=='clear'?placement.blocker:
+  placement.encountered&&placement.encountered!=='clear'?placement.encountered:desired.reason);
  return {desired,desiredYaw:context.attentionYaw??input.weaponYaw,handling,action,placement,
   highReady:handling==='high'?blend:placement.carryFrom==='high'?1-blend:0,
   lowReady:handling==='low'?blend:placement.carryFrom==='low'?1-blend:0,

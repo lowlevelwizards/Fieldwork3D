@@ -11,6 +11,7 @@ import {hasShoulderStock} from './breach-weapon-presentation.ts';
 import {handlingPose,type Handling,type ShortRoute} from './breach-weapon-pose.ts';
 import {muzzleAtShot,sampleWeaponSpan,type MuzzleInput,type MuzzleSample,type WeaponSpanSample}
   from './breach-muzzle.ts';
+import {hitsReadyOverhead,readyDoorLintel,type ReadyOverhead} from './breach-clearance-overhead.ts';
 import {weaponHandlingModifiers} from './equipment-weapon-handling.ts';
 export type ClearanceResult={
   obstruction:boolean;blocked:boolean;retraction:number;
@@ -24,7 +25,8 @@ export type ClearanceResult={
   /** Carry and underarm source shared with the exact visual fit. */
   carryOverride?:Handling;shortFrom?:Handling;shortRoute?:ShortRoute;
   /** Deterministic blend from the requested carry to its clear alternative. */
-  carryBlend?:number;carryFrom?:Handling;
+  carryBlend?:number;carryFrom?:Handling;progressiveReady?:boolean;
+  verticalBlock?:'floor'|'overhead';
 };
 /** Lead distance gives the elbows room to fold before contact; the rear
  * margin finishes compression when the free muzzle would penetrate. */
@@ -48,10 +50,10 @@ export function weaponClearance(input:MuzzleInput,
   doors:readonly Door[],cover:readonly Obstacle[]=COVER,
   walls:readonly Segment[]=WALLS,
   friends:readonly Pt[]=[],
-  policy?:{readonly requested:Handling;readonly displayFree?:boolean}):ClearanceResult{
+  policy?:{readonly requested:Handling;readonly displayFree?:boolean;readonly overhead?:readonly ReadyOverhead[]}):ClearanceResult{
   if(combatCostDiagnosticsEnabled)combatCostCounts.clearanceCalls++;
   if(policy?.displayFree&&!['squeeze','run','traverse','reload','treat'].includes(input.handlingIntent??'')){
-    const display=displayClearance(input,policy.requested,doors,cover,walls,friends);
+    const display=displayClearance(input,policy.requested,doors,cover,walls,friends,policy.overhead??NONE);
     if(display)return display;
   }
   // Handgun has no folding rifle stock. Its muzzle and sleeve clearance
@@ -215,21 +217,39 @@ export function weaponClearance(input:MuzzleInput,
 // Presentation candidates reuse the same weapon landmarks and fit as the rig.
 // No candidate alters actor position, aim intent, or fixed-tick shot clearance.
 function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Door[],
- cover:readonly Obstacle[],walls:readonly Segment[],friends:readonly Pt[]):ClearanceResult|undefined{
- const preserveActive=input.threatRange!=null||input.aim>=.20||!!input.secondaryWeapon;
+ cover:readonly Obstacle[],walls:readonly Segment[],friends:readonly Pt[],
+ overhead:readonly ReadyOverhead[]):ClearanceResult|undefined{
+ const preserveActive=input.threatRange!=null||input.aim>=.20;
  if(preserveActive&&!friends.length)return undefined;
- const source=requested==='short'?'ready':requested;
+ const stackSource=requested==='high'&&input.handlingIntent==='stack'&&input.friendlyAhead;
+ const source=requested==='short'||stackSource?'ready':requested;
  const side=input.shoulderOffset??0;
  const base={...input,obstruction:false,clearanceRetraction:0,shoulderPullback:0,
-   shortCompression:undefined,shortRoute:undefined,carryBlend:undefined,carryFrom:undefined};
+   shortCompression:undefined,shortRoute:undefined,carryBlend:undefined,carryFrom:undefined,progressiveReady:false};
  const fit=(patch:Partial<MuzzleInput>)=>sampleWeaponSpan({...base,...patch},true,true);
  const foot={x:input.x,y:input.z};
  const rearOf=(s:WeaponSpanSample)=>s.rear??{x:foot.x,y:s.y,z:foot.y};
- const world=(s:WeaponSpanSample):FireBlock=>{
+ type DisplayBlock=FireBlock|'floor'|'overhead';
+ const verticalOf=(b:DisplayBlock)=>b==='floor'||b==='overhead'?b:undefined;
+ const materialOf=(b:DisplayBlock):FireBlock=>b==='floor'||b==='overhead'?'cover':b;
+ const world=(s:WeaponSpanSample):DisplayBlock=>{
    const rear=rearOf(s),from={x:rear.x,y:rear.z};
+   // The pistol's physical span begins at the held grip; also guard
+   // the reach from the actor to that grip, as in the dedicated pistol check.
+   if(input.secondaryWeapon){
+     const reach=assessFireLane(foot,rear.y,from,rear.y,cover,walls,doors,NONE,'weapon').blocker;
+     if(reach!=='clear')return reach;
+   }
    for(const end of [s,...(s.grips??[])]){
      if(combatCostDiagnosticsEnabled)combatCostCounts.clearanceProbes++;
-     const block=assessFireLane(from,rear.y,{x:end.x,y:end.z},end.y,cover,walls,doors,NONE,'weapon').blocker;
+     const to={x:end.x,y:end.z};
+     if(Math.min(rear.y,end.y)<.85)return 'floor';
+     if(overhead.some(solid=>hitsReadyOverhead(from,rear.y,to,end.y,solid))||
+       Math.max(rear.y,end.y)>49&&doors.some(door=>{
+        const lintel=readyDoorLintel(door);
+        return lintel!==null&&hitsReadyOverhead(from,rear.y,to,end.y,lintel);
+       }))return 'overhead';
+     const block=assessFireLane(from,rear.y,to,end.y,cover,walls,doors,NONE,'weapon').blocker;
      if(block!=='clear')return block;
    }
    return 'clear';
@@ -252,56 +272,86 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
    obstruction:false,blocked:false,retraction:0,compression:0,blocker:'clear',muzzle:tip(s),...extra
  });
  const ready=fit({carryOverride:source});
+ const basePlacement=source===requested?{}:{carryOverride:source};
  const offsets=side>0?[-1.6,1.6,-3.2,3.2]:[1.6,-1.6,3.2,-3.2];
  const lateral=offsets.map(offset=>Math.max(-3.2,Math.min(3.2,side+offset)))
    .filter((offset,index,all)=>offset!==side&&all.indexOf(offset)===index);
  const courtesySource=input.friendlyAhead&&source==='low'?fit({carryOverride:'ready'}):ready;
  const clear=(s:WeaponSpanSample)=>valid(s)&&world(s)==='clear'&&!person(s);
- if(person(courtesySource)){
-   const blocked={blocked:true,blocker:'friendly' as const,encountered:'friendly' as const};
-   const high=fit({carryOverride:'high'});
-   if(clear(high))return result(high,{...blocked,carryOverride:'high'});
-   if(!input.secondaryWeapon)for(const offset of lateral){
-     const shifted=fit({carryOverride:source,shoulderOffset:offset});
-     if(clear(shifted))return result(shifted,{...blocked,shoulderOffset:offset});
-   }
-   const low=source==='low'?ready:fit({carryOverride:'low'});
-   if(clear(low))return result(low,{...blocked,carryOverride:'low'});
-   // No sampled angle clears. Still direct the animation away immediately
-   // if high clears the person, otherwise prefer the direction that does.
-   const fallback=!person(high)?'high':!person(low)?'low':'high';
-   return result(fallback==='high'?high:low,{...blocked,carryOverride:fallback});
- }
- // Preserve existing engaged weapon/shot sampling and sidearm retention.
- if(preserveActive)return undefined;
- const obstruction=world(ready);
- if(obstruction==='clear')return result(ready);
- const encountered=obstruction;
- for(const offset of lateral){
-   const shifted=fit({carryOverride:source,shoulderOffset:offset});
-   if(clear(shifted))return result(shifted,{shoulderOffset:offset,encountered});
- }
+ const armsReach=(sample:WeaponSpanSample)=>{
+   if(!sample.grips||!walls.length&&!doors.length)return true;
+   // A tilt cannot solve a wall by putting both contacts past the wall
+   // while the actor's arms remain on this side.
+   const cos=Math.cos(input.heading),sin=Math.sin(input.heading);
+   return sample.grips.every((hand,i)=>{
+     const side=i===0?7:-7;
+     const shoulder={x:foot.x+cos-side*sin,y:foot.y+sin+side*cos};
+     return assessFireLane(shoulder,hand.y,{x:hand.x,y:hand.z},hand.y,NONE,walls,doors,NONE,'weapon').blocker==='clear';
+   });
+ };
  // Find the first useful sample, then refine within its bracket. A
  // coarse outside-to-inside scan also catches clear intermediate fits
  // when the deepest tuck would lose the support hand.
  type Candidate={sample:WeaponSpanSample;amount:number};
- const firstClear=(at:(amount:number)=>WeaponSpanSample,min:number,max:number,steps:number):Candidate|undefined=>{
+ const firstClear=(at:(amount:number)=>WeaponSpanSample,min:number,max:number,steps:number,accept=clear):Candidate|undefined=>{
    let lo=min;
    for(let i=1;i<=steps;i++){
      let hi=min+(max-min)*i/steps;
      let sample=at(hi);
-     if(!clear(sample)){lo=hi;continue;}
+     if(!accept(sample)){lo=hi;continue;}
      for(let step=0;step<6;step++){
        const mid=(lo+hi)*.5,probe=at(mid);
-       if(clear(probe)){hi=mid;sample=probe;}else lo=mid;
+       if(accept(probe)){hi=mid;sample=probe;}else lo=mid;
      }
      return {sample,amount:hi};
    }
  };
+ const tilt=(carry:'high'|'low',amount:number)=>fit({carryOverride:carry,
+   carryFrom:source,carryBlend:amount,progressiveReady:true});
+ const findTilt=(carry:'high'|'low')=>firstClear(amount=>tilt(carry,amount),0,1,8,s=>clear(s)&&armsReach(s));
+ const tiltResult=(carry:'high'|'low',choice:Candidate,extra:Partial<ClearanceResult>)=>
+   result(choice.sample,{carryOverride:carry,carryBlend:choice.amount,carryFrom:source,
+     progressiveReady:true,...extra});
+ if(person(courtesySource)){
+   const blocked={blocked:true,blocker:'friendly' as const,encountered:'friendly' as const};
+   const high=findTilt('high');
+   if(high)return tiltResult('high',high,blocked);
+   if(!input.secondaryWeapon)for(const offset of lateral){
+     const shifted=fit({carryOverride:source,shoulderOffset:offset});
+     if(clear(shifted))return result(shifted,{...blocked,shoulderOffset:offset});
+   }
+   const low=findTilt('low');
+   if(low)return tiltResult('low',low,blocked);
+   // If no safe silhouette exists, publish the least-conflicting blocked
+   // pose, not a larger raise into a header or nearby person.
+   for(const carry of ['high','low'] as const)for(const amount of [1,.83,.62,.4]){
+     const sample=tilt(carry,amount);
+     if(valid(sample)&&world(sample)==='clear'&&armsReach(sample))return tiltResult(carry,{sample,amount},blocked);
+   }
+   if(!input.secondaryWeapon)for(const route of ['under','over'] as const){
+     if(route==='over'&&!hasShoulderStock(input.weaponConfiguration))continue;
+     for(const compression of [.55,.75,1]){
+       const hold=fit({carryOverride:'short',obstruction:true,shortRoute:route,shortFrom:source,
+         shortCompression:compression});
+       if(clear(hold))return result(hold,{...blocked,obstruction:true,carryOverride:'short',
+         shortRoute:route,shortFrom:source,compression});
+     }
+   }
+   return result(ready,{...basePlacement,...blocked});
+ }
+ if(preserveActive)return undefined;
+ const obstruction=world(ready);
+ if(obstruction==='clear')return result(ready,basePlacement);
+ const encountered=materialOf(obstruction),verticalBlock=verticalOf(obstruction);
+ const why={encountered,verticalBlock};
+ if(!input.secondaryWeapon)for(const offset of lateral){
+   const shifted=fit({carryOverride:source,shoulderOffset:offset});
+   if(clear(shifted))return result(shifted,{...basePlacement,shoulderOffset:offset,...why});
+ }
  const pull=(amount:number)=>fit({carryOverride:source,shoulderPullback:amount});
- const pulled=firstClear(pull,0,3.2,4);
- if(pulled)return result(pulled.sample,{shoulderPullback:pulled.amount,encountered});
- const routes:readonly ShortRoute[]=hasShoulderStock(input.weaponConfiguration)?['under','over']:['under'];
+ const pulled=input.secondaryWeapon?undefined:firstClear(pull,0,3.2,4);
+ if(pulled)return result(pulled.sample,{...basePlacement,shoulderPullback:pulled.amount,...why});
+ const routes:readonly ShortRoute[]=input.secondaryWeapon?NONE:hasShoulderStock(input.weaponConfiguration)?['under','over']:['under'];
  const fold=(route:ShortRoute,amount:number)=>fit({carryOverride:'short',shortFrom:source,
    shortRoute:route,shortCompression:amount,shoulderPullback:3.2});
  let compact:{choice:Candidate;route:ShortRoute}|undefined;
@@ -312,22 +362,28 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
  if(compact){
    const {choice,route}=compact;
    return result(choice.sample,{obstruction:true,carryOverride:'short',shortFrom:source,
-     shortRoute:route,compression:choice.amount,shoulderPullback:3.2,encountered});
+     shortRoute:route,compression:choice.amount,shoulderPullback:3.2,...why});
  }
- for(const blend of [.33,.67,1])for(const carry of ['high','low'] as const){
-   if(carry===source)continue;
-   const alternate=fit({carryOverride:carry,carryFrom:source,carryBlend:blend});
-   if(clear(alternate))return result(alternate,{carryOverride:carry,carryBlend:blend,carryFrom:source,encountered});
+ const higher=findTilt('high'),lower=findTilt('low');
+ // Near-equal alternatives honor context. A much smaller valid tilt
+ // wins over a large one even in a doorway. Overhead always biases down.
+ if(higher&&lower){
+   const up=Math.abs(higher.sample.pitch-ready.pitch),down=Math.abs(lower.sample.pitch-ready.pitch);
+   const preferHigh=obstruction==='door'||input.handlingIntent==='stack'||input.handlingIntent==='door';
+   const pickLow=obstruction==='overhead'||down<up-.06||!preferHigh&&down<=up+.06;
+   return pickLow?tiltResult('low',lower,why):tiltResult('high',higher,why);
  }
+ if(higher)return tiltResult('high',higher,why);
+ if(lower)return tiltResult('low',lower,why);
  // All routes blocked: keep a fitted, stable hold with the shortest
  // unsupported overlap along the weapon span. Never expose it as clear.
- const blockedFit=[{sample:ready,carry:source},{sample:pull(3.2),carry:source,back:3.2},
+ const blockedFit=[{sample:ready,carry:source},...(input.secondaryWeapon?[]:[{sample:pull(3.2),carry:source,back:3.2}]),
    ...routes.flatMap(route=>[.5,1].map(amount=>({sample:fold(route,amount),carry:'short' as const,route,amount,back:3.2}))),
    ...(['high','low'] as const).filter(carry=>carry!==source).map(carry=>({sample:fit({carryOverride:carry}),carry}))];
  let best:{sample:WeaponSpanSample;carry:Handling;back?:number;amount?:number;route?:ShortRoute}=blockedFit[0];
  let least=Infinity;
  for(const candidate of blockedFit){
-   if(!valid(candidate.sample)||person(candidate.sample))continue;
+   if(!valid(candidate.sample)||person(candidate.sample)||verticalOf(world(candidate.sample))||!armsReach(candidate.sample))continue;
    const {sample}=candidate,rear=rearOf(sample);
    let low=0,high=1;
    const from={x:rear.x,y:rear.z};
@@ -340,7 +396,7 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
    const overlap=(1-low)*Math.hypot(sample.x-rear.x,sample.y-rear.y,sample.z-rear.z);
    if(overlap<least-.05){least=overlap;best=candidate;}
  }
- return result(best.sample,{obstruction:best.carry==='short',blocked:true,blocker:world(best.sample)==='clear'?encountered:world(best.sample),
+ return result(best.sample,{obstruction:best.carry==='short',blocked:true,blocker:materialOf(world(best.sample)==='clear'?encountered:world(best.sample)),
    carryOverride:best.carry,shoulderPullback:best.back,shortRoute:best.route,
-   shortFrom:best.route?source:undefined,compression:best.amount??0,encountered});
+   shortFrom:best.route?source:undefined,compression:best.amount??0,...why});
 }

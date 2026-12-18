@@ -28,7 +28,7 @@ export type MuzzleInput={x:number;z:number;heading:number;
   shortCompression?:number;shortFrom?:Handling;shortRoute?:ShortRoute;
   handlingIntent?:HandlingIntent;friendlyAhead?:boolean;
   /** Explicit clearance carry selected by same shared policy. */
-  carryOverride?:Handling;carryBlend?:number;carryFrom?:Handling;
+  carryOverride?:Handling;carryBlend?:number;carryFrom?:Handling;progressiveReady?:boolean;
   shoulderOffset?:number;shoulderPullback?:number;
   posture?:'stand'|'crouch';
   coverStanceDrop?:number;
@@ -42,7 +42,7 @@ export function muzzleAtShot(p:MuzzleInput):MuzzleSample{
 /** Optional rear landmark for a clearance query. Ordinary shot events,
  * replay data and public muzzle samples keep their original shape. */
 export function sampleWeaponSpan(p:MuzzleInput,span=true,grips=false):WeaponSpanSample{
-  if(p.secondaryWeapon)return secondaryMuzzleAtShot({...p,weapon:p.secondaryWeapon});
+  if(p.secondaryWeapon)return secondaryMuzzleAtShot({...p,weapon:p.secondaryWeapon},span&&grips);
   const handling=p.carryOverride??handlingPose({aim:p.aim,moving:Math.min(1,p.velocity/72),
     obstruction:!!p.obstruction,friendlyNear:!!p.friendlyNear,
     threatRange:p.threatRange,weapon:p.weapon,
@@ -59,7 +59,7 @@ export function sampleWeaponSpan(p:MuzzleInput,span=true,grips=false):WeaponSpan
       Math.min(1,p.velocity/72),p.weapon,!!p.friendlyNear),
     armorPush:equipmentStockPush(p.equipment),
     blendFrom:p.carryBlend!==undefined?p.carryFrom??'ready':undefined,
-    blendAlpha:p.carryBlend});
+    blendAlpha:p.carryBlend,progressiveReady:p.progressiveReady});
   const art=weaponLandmarks(p.weapon,configuration);
   const tip=art.muzzle;
   const local=new THREE.Vector3(tip.x*art.lengthScale,tip.y,tip.z)

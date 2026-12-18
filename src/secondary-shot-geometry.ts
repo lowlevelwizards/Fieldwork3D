@@ -5,11 +5,11 @@
  */
 import type {GlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
 import {weaponLandmarks} from './breach-weapon-presentation.ts';
-import {secondaryUpperBodyTargets,secondaryCarryPitch} from './secondary-upper-body-pose.ts';
+import {secondaryUpperBodyTargets,secondaryReadyPitch,secondaryReadyBlend} from './secondary-upper-body-pose.ts';
 import {legRestRise} from './breach-leg-geometry.ts';
 import {chooseCarry} from './breach-carry-policy.ts';
 import type {Handling,HandlingIntent} from './breach-weapon-pose.ts';
-import type {MuzzleSample} from './breach-muzzle.ts';
+import type {WeaponSpanSample} from './breach-muzzle.ts';
 export {HELD_PISTOL_ART_SCALE as HELD_GLOCK_SCALE} from './breach-weapon-presentation.ts';
 export type SecondaryMuzzleInput=Readonly<{
  x:number;z:number;heading:number;weaponYaw:number;
@@ -17,13 +17,17 @@ export type SecondaryMuzzleInput=Readonly<{
  coverStanceDrop?:number;weapon:GlockAppearanceId;sampleEjection?:boolean;
  handlingIntent?:HandlingIntent;friendlyAhead?:boolean;friendlyNear?:boolean;carryOverride?:Handling;
  threatRange?:number|null;
+ carryBlend?:number;carryFrom?:Handling;progressiveReady?:boolean;
 }>;
-export function secondaryMuzzleAtShot(p:SecondaryMuzzleInput):MuzzleSample{
+export function secondaryMuzzleAtShot(p:SecondaryMuzzleInput,presentationSpan=false):WeaponSpanSample{
  const mode=p.carryOverride??(p.handlingIntent?chooseCarry({aim:p.aim,moving:Math.min(1,p.velocity/72),obstruction:false,friendlyNear:!!p.friendlyNear,friendlyAhead:p.friendlyAhead,intent:p.handlingIntent,threatRange:p.threatRange}).handling:undefined);
  const liveStance=mode==='low'||mode==='high'||mode==='ready'?mode:undefined;
- const pitch=secondaryCarryPitch(liveStance);
+ const progress=p.progressiveReady?p.carryBlend:undefined;
+ const from=p.carryFrom==='low'||p.carryFrom==='high'||p.carryFrom==='ready'?p.carryFrom:undefined;
+ const pitch=secondaryReadyPitch(liveStance,progress,from);
  const grip=secondaryUpperBodyTargets({fraction:1,aim:p.aim,
-  moving:p.velocity>3,obstructed:false,liveStance}).firing;
+  moving:p.velocity>3,obstructed:false,liveStance,liveFrom:progress===undefined?undefined:from,
+  stanceBlend:secondaryReadyBlend(progress)}).firing;
  const {muzzleFromPivot,ejectionFromPivot,scale}=weaponLandmarks(p.weapon);
  // The wrist follows the operator's anatomical chest/heading, while
  // the physically rotated handgun points along the independent weaponYaw.
@@ -46,6 +50,8 @@ export function secondaryMuzzleAtShot(p:SecondaryMuzzleInput):MuzzleSample{
     scale*ejectionFromPivot.y-
     (p.posture==='crouch'?8:0)-(p.coverStanceDrop??0)};
  })():undefined;
+ const wristY=26+legRestRise(p.velocity,p.posture??'stand')+grip.y-
+   (p.posture==='crouch'?8:0)-(p.coverStanceDrop??0);
  return {x:p.x+bodyX+Math.cos(yaw)*muzzleForward-
     Math.sin(yaw)*muzzleRight,
   z:p.z+bodyZ+Math.sin(yaw)*muzzleForward+
@@ -53,5 +59,6 @@ export function secondaryMuzzleAtShot(p:SecondaryMuzzleInput):MuzzleSample{
   y:26+legRestRise(p.velocity,p.posture??'stand')+
    grip.y+muzzleUp-
    (p.posture==='crouch'?8:0)-(p.coverStanceDrop??0),
-  yaw,pitch,...(ejection?{ejection}:{})};
+  yaw,pitch,...(ejection?{ejection}:{}),
+  ...(presentationSpan?{rear:{x:p.x+bodyX,y:wristY,z:p.z+bodyZ}}:{})};
 }

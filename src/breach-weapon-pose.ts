@@ -20,6 +20,8 @@ import {lowReadyFamilyFit,lowReadyPocket} from './breach-low-ready-family-fit.ts
 import {supportContactAt}
  from './breach-weapon-contact-zones.ts';
 import {hasShoulderStock,weaponLandmarks} from './breach-weapon-presentation.ts';
+import {cohesiveCarryContacts,cohesiveSupportFit} from './breach-cohesive-carry.ts';
+import {usablePassiveCarry} from './breach-held-item-fit.ts';
 export type ShortRoute='under'|'over';
 export type Handling='low'|'high'|'ready'|'point'|'ads'|'short';
 export type WeaponGrip={lengthScale:number;stockX:number;
@@ -283,6 +285,8 @@ export type WeaponPoseInput={weapon:WeaponId;handling:Handling;
   /** Visual-only low-ready blend; never set by shot-time muzzle code. */
   relaxedLowReady?:number;
   blendFrom?:Handling;blendAlpha?:number;
+  /** Display-only range beyond the authored high/low carry. */
+  progressiveReady?:boolean;
   blendSnapshot?:{origin:THREE.Vector3;rotation:THREE.Euler}};
 /** Rigid contact fit in chest-local space. The candidate search uses scalar
  * maths: allocating dozens of vectors per actor per render caused mobile GC
@@ -293,7 +297,7 @@ export type WeaponPoseInput={weapon:WeaponId;handling:Handling;
  * A3.2's few-centimeter translation never authorizes an unsafe shot.
  */
 export function fitWeaponPose(input:WeaponPoseInput):WeaponFit{
- const fit=fitWeaponPoseBase(input);
+ const fit=input.progressiveReady?fitProgressiveReady(input):fitWeaponPoseBase(input);
  const requestedSide=Math.max(-3.2,Math.min(3.2,input.shoulderOffset??0));
  // Do not pull a fully tucked butt back inboard through the avatar when
  // applying the existing shoulder adjustment. Fade that limit during fold.
@@ -314,6 +318,40 @@ export function fitWeaponPose(input:WeaponPoseInput):WeaponFit{
   support:fit.support.clone().add(shift)
  };
 }
+// On the same rigid transform as the normal carry, remap 0..1 from
+// source to authored silhouette and then toward a bounded steep hold.
+const READY_ENDPOINT=.62;
+const READY_SHOULDERS=[new THREE.Vector3(1,4,-7),new THREE.Vector3(1,4,7)] as const;
+function fitProgressiveReady(input:WeaponPoseInput):WeaponFit{
+ const phase=clamp(input.blendAlpha??0,0,1),carry=input.handling;
+ const normal={...input,progressiveReady:false,
+   blendAlpha:phase/READY_ENDPOINT,blendSnapshot:undefined};
+ let fit:WeaponFit;
+ if(phase<=READY_ENDPOINT||carry!=='high'&&carry!=='low')fit=fitWeaponPoseBase(normal);
+ else{
+   fit=fitWeaponPoseBase({...normal,blendAlpha:1});
+   const amount=(phase-READY_ENDPOINT)/(1-READY_ENDPOINT);
+   const next=fit.rotation.clone();
+   next.z+=((carry==='high'?1.43:-1.40)-next.z)*amount;
+   // Move every contact about one seat, not just the barrel.
+   const inverse=new THREE.Quaternion().setFromEuler(fit.rotation).invert();
+   const point=(v:THREE.Vector3)=>v.clone().sub(fit.stock)
+     .applyQuaternion(inverse).applyEuler(next).add(fit.stock);
+   fit={...fit,origin:point(fit.origin),rotation:next,
+     primary:point(fit.primary),support:point(fit.support)};
+ }
+ const right=fit.primary.distanceTo(READY_SHOULDERS[1]),left=fit.support.distanceTo(READY_SHOULDERS[0]);
+ fit={...fit,primaryReachable:right<=LIMIT,twoHanded:right<=LIMIT&&left<=LIMIT,
+   contactError:Math.max(0,right-LIMIT)+Math.max(0,left-LIMIT)};
+ // Use the existing handguard range so long weapons aren't rejected just
+ // because an authored nominal palm lies beyond the arm's reach.
+ const contacts=cohesiveCarryContacts(input.weapon,input.configuration);
+ if(contacts)fit=cohesiveSupportFit(fit,contacts,READY_SHOULDERS[0]);
+ const art=weaponLandmarks(input.weapon,input.configuration);
+ const tip=new THREE.Vector3(art.muzzle.x*art.lengthScale,art.muzzle.y,art.muzzle.z);
+ return {...fit,twoHanded:fit.twoHanded&&usablePassiveCarry(fit,tip,READY_SHOULDERS)};
+}
+
 function fitWeaponPoseBase(input:WeaponPoseInput):WeaponFit{
  const base=fitWeaponPoseLegacy(input);
  const custom=authoredRuntimePose(input.handling,input.weapon,input.configuration);

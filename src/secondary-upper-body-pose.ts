@@ -53,6 +53,18 @@ const pitched=(pt:Anchor3,pitch:number):Anchor3=>{
  */
 export const secondaryCarryPitch=(stance?:'low'|'high'|'ready'|'retention')=>
  stance==='low'?-.30:stance==='high'?.40:0;
+const PISTOL_READY_ENDPOINT=.62;
+export const secondaryReadyBlend=(amount:number|undefined)=>
+ amount===undefined?1:clamp(amount/PISTOL_READY_ENDPOINT);
+/** Game presentation only. Shot-time callers omit the progress sample. */
+export function secondaryReadyPitch(stance:'low'|'high'|'ready'|undefined,
+ amount?:number,from?:'low'|'high'|'ready'):number{
+ const target=secondaryCarryPitch(stance);
+ if(amount===undefined)return target;
+ if(amount<=PISTOL_READY_ENDPOINT)return lerp(secondaryCarryPitch(from),target,secondaryReadyBlend(amount));
+ const end=stance==='high'?1.34:stance==='low'?-1.30:target;
+ return lerp(target,end,clamp((amount-PISTOL_READY_ENDPOINT)/(1-PISTOL_READY_ENDPOINT)));
+}
 export function secondaryUpperBodyTargets(input:Readonly<{
  fraction:number;aim:number;moving:boolean;obstructed:boolean;
  reloadProgress?:number|null;
@@ -61,6 +73,7 @@ export function secondaryUpperBodyTargets(input:Readonly<{
  stance?:'high'|'low'|'ready'|'retention';
  /** Live passive posture from the shared carry decision, not a Lab override. */
  liveStance?:'high'|'low'|'ready'|'retention';
+ liveFrom?:'high'|'low'|'ready';
  /** Lab-only transition toward the requested ready posture. */
  stanceBlend?:number;
  /** Lab-only model-specific G19/G26/M9 contacts. */
@@ -78,12 +91,12 @@ export function secondaryUpperBodyTargets(input:Readonly<{
  const stance=input.stance??input.liveStance;
  const baseReady:Anchor3=laboratory?
   {x:10.0,y:.65,z:3.2}:{x:13.2,y:.1,z:3.3};
- const stanceReady:Anchor3=stance==='high'?
+ const readyAt=(stance:string|undefined):Anchor3=>stance==='high'?
   // High ready stays elevated but clear of the chin and face.
   {x:11.8,y:3.65,z:3.1}:stance==='low'?
   // Low ready stays in front of the belt, not near the thigh.
   {x:10.0,y:-4.05,z:3.3}:baseReady;
- const ready=blend(baseReady,stanceReady,
+ const ready=blend(readyAt(input.liveFrom),readyAt(stance),
   clamp(input.stanceBlend??1));
  const extended:Anchor3=laboratory?
   {x:17.4,y:6.1,z:2.55}:{x:18.0,y:3.2,z:2.55};
@@ -93,10 +106,10 @@ export function secondaryUpperBodyTargets(input:Readonly<{
   blend(ready,extended,ads);
  const supportBase:Anchor3=laboratory?
   {x:9.4,y:.15,z:1.1}:{x:12.1,y:-.5,z:1.0};
- const supportStance:Anchor3=stance==='high'?
+ const supportAt=(stance:string|undefined):Anchor3=>stance==='high'?
   {x:10.7,y:3.25,z:1.15}:stance==='low'?
   {x:9.4,y:-4.3,z:1.1}:supportBase;
- const supportReady=blend(supportBase,supportStance,
+ const supportReady=blend(supportAt(input.liveFrom),supportAt(stance),
   clamp(input.stanceBlend??1));
  const supportAim:Anchor3=laboratory?
   {x:16.9,y:5.7,z:.85}:{x:16.9,y:2.6,z:.85};

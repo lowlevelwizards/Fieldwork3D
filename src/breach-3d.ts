@@ -131,6 +131,7 @@ import {pixelOverlay,type PixelOverlay} from './rendering/pixel-overlays.ts';
 import {roofShouldShow} from './worldgen/roof-cutaways.ts';
 import {W,H,WALLS,doorCenter,doorLeafSegment,activeSite,type Pt,type Segment} from './breach-core.ts';
 import {resolveHandlingDecision} from './breach-handling-decision.ts';
+import {siteReadyOverhead} from './breach-clearance-overhead.ts';
 import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
 import {weaponLandmarks} from './breach-weapon-presentation.ts';
@@ -3101,7 +3102,7 @@ export class TacticalScene3D{
         threatRange,friendlyNear:friendlyAhead,
         friendlyAhead:actuallyAhead,handlingIntent
       },s.doors,s.coverState,sessionWorldGeometry(s).walls,nearbyAllies,{
-        view:'display',attentionYaw:passiveAttention,coverContact:physicalContact,
+        view:'display',attentionYaw:passiveAttention,coverContact:physicalContact,overhead:siteReadyOverhead(s.site),
         action:actor.health<=0||actor.surrendered?'incapacitated':
           actor.reload>0||actor.secondaryReload||actor.treatmentActive||actor.carryingId||actor.transportContact||lockpickActive?'busy-hands':
           previewPreOpen||!activeAim&&physicalContact?.releasedAt===null&&
