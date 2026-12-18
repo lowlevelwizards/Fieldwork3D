@@ -61,7 +61,8 @@ export function hybridLanding(input:FootstepInput,index:number,
  const lateralCorrection=fittedSide-wanted;
  const spaced={x:preferred.x-Math.sin(facing)*lateralCorrection,
    y:preferred.y+Math.cos(facing)*lateralCorrection};
- const fitted=fitLandingToHip(spaced,futureHip,horizontalLegReach()-.7);
+ const limited=fitLandingToHip(spaced,input.position,horizontalLegReach()+LEG_HIP_SIDE+1.25);
+ const fitted=fitLandingToHip(limited,futureHip,horizontalLegReach()-.7);
  // Try anatomically reachable solutions outward from the opposite shoe
  // before contracting the stride. Never alter an already planted anchor.
  // A doorway can reject both the leading stride and its contractions.
@@ -86,11 +87,14 @@ export function hybridLanding(input:FootstepInput,index:number,
    ...(input.watchTravel||input.gait==='squeeze'||input.correctiveTransfer?[square]:[])];
  const initialClearance=bootOutlineClearance({position:stepFoot.plantedAt,worldYaw:stepFoot.worldYaw},
    {position:other.plantedAt,worldYaw:other.worldYaw});
- const standardYaw=plannedBootYaw(stepFoot.worldYaw,input.rootYaw,undefined,input.turnSide);
+ // Both feet must take the same route around a reversal. A boot still
+ // trailing the pelvis can otherwise take the opposite arc across ±pi.
+ const turnTarget=transitional?supportedYaw+Math.max(-1.15,Math.min(1.15,lag)):input.rootYaw;
+ const standardYaw=plannedBootYaw(stepFoot.worldYaw,turnTarget,undefined,input.turnSide);
  // Test a purposeful larger stationary replant first, then the normal
  // conservative increment if the physical candidate cannot accommodate it.
  let targetYaw=mode==='pivot'&&input.speed<6&&input.gait!=='squeeze'&&input.gait!=='pie'&&input.injury<2?
-   plannedBootYaw(stepFoot.worldYaw,input.rootYaw,BOOT_CORRECTIVE_MAX_STEP_YAW,input.turnSide):standardYaw;
+   plannedBootYaw(stepFoot.worldYaw,turnTarget,BOOT_CORRECTIVE_MAX_STEP_YAW,input.turnSide):standardYaw;
  const clearSwing=(p:Pt)=>{
    let prior=initialClearance;
    for(const t of [.2,.4,.6,.8,1]){

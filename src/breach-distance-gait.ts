@@ -6,7 +6,7 @@ import {createFootstepScheduler,safePlantPoint,type FootstepScheduler,
   type FootstepInput,type FootTarget} from './breach-footsteps.ts';
 import {horizontalLegReach,LEG_HIP_SIDE}
   from './breach-leg-geometry.ts';
-import {classifyLocomotion} from './breach-locomotion.ts';
+import {classifyLocomotion,sideOffset} from './breach-locomotion.ts';
 import {decideHybridStep,hybridStepThreshold} from './breach-hybrid-step-planner.ts';
 import {advanceHybridContact,beginHybridContact,hybridFootTarget,needsBriskCorrectiveTransfer} from './breach-hybrid-contact.ts';
 import {hybridLanding} from './breach-hybrid-landing.ts';
@@ -82,7 +82,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   // Select launch timing before support forecast and landing; no retiming
   // of an already committed step. Include the first brisk lateral corner
   // tick before the supported pelvis has accumulated a large yaw lag.
-  if(needsBriskCorrectiveTransfer(input,s.mode,s.pelvisYaw,turning)){
+  if(needsBriskCorrectiveTransfer(input,s.mode,s.pelvisYaw,turning,travelled>0)){
     input={...input,correctiveTransfer:true};
   }
   // Advance each physical contact phase exactly once on the fixed timeline.
@@ -108,6 +108,9 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     let landing=hybridLanding(input,index,s.feet[1-index],foot,mode,s.pelvisYaw);
     // An obstructed corrective step must not starve the opposite boot.
     // A committed airborne step is still never cancelled or rescheduled.
+    const noProgress=request.reason==='settle'&&distance(landing.position,foot.plantedAt)<.5&&
+      Math.abs(angleDifference(foot.worldYaw,landing.targetYaw))<.05;
+    if(noProgress)landing.valid=false;
     if(!landing.valid){
       const alternate=(1-index) as 0|1;
       const other=hybridLanding(input,alternate,foot,s.feet[alternate],mode,s.pelvisYaw);
@@ -128,11 +131,25 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     foot.fromYaw=foot.worldYaw;
     foot.targetYaw=landing.targetYaw;
     beginHybridContact(foot,input);
+    // A delayed transfer leaving a squeeze can start with the boot
+    // already stretched. Release weight promptly before the next stride.
+    if(input.watchTravel&&input.gait==='walk'&&input.speed>0){
+      if(distance(input.position,foot.plantedAt)>horizontalLegReach()+2)
+        foot.phaseDuration=Math.min(foot.phaseDuration,.012);
+      const other=s.feet[1-index].plantedAt;
+      const horizon=foot.phaseDuration+foot.swingDuration;
+      const projected={x:input.position.x+Math.cos(input.travelYaw)*input.speed*horizon,
+        y:input.position.y+Math.sin(input.travelYaw)*input.speed*horizon};
+      if(distance(other,projected)>horizontalLegReach()+LEG_HIP_SIDE){
+        foot.phaseDuration=Math.min(foot.phaseDuration,.012);
+        foot.swingDuration=Math.min(foot.swingDuration,.118);
+      }
+    }
     foot.lastTouchdown=-100;
     foot.reason=request.reason;
     s.lastStepFoot=index;s.lastStepAt=input.time;s.stepsTaken++;
     if(s.mode==='strafe-left'||s.mode==='strafe-right')
-      s.shuffleNext=s.shuffleNext==='lead'?'follow':'lead';
+      s.shuffleNext=index===s.shuffleLead?'follow':'lead';
     }
     input.diagnostic?.({kind:'result',time:input.time,mode,index,reason:request.reason,
       valid:landing.valid,starvations:s.starvations,steps:s.stepsTaken,
@@ -149,10 +166,22 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   s.lastFacing=facing;s.lastYaw=input.rootYaw;
   // A2.3: stationary turns cannot swivel the hips through two unmoving
   // planted boots. Use their real, fixed-step corrective replant yaws.
-  s.pelvisYaw=supportedPivotYaw(s.pelvisYaw,input.rootYaw,
+  const nextYaw=supportedPivotYaw(s.pelvisYaw,input.rootYaw,
     // Use planted boot yaw as the support authority. The eased approach
     // absorbs touchdown corrections without anticipating an airborne boot.
     s.feet[0].worldYaw,s.feet[1].worldYaw,
     travelled<.04&&input.speed<6,input.turnSide);
+  // Limit twist against the actual stance, including the moving boot.
+  // Let the next swing open the stance instead of rotating both hips
+  // through planted legs. Never edit a world contact to correct yaw.
+  const left=result[0].position,right=result[1].position;
+  if(sideOffset(left,right,-nextYaw)>=1.5)s.pelvisYaw=nextYaw;
+  else{
+    const stanceYaw=Math.atan2(right.x-left.x,right.y-left.y);
+    const limit=Math.acos(Math.min(1,1.5/Math.max(1e-6,distance(left,right))));
+    const aligned=stanceYaw+clamp(angleDifference(stanceYaw,nextYaw),-limit,limit);
+    const rate=travelled<.04&&input.speed<6?.085:.115;
+    s.pelvisYaw+=clamp(angleDifference(s.pelvisYaw,aligned),-rate,rate);
+  }
   return result;
 }

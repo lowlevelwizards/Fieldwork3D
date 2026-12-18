@@ -13,11 +13,12 @@ const ease=(x:number)=>{const t=clamp(x);return t*t*(3-2*t)};
  * brisk corner as well as a brisk sideways or backward step. A planted
  * boot has less reach along those travel directions even with fixed facing. */
 export function needsBriskCorrectiveTransfer(input:FootstepInput,mode:LocomotionMode,
- pelvisYaw:number,headingDelta:number){
+ pelvisYaw:number,headingDelta:number,travelling=false){
  if(input.down||input.speed<=34||input.posture!=='stand'||input.injury>=2||
     (input.gait!==undefined&&input.gait!=='walk'))return false;
- return mode==='forward'&&Math.abs(angleDifference(pelvisYaw,input.rootYaw))>.35||
-   mode==='strafe-left'||mode==='strafe-right'||mode==='backward'||headingDelta>.04;
+ return travelling&&(input.speed>=46||mode==='backward'||mode.startsWith('strafe'))||
+   Math.abs(angleDifference(pelvisYaw,input.rootYaw))>.35||
+   mode.startsWith('strafe')&&headingDelta>.04;
 }
 export function hybridPhaseDurations(input:FootstepInput){
  const run=input.gait==='run',pie=input.gait==='pie',
