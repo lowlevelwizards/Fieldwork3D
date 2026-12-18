@@ -186,3 +186,69 @@ test('paused WATCH at an oblique office doorway keeps its rifle outside the tors
   assert.deepEqual(draw(13,'live'),draw(13,'replay'));
  }finally{rig.dispose();}
 });
+
+test('paused WATCH finds a raised two-hand pose by either wall edge and over nearby furniture',()=>{
+ const weapon='rifle',art=weaponLandmarks(weapon);
+ const rig=createOperatorRig('warehouse-watch','blue');
+ const V=(x=0,y=0,z=0)=>new Vector3(x,y,z);
+ // Finite left and right wall edges, then a waist-high solid. The old
+ // torqued/downward fallback cannot be accepted merely because it fits.
+ const cases=[
+  {walls:[span(26,4,90)],cover:[]},
+  {walls:[span(26,-90,8)],cover:[]},
+  {walls:[],cover:[{x:24,y:0,w:10,h:42,topHeight:34,fixture:'cabinet'}]}
+ ];
+ const sample={...input,weapon,aim:0};
+ try{
+  for(const {walls,cover} of cases){
+   const requested=weaponClearance(sample,[],cover,walls);
+   assert.equal(requested.carryOverride,'short');
+   const draw=contactTimeline=>{
+    poseOperator(rig,{...sample,seconds:21,stride:0,injury:0,reload:0,reloadDuration:1.8,
+     lastDoorAt:-100,lastThrowAt:-100,down:false,surrender:false,aiming:false,aimBlend:0,
+     firing:false,turning:0,deterministic:true,contactTimeline,shotHeading:0,attentionHeading:0,
+     poseContactAudit:true,obstruction:requested.obstruction,clearanceBlocked:requested.blocked,
+     clearanceCarry:requested.carryOverride,clearanceShortFrom:requested.shortFrom,
+     shortRoute:requested.shortRoute,shortCompression:requested.compression,
+     poseSolids:{doors:[],world:{
+      someWallNearPoint:(_p,_r,visit)=>walls.some(visit),
+      someCoverNearPoint:(_p,_r,visit)=>cover.some(visit)
+     }}},0);
+    rig.root.updateMatrixWorld(true);
+    const muzzle=rig.weapon.localToWorld(V(art.muzzle.x,art.muzzle.y,art.muzzle.z));
+    const stock=rig.weapon.localToWorld(V(art.stock.x,art.stock.y,art.stock.z));
+    const along=muzzle.clone().sub(stock);
+    const body=new Box3(V(-5.1,-6,-5.15),V(5.45,6.3,5.15));
+    const local=rig.chest.worldToLocal(stock.clone());
+    const relative=rig.chest.worldToLocal(muzzle.clone()).sub(local);
+    const crossing=new Ray(local,relative.clone().normalize()).intersectBox(body,V());
+    assert.ok(!body.containsPoint(local)&&(!crossing||local.distanceTo(crossing)>relative.length()));
+    const grip=rig.root.userData.fieldworkGripWitness;
+    assert.ok(grip.supportGap!=null&&grip.supportGap<.15,"support in "+JSON.stringify({walls,cover,grip}));
+    assert.ok(grip.firingGap!=null&&grip.firingGap<.15);
+    assert.ok(along.normalize().y>.45,'prefer a real raised pose to the old downward tuck');
+    for(const wall of walls)rig.weapon.traverseVisible(mesh=>{
+     const attr=mesh.geometry?.getAttribute('position');
+     if(!attr)return;
+     const p=V();
+     for(let j=0;j<attr.count;j++){
+      p.fromBufferAttribute(attr,j).applyMatrix4(mesh.matrixWorld);
+      assert.ok(p.x<wall.a.x||p.z<wall.a.y||p.z>wall.b.y,'art cannot enter the wall');
+     }
+    });
+    for(const c of cover)rig.weapon.traverseVisible(mesh=>{
+     const attr=mesh.geometry?.getAttribute('position');
+     if(!attr)return;
+     const p=V();
+     for(let j=0;j<attr.count;j++){
+      p.fromBufferAttribute(attr,j).applyMatrix4(mesh.matrixWorld);
+      assert.ok(p.y>c.topHeight||Math.abs(p.x-c.x)>c.w/2||Math.abs(p.z-c.y)>c.h/2,
+       'art cannot enter the fixture');
+     }
+    });
+    return [stock.toArray(),muzzle.toArray()];
+   };
+   assert.deepEqual(draw('live'),draw('replay'));
+  }
+ }finally{rig.dispose();}
+});

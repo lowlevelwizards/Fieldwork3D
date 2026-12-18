@@ -3,7 +3,7 @@ import {doorLeafSegment} from './breach-core.ts';
 import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
 import type {Segment} from './breach-core.ts';
 import {chooseCarry} from './breach-carry-policy.ts';
-import {clearCarriedStock,fitHeldShot,heldSolidCorrection,pitchHeldFit,settleHeldFit,usablePassiveCarry,type HeldFit} from './breach-held-item-fit.ts';
+import {clearCarriedStock,fitHeldShot,heldSolidCorrection,pitchHeldFit,settleHeldFit,translateHeldFit,usablePassiveCarry,type HeldFit} from './breach-held-item-fit.ts';
 import {boundPassiveChestYaw} from './breach-coherent-anatomy.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {initialShieldState,shieldIsHeld,shieldImpactAccent} from './breach-shield-state.ts';
@@ -126,6 +126,19 @@ import {weaponLandmarks} from './breach-weapon-presentation.ts';
 import {resolveWeaponAssembly,sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {weaponGrips,clampReach,shortStockSourceHandling,fitWeaponPose,liveShortStockPose,liveReadyCarryPose,type WeaponFit}
   from './breach-weapon-pose.ts';
+
+// Ordered from least departure from the authored WATCH bearing. Exhaust
+// translation before allowing the held object to yaw; the gaze never yaws.
+const WATCH_OPEN_CARRIES=['ready','high','low'] as const;
+const WATCH_LEVEL_ONLY=['ready'] as const;
+const WATCH_RAISE_ONLY=['ready','high'] as const;
+const WATCH_READY_ADJUSTMENTS=[
+  [0,0,0,0],[0,1.6,0,0],[0,-1.6,0,0],[0,0,1.6,0],
+  [0,3.2,0,0],[0,-3.2,0,0],[0,0,3.2,0],
+  [0,1.6,1.6,1.6],[0,-1.6,1.6,1.6],
+  [0,1.6,0,3.2],[0,-1.6,0,3.2],[0,3.2,0,3.2],[0,-3.2,0,3.2],
+  [.18,0,0,0],[-.18,0,0,0],[.18,1.6,1.6,3.2],[-.18,-1.6,1.6,3.2]
+] as const;
 
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 const diff=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -1353,30 +1366,65 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const passiveWatchFit=primaryOwnsBothHands&&p.handlingIntent==='look'&&
     aimLevel<.01&&!p.aiming&&!p.firing&&p.threatRange==null&&!p.handlingOverride&&
     !treatmentActive&&!throwActive&&!equipmentActive&&!transportContact&&!physicalContact&&
-    (fit!==beforeSolids||handling==='short');
+    (fit!==beforeSolids||handling==='short'||p.velocity<2&&!!p.clearanceBlend&&
+      (p.clearanceCarry==='low'||p.clearanceCarry==='high'));
   if(passiveWatchFit){
     const muzzle=P(landmarks.muzzle.x*landmarks.lengthScale,landmarks.muzzle.y,landmarks.muzzle.z);
     const shoulders:[THREE.Vector3,THREE.Vector3]=[shoulderFor(0),shoulderFor(1)];
     const currentUsable=usablePassiveCarry(fit,muzzle,shoulders);
-    if(!currentUsable||handling==='short'&&clearPrimary){
-      const yaw=clamp(relativeYaw,-.30,.30);
+    if(!currentUsable||clearPrimary){
+      const fallbackYaw=clamp(relativeYaw,-.30,.30);
+      const readyYaw=clamp(relativeYaw,-.45,.45);
+      const armorPush=equipmentStockPush(p.equipment);
+      const make=(carry:'ready'|'low'|'high',candidateYaw:number,side=0)=>fitWeaponPose({
+        weapon:p.weapon,configuration:p.weaponConfiguration,handling:carry,
+        yaw:candidateYaw,recoil:0,aimBlend:0,shoulderOffset:side,armorPush});
       let bodySafe:WeaponFit|undefined;
-      search:for(const candidateYaw of [yaw,0]){
-        for(const carry of ['ready','low','high'] as const){
-          const candidate=fitWeaponPose({
-            weapon:p.weapon,configuration:p.weaponConfiguration,handling:carry,
-            yaw:candidateYaw,recoil:0,aimBlend:0,shoulderOffset:carry==='ready'?.8:0,armorPush:equipmentStockPush(p.equipment)});
-          if(currentUsable){
-            // Only leave a valid tuck if the alternative actually fits
-            // without translating the item through a nearby solid.
-            if(clearPrimary?.(candidate)===candidate&&usablePassiveCarry(candidate,muzzle,shoulders)){
+      // Give the existing rigid ready pose a small, symmetric workspace.
+      // Check full art and both hands, not just the tip. Never change gaze,
+      // the actor position or the separately verified shot geometry.
+      if(clearPrimary&&p.velocity<2){
+        const carries=currentUsable&&handling!=='short'?(handling==='high'?WATCH_LEVEL_ONLY:WATCH_RAISE_ONLY):WATCH_OPEN_CARRIES;
+        search:for(const carry of carries){
+          // The offsets are rigid translations; evaluate the existing
+          // arm fit once per bearing rather than re-solving it per offset.
+          const neutral=make(carry,readyYaw);
+          let left:WeaponFit|undefined,right:WeaponFit|undefined;
+          let leftYaw=NaN,rightYaw=NaN;
+          for(const [turn,side,raise,back] of WATCH_READY_ADJUSTMENTS){
+            const bearing=clamp(readyYaw+turn,-.45,.45);
+            let ready=neutral;
+            if(bearing<readyYaw){
+              if(leftYaw!==bearing){left=make(carry,bearing);leftYaw=bearing;}
+              ready=left!;
+            }else if(bearing>readyYaw){
+              if(rightYaw!==bearing){right=make(carry,bearing);rightYaw=bearing;}
+              ready=right!;
+            }
+            const candidate=back||raise||side?translateHeldFit(ready,P(-back,raise,side)):ready;
+            if(usablePassiveCarry(candidate,muzzle,shoulders)&&clearPrimary(candidate)===candidate){
               bodySafe=candidate;break search;
             }
-          }else{
+          }
+        }
+      }
+      if(!bodySafe){
+        // Retain the current good high/low/compact pose when no ready
+        // alternative exists. Only project a fallback to rescue a bad fit.
+        if(currentUsable&&handling==='short'&&clearPrimary){
+          relaxed:for(const candidateYaw of [fallbackYaw,0])for(const carry of ['low','high'] as const){
+            const candidate=make(carry,candidateYaw,0);
+            if(usablePassiveCarry(candidate,muzzle,shoulders)&&clearPrimary(candidate)===candidate){
+              bodySafe=candidate;break relaxed;
+            }
+          }
+        }else if(!currentUsable){
+          rescue:for(const candidateYaw of [fallbackYaw,0])for(const carry of ['ready','low','high'] as const){
+            const candidate=make(carry,candidateYaw,carry==='ready'?.8:0);
             if(!bodySafe&&usablePassiveCarry(candidate,muzzle,shoulders))bodySafe=candidate;
             const projected=clearPrimary?clearCarriedStock(candidate,clearPrimary):candidate;
             if(usablePassiveCarry(projected,muzzle,shoulders)){
-              bodySafe=projected;break search;
+              bodySafe=projected;break rescue;
             }
           }
         }
