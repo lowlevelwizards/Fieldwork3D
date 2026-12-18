@@ -7,6 +7,10 @@ export type TurnRequest={pelvisYaw:number;bodyHeading:number;
   targetHeading:number;speed:number;aiming:boolean;tracking?:boolean;attentionHeading?:number};
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 export const turnDelta=angleDifference;
+/** Head rotation relative to the already resolved chest, in rig yaw. */
+export function authoredHeadYaw(pelvisYaw:number,chestYaw:number,heading:number){
+  return clamp(turnDelta(pelvisYaw,headingToRigYaw(heading))-chestYaw,-.70,.70);
+}
 export function turnHierarchy(p:TurnRequest){
   // Three.js root Y is -world heading.
   const body=turnDelta(p.pelvisYaw,headingToRigYaw(p.bodyHeading));
