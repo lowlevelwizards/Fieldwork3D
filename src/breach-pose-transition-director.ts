@@ -27,7 +27,7 @@ export function sampleHandlingTransition(
  // shot. The outgoing frame cannot keep showing the prior carry pose.
  // Clearance blends are already shared with the simulation.
  const passiveBlend=!p.deterministic&&!p.handlingOverride&&!p.firing&&
-   p.clearanceCarry===undefined&&!p.down&&!p.surrender;
+   !p.handlingDecision&&p.clearanceCarry===undefined&&!p.down&&!p.surrender;
  if(!p.handlingOverride&&handling!==r.lastHandling){
    if(passiveBlend&&r.lastHandling){
      r.autoHandling={from:r.lastHandling,to:handling,alpha:0,
@@ -66,25 +66,58 @@ type CarryBlendState={
  lastExplicitHandling:Handling|null;
  lastContactMode:string|null;
  lastConfiguration:OperatorPose['weaponConfiguration'];
- lastCompact:boolean;compactBridge:boolean;from:WeaponFit|null;fromBends:[THREE.Vector3,THREE.Vector3]|null;
+ lastGeometry:boolean;lastCompact:boolean;compactBridge:boolean;from:WeaponFit|null;fromBends:[THREE.Vector3,THREE.Vector3]|null;
  fromHands:[THREE.Vector3,THREE.Vector3]|null;
  started:number;duration:number;lastSeconds:number;lastVisualSeconds:number;
 };
 const carryStates=new WeakMap<OperatorRig,CarryBlendState>();
 export type CarryTransitionSample={
  fit:WeaponFit;active:boolean;alpha:number;compact?:boolean;
+ /** No legal two-hand result this frame; the renderer owns the visible hand release. */
+ releaseSupport?:boolean;
  bends:[THREE.Vector3,THREE.Vector3]|null;
  hands:[THREE.Vector3,THREE.Vector3]|null;
 };
+type CarryPath={
+ valid:(fit:WeaponFit)=>boolean;
+ dt:number;
+};
+export function sweepDisplayedCarry(from:WeaponFit,to:WeaponFit,dt:number,urgent:boolean,
+ outboard:boolean,valid:CarryPath['valid']):WeaponFit{
+ if(!valid(from))return to; // A moving obstacle/person already entered this pose.
+ const distance=from.origin.distanceTo(to.origin);
+ const angle=new THREE.Quaternion().setFromEuler(from.rotation)
+   .angleTo(new THREE.Quaternion().setFromEuler(to.rotation));
+ const delta=Math.max(0,Math.min(.05,dt));
+ const step=Math.min(1,delta*(urgent?210:68)/Math.max(.0001,distance),
+   delta*(urgent?20:7)/Math.max(.0001,angle));
+ if(step<=0)return from;
+ // Check intermediate arc samples on every frame, not just the target.
+ // Step size is bounded by movement AND rotation; no wall tunneling
+ // between sampled frame endpoints on a normal render delta.
+ const samples=Math.max(2,Math.min(8,Math.ceil(Math.max(distance*step/.8,angle*step/.065))));
+ let accepted=from;
+ for(let i=1;i<=samples;i++){
+   const candidate=interpolateWeaponCarry(from,to,step*i/samples,outboard,true);
+   if(!valid(candidate))break;
+   accepted=candidate;
+ }
+ return accepted;
+}
+
 export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
- fit:WeaponFit,coupled:boolean):CarryTransitionSample{
+ fit:WeaponFit,coupled:boolean,path?:CarryPath):CarryTransitionSample{
  const field=!!p.poseSolids&&!p.handlingOverride;
- const contactMode=field?(p.reload>0?'reload':p.shortRoute??p.clearanceCarry??'free'):null;
+ const placement=p.handlingDecision?.placement;
+ const historyGeometry=!!(placement?.visualCompact||placement?.progressiveReady||
+  placement?.shoulderPullback||placement?.shoulderOffset||placement?.encountered&&placement.encountered!=='clear');
+ const contactMode=field?(p.reload>0?'reload':p.shortRoute??p.clearanceCarry??
+  (historyGeometry?'pull':'free')):null;
  let active=false,alpha=1,compact=false;
  let bends:[THREE.Vector3,THREE.Vector3]|null=null;
  let hands:[THREE.Vector3,THREE.Vector3]|null=null;
  if(p.deterministic||p.down||p.surrender||p.firing||(!field&&p.reload>0)||
-    p.handlingDecision?.placement.blocker==='friendly'||
+    (!path&&placement?.blocker==='friendly')||
     p.handlingTransition||p.physicalContact||p.treatmentActive||p.equipmentInteraction||
     p.primaryGrounded||p.unarmedPreview||p.secondaryReload||
     (p.secondarySwitch?.fraction??0)>0||p.transportContact||p.loadedTransport){
@@ -99,7 +132,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
    if(!bridge){
      bridge={lastCoupled:coupled,lastFit:null,lastWeapon:null,
        lastExplicitHandling:p.handlingOverride??null,lastContactMode:contactMode,lastConfiguration:p.weaponConfiguration,
-       lastCompact:false,compactBridge:false,from:null,fromBends:null,fromHands:null,
+       lastGeometry:false,lastCompact:false,compactBridge:false,from:null,fromBends:null,fromHands:null,
        started:visualSeconds,duration:.25,lastSeconds:p.seconds,lastVisualSeconds:visualSeconds};
      carryStates.set(r,bridge);
    }
@@ -107,7 +140,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
       p.seconds-bridge.lastSeconds>1.2||visualSeconds<bridge.lastVisualSeconds-.01||
       bridge.lastWeapon!==null&&bridge.lastWeapon!==p.weapon||bridge.lastConfiguration!==p.weaponConfiguration){
      bridge.from=null;bridge.fromBends=null;bridge.fromHands=null;
-     bridge.lastFit=null;bridge.lastCoupled=coupled;bridge.lastCompact=false;bridge.compactBridge=false;
+     bridge.lastFit=null;bridge.lastCoupled=coupled;bridge.lastGeometry=false;bridge.lastCompact=false;bridge.compactBridge=false;
      bridge.lastExplicitHandling=p.handlingOverride??null;
      bridge.lastContactMode=contactMode;
    }
@@ -121,6 +154,32 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
    // independently solved limbs at a clearance or reload handoff.
    const contactHandoff=contactMode!==bridge.lastContactMode;
    const compactTarget=!!p.handlingDecision?.placement.visualCompact;
+   if(path){
+     const from=bridge.lastFit;
+     const urgent=placement?.blocker==='friendly'||!!placement?.blocked||
+       !!placement?.encountered&&placement.encountered!=='clear'&&!bridge.lastGeometry;
+     const previousCompact=bridge.lastCompact;
+     const usePath=!!from&&(historyGeometry||bridge.lastGeometry||bridge.from!==null||
+       from.handling!==fit.handling);
+     if(from&&usePath){
+       const useOutboard=compactTarget||previousCompact||from.handling==='short';
+       const next=sweepDisplayedCarry(from,fit,contactHandoff&&!urgent?0:path.dt,urgent,useOutboard,path.valid);
+       active=next!==fit;
+       compact=useOutboard&&active;
+       if(active)bends=[r.arms[0].bend.clone(),r.arms[1].bend.clone()];
+       // Keep a recovery marked active until it reaches the relaxed fit.
+       bridge.from=active?from:null;
+       alpha=active?.5:1;
+       fit=next;
+     }else bridge.from=null;
+     bridge.lastGeometry=historyGeometry;
+     bridge.lastCompact=compact||compactTarget;
+     bridge.lastFit=fit;
+     bridge.lastContactMode=contactMode;
+     bridge.lastWeapon=p.weapon;bridge.lastConfiguration=p.weaponConfiguration;
+     bridge.lastSeconds=p.seconds;bridge.lastVisualSeconds=visualSeconds;
+     return {fit,active,alpha,bends,hands,compact,releaseSupport:(historyGeometry||usePath)&&!path.valid(fit)};
+   }
    if(bridge.lastFit&&(bridge.lastCoupled!==coupled||directSwitch||contactHandoff)){
      bridge.from=bridge.lastFit;
      bridge.compactBridge=compactTarget||bridge.lastCompact;

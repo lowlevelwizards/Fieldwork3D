@@ -11,7 +11,7 @@ import type {Pt,Segment} from '../breach-core.ts';
 import {FULL_LIGHT_LEVEL,NVG_SIGNAL_LEVEL,MATERIAL_FULL_LIGHT,MATERIAL_DARK_FLOOR,lightSourceBounds,type IlluminationSource} from '../equipment-light-field.ts';
 import {bindTransientReceiverLight,modernTransientShade} from './breach-transient-receiver-light.ts';
 import {roomAwareLighting} from '../equipment-room-daylight.ts';
-import {localIlluminationField,type LocalIlluminationField} from '../equipment-sight-lighting.ts';
+import {localIlluminationField} from '../equipment-sight-lighting.ts';
 
 export const LOCAL_LIGHT_GRID=64;
 export const LOCAL_REGION_GRID=256;
@@ -80,6 +80,19 @@ class DynamicLightChannel{
   this.coverage.set(this.next);return count;
  }
 }
+export type PresentedLightSeats=ReadonlyMap<string,{p:Pt;heading:number}>;
+/** Replace only existing mounted emitters: a visual pose cannot add a light. */
+export function presentedLightSources(sources:readonly IlluminationSource[],seats?:PresentedLightSeats){
+ if(!seats?.size)return sources;
+ let changed=false;
+ const resolved=sources.map(source=>{
+  const seat=source.kind==='mounted'?seats.get(source.id):undefined;
+  if(!seat)return source;
+  changed=true;
+  return {...source,p:seat.p,heading:seat.heading};
+ });
+ return changed?resolved:sources;
+}
 export class LocalIlluminationReceiver{
  private readonly bytes=new Uint8Array(LOCAL_LIGHT_GRID*LOCAL_LIGHT_GRID*4);
  private readonly visibleChannel=new DynamicLightChannel();
@@ -102,7 +115,6 @@ export class LocalIlluminationReceiver{
  readonly bounds={value:new THREE.Vector4(0,0,W,H)};
  readonly enabled={value:0};
  readonly optic={value:0};
- private field:LocalIlluminationField|null=null;
  private lastKey='';
  private readonly renderer:THREE.WebGLRenderer;
  constructor(renderer:THREE.WebGLRenderer){
@@ -118,21 +130,21 @@ export class LocalIlluminationReceiver{
   this.regions.generateMipmaps=false;this.regions.needsUpdate=true;
   receiverByRenderer.set(renderer,this);
  }
- reset(){this.field=null;this.lastKey='';this.lastStaticKey='';this.lastBoundsKey='';this.lastSite=null;this.points.length=0;this.visibleChannel.reset();this.infraredChannel.reset();this.enabled.value=0;this.optic.value=0;}
- update(s:Session,allowed=true,optic:0|1|2=0):boolean{
+ reset(){this.lastKey='';this.lastStaticKey='';this.lastBoundsKey='';this.lastSite=null;this.points.length=0;this.visibleChannel.reset();this.infraredChannel.reset();this.enabled.value=0;this.optic.value=0;}
+ update(s:Session,allowed=true,optic:0|1|2=0,seats?:PresentedLightSeats):boolean{
   this.optic.value=allowed?optic:0;
   const field=allowed&&roomAwareLighting(s)&&s.site?localIlluminationField(s):null;
   this.enabled.value=field?1:0;
-  if(!field){this.field=null;this.lastKey='';return false;}
-  const previousField=this.field;
-  this.field=field;
+  if(!field){this.lastKey='';return false;}
   const site=s.site!;
   const b=site.bounds??{minX:0,minY:0,maxX:W,maxY:H};
   const width=Math.max(1,b.maxX-b.minX),height=Math.max(1,b.maxY-b.minY);
   const boundsKey=[b.minX,b.minY,width,height].join('/');
   const changedSite=this.lastSite!==site||this.lastBoundsKey!==boundsKey;
-  if(!changedSite&&field===previousField)return true;
-  const key=boundsKey+'/'+field.key;
+  const visibleSources=presentedLightSources(field.portableSources,seats);
+  const drawn=visibleSources!==field.portableSources;
+  const visibleKey=drawn?JSON.stringify(visibleSources):field.visibleKey;
+  const key=boundsKey+'/'+field.staticKey+'/'+visibleKey+'/'+field.infraredKey;
   if(!changedSite&&key===this.lastKey)return true;
   this.lastKey=key;this.bounds.value.set(b.minX,b.minY,width,height);
   this.exteriorAmbient.value=field.ambient;
@@ -174,7 +186,7 @@ export class LocalIlluminationReceiver{
    }
    this.roomFallback.needsUpdate=true;
   }
-  this.work.visibleSamples+=this.visibleChannel.update(field.visibleKey,field.portableSources,this.bounds.value,this.points,field.samplePortable,refreshStatic,true);
+  this.work.visibleSamples+=this.visibleChannel.update(visibleKey,visibleSources,this.bounds.value,this.points,drawn?(p,t)=>field.samplePortableWith(visibleSources,p,t):field.samplePortable,refreshStatic,true);
   this.work.infraredSamples+=this.infraredChannel.update(field.infraredKey,field.infraredSources,this.bounds.value,this.points,field.sampleInfrared,refreshStatic);
   let dirty=refreshStatic;
   for(let i=0;i<this.points.length;i++){

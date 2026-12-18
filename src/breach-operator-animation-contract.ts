@@ -1,3 +1,4 @@
+import type {FriendlySafetyBody} from './breach-fire-safety.ts';
 import type {HandlingDecision} from './breach-handling-decision.ts';
 /** Stage 11 — common presentation animation frame contract.
  * Live tactical actors, replay tracks and all operator/weapon Labs supply
@@ -146,6 +147,8 @@ export type OperatorPose={
   handlingOverride?:Handling;
   /** Live/replay sampled handling. Unset for explicit Lab and legacy fixture inputs. */
   handlingDecision?:HandlingDecision;
+  /** Disclosed person volumes for the render-only carry path. */
+  posePeople?:readonly FriendlySafetyBody[];
   handlingIntent?:HandlingIntent;threatRange?:number|null;
   /** Presentation-only shoulder turn while passing disclosed passive people. */
   personnelPassTurn?:number;

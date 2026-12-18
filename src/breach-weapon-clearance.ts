@@ -51,10 +51,10 @@ export function weaponClearance(input:MuzzleInput,
   doors:readonly Door[],cover:readonly Obstacle[]=COVER,
   walls:readonly Segment[]=WALLS,
   friends:readonly Pt[]=[],
-  policy?:{readonly requested:Handling;readonly displayFree?:boolean;readonly previousShortRoute?:ShortRoute;readonly overhead?:readonly ReadyOverhead[]}):ClearanceResult{
+  policy?:{readonly requested:Handling;readonly displayFree?:boolean;readonly previousShortRoute?:ShortRoute;readonly previousReady?:'high'|'low';readonly overhead?:readonly ReadyOverhead[]}):ClearanceResult{
   if(combatCostDiagnosticsEnabled)combatCostCounts.clearanceCalls++;
   if(policy?.displayFree&&!['squeeze','run','traverse','reload','treat'].includes(input.handlingIntent??'')){
-    const display=displayClearance(input,policy.requested,doors,cover,walls,friends,policy.overhead??NONE,policy.previousShortRoute);
+    const display=displayClearance(input,policy.requested,doors,cover,walls,friends,policy.overhead??NONE,policy.previousShortRoute,policy.previousReady);
     if(display)return display;
   }
   // Handgun has no folding rifle stock. Its muzzle and sleeve clearance
@@ -219,7 +219,7 @@ export function weaponClearance(input:MuzzleInput,
 // No candidate alters actor position, aim intent, or fixed-tick shot clearance.
 function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Door[],
  cover:readonly Obstacle[],walls:readonly Segment[],friends:readonly Pt[],
- overhead:readonly ReadyOverhead[],previousShortRoute?:ShortRoute):ClearanceResult|undefined{
+ overhead:readonly ReadyOverhead[],previousShortRoute?:ShortRoute,previousReady?:'high'|'low'):ClearanceResult|undefined{
  const preserveActive=input.threatRange!=null||input.aim>=.20;
  if(preserveActive&&!friends.length)return undefined;
  const stackSource=requested==='high'&&input.handlingIntent==='stack'&&input.friendlyAhead;
@@ -386,7 +386,8 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
  if(higher&&lower){
    const up=Math.abs(higher.sample.pitch-ready.pitch),down=Math.abs(lower.sample.pitch-ready.pitch);
    const preferHigh=obstruction==='door'||input.handlingIntent==='stack'||input.handlingIntent==='door';
-   const pickLow=obstruction==='overhead'||down<up-.06||!preferHigh&&down<=up+.06;
+   const pickLow=obstruction==='overhead'||(previousReady&&Math.abs(down-up)<=.11?
+     previousReady==='low':down<up-.06||!preferHigh&&down<=up+.06);
    return pickLow?tiltResult('low',lower,why):tiltResult('high',higher,why);
  }
  if(higher)return tiltResult('high',higher,why);

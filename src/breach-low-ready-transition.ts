@@ -8,8 +8,8 @@ import type {WeaponFit} from './breach-weapon-pose.ts';
 import {smoothPosePhase} from './breach-animation-easing.ts';
 export const lowReadyBlendPhase=smoothPosePhase;
 export function interpolateWeaponCarry(
- from:WeaponFit,to:WeaponFit,progress:number,outboard=false):WeaponFit{
- const t=lowReadyBlendPhase(progress);
+ from:WeaponFit,to:WeaponFit,progress:number,outboard=false,linear=false):WeaponFit{
+ const t=linear?Math.max(0,Math.min(1,progress)):lowReadyBlendPhase(progress);
  if(t<=0)return from;
  if(t>=1)return to;
  const qa=new THREE.Quaternion().setFromEuler(from.rotation);

@@ -17,8 +17,8 @@ export class LaserCuePresenter{
    line.frustumCulled=false;dot.frustumCulled=false;this.scene.add(line,dot);c={line,dot};this.entries.set(id,c);
   }
   const a=c.line.geometry.getAttribute('position') as THREE.BufferAttribute,b=c.dot.geometry.getAttribute('position') as THREE.BufferAttribute;
-  a.setXYZ(0,t.start.x,t.height,t.start.y);a.setXYZ(1,t.end.x,t.height,t.end.y);a.needsUpdate=true;
-  b.setXYZ(0,t.end.x,t.height,t.end.y);b.needsUpdate=true;
+  a.setXYZ(0,t.start.x,t.height,t.start.y);a.setXYZ(1,t.end.x,t.endHeight??t.height,t.end.y);a.needsUpdate=true;
+  b.setXYZ(0,t.end.x,t.endHeight??t.height,t.end.y);b.needsUpdate=true;
   c.line.material.color.set(LASER_GAME_TINT[mode]);c.dot.material.color.set(LASER_GAME_TINT[mode]);c.line.visible=true;c.dot.visible=true;
  }
  clear(){for(const c of this.entries.values()){this.scene.remove(c.line,c.dot);c.line.geometry.dispose();c.line.material.dispose();c.dot.geometry.dispose();c.dot.material.dispose();}this.entries.clear();}

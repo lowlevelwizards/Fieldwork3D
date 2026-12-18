@@ -14,6 +14,7 @@ export type HandlingDecisionContext={
  readonly view:'display'|'shot';
  readonly attentionYaw?:number|null;
  readonly previousShortRoute?:ShortRoute;
+ readonly previousReady?:'high'|'low';
  readonly overhead?:readonly ReadyOverhead[];
  readonly action?:HandlingAction;
  /** Motor-owned committed proposal; absence does not imply a search failed. */
@@ -50,7 +51,8 @@ export function resolveHandlingDecision(input:MuzzleInput,doors:readonly Door[],
  const requested=disabled||action==='pre-open'?desired.handling:input.carryOverride??desired.handling;
  const placement=weaponClearance(sample,doors,cover,walls,friends,{
   requested,displayFree:context.view==='display'&&action==='free',overhead:context.overhead,
-  previousShortRoute:context.view==='display'?context.previousShortRoute:undefined
+  previousShortRoute:context.view==='display'?context.previousShortRoute:undefined,
+  previousReady:context.view==='display'?context.previousReady:undefined
  });
  const handling=disabled?'low':placement.carryOverride??requested;
  const blend=placement.carryBlend??1;

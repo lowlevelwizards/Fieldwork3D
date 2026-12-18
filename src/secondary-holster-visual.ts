@@ -320,14 +320,14 @@ export function presentSecondaryDraw(hip:THREE.Group,
 export function presentSecondaryMuzzleFlash(
  root:THREE.Group,primary:THREE.Group,flash:THREE.Object3D,
  hip:THREE.Group,sidearm:SecondaryEquipment|undefined,
- fraction:number,primaryTipX:number,primaryTipY:number):void{
+ fraction:number,primaryTipX:number,primaryTipY:number,primaryTipZ=0):void{
  const mount=mounted.get(hip);
  const drawn=!!mount&&!!sidearm?.weapon&&
   mount.root.userData.secondaryWeaponId===sidearm.weapon&&
   Number.isFinite(fraction)&&fraction>=1;
  if(!drawn){
   if(flash.parent!==primary)primary.add(flash);
-  flash.position.set(primaryTipX,primaryTipY,0);
+  flash.position.set(primaryTipX,primaryTipY,primaryTipZ);
   return;
  }
  const {muzzleFromPivot}=weaponLandmarks(sidearm!.weapon as GlockAppearanceId);
