@@ -187,6 +187,17 @@ function resolvedGroundPose(r:OperatorRig,p:OperatorPose){
  return result;
 }
 export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
+  // Normalize once at the rig boundary. Intrinsic fit and transition code
+  // also accepts direct Lab poses, which have no world handling decision.
+  const placement=p.handlingDecision?.placement;
+  if(placement)p={...p,obstruction:placement.obstruction,
+    clearanceCarry:placement.carryOverride,clearanceShortFrom:placement.shortFrom,
+    clearanceBlend:placement.carryBlend,clearanceFrom:placement.carryFrom,
+    clearanceRetraction:placement.retraction,clearanceBlocked:placement.blocked,
+    shoulderPullback:placement.shoulderPullback,shortRoute:placement.shortRoute,
+    shortCompression:placement.obstruction?placement.compression:
+      p.shortCompression??(p.handlingIntent==='squeeze'?1:undefined)};
+
   const groundWeight=p.down||p.surrender?0:groundActionWeight(p.primaryPlacement);
   // A low rest is a grounded squat, not fabricated chair contact. It is
   // excluded immediately by active movement or an exclusive action.
@@ -1456,7 +1467,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       if(!bodySafe){
         // Retain the current good high/low/compact pose when no ready
         // alternative exists. Only project a fallback to rescue a bad fit.
-        if(currentUsable&&handling==='short'&&clearPrimary){
+        if(currentUsable&&handling==='short'&&clearPrimary&&!p.handlingDecision){
           relaxed:for(const candidateYaw of [fallbackYaw,0])for(const carry of ['low','high'] as const){
             const candidate=make(carry,candidateYaw,0);
             if(clearPrimary(candidate)===candidate&&viable(candidate)){
@@ -1514,6 +1525,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const carryTransitionAlpha=carryTransition.alpha;
   const carryTransitionBends=carryTransition.bends;
   const carryTransitionHands=carryTransition.hands;
+  if(diagnosticsEnabled)r.root.userData.fieldHandling=p.handlingDecision?{
+    decision:p.handlingDecision,renderedCarry:fit.handling,
+    presentationAccommodation:watchCarryFallback,gripError:fit.contactError,
+    stockError:fit.stockError
+  }:null;
   r.gripError=fit.contactError;
   r.stockError=fit.stockError;
   // Contact coordinates and visible weapon use one rigid transform.

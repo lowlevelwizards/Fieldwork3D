@@ -130,7 +130,7 @@ import {pixelSign,type PixelSignKind} from './rendering/pixel-signage.ts';
 import {pixelOverlay,type PixelOverlay} from './rendering/pixel-overlays.ts';
 import {roofShouldShow} from './worldgen/roof-cutaways.ts';
 import {W,H,WALLS,doorCenter,doorLeafSegment,activeSite,type Pt,type Segment} from './breach-core.ts';
-import {weaponClearance} from './breach-weapon-clearance.ts';
+import {resolveHandlingDecision} from './breach-handling-decision.ts';
 import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
 import {weaponLandmarks} from './breach-weapon-presentation.ts';
@@ -3087,7 +3087,7 @@ export class TacticalScene3D{
       const friendlyAhead=actuallyAhead;
       // Physical contact is queried from the actual interpolated barrel,
       // never from a long ray projected along the feet/body heading.
-      const clearance=weaponClearance({
+      const handlingDecision=resolveHandlingDecision({
         x:drawActor.x,z:drawActor.z,heading:drawActor.heading,
         weaponYaw:drawActor.weaponYaw,shoulderOffset:actor.aimSideOffset??0,
         weapon:actor.weapon,
@@ -3097,7 +3097,17 @@ export class TacticalScene3D{
         posture:actor.posture,coverStanceDrop:actor.coverStanceDrop??0,
         threatRange,friendlyNear:friendlyAhead,
         friendlyAhead:actuallyAhead,handlingIntent
-      },s.doors,s.coverState,sessionWorldGeometry(s).walls,nearbyAllies);
+      },s.doors,s.coverState,sessionWorldGeometry(s).walls,nearbyAllies,{
+        view:'display',attentionYaw:passiveAttention,coverContact:physicalContact,
+        action:actor.health<=0||actor.surrendered?'incapacitated':
+          actor.reload>0||actor.secondaryReload||actor.treatmentActive||actor.carryingId||actor.transportContact||lockpickActive?'busy-hands':
+          previewPreOpen||!activeAim&&physicalContact?.releasedAt===null&&
+            (physicalContact.intent==='environment'||physicalContact.intent==='covering'||
+              physicalContact.intent==='door'&&physicalContact.anchor.id.endsWith(':pre-open'))?'pre-open':'free',
+        correction:actor.fireRetreatTarget&&actor.fireRetreatReason?
+          {point:actor.fireRetreatTarget,reason:actor.fireRetreatReason}:null
+      });
+      const clearance=handlingDecision.placement;
       const laserMode=(!replay&&!replayDisclosurePolicy||omniscient&&!personalDisclosure)&&object.root.visible?visibleLaserMode(actor,!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)):null;
       if(laserMode){
        laserBlockers??=lightBeamBlockers(sessionWorldGeometry(s).walls,s.doors,s.coverState,windowCoveringSightSegments(s));
@@ -3213,7 +3223,7 @@ export class TacticalScene3D{
         x:drawActor.x,z:drawActor.z,
         heading:transportPatientPose?.release?drawActor.heading:transport?.heading??(previewPreOpen?
           doorFacing:loadedHeading??drawActor.heading),
-        handlingOverride:previewPreOpen?'high':undefined,
+        handlingDecision,
         velocity:actor.traversal?0:interpolatedPoseScalar(actor,renderFrame,'velocity'),
         seconds:poseSeconds,idleLifeSeconds:actorIdleSeconds,
         precontact,
@@ -3364,20 +3374,12 @@ export class TacticalScene3D{
           heldShotPose(firing,flashCue.duration):undefined,
         heldRecoveryPitch:followThrough,
         shoulderOffset:actor.aimSideOffset??0,
-        shoulderPullback:clearance.shoulderPullback,
         hitAge,hitFade,downProgress,
         handlingIntent:passagePose&&passagePose.weight>.35?'squeeze':handlingIntent,
         personnelPassTurn:passagePose?.turn,
         threatRange,
-        obstruction:clearance.obstruction,
-        clearanceCarry:clearance.carryOverride,
-        clearanceShortFrom:clearance.shortFrom,shortRoute:clearance.shortRoute,
-        clearanceBlend:clearance.carryBlend,clearanceFrom:clearance.carryFrom,
-        clearanceRetraction:clearance.retraction,
-        shortCompression:clearance.obstruction?clearance.compression:
-          handlingIntent==='squeeze'?1:
-          passagePose&&passagePose.weight>.35?passagePose.weight:undefined,
-        clearanceBlocked:clearance.blocked,
+        // Passage choreography owns its compression while the person is alongside.
+        shortCompression:passagePose&&passagePose.weight>.35?passagePose.weight:undefined,
         hitRegion:actor.lastHitRegion,hitYaw:actor.lastHitYaw,
         hitSeverity:actor.lastHitSeverity,downPose:actor.downPose,
         downClearance:actor.downClearance,

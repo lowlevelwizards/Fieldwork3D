@@ -19,6 +19,8 @@ export type ClearanceResult={
   /** True receiver/shoulder accommodation, shared with rendered grip fit. */
   shoulderPullback?:number;
   blocker:FireBlock;muzzle:MuzzleSample;
+  /** First nearby obstacle that motivated an accommodation, even if fit clears. */
+  encountered?:FireBlock;
   /** Carry and underarm source shared with the exact visual fit. */
   carryOverride?:Handling;shortFrom?:Handling;shortRoute?:ShortRoute;
   /** Deterministic blend from the requested carry to its clear alternative. */
@@ -45,7 +47,8 @@ const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 export function weaponClearance(input:MuzzleInput,
   doors:readonly Door[],cover:readonly Obstacle[]=COVER,
   walls:readonly Segment[]=WALLS,
-  friends:readonly Pt[]=[]):ClearanceResult{
+  friends:readonly Pt[]=[],
+  policy?:{readonly requested:Handling;readonly compactFirst:boolean}):ClearanceResult{
   if(combatCostDiagnosticsEnabled)combatCostCounts.clearanceCalls++;
   // Handgun has no folding rifle stock. Its muzzle and sleeve clearance
   // must be checked against the SAME world obstacles and teammate volumes
@@ -77,6 +80,7 @@ export function weaponClearance(input:MuzzleInput,
   };
   const squeezing=input.handlingIntent==='squeeze';
   const base={...input,obstruction:false,clearanceRetraction:0,shortCompression:undefined,
+    carryOverride:policy?.requested??input.carryOverride,
     shortRoute:squeezing?'under' as const:undefined};
   const ready=sampleWeaponSpan(base);
   // Do not route a live shot around an ally standing between the
@@ -110,6 +114,7 @@ export function weaponClearance(input:MuzzleInput,
     else high=middle;
   }
   const distanceToObstacle=high;
+  const encountered=farther(high);
   const start=horizon;
   const total=approachLead+SHORT_STOCK_REAR_MARGIN;
   const proximity=clamp((start-distanceToObstacle)/total);
@@ -125,7 +130,7 @@ export function weaponClearance(input:MuzzleInput,
   // used by the rendered stock, both hands and the shot-time barrel.
   const engaged=input.threatRange!=null&&input.aim>=.20;
   const retracted=(mode:Handling|undefined,pullback:number)=>{
-    const muzzle=sampleWeaponSpan({...base,carryOverride:mode,shoulderPullback:pullback});
+    const muzzle=sampleWeaponSpan({...base,carryOverride:mode??policy?.requested,shoulderPullback:pullback});
     return {muzzle,blocker:check(muzzle)};
   };
   const pullbackSteps=[0,.8,1.6,2.4,3.2];
@@ -144,16 +149,17 @@ export function weaponClearance(input:MuzzleInput,
         {muzzle:attempt.muzzle,back};
       return {obstruction:false,blocked:false,compression:0,
         retraction:0,blocker:'clear',muzzle:tip(chosen.muzzle),
-        shoulderPullback:chosen.back,carryOverride:carry};
+        shoulderPullback:chosen.back,carryOverride:carry,encountered};
     }
   }
   // For passive carry, sample the existing high and low silhouettes in
   // increasing amounts of departure from the current hold. A confirmed
   // target still uses only the old aimed options, not a high/low carry.
-  const source=handlingPose({aim:input.aim,moving:Math.min(1,input.velocity/72),
+  const source=policy?.requested??handlingPose({aim:input.aim,moving:Math.min(1,input.velocity/72),
     obstruction:false,friendlyNear:!!input.friendlyNear,
     friendlyAhead:input.friendlyAhead,intent:input.handlingIntent,
     threatRange:input.threatRange,weapon:input.weapon});
+  const alternateCarry=():ClearanceResult|undefined=>{
   if(input.threatRange==null&&source!=='short'&&!(input.handlingIntent===undefined&&input.aim>=.20)&&
      !['run','traverse','reload','treat'].includes(input.handlingIntent??'')){
     for(const blend of [.33,.67,1]){
@@ -162,10 +168,12 @@ export function weaponClearance(input:MuzzleInput,
         const muzzle=sampleWeaponSpan({...base,carryOverride:carry,carryFrom:source,carryBlend:blend,shoulderPullback:0});
         if(muzzle.twoHanded&&check(muzzle)==='clear')return {obstruction:false,
           blocked:false,compression:0,retraction:0,blocker:'clear',muzzle:tip(muzzle),
-          carryOverride:carry,carryBlend:blend,carryFrom:source};
+          carryOverride:carry,carryBlend:blend,carryFrom:source,encountered};
       }
     }
   }
+  };
+  if(!policy?.compactFirst){const alternate=alternateCarry();if(alternate)return alternate;}
   // Probe the lower route first, then lift the butt above the shoulder
   // when furniture, a jamb or arm reach rules it out. A folded/absent
   // stock never needs an over-shoulder seat.
@@ -177,7 +185,7 @@ export function weaponClearance(input:MuzzleInput,
       shortCompression:compression,clearanceRetraction:0});
     const blocker=check(muzzle);
     return {obstruction:true,blocked:blocker!=='clear',compression,
-      retraction:compression*MAX_LEGACY_RETRACTION,blocker,muzzle,
+      retraction:compression*MAX_LEGACY_RETRACTION,blocker,muzzle,encountered,
       carryOverride:'short',shortFrom,shortRoute};
   };
   const routes:readonly ShortRoute[]=hasShoulderStock(input.weaponConfiguration)?
@@ -197,5 +205,6 @@ export function weaponClearance(input:MuzzleInput,
     }
     return {...best,muzzle:tip(best.muzzle)};
   }
+  if(policy?.compactFirst){const alternate=alternateCarry();if(alternate)return alternate;}
   return {...fallback!,muzzle:tip(fallback!.muzzle)};
 }

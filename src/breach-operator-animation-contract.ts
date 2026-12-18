@@ -1,3 +1,4 @@
+import type {HandlingDecision} from './breach-handling-decision.ts';
 /** Stage 11 — common presentation animation frame contract.
  * Live tactical actors, replay tracks and all operator/weapon Labs supply
  * this same immutable-by-convention snapshot. Presentation may read it but
@@ -143,6 +144,8 @@ export type OperatorPose={
   custodyWalkBlend?:number;
   /** Lab preview only: choose an exact stock/weapon readiness posture. */
   handlingOverride?:Handling;
+  /** Live/replay sampled handling. Unset for explicit Lab and legacy fixture inputs. */
+  handlingDecision?:HandlingDecision;
   handlingIntent?:HandlingIntent;threatRange?:number|null;
   /** Presentation-only shoulder turn while passing disclosed passive people. */
   personnelPassTurn?:number;

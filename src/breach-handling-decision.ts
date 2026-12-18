@@ -1,0 +1,62 @@
+/** Shared Fieldwork game-actor handling. A sample is scoped to its actual
+ * inputs: interpolated display, or fixed-tick shot geometry. Neither can
+ * authorize a shot, step an actor, invent a contact or own a clock. */
+import type {Door,Obstacle,Pt,Segment} from './breach-core.ts';
+import type {MuzzleInput} from './breach-muzzle.ts';
+import type {Handling} from './breach-weapon-pose.ts';
+import {chooseCarry,type CarryChoice} from './breach-carry-policy.ts';
+import {weaponClearance,type ClearanceResult} from './breach-weapon-clearance.ts';
+import type {PhysicalContact} from './breach-physical-contact-anchor.ts';
+
+export type HandlingAction='free'|'incapacitated'|'busy-hands'|'pre-open';
+export type HandlingDecisionContext={
+ readonly view:'display'|'shot';
+ readonly attentionYaw?:number|null;
+ readonly action?:HandlingAction;
+ /** Motor-owned committed proposal; absence does not imply a search failed. */
+ readonly correction?:{readonly point:Pt;readonly reason:string}|null;
+ readonly coverContact?:PhysicalContact|null;
+};
+export type HandlingDecision={
+ readonly desired:CarryChoice;
+ readonly desiredYaw:number;
+ readonly handling:Handling;
+ readonly action:HandlingAction;
+ readonly placement:ClearanceResult;
+ readonly highReady:number;
+ readonly lowReady:number;
+ /** Local geometry only. Full lane, people and all firing rules still apply. */
+ readonly validFiringAngle:boolean;
+ readonly correction:NonNullable<HandlingDecisionContext['correction']>|null;
+ readonly coverRest:PhysicalContact['anchor']|null;
+ readonly reason:string;
+};
+
+export function resolveHandlingDecision(input:MuzzleInput,doors:readonly Door[],
+ cover:readonly Obstacle[],walls:readonly Segment[],friends:readonly Pt[],
+ context:HandlingDecisionContext):HandlingDecision{
+ const action=context.action??'free';
+ const disabled=action==='incapacitated'||action==='busy-hands';
+ const desired=disabled?{handling:'low',reason:'hands-busy',urgent:true} as const:
+  action==='pre-open'?{handling:'high',reason:'door-entry',urgent:true} as const:
+  chooseCarry({aim:input.aim,moving:Math.min(1,input.velocity/72),
+   obstruction:false,friendlyNear:!!input.friendlyNear,friendlyAhead:input.friendlyAhead,
+   intent:input.handlingIntent,threatRange:input.threatRange,weapon:input.weapon});
+ const sample=disabled||action==='pre-open'?
+  {...input,carryOverride:desired.handling,aim:0,threatRange:null}:input;
+ const requested=disabled||action==='pre-open'?desired.handling:input.carryOverride??desired.handling;
+ const placement=weaponClearance(sample,doors,cover,walls,friends,{
+  requested,compactFirst:context.view==='display'&&action==='free'&&input.aim<.20
+ });
+ const handling=disabled?'low':placement.carryOverride??requested;
+ const blend=placement.carryBlend??1;
+ const contact=context.coverContact;
+ const coverRest=contact?.intent==='brace'&&contact.releasedAt===null?contact.anchor:null;
+ const reason=disabled?action:placement.blocker!=='clear'?placement.blocker:
+  placement.encountered&&placement.encountered!=='clear'?placement.encountered:desired.reason;
+ return {desired,desiredYaw:context.attentionYaw??input.weaponYaw,handling,action,placement,
+  highReady:handling==='high'?blend:placement.carryFrom==='high'?1-blend:0,
+  lowReady:handling==='low'?blend:placement.carryFrom==='low'?1-blend:0,
+  validFiringAngle:action==='free'&&!placement.blocked&&handling!=='high'&&handling!=='low',
+  correction:context.correction??null,coverRest,reason};
+}
