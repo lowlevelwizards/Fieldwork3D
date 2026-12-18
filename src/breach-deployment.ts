@@ -10,7 +10,7 @@ import {insideSiteFootprint,exteriorBriefedAt,accessibleExteriorWall}
  from './breach-site-footprint.ts';
 import {initializeWindows} from './breach-windows.ts';
 import {windowClimbAvailability,probeWindowCrossing} from './breach-mantle.ts';
-export type DeploymentPlacement={id:string;p:Pt;heading:number;posture:'stand'|'crouch'};
+export type DeploymentPlacement={id:string;p:Pt;heading:number;posture:'stand'|'crouch';staging?:'near'|'back'|'fallback'};
 export type DeploymentChoice={
  id:string;kind:'primary'|'secondary'|'shutter'|'window';
  status:'door'|'open-first'|'break-first';approach:Pt;portal?:Pt;spots:Pt[];

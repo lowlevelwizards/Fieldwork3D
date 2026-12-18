@@ -5,6 +5,7 @@ import type {Pt} from '../breach-core.ts';
 import {primaryEntranceSpan} from '../worldgen/primary-entrance.ts';
 import type {Site} from '../breach-site.ts';
 import type {DeploymentChoice,DeploymentPlacement} from '../breach-deployment.ts';
+import {SMART_NEAR_DIST} from '../breach-smart-deployment.ts';
 
 export type EntryMapPoint={
  id:string;kind:DeploymentChoice['kind'];status:DeploymentChoice['status'];
@@ -51,7 +52,7 @@ export function createBreachEntryMapPicker(hooks:EntryMapPickerHooks){
  const header=node('header','fw-entry-map-header');
  const intro=node('div','fw-entry-map-heading');
  intro.append(node('strong','','PREPARE INSERTION'),
-   node('span','','Choose entry, then adjust the starting formation'));
+   node('span','','Preview Smart Stack, then adjust the starting formation'));
  const back=node('button','fw-entry-map-back','BACK TO BRIEF');
  (back as HTMLButtonElement).type='button';
  header.append(intro,back);
@@ -111,10 +112,17 @@ export function createBreachEntryMapPicker(hooks:EntryMapPickerHooks){
   for(const [id,button] of [...markers,...listButtons])
    button.setAttribute('aria-pressed',String(id===selection));
   const item=points.find(point=>point.id===selection);
-  status.textContent=item?.label??'FRONT ENTRANCE';
+  let summary='';
+  if(placements.some(p=>p.staging==='fallback'))summary=' · STANDARD STAGING';
+  else if(item&&placements.some(p=>p.staging)){
+   const near=placements.filter(p=>Math.hypot(p.p.x-item.point.x,p.p.y-item.point.y)<=SMART_NEAR_DIST).length;
+   summary=` · ${near} NEAR · ${placements.length-near} STAGED`;
+  }
+  status.textContent=(item?.label??'FRONT ENTRANCE')+summary;
   if(hooks.getPlacements)renderFormation();
  };
  const choose=(id:string)=>{
+  if(id===selection)return;
   selection=id;resetFormation();sync();reposition();
  };
  const reposition=()=>{
@@ -158,7 +166,8 @@ export function createBreachEntryMapPicker(hooks:EntryMapPickerHooks){
    points=entryMapPoints(site,hooks.getChoices());
    selection=hooks.getSelected();resetFormation();
    const current=hooks.getCurrentPlacements?.();
-   if(current&&hooks.validatePlacements?.(selection,current))placements=current;
+   if(current&&hooks.validatePlacements?.(selection,current))placements=current.map(p=>({
+    ...p,staging:placements.find(b=>b.id===p.id)?.staging}));
    pins.replaceChildren();list.replaceChildren();
    markers.clear();listButtons.clear();placementPins.clear();
    for(const [index,item] of points.entries()){
