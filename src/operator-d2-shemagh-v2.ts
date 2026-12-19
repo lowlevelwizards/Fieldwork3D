@@ -8,7 +8,7 @@ export type D2ShemaghMode='draped'|'face-wrap'|'head-wrap';
 type Point=readonly [number,number,number];
 type UV=readonly [number,number];
 type Ring=readonly [Point,Point,Point,Point];
-// One coarse texel pitch for the body, crown and sewn border.
+// Shared UV grid for the body, crown and sewn border.
 const WEAVE_SIZE=64,WEAVE_PITCH=1.8,DRAPE_SLOPE=.49;
 // The tucked course uses the same weave, shifted a few texels sideways.
 const FOLD_ROW=54;
@@ -168,27 +168,31 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  return root;
 }
 
-// Thin diagonal yarns enclose open, tilted rectangular cells. The thicker
-// joins make the crossing read as a knot rather than a dotted line.
-const OPEN_WEB=[
- '##.....#',
- '.#.....#',
- '..#...#.',
- '...#.#..',
- '...###..',
- '...#.#..',
- '..#...#.',
- '.#.....#',
+// The current atlas uses two texels per UV-grid unit, giving the fine
+// threads room to read without flattening the knots into the same weight.
+const WEAVE_DETAIL=2;
+const WING_ROW=[
+ '..##...##...',
+ '.####.####..',
+ '...#####....',
+ '.....#......',
 ] as const;
-// Stored bottom to top, with two raised wings and an open notch.
-const WING_BAND=[
- '...##...',
- '..####..',
- '.##..##.',
-] as const;
-const STRIPE_START=44,STRIPE_END=45,WING_START=40;
-const foldPhase=3;
-// One cached 64px atlas per used dye; shared by all rigs and both UI pickers.
+function clothInk(x:number,y:number,bold:boolean){
+ const dark=bold?1:.94;
+ if(y>=76&&y<=94){
+  if((y>=86&&y<=89)||y===83||y===92)return dark;
+  return WING_ROW[81-y]?.[(x+9)%12]==='#'?dark:0;
+ }
+ const folded=y>=FOLD_ROW*WEAVE_DETAIL;
+ const v=(y-(folded?UPPER_PHASE[1]*WEAVE_DETAIL:0))%16;
+ const u=(x+(folded?10:0))%16;
+ // Axes of the open net lie on the diagonal. Small, denser rectangular
+ // knots at the crossings carry the pattern when the fabric is viewed small.
+ if((v<=1&&(u<=1||u===15))||(v>=8&&v<=9&&u>=7&&u<=9))return dark;
+ if(u===v||((u+v)%16===0))return bold?.60:.56;
+ return 0;
+}
+// One cached atlas per used dye, shared by all rigs and both UI pickers.
 const weaveMaps=new Map<ShemaghColor,THREE.DataTexture>();
 export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):THREE.DataTexture{
  const cached=weaveMaps.get(color);
@@ -204,40 +208,33 @@ export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):TH
   const base=(cloth>>shift)&255,yarn=(thread>>shift)&255;
   return Math.round(base+(yarn-base)*amount);
  };
- const size=WEAVE_SIZE,bytes=new Uint8Array(size*size*4);
- const charts=[bibChart(false),bibChart(true)];
+ const size=WEAVE_SIZE*(legacyRamp?1:WEAVE_DETAIL),bytes=new Uint8Array(size*size*4);
+ const charts=legacyRamp?[bibChart(false),bibChart(true)]:[];
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  const upper=y>=FOLD_ROW;
-  const clothRow=y-(upper?UPPER_PHASE[1]:0);
-  const dx=(x+(upper?foldPhase:0))%8;
-  const stitch=OPEN_WEB[clothRow%8][dx];
-  // One ink value in the field. The openings are cloth, not half-tone pixels.
-  const yarn=boldBorder?.72:.70;
-  let amount=stitch==='#'?yarn:0;
-  // The two bib charts are cut from the same border, not outlined independently.
-  // Full and compact bibs therefore show the same stripe at the same texel pitch.
-  if(y>=WING_START-1&&y<=STRIPE_END+1){
-   const wingRow=WING_BAND[y-WING_START];
-   amount=(y>=STRIPE_START&&y<=STRIPE_END)||wingRow?.[(x+4)%8]==='#'?yarn:0;
-  }
-  // Existing Winter White keeps the legacy fabric and its original contrast.
-  const row=y-FOLD_ROW;
-  const oldX=(upper?x+4+row:x)%8,oldY=(upper?row+2:y)%6,d=Math.min(oldX,8-oldX);
-  const oldKnot=(d===0&&oldY===0)||(d===4&&oldY===3);
-  const oldLine=d===Math.round(Math.min(oldY,6-oldY)*4/3);
-  let previousTone=y<34||upper?(oldKnot?205:oldLine?233:255):(oldKnot?196:oldLine?225:255);
-  if(legacyRamp&&y>=35&&!upper){
-   const {center,origin,topY,pointY,hemY,hemHalf,frontHalf}=charts[x<32?0:1];
-   const off=Math.abs(x+.5-center)/WEAVE_PITCH;
-   const hem=off<hemHalf?pointY+(hemY-pointY)*off/hemHalf:
-    hemY+(topY-hemY)*(off-hemHalf)/(frontHalf-hemHalf);
-   const edge=Math.floor(y+.5-(origin+(hem-pointY)*drapePitch));
-   if(off<=frontHalf+1){
-    if(edge<=1)previousTone=211;
-    else if(edge===2)previousTone=235;
+  let rgba:number[];
+  if(legacyRamp){
+   const upper=y>=FOLD_ROW,row=y-FOLD_ROW;
+   const oldX=(upper?x+4+row:x)%8,oldY=(upper?row+2:y)%6,d=Math.min(oldX,8-oldX);
+   const oldKnot=(d===0&&oldY===0)||(d===4&&oldY===3);
+   const oldLine=d===Math.round(Math.min(oldY,6-oldY)*4/3);
+   let previousTone=y<34||upper?(oldKnot?205:oldLine?233:255):(oldKnot?196:oldLine?225:255);
+   if(y>=35&&!upper){
+    const {center,origin,topY,pointY,hemY,hemHalf,frontHalf}=charts[x<32?0:1];
+    const off=Math.abs(x+.5-center)/WEAVE_PITCH;
+    const hem=off<hemHalf?pointY+(hemY-pointY)*off/hemHalf:
+     hemY+(topY-hemY)*(off-hemHalf)/(frontHalf-hemHalf);
+    const edge=Math.floor(y+.5-(origin+(hem-pointY)*drapePitch));
+    if(off<=frontHalf+1){
+     if(edge<=1)previousTone=211;
+     else if(edge===2)previousTone=235;
+    }
    }
+   rgba=legacyRamp.get(previousTone)!;
+  }else{
+   const ink=clothInk(x,y,!!boldBorder);
+   rgba=[channel(16,ink),channel(8,ink),channel(0,ink),255];
   }
-  bytes.set(legacyRamp?.get(previousTone)??[channel(16,amount),channel(8,amount),channel(0,amount),255],(y*size+x)*4);
+  bytes.set(rgba,(y*size+x)*4);
  }
  const texture=new THREE.DataTexture(bytes,size,size);
  texture.name='Shemagh pixel weave: '+color;
