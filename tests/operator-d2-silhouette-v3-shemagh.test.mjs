@@ -176,8 +176,11 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
   if(prior){
    const du=uv.getX(i)-prior[0];
    const phase=Math.abs(du-Math.round(du));
-   assert.ok((phase<1e-6||Math.abs(phase-3/64)<1e-6)&&Math.abs(uv.getY(i)-prior[1])<1e-6);
-   if(phase>1e-6)overlaps++;
+   const dy=Math.abs(uv.getY(i)-prior[1]);
+   const sameCourse=phase<1e-6&&dy<1e-6;
+   const newCourse=Math.abs(phase-4/64)<1e-6&&Math.abs(dy-1/64)<1e-6;
+   assert.ok(sameCourse||newCourse,'only the cloth overlap shifts the two-axis weave phase');
+   if(newCourse)overlaps++;
   } else corners.set(key,[uv.getX(i),uv.getY(i)]);
  }
  assert.ok(overlaps>0,'the upper cloth starts at a different texture phase at the overlap');

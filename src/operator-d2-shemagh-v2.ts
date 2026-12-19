@@ -8,6 +8,10 @@ type UV=readonly [number,number];
 type Ring=readonly [Point,Point,Point,Point];
 // One coarse texel pitch for the body, crown and sewn border.
 const WEAVE_SIZE=64,WEAVE_PITCH=1.8,DRAPE_SLOPE=.49;
+// Half a diamond across plus one stitch down. Avoid shifting by half
+// a diamond on both axes, which would line up with the next woven knot.
+const UPPER_PHASE:UV=[4,-1];
+const NO_PHASE:UV=[0,0];
 const drapePitch=WEAVE_PITCH*Math.hypot(1,DRAPE_SLOPE);
 function bibChart(compact:boolean){
  return {center:compact?48:16,origin:37,topY:-3.34,pointY:compact?-7.30:-8.72,
@@ -26,15 +30,15 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  // With the seam at the nape, adjacent panels share the same cloth phase.
  // Unwrap each panel around its first vertex; RepeatWrapping joins the nape.
  const wrapped=([x,y,z]:Point):UV=>[.5+Math.atan2(x,-z)/(2*Math.PI),(17+y*WEAVE_PITCH)/WEAVE_SIZE];
- const panel=(points:readonly Point[],map:(p:Point)=>UV=wrapped,phase=0)=>{
+ const panel=(points:readonly Point[],map:(p:Point)=>UV=wrapped,phase=NO_PHASE)=>{
   const [a]=points, seam=map(a)[0];
   for(let i=1;i+1<points.length;i++)for(const point of [a,points[i],points[i+1]]){
    const [u,v]=map(point);
    positions.push(...point);
-   uvs.push(map===wrapped?u+Math.round(seam-u)+phase/WEAVE_SIZE:u,v);
+   uvs.push(map===wrapped?u+Math.round(seam-u)+phase[0]/WEAVE_SIZE:u,v+phase[1]/WEAVE_SIZE);
   }
  };
- const bridge=(lower:readonly Point[],upper:readonly Point[],start=0,frontMap?:(p:Point)=>UV,phase=0)=>{
+ const bridge=(lower:readonly Point[],upper:readonly Point[],start=0,frontMap?:(p:Point)=>UV,phase=NO_PHASE)=>{
   for(let i=start;i<lower.length;i++){
    const j=(i+1)%lower.length;
    panel([lower[j],lower[i],upper[i],upper[j]],i===0?frontMap:undefined,phase);
@@ -55,7 +59,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  const layered=(base:readonly Point[],outer:readonly Point[],inner:readonly Point[],top:readonly Point[])=>{
   bridge(base,outer);
   bridge(outer,inner);
-  bridge(inner,top,0,undefined,3);
+  bridge(inner,top,0,undefined,UPPER_PHASE);
  };
  if(mode==='draped'){
   // Two folds of the same scarf. A squared collar seats into its
@@ -66,7 +70,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
   const outer=rim(-4.61,4.61,-5.59,4.03,-1.62,-1.62,-1.72,-1.72);
   const innerEdge=rim(-4.31,4.31,-5.29,3.75,-1.57,-1.57,-1.67,-1.67);
   const tuck=rim(-4.31,4.31,-5.26,3.80,-2.08,-2.08,-2.55,-2.55);
-  bridge(collar,inner,0,undefined,3);layered(lip,outer,innerEdge,collar);bridge(tuck,lip);
+  bridge(collar,inner,0,undefined,UPPER_PHASE);layered(lip,outer,innerEdge,collar);bridge(tuck,lip);
   shoulderFoldStart=positions.length/3;
 
   const {center,origin,topY,pointY,hemY,hemHalf,frontHalf}=bibChart(compactChest);
@@ -112,7 +116,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
   layered(lower.map(p=>widen(p,.36,.08)),innerFold.map(p=>widen(p,.36,.08)),innerFold,upper);
   for(let i=0;i<upper.length;i++){
    const j=(i+1)%upper.length;
-   panel([upper[j],upper[i],lining(upper[i]),lining(upper[j])],wrapped,3);
+   panel([upper[j],upper[i],lining(upper[i]),lining(upper[j])],wrapped,UPPER_PHASE);
   }
   if(mode==='head-wrap'){
    // Trim the crown side to side without pulling it back off the forehead.
