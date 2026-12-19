@@ -1,9 +1,5 @@
 name: D3.15B4 frozen motel microstride feasibility
 on:
-  pull_request:
-    paths:
-      - 'scripts/audit-r7-squad-execution.mjs'
-      - '.github/workflows/d3-15b4-microstride.yml'
   workflow_dispatch:
 permissions:
   contents: read

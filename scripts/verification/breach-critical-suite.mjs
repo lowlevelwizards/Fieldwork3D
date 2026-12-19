@@ -4,8 +4,9 @@
  */
 import {spawnSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import {shardTestPaths} from './test-shards.mjs';
-const tests=[
+export const criticalTestPaths=Object.freeze([
  // R6.4: consolidate the full R6.0-R6.4 lifecycle acceptance into this
  // existing gate; no redundant workflow, motor, or independent order clock.
  'tests/r6-0-tactical-action-audit.test.mjs',
@@ -86,13 +87,14 @@ const tests=[
  'tests/doorway-right-of-way-session.test.mjs',
  'tests/breach-fog-visibility.test.mjs',
  'tests/breach-runtime-loop-step12.test.mjs'
-];
-const selected=shardTestPaths(tests);
+]);
+function main(){
+const selected=shardTestPaths(criticalTestPaths);
 if(process.argv.includes('--list')){
  process.stdout.write(selected.join('\n')+'\n');
  process.exit(0);
 }
-for(const file of tests)
+for(const file of criticalTestPaths)
  if(!existsSync(file))throw Error('Critical regression missing: '+file);
 if(!selected.length)process.exit(0);
 console.log('A1 bounded architecture regression shard',selected.length,'files');
@@ -101,3 +103,5 @@ const run=spawnSync(process.execPath,
  {stdio:'inherit',env:process.env});
 if(run.error)throw run.error;
 process.exit(run.status??1);
+}
+if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1])main();

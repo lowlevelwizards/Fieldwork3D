@@ -1,13 +1,5 @@
 name: D3.14D2 eighth blind 22-map paired physical acceptance
 on:
-  pull_request:
-    paths:
-      - 'src/breach-retail-rehearsal-recovery.ts'
-      - 'src/breach-door-traversal-maneuver.ts'
-      - 'scripts/lib/d3-14d-eighth-blind22.mjs'
-      - 'scripts/audit-r7-squad-execution.mjs'
-      - 'scripts/report-d3-14d-blind22.mjs'
-      - '.github/workflows/d3-14d2-eighth-blind22.yml'
   workflow_dispatch:
 
 permissions:

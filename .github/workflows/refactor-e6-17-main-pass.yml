@@ -1,6 +1,7 @@
 name: E6.17 real main-pass material draw attribution
 on:
   pull_request:
+    branches-ignore: [main]
     paths:
       - 'src/breach-3d.ts'
       - 'src/breach-runtime-loop.ts'

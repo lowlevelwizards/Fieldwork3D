@@ -202,3 +202,13 @@ test('CORE single selection preserves every prior shard and broad fallback',asyn
  assert.deepEqual(broad.slice(0,selected.length),selected);
  assert.deepEqual(broad.slice(selected.length).map(x=>x.args[0]),Array.from({length:16},(_,i)=>'--shard='+(i+1)+'/16'));
 });
+
+test('broad fallback covers overlapping tests once without losing any changed regression',async()=>{
+ const {regressionCommands,selectedRegressionFiles}=await import('../scripts/verification/ci-regression-plan.mjs');
+ const {criticalTestPaths}=await import('../scripts/verification/breach-critical-suite.mjs');
+ const shared=criticalTestPaths[0],unlisted='tests/new-regression.test.mjs';
+ const plan={tests:[shared,unlisted],runBroadCritical:true};
+ const commands=regressionCommands(plan,1);
+ assert.deepEqual(commands,[{kind:'selected',files:[unlisted]},{kind:'broad',args:['--shard=1/1']}]);
+ assert.deepEqual(selectedRegressionFiles(plan,false),[shared,unlisted]);
+});

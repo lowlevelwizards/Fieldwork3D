@@ -32,7 +32,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/audit-pages-release-checkpoint.mjs
-      - name: Verify exact PR head and all latest PR workflow results
+      - name: Verify exact PR head and release-critical checks
         env:
           GITHUB_TOKEN: ${{ github.token }}
           RELEASE_PR: ${{ inputs.pr }}

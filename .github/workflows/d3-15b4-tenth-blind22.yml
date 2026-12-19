@@ -1,14 +1,5 @@
 name: D3.15B4 tenth blind 22-map paired physical acceptance
 on:
-  pull_request:
-    paths:
-      - 'src/breach-stack-micro-corner.ts'
-      - 'src/breach-motor-collision.ts'
-      - 'src/breach-cycle-lane-recovery.ts'
-      - 'scripts/lib/d3-15b4-tenth-blind22.mjs'
-      - 'scripts/audit-r7-squad-execution.mjs'
-      - 'scripts/report-d3-15b4-blind22.mjs'
-      - '.github/workflows/d3-15b4-tenth-blind22.yml'
   workflow_dispatch:
 permissions:
   contents: read

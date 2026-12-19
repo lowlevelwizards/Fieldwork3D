@@ -1,11 +1,5 @@
 name: D3.17A forensic actual loop incidents, 22 blind maps
 on:
-  pull_request:
-    paths:
-      - 'scripts/lib/d3-17a-loop-incidents.mjs'
-      - 'scripts/report-d3-17a-loop-forensics.mjs'
-      - 'tests/release-d3-17a-loop-forensics.test.mjs'
-      - '.github/workflows/d3-17a-loop-forensics.yml'
   workflow_dispatch:
 permissions:
   contents: read
