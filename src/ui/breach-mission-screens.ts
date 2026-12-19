@@ -451,7 +451,9 @@ ui.siteSettingsToggle.addEventListener('click',()=>{
   const quickPlay=config.getMode()==='quick';
   const training=config.getMode()==='training';
   const live=config.getSession();
-  const environmentLabel=campaignMission||training||config.isReplaying()||live.started?
+  const environmentLabel=live.deploymentMinute!==undefined?
+    initialEnvironmentLabel(live.lightingMode,live.sitePower,live.deploymentMinute):
+    campaignMission||training||config.isReplaying()||live.started?
     live.operationDossier?.claims.find(c=>c.id==='environment')?.text.split('.')[0]??
       (live.lightingMode==='day'?'Daylight':live.lightingMode==='evening'?'Evening':'Night'):
     initialEnvironmentLabel(live.lightingMode,live.sitePower);

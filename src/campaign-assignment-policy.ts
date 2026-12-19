@@ -8,7 +8,8 @@ import type {BuildingArchetype} from './breach-site.ts';
 import type {IncidentDefinition} from './briefing/briefing-types.ts';
 import {OPERATIONS_ASSIGNMENTS} from './briefing/operations-assignment-catalog.ts';
 import {assignmentHash,selectCampaignAssignment} from './campaign-assignment-selection.ts';
-import {campaignEnvironment,operationEnvironmentLabel,type OperationEnvironment,type EnvironmentWeights} from './equipment-operation-environment.ts';
+import {validDeploymentMinute} from './environment-conditions.ts';
+import {campaignEnvironment,withDeploymentTime,operationEnvironmentLabel,type OperationEnvironment,type EnvironmentWeights} from './equipment-operation-environment.ts';
 export type AssignmentBand='opening'|'established'|'veteran';
 export type CampaignAssignmentV1=Readonly<{version:1;profile:'operations';incidentId:string;archetype:BuildingArchetype;band:AssignmentBand;environment:OperationEnvironment;hostileLimit:number;propertyPlanV1?:PropertyPlanV1;encounterPacingV1?:true}>;
 export type AssignmentSettings=Readonly<{maxRisk:1|2|3;riskMix:readonly [number,number,number];expandedChance:number;hostileLimit:number;environment:EnvironmentWeights;window:number}>;
@@ -45,7 +46,7 @@ export function assignAuthoredCampaignContract(contract:Contract,profileId:Assig
  const actualBand=routine?'opening':band;
  const risk=assignmentRisk(contract,settings,routine);
  const scale=sample(contract.seed,0x11734)<settings.expandedChance?'expanded':'standard';
- const environment=campaignEnvironment(contract.seed,profile.forceContext,undefined,undefined,undefined,routine?profile.routineEnvironment:settings.environment);
+ const environment=withDeploymentTime(campaignEnvironment(contract.seed,profile.forceContext,undefined,undefined,undefined,routine?profile.routineEnvironment:settings.environment),contract.seed);
  const independent=!contract.followUpOf&&!contract.continuity;
  const propertyPlanV1=!independent?undefined:rotationPlan(
   selected.archetype,assignmentHash(contract.seed^0x76d3e19),recent.slice(-24).flatMap(k=>
@@ -68,7 +69,8 @@ export function validCampaignAssignment(value:unknown,kind:OperationKind):value 
    (a.propertyPlanV1===undefined||!propertyPlans(a.archetype).includes(a.propertyPlanV1)))return false;
  if(Object.hasOwn(a,'encounterPacingV1')&&a.encounterPacingV1!==true)return false;
  const e=a.environment;
- return !!e&&typeof e==='object'&&Object.keys(e).every(k=>['mode','power','blackoutIntent','emergencyPattern'].includes(k))&&
+ return !!e&&typeof e==='object'&&Object.keys(e).every(k=>['mode','power','blackoutIntent','emergencyPattern','deploymentMinute'].includes(k))&&
+  (e.deploymentMinute===undefined||validDeploymentMinute(e.deploymentMinute))&&
   ['day','evening','night','emergency','blackout'].includes(e.mode)&&['supplied','partial','outage','backup'].includes(e.power)&&
   (e.blackoutIntent===undefined||e.blackoutIntent==='defender')&&(e.emergencyPattern===undefined||e.emergencyPattern==='steady'||e.emergencyPattern==='intermittent')&&
   (e.mode!=='emergency'||e.power==='backup')&&(e.mode!=='blackout'||e.power==='outage');

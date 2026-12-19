@@ -118,7 +118,7 @@ export class SiteFixtureLightingPresenter{
     this.scene.remove(old);old.dispose();this.scene.add(this.head);
    }
   }
-  const shade=!localLighting&&roomAwareLighting(s)?roomShadeOpacity(s.lightingMode):0;
+  const shade=!localLighting&&roomAwareLighting(s)?roomShadeOpacity(s.lightingMode,s.deploymentMinute):0;
   const shadePositions=this.shadeGeometry.getAttribute('position') as THREE.BufferAttribute;
   let shadeVertex=0;
   // Same architectural disclosure; no hidden fixture or power inference.

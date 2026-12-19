@@ -46,7 +46,9 @@ export function createSitePowerState(site:Site,
  * it does not mutate the site, fog, world geometry or an existing recording.
  */
 export function setSessionLightingMode(s:Session,mode:LightingMode):void{
- if(s.lightingMode===mode&&s.sitePower?.mode===mode)return;
+ if(s.lightingMode===mode&&s.sitePower?.mode===mode&&s.deploymentMinute===undefined)return;
+ // Explicit Quick Play presets replace a restored favorite's authored clock.
+ delete s.deploymentMinute;
  const roomAware=s.sitePower?.ambientModel==='room-aware';
  s.lightingMode=mode;
  if(!s.started)for(const actor of s.operators)updateNpcAmbientLight(s,actor);

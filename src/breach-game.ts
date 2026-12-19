@@ -483,6 +483,8 @@ export type Session=Omit<TacticalState,'operators'> & {
   trainingHits?:Record<string,import('./training/training-targets.ts').TrainingTargetStrike>;
   /** L1.1 live electrical authority; absent in historical sessions. */
   sitePower?:import('./equipment-site-power.ts').SitePowerState;
+  /** Fixed local clock for authored deployments, independent of electric power. */
+  deploymentMinute?:number;
   /** Invalidate light samples on portable light/power edits in this 8 Hz bucket. */
   illuminationRevision:number;
   operators:TeamActor[];civilians:CivilianActor[];

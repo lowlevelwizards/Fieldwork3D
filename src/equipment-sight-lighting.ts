@@ -61,7 +61,7 @@ export type LocalIlluminationField={key:string;staticKey:string;portableKey:stri
  visibleKey:string;infraredKey:string;ambient:number;roomTemperature:ReadonlyMap<string,number>;roomFill:ReadonlyMap<string,number>;enclosedFloor:number};
 type Snapshot={field:LocalIlluminationField;bucket:number;revision:number;mode:LightingMode;
  site:NonNullable<Session['site']>;powerIdentity:Session['sitePower'];powerRevision:number;illuminationRevision:number;
- levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>;readyLights:string};
+ levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>;readyLights:string;minute?:number};
 const snapshots=new WeakMap<Session,Snapshot>();
 const NO_LEVELS:ReadonlyMap<string,number>=new Map();
 /** Shares one eight-Hz field sample across every observer/subject pairing. */
@@ -78,7 +78,8 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
  if(cached&&cached.site===site&&cached.bucket===bucket&&
    cached.revision===session.objectRevision&&cached.mode===session.lightingMode&&
    cached.powerIdentity===power&&cached.powerRevision===powerRevision&&
-   cached.illuminationRevision===illuminationRevision&&cached.readyLights===readyLights)return cached.levels;
+   cached.illuminationRevision===illuminationRevision&&cached.readyLights===readyLights&&
+   cached.minute===session.deploymentMinute)return cached.levels;
  const staticLighting=resolvedStaticLighting(session)!;
  const {program,temperature:roomTemperature}=staticLighting.electrical;
  const {roomFill}=staticLighting;
@@ -117,7 +118,7 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   sampleInfrared:p=>irSources.length?illuminationAt(p,irSources,blockers,0):0
  };
  snapshots.set(session,{field,site,powerIdentity:power,bucket,revision:session.objectRevision,
-  mode:session.lightingMode,powerRevision,illuminationRevision,levels,infrared,readyLights});
+  mode:session.lightingMode,powerRevision,illuminationRevision,levels,infrared,readyLights,minute:session.deploymentMinute});
  return levels;
 }
 

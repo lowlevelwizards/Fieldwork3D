@@ -2,6 +2,7 @@
  * Uses the existing physical room program, not arbitrary world-space dots.
  * This is an authoring contract for both tactical illumination and rendering.
  */
+import {deploymentLightAt} from './environment-conditions.ts';
 import type {Site} from './breach-site.ts';
 import {electricalScope,scopedLightingCircuit} from './worldgen/electrical-scope.ts';
 import {roomContainsPoint,roomFloorPoint} from './worldgen/room-footprint.ts';
@@ -126,12 +127,14 @@ export function emergencyLightPhase(state:SitePowerState|undefined,seconds:numbe
  return state?.emergencyPattern==='intermittent'&&state.circuits['backup:emergency']?Math.floor(Math.max(0,seconds)/1.5)%2:0;
 }
 function poweredSiteLighting(site:Site,mode:LightingMode,
- state:SitePowerState,seconds:number):SiteLightingProgram{
- const ambient=mode==='day'?.85:mode==='evening'?.44:
-  state.ambientModel==='room-aware'||mode==='night'?.10:mode==='blackout'?.035:.055;
+ state:SitePowerState,seconds:number,minute?:number):SiteLightingProgram{
+ const sky=deploymentLightAt(minute);
+ const ambient=sky?.ambient??(mode==='day'?.85:mode==='evening'?.44:
+  state.ambientModel==='room-aware'||mode==='night'?.10:mode==='blackout'?.035:.055);
+ const outsideLights=sky?.exteriorFixtures??(mode!=='day');
  const fixtures:SiteLight[]=[];
  for(const f of siteLightingTopology(site)){
-  if((!f.emergencyOnly&&state.switches[f.switchId??f.id]===false)||((f.kind==='street'||f.propertyExterior)&&mode==='day'))continue;
+  if((!f.emergencyOnly&&state.switches[f.switchId??f.id]===false)||((f.kind==='street'||f.propertyExterior)&&!outsideLights))continue;
   if(f.emergencyOnly&&(state.circuits[f.backupOf??'mains:0']||!state.circuits['backup:emergency']))continue;
   const mains=!f.emergencyOnly&&(site.electricalLayout&&f.kind==='street'?(state.publicLighting??true):state.circuits[f.mainCircuit])&&!f.failed;
   const backup=!mains&&(f.emergencyOnly||f.backupEligible)&&state.circuits['backup:emergency']&&
@@ -153,8 +156,8 @@ function poweredSiteLighting(site:Site,mode:LightingMode,
 }
 /** No power override means strictly historical preset-only behavior. */
 export function planSiteLighting(site:Site,mode:LightingMode='day',
- power?:SitePowerState,seconds=0):SiteLightingProgram{
- if(power&&power.mode===mode)return poweredSiteLighting(site,mode,power,seconds);
+ power?:SitePowerState,seconds=0,minute?:number):SiteLightingProgram{
+ if(power&&power.mode===mode)return poweredSiteLighting(site,mode,power,seconds,minute);
  const ambient=mode==='day'?.85:mode==='evening'?.44:
   mode==='night'?.10:mode==='blackout'?.035:.055;
  const fixtureCount=Math.min(LIGHT_CAP,site.rooms.length);

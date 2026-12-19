@@ -1,3 +1,4 @@
+import {validDeploymentMinute} from './environment-conditions.ts';
 import {DEPLOYMENT_SLOTS,MAX_DEPLOYMENT_SIZE} from './breach-deployment-slots.ts';
 /** Replay R3: portable mission-start favorites, not live-state snapshots.
  * Practice rematches restore the resolved world and pre-GO squad via the
@@ -17,6 +18,7 @@ const validStart=(s:unknown):s is MissionStartSnapshot=>{
     typeof v.missionType==='string'&&
     ['clear','intel','rescue','hold','capture'].includes(v.missionType)&&
     typeof v.intelMode==='string'&&typeof v.lightingMode==='string'&&
+    (v.deploymentMinute===undefined||validDeploymentMinute(v.deploymentMinute))&&
     typeof v.scale==='string'&&typeof v.entryId==='string'&&
     !!v.site&&typeof v.site==='object'&&Array.isArray(v.site.rooms)&&
     Array.isArray(v.site.spawn)&&Array.isArray(v.squad)&&

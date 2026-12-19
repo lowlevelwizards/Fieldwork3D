@@ -28,6 +28,7 @@ import {rebuildFrameIdIndex} from './breach-frame-lookup.ts';
 import {FrameActorNeighborhoodIndex} from './breach-actor-neighborhood.ts';
 import {groundBloodFootprintOccluded,groundMarkHiddenByWallFromCamera,groundMarkOccludedFromCamera}
   from './breach-ground-geometry.ts';
+import {deploymentLightAt} from './environment-conditions.ts';
 import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
 import {transientLightingGeometry} from './rendering/breach-transient-light-geometry.ts';
 import {roomAwareLighting} from './equipment-room-daylight.ts';
@@ -311,7 +312,7 @@ export class TacticalScene3D{
    new URLSearchParams(location.search).get('lighting')!=='legacy';
   private graphicWorldMaterialCount=0;
   private graphicOperatorRestyles=0;
-  private appliedLightingMode:import('./equipment-site-lighting.ts').LightingMode|null=null;
+  private appliedLightingMode:import('./equipment-site-lighting.ts').LightingMode|number|null=null;
   private readonly quality:ReturnType<typeof graphicsBudget>;
   /** Shelved: default direct rendering, including old saved Subtle/Strong. */
   private miniFocusMode=initialMiniatureFocusMode(
@@ -2261,8 +2262,14 @@ export class TacticalScene3D{
       this.photoLiveBodycam&&!replayDisclosurePolicy&&
       this.replayBodycam.actorId===selected);
     const exteriorMode=exteriorLightingMode(s.lightingMode,roomAwareLighting(s));
-    if(this.appliedLightingMode!==exteriorMode){
-      const mood=lightingPresentation(exteriorMode);
+    const sky=deploymentLightAt(s.deploymentMinute);
+    const lightingKey=sky?s.deploymentMinute!:exteriorMode;
+    if(this.appliedLightingMode!==lightingKey){
+      const mood=sky??lightingPresentation(exteriorMode);
+      this.hemisphere.color.setHex(sky?.skyColor??(this.graphicLookEnabled?STUDIO_INSPECTION_LIGHT.sky:0xdde8df));
+      this.hemisphere.groundColor.setHex(sky?.groundColor??(this.graphicLookEnabled?studioShadowPalette('plum-plus').ground:0x24302e));
+      this.sun.color.setHex(sky?.sunColor??(this.graphicLookEnabled?STUDIO_INSPECTION_LIGHT.key:0xf4dab4));
+      if(this.scene.background instanceof THREE.Color)this.scene.background.setHex(sky?.background??0x182a2a);
       this.hemisphere.intensity=this.graphicLookEnabled?
        mood.hemisphere*(STUDIO_INSPECTION_LIGHT.hemiIntensity/1.18):
        mood.hemisphere;
@@ -2270,7 +2277,7 @@ export class TacticalScene3D{
       if(this.graphicLookEnabled)
        this.graphicFill.intensity=STUDIO_INSPECTION_LIGHT.fillIntensity*
         G.plumFillBoost*(mood.sun/2.35);
-      this.appliedLightingMode=exteriorMode;
+      this.appliedLightingMode=lightingKey;
     }
     const localOptic=!replay&&!replayDisclosurePolicy?s.operators.find(a=>a.id===selected&&a.side==='blue'):undefined;
     const opticMode=nvgOperational(localOptic)?issuedNightVision(localOptic?.equipment)==='dual-tube'?2:1:0;
@@ -2516,7 +2523,9 @@ export class TacticalScene3D{
     const squad=team(s);
     const selectedActor=squad.find(a=>a.id===selected);
     const shadowPoint=selectedActor?.p??this.view.focus;
-    this.sun.position.set(shadowPoint.x-145,250,shadowPoint.y+175);
+    const lightDirection=sky?.shadowDirection;
+    if(lightDirection)this.sun.position.set(shadowPoint.x+lightDirection.x*300,lightDirection.y*300,shadowPoint.y+lightDirection.z*300);
+    else this.sun.position.set(shadowPoint.x-145,250,shadowPoint.y+175);
     this.sun.target.position.set(shadowPoint.x,0,shadowPoint.y);
     this.sun.target.updateMatrixWorld();
     // Hide undiscovered geometry at object level, including its shadows.
@@ -3948,7 +3957,7 @@ export class TacticalScene3D{
       site:s.site?.seed??null,phase:s.phase,selected,
       focusX:shadowPoint.x,focusY:shadowPoint.y,
       objectRevision:s.objectRevision,known:s.seenGround.size,
-      intelMode:s.intel.mode,lighting:s.lightingMode,
+      intelMode:s.intel.mode,lighting:sky?String(lightingKey):s.lightingMode,
       actors:s.operators,doors:s.doors,
       poseTime:this.terminalPoseSeconds,simulationTime:s.seconds,
       appearanceKey:this.shadowAppearanceKey

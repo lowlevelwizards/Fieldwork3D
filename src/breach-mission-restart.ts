@@ -17,6 +17,7 @@ export type MissionStartSnapshot={
   missionType:Session['missionType'];
   intelMode:Session['intel']['mode'];
   lightingMode:Session['lightingMode'];
+  deploymentMinute?:number;
   /** Optional for all pre-L1.1 mission favorites. */
   sitePower?:Session['sitePower'];
   scale:SiteScale;
@@ -35,6 +36,7 @@ export function captureMissionStart(session:Session,
     missionType:session.missionType,
     intelMode:session.intel.mode,
     lightingMode:session.lightingMode,
+    ...(session.deploymentMinute!==undefined?{deploymentMinute:session.deploymentMinute}:{}),
     sitePower:copySitePowerState(session.sitePower),
     scale:session.site?.scale??fallbackScale,
     entryId,

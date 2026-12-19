@@ -9,7 +9,7 @@ import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
 import {doorYaw} from './breach-core.ts';
 type Program={
  site:NonNullable<Session['site']>;mode:LightingMode;power:Session['sitePower'];
- revision:number;phase:number;program:SiteLightingProgram;
+ revision:number;phase:number;minute?:number;program:SiteLightingProgram;
  indirect:ReadonlyMap<string,number>;temperature:ReadonlyMap<string,number>;
 };
 const cache=new WeakMap<Session,Program>();
@@ -19,11 +19,11 @@ export function resolvedLightingProgram(s:Session):Program|null{
  const revision=power?.revision??-1,phase=emergencyLightPhase(power,s.seconds);
  const previous=cache.get(s);
  if(previous&&previous.site===site&&previous.mode===mode&&previous.power===power&&
-  previous.revision===revision&&previous.phase===phase)return previous;
- const program=planSiteLighting(site,mode,power,s.seconds);
+  previous.revision===revision&&previous.phase===phase&&previous.minute===s.deploymentMinute)return previous;
+ const program=planSiteLighting(site,mode,power,s.seconds,s.deploymentMinute);
  const temperature=new Map<string,number>();
  for(const f of program.fixtures)if(f.kelvin!==undefined)temperature.set(f.roomId,f.kelvin);
- const next={site,mode,power,revision,phase,program,indirect:roomFixtureAmbient(program),temperature};
+ const next={site,mode,power,revision,phase,minute:s.deploymentMinute,program,indirect:roomFixtureAmbient(program),temperature};
  cache.set(s,next);return next;
 }
 

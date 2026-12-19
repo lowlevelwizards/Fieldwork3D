@@ -145,3 +145,50 @@ export function clockLabel(hour: number): string {
   const minutes = minuteOfDay % 60;
   return h.toString().padStart(2, '0') + ':' + minutes.toString().padStart(2, '0');
 }
+
+/** Tactical deployment uses the same clock/sun curve with six display
+ * windows. Store an integer minute (local fictional site time), not a label. */
+export type DeploymentPeriod='Dawn'|'Morning'|'Midday'|'Golden hour'|'Dusk'|'Night';
+export function validDeploymentMinute(value:unknown):value is number{
+ return typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<1440;
+}
+export function deploymentPeriod(minute:number):DeploymentPeriod{
+ return minute<288||minute>=1230?'Night':minute<438?'Dawn':
+  minute<630?'Morning':minute<1005?'Midday':minute<1125?'Golden hour':'Dusk';
+}
+export function deploymentTimeLabel(minute:number):string{
+ return clockLabel(minute/60)+' '+deploymentPeriod(minute);
+}
+
+/** One exterior sample for simulation, openings and both tactical views.
+ * Electrical supply is deliberately absent. Memoization is bounded because
+ * the mission clock is fixed; we never recompute the sun curve per frame. */
+function sampleDeploymentLight(minute:number){
+ const sky=environmentAtHour(minute/60);
+ const skyGain=Math.max(0,Math.min(1,(sky.fillIntensity-.24)/.89));
+ const direct=Math.max(0,Math.min(1,sky.sunlight/2.25));
+ const ambient=.10+.68*skyGain+.07*direct;
+ const period=deploymentPeriod(minute);
+ const tint=(value:number,scale:number)=>((Math.round((value>>16)*scale)<<16)|
+  (Math.round(((value>>8)&255)*scale)<<8)|Math.round((value&255)*scale));
+ return Object.freeze({
+  period,ambient,night:period==='Night',exteriorFixtures:ambient<.54,
+  hemisphere:.33+.85*skyGain,sun:.18+2.17*direct,
+  floorTint:.49*Math.max(0,1-ambient/.85),
+  floorColor:cssColor(tint(blendColor(sky.skyTop,sky.skyHorizon,direct*.75),.28)),
+  skyColor:sky.fillColor,groundColor:tint(sky.groundFillColor,.46),
+  sunColor:blendColor(sky.fillColor,sky.sunColor,Math.min(1,direct*3)),
+  background:tint(sky.skyTop,.43),
+  shadowDirection:period==='Night'?null:Object.freeze({...sky.sunDirection,y:Math.max(.26,sky.sunDirection.y)}),
+ });
+}
+const deploymentLightCache=new Map<number,ReturnType<typeof sampleDeploymentLight>>();
+export function deploymentLightAt(minute:number|undefined){
+ if(!validDeploymentMinute(minute))return undefined;
+ const previous=deploymentLightCache.get(minute);
+ if(previous)return previous;
+ const sample=sampleDeploymentLight(minute);
+ if(deploymentLightCache.size>=96)deploymentLightCache.delete(deploymentLightCache.keys().next().value!);
+ deploymentLightCache.set(minute,sample);
+ return sample;
+}

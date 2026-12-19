@@ -1,3 +1,4 @@
+import {validDeploymentMinute} from './environment-conditions.ts';
 import {validAcousticHistory} from './breach-acoustic-visual.ts';
 import {readShieldState} from './breach-shield-state.ts';
 import {COVERING_FAMILIES,COVERING_POSITIONS} from './breach-window-coverings.ts';
@@ -169,6 +170,7 @@ export function replayArchiveIsValid(input:unknown):input is ReplayArchiveV1{
      typeof a.id!=='string'||!allowed(a.id)||
      !Number.isFinite(a.createdAt)||
      !a.manifest?.site||a.manifest.schemaVersion!==2||
+     (a.manifest.deploymentMinute!==undefined&&!validDeploymentMinute(a.manifest.deploymentMinute))||
      !Array.isArray(a.frames)||a.frames.length<2||a.frames.length>12000||
      !Array.isArray(a.battleEvents)||
      !Array.isArray(a.executionEvents)||

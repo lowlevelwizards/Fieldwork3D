@@ -3520,7 +3520,8 @@ export class CampaignScreen{
    if(dossier.context&&dossier.context!==dossier.lead)add('CONTEXT',dossier.context);
   }else add('OBJECTIVE',view.description,true);
   const conditions=contractEnvironment(contract,campaignEnemyContext('mission',campaign));
-  add('CONDITIONS',operationEnvironmentLabel(conditions)+(career||operations?'':'. Interior lighting may vary.'),!operations);
+  const clockBriefed=operations&&conditions.deploymentMinute!==undefined;
+  if(!clockBriefed)add('CONDITIONS',operationEnvironmentLabel(conditions)+(career||operations?'':'. Interior lighting may vary.'),!operations);
   const graphLocation=graphLocationLabel(contract);
   if(!dispatch){
    if(graphLocation)add('REPORTED LOCATION',graphLocation);
@@ -3590,7 +3591,10 @@ export class CampaignScreen{
     if(campaign.command){const range=commandFundingRange(contract.reward);caseFacts.append(node('p','campaign-note','Successful operation: '+range.minimum+'–'+range.maximum+' CR based on grade. Failure earns no completion allocation.'))}
     panel.append(caseFacts,primaryInfo);
    }
-  }else panel.append(primaryInfo,caseFacts);
+  }else{
+   if(clockBriefed)panel.append(node('p','campaign-briefing-site',operationEnvironmentLabel(conditions)));
+   panel.append(primaryInfo,caseFacts);
+  }
   const extra=node('details','campaign-preflight-extra');
   extra.append(node('summary','',career?'Review intelligence':dispatch?'ADDITIONAL INTELLIGENCE':'CASE INTELLIGENCE & TERMS'),info);
   panel.append(extra);

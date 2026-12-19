@@ -18,6 +18,7 @@ import type {OperationDossierV1} from './briefing/briefing-types.ts';
 import {MissionRecorder} from './breach-replay.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {applyReplayActorIdentity} from './breach-replay-manifest.ts';
+import {validDeploymentMinute} from './environment-conditions.ts';
 import {setSessionLightingMode,copySitePowerState} from './equipment-site-power.ts';
 import {campaignEnvironment,prepareMissionEnvironment,freshQuickPower} from './equipment-operation-environment.ts';
 import {issuePracticeNightKit,issuePracticeFlashlightKit} from './equipment-training-flashlight-kit.ts';
@@ -119,6 +120,8 @@ export class BreachMissionController{
        propertyPlanV1:request.propertyPlanV1,operationsPacing:request.operationsPacing,campaignPressure:request.campaignPressure,hostileLimit:request.hostileLimit,careerBand:request.careerBand,pressure:request.pressure},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
     setSessionLightingMode(session,request.trainingLighting??
       request.restartStart?.lightingMode??prefs.selectedLightingMode);
+    if(validDeploymentMinute(request.restartStart?.deploymentMinute))
+      session.deploymentMinute=request.restartStart.deploymentMinute;
     if(request.restartStart?.sitePower)
       session.sitePower=copySitePowerState(request.restartStart.sitePower);
     // A fresh campaign contract owns its conditions, never a global Quick
@@ -247,6 +250,7 @@ export class BreachMissionController{
       manifest?.missionType,
       site?structuredClone(site):undefined,{},site&&manifest?manifest.actors.filter(a=>a.side==='blue').length:undefined);
     setSessionLightingMode(session,manifest?.lightingMode??live.lightingMode);
+    if(validDeploymentMinute(manifest?.deploymentMinute))session.deploymentMinute=manifest.deploymentMinute;
     if(manifest?.sitePower)session.sitePower=copySitePowerState(manifest.sitePower);
     session.operationDossier=manifest?.dossier?
       structuredClone(manifest.dossier):undefined;
