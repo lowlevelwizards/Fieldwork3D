@@ -41,6 +41,8 @@ import {effectiveCampaignRules} from './campaign-rules.ts';
 import {isDispatchPilot,mayChooseCampaignContent}
  from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
+import {publicNarrativeFacts} from './briefing/dispatch-narrative.ts';
+import {operationsMissionBrief} from './briefing/operations-mission-brief.ts';
 import {dispatchCaseDossier} from './dispatch-case-dossier.ts';
 import {graphLocationLabel,graphSourceNarrative} from './dispatch-campaign-graph.ts';
 import {focusCampaignDetail} from './ui/campaign/focused-detail.ts';
@@ -3471,7 +3473,8 @@ export class CampaignScreen{
  /** Review only information the contract already reveals. Acceptance is a separate action. */
  private reviewContract(contract:Contract,campaign:CampaignState,returnLabel='RETURN TO CONTRACTS'){
   const career=!!campaign.dispatchCareerProfile;
-  const sharedIntelligence=career||isOperationsCareer(campaign);
+  const operations=isOperationsCareer(campaign);
+  const sharedIntelligence=career||operations;
   if(career&&campaign.activeContractId)return;
   if(career)this.closeCareerBriefing?.();
   if(career&&this.preparationContractId){this.preparationContractId=null;this.preparationCampaignId=null;for(const banner of this.root.querySelectorAll('.campaign-preparation-return'))banner.remove();}
@@ -3490,18 +3493,26 @@ export class CampaignScreen{
   const dispatch=isDispatchPilot(campaign);
   const duty=campaignDutyPolicy(campaign);
   panel.append(node('div','campaign-eyebrow',dispatch?'DISPATCH / ASSIGNMENT BRIEFING':view.category+' / PREDEPLOYMENT REVIEW'),heading);
-  if(dispatch)panel.classList.add('campaign-preflight-compact','campaign-hierarchy-briefing');
+  if(dispatch||operations)panel.classList.add('campaign-preflight-compact','campaign-hierarchy-briefing');
   if(career)panel.classList.add('cxr-briefing');
 
   const info=node('div','campaign-preflight-fields');
   const primaryInfo=node('div','campaign-preflight-primary');
   const add=(label:string,value:string,primary=false)=>{
    const section=node('div','campaign-preflight-field');
-   if(dispatch&&primary)section.dataset.briefingRole=label.startsWith('SITUATION')?'situation':label==='OBJECTIVE'?'objective':'intelligence';
+   if((dispatch||operations)&&primary)section.dataset.briefingRole=
+    label.startsWith('SITUATION')||label==='COMPLICATION'?'situation':label==='OBJECTIVE'?'objective':'intelligence';
    section.append(node('span','',label),node('p','',value));
    (primary?primaryInfo:info).append(section);
   };
-  if(dossier){
+  if(operations){
+   const brief=operationsMissionBrief(contract.kind,contractObjectiveIntel(contract),!!contract.recoveryOperatorId);
+   add('OBJECTIVE',brief.objective,true);
+   add('COMPLICATION',brief.complication,true);
+   add('UNKNOWN',brief.unknown,true);
+   const report=publicNarrativeFacts(contract)?.report;
+   if(report?.lead)add('REPORTED LEAD',report.lead);
+  }else if(dossier){
    add('SITUATION · REPORTED',dossier.lead,true);
    add('OBJECTIVE',dossier.objective,true);
    add('INTELLIGENCE',dossier.intelligence,true);
@@ -3509,14 +3520,16 @@ export class CampaignScreen{
    if(dossier.context&&dossier.context!==dossier.lead)add('CONTEXT',dossier.context);
   }else add('OBJECTIVE',view.description,true);
   const conditions=contractEnvironment(contract,campaignEnemyContext('mission',campaign));
-  add('CONDITIONS',operationEnvironmentLabel(conditions)+(career?'':'. Interior lighting may vary.'),true);
+  add('CONDITIONS',operationEnvironmentLabel(conditions)+(career||operations?'':'. Interior lighting may vary.'),!operations);
   const graphLocation=graphLocationLabel(contract);
   if(!dispatch){
    if(graphLocation)add('REPORTED LOCATION',graphLocation);
-   add('ASSIGNMENT',contract.kind.replace(/-/g,' ').toUpperCase());
-   add('LOCATION',contract.region);
-   add('RISK',['','LOW','MODERATE','HIGH'][contract.risk]);
-   add('REWARD / DEADLINE',incidentFundingLabel(campaign,contract)+' · DAY '+contract.deadline);
+   if(!operations){
+    add('ASSIGNMENT',contract.kind.replace(/-/g,' ').toUpperCase());
+    add('LOCATION',contract.region);
+    add('RISK',['','LOW','MODERATE','HIGH'][contract.risk]);
+    add('REWARD / DEADLINE',incidentFundingLabel(campaign,contract)+' · DAY '+contract.deadline);
+   }
   }
   if(contract.recoveryOperatorId){
    const patient=campaign.operators.find(o=>o.id===contract.recoveryOperatorId);
@@ -3530,7 +3543,7 @@ export class CampaignScreen{
    confirmed:'Confirmed objective room · exact marker authorized'
   } as const)[contractObjectiveIntel(contract)]);
   add('THREAT REPORT',({low:'Unconfirmed affiliation',medium:'Possible affiliation',high:'Affiliation, experience and issued equipment assessment'} as const)[contractThreatIntel(contract)]);
-  if(!dossier)add('INTELLIGENCE',{
+  if(!dossier&&!operations)add('INTELLIGENCE',{
    unknown:'Site layout and threats are unknown until discovered',
    scouted:'Exterior intelligence available; interior remains uncertain',
    'floor-plan':'Floor plan known; hostile positions remain unknown'

@@ -6,7 +6,7 @@ import {pointInExtraction} from './breach-extraction-zone.ts';
 import {equipmentUseReceipts} from './equipment-use-receipts.ts';
 import type {Session} from './breach-game.ts';
 import {team,enemies} from './breach-session-selectors.ts';
-import {operationBrief,assessOperation,type OperationKind} from './breach-operations.ts';
+import {operationBrief,assessOperation,HOLD_OBJECTIVE_SECONDS,type OperationKind} from './breach-operations.ts';
 import {casualtyCondition,stabilizationSummary} from './breach-casualty-status.ts';
 import {attributableCivilianHarm} from './breach-civilian-harm.ts';
 import {assessDispatchForce} from './dispatch-force-review.ts';
@@ -71,7 +71,8 @@ export function missionText(s:Session){
  if(s.site?.training)return 'TRAINING · '+s.site.name+' · PRACTICE';
   if(s.phase==='won')return s.handoverCompleted?(s.handoverUnresolvedThreats?'COMPLETE — INCOMPLETE SCENE SECURITY':'COMPLETE — SCENE HANDED OVER'):'COMPLETE — OPERATION SUCCESS';
   if(s.phase==='lost')return s.withdrawalCompleted?
-    (s.mission==='extract'||s.mission==='done'?'SQUAD WITHDRAWN · OBJECTIVE SECURED':'SQUAD WITHDRAWN · OBJECTIVE INCOMPLETE'):'MISSION FAILED';
+    (!s.squadExtractionRequired&&s.mission==='extract'||s.mission==='done'?'SQUAD WITHDRAWN · OBJECTIVE SECURED':
+     s.squadExtractionRequired&&s.missionType==='rescue'?'SQUAD WITHDRAWN · RESCUE NOT COMPLETED':'SQUAD WITHDRAWN · OBJECTIVE INCOMPLETE'):'MISSION FAILED';
   if(s.handoverRequested)return 'HANDOVER REQUESTED · AWAITING CONFIRMATION';
   if(confirmableSquadDeparture(s).some(a=>!s.departureAcknowledgedIds?.includes(a.id)))
     return 'SQUAD AT EXIT · RECOVER OPERATORS OR CONFIRM DEPARTURE';
@@ -86,12 +87,17 @@ export function missionText(s:Session){
   }
   if(s.missingRecoveryTargetId)return s.missingRecoveryHandoff?'MISSING OPERATOR EVACUATED · EXTRACT SQUAD':
     'RECOVER MISSING OPERATOR · DRAG OR CARRY TO EXTRACTION';
+  if(s.squadExtractionRequired&&s.mission==='clear'){
+    if(s.missionType==='intel')return 'LOCATE THE INTELLIGENCE PACKAGE';
+    if(s.missionType==='rescue')return 'LOCATE THE DESIGNATED PERSON';
+    if(s.missionType==='hold')return 'REACH THE HOLD POSITION';
+  }
   if(s.mission==='clear')return s.missionType==='capture'?
     'TAKE TARGET ALIVE · RESTRAIN OR TREAT IF DOWN':
     'CLEAR HOSTILES • SECURE OBJECTIVE';
   if(s.mission==='secure')return s.missionType==='hold'?
-    'HOLD OBJECTIVE • '+Math.floor(s.holdTime)+'/7 SECONDS':
-    s.missionType==='rescue'?'REACH PERSON IN TARGET ROOM':
+    'HOLD OBJECTIVE • '+Math.floor(s.holdTime)+'/'+HOLD_OBJECTIVE_SECONDS+' SECONDS':
+    s.missionType==='rescue'?(s.squadExtractionRequired?'FIND PERSON · SECURE OR ASSIST':'REACH PERSON IN TARGET ROOM'):
     s.missionType==='intel'?'REACH AND RECOVER INTELLIGENCE':
     s.missionType==='capture'?
       'SECURE TARGET · CHECK VITALS · TREAT IF BLEEDING':

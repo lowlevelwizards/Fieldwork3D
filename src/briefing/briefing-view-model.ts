@@ -1,5 +1,5 @@
 /** V3: one compact, truthful briefing card. UI reads this, not prose fragments. */
-import type {OperationKind,OperationBrief} from '../breach-operations.ts';
+import {HOLD_OBJECTIVE_SECONDS,type OperationKind,type OperationBrief} from '../breach-operations.ts';
 import type {IntelClaim,OperationDossierV1,ClaimConfidence,ClaimSource} from './briefing-types.ts';
 
 export type BriefingTab='threat'|'site'|'case'|'contract';
@@ -32,7 +32,7 @@ const steps:Record<OperationKind,readonly [BriefingStep,BriefingStep,BriefingSte
   {action:'EXTRACT',detail:'Escort person out'}],
  hold:[
   {action:'OCCUPY',detail:'Reach position'},
-  {action:'HOLD',detail:'7 sec uncontested'},
+  {action:'HOLD',detail:`${HOLD_OBJECTIVE_SECONDS} sec uncontested`},
   {action:'EXTRACT',detail:'Withdraw'}],
  capture:[
   {action:'STOP',detail:'Disable or surrender'},

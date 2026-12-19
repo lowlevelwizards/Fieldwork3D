@@ -3,6 +3,7 @@
  */
 import type {CampaignMode} from '../breach-app-mode.ts';
 import {dispatchNarrative,narrativeTruthIssues} from '../briefing/dispatch-narrative.ts';
+import {operationsMissionBrief} from '../briefing/operations-mission-brief.ts';
 import {compileMissionFacts} from '../briefing/mission-facts.ts';
 import {isOperationsCareer} from '../operations-campaign-profile.ts';
 import {createOperationDossier} from '../briefing/briefing-composer.ts';
@@ -214,19 +215,27 @@ function syncBriefingCard():void{
  briefingRenderedRoster=names;
  briefingRenderedEntry=config.getEntryId();
  briefingRenderedIncident=incident;
- const brief=operationBriefing(state);
+ const orders=state.squadExtractionRequired?operationsMissionBrief(state.missionType,
+  state.objectiveIntel?.level??'unknown',!!state.missingRecoveryTargetId):undefined;
+ const brief={...operationBriefing(state),...(orders?{
+  objective:orders.objective,condition:orders.condition,
+ }:{})};
  const model=createBriefingCardModel(state.missionType,brief,dossier);
  ui.briefingTitle.textContent=incident?.title??model.title;
  ui.briefingType.textContent=model.missionLabel.toUpperCase();
  const environment=dossier?.claims.find(c=>c.id==='environment')?.text;
  ui.briefingLocation.textContent=(incident?incident.region+' · ':'')+model.siteLabel+(environment?' · '+environment.split('.')[0]:'');
- ui.briefingPrimary.textContent=model.primary;
+ ui.briefingPrimary.textContent=orders?.objective??model.primary;
  ui.briefingSituationBlock.hidden=false;
- ui.briefingSituation.textContent=model.situation;
+ const situationLabel=ui.briefingSituationBlock.querySelector('h3');
+ if(situationLabel)situationLabel.textContent=orders?'COMPLICATION':'SITUATION';
+ ui.briefingSituation.textContent=orders?.complication??model.situation;
  ui.briefingThreat.textContent=model.threat.value;
- ui.briefingLayout.textContent=model.layout;
+ const layoutLabel=ui.briefingLayout.previousElementSibling?.querySelector('[data-briefing-layout-label]');
+ if(layoutLabel)layoutLabel.textContent=orders?'UNKNOWN':'SITE KNOWLEDGE';
+ ui.briefingLayout.textContent=orders?.unknown??model.layout;
  const steps=document.createDocumentFragment();
- model.steps.forEach((step,index)=>{
+ (orders?.steps??model.steps).forEach((step,index)=>{
   const cell=document.createElement('div');cell.className='fw-brief-v3-step';
   const head=document.createElement('strong');
   head.textContent=String(index+1).padStart(2,'0')+' / '+step.action;

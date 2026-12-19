@@ -220,18 +220,31 @@ function recordCompletedOperation(){
  withdrawButton.textContent='WITHDRAW SQUAD';
  withdrawButton.title='Order an organized withdrawal; surviving mobile operators must reach extraction';
  config.siteSettings.append(withdrawButton);
- withdrawButton.addEventListener('click',()=>{
+ let confirmingWithdrawal=false;
+ withdrawButton.addEventListener('click',async()=>{
   const state=config.getSession();
-  if(config.isReplaying()||!['mission','quick'].includes(config.getMode())||
+  if(confirmingWithdrawal||config.isReplaying()||!['mission','quick'].includes(config.getMode())||
      !state.started||!['running','planning'].includes(state.phase))return;
   if(state.withdrawalRequested){
    state.withdrawalRequested=false;
    state.departureAcknowledgedIds=undefined;
    if(state.pendingExtractionIds)state.pendingExtractionIds.length=0;
    showFieldworkActionFeedback('Withdrawal cancelled; already-extracted personnel remain evacuated');
-  }else if(requestWithdrawal(state)){
-   state.handoverRequested=false;
-   showFieldworkActionFeedback('Withdrawal ordered — move all mobile operators to extraction');
+  }else{
+   if(config.getMode()==='mission'&&state.squadExtractionRequired&&state.missionType==='rescue'&&
+      !state.extractedCivilians?.some(c=>c.rescueTarget)){
+    confirmingWithdrawal=true;
+    try{
+     if(!await confirmFieldworkAction({title:'Withdraw without the rescue?',
+      message:'You can still evacuate the person before the squad leaves. If you depart without them, the rescue will count as incomplete.',
+      confirmLabel:'ORDER WITHDRAWAL',danger:true}))return;
+    }finally{confirmingWithdrawal=false;}
+    if(config.getSession()!==state||config.isReplaying()||config.getMode()!=='mission')return;
+   }
+   if(requestWithdrawal(state)){
+    state.handoverRequested=false;
+    showFieldworkActionFeedback('Withdrawal ordered — move all mobile operators to extraction');
+   }
   }
   config.refreshHud();
  });
