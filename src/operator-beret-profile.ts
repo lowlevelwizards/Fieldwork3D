@@ -13,16 +13,17 @@ const band:readonly Point[]=[
 ];
 const hem=band.map(([x,y,z]):Point=>[x,y+.57,z]);
 const fold:readonly Point[]=[
- [-3.73,7.30,-4.43],[3.97,7.18,-4.50],[5.60,6.32,-3.33],
- [6.08,6.17,2.56],[4.18,6.92,4.47],[-3.66,7.18,4.44],
- [-4.49,7.18,3.58],[-4.55,7.30,-3.47]
+ [-3.83,7.47,-4.63],[3.96,7.33,-4.70],[6.29,6.48,-3.13],
+ [6.43,6.42,2.70],[4.31,7.09,4.64],[-3.73,7.36,4.62],
+ [-4.63,7.35,3.57],[-4.69,7.46,-3.44]
 ];
+// The end of the drape spans a broad plane instead of tapering to a tip.
 const topFootprint:readonly (readonly [number,number])[]=[
- [-2.70,-3.49],[2.96,-3.62],[4.48,-2.48],[4.81,1.59],
- [3.18,3.40],[-2.64,3.51],[-3.83,2.28],[-3.89,-2.18]
+ [-2.80,-3.67],[3.06,-3.75],[5.52,-2.68],[5.68,2.24],
+ [3.42,3.63],[-2.73,3.64],[-3.98,2.42],[-4.06,-2.36]
 ];
 // One shallow tilted roof: no radial shading or raised disc on top.
-const roof=topFootprint.map(([x,z]):Point=>[x,7.96-.13*x-.035*z,z]);
+const roof=topFootprint.map(([x,z]):Point=>[x,8.47-.158*x-.030*z,z]);
 const turnedUnder=band.map(([x,y,z]):Point=>[x*.86,y+.12,z*.86]);
 
 export const BERET_PROFILE_METRICS={

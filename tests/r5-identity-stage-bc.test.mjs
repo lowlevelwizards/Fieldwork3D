@@ -81,7 +81,12 @@ test('R5C: fitted beret is a small closed asymmetric mesh that covers the cube c
  assert.equal(geo.getAttribute('color').count,p.count);
  const box=geo.boundingBox;
  assert.ok(box.max.x+box.min.x>1.2,'overhang belongs to one side');
- assert.ok(box.max.y<8.7&&box.max.y>7.6,'low crown above the skull');
+ assert.ok(box.max.y>9&&box.max.y<9.35,'fuller crown without a tall cap');
+ assert.ok(box.max.x-box.min.x>11,'crown is visibly wider than the fitted base');
+ const outerSide=new Set();
+ for(let k=0;k<p.count;k++)if(p.getX(k)>6.2)outerSide.add(p.getZ(k));
+ assert.ok(Math.max(...outerSide)-Math.min(...outerSide)>5,
+  'the drape spans a broad outboard face instead of a single pointed vertex');
  assert.ok(Math.abs(box.min.z-m.frontExtent)<1e-5&&Math.abs(box.max.z-m.rearExtent)<1e-5);
  const edges=new Map(),point=i=>[p.getX(i),p.getY(i),p.getZ(i)].join(',');
  for(let i=0;i<idx.count;i+=3)for(let k=0;k<3;k++){
