@@ -47,6 +47,7 @@ export type WardrobeHeadLayers={
  headwear:Model;facewear:Model;eyewear:Model;headset:Model;
  headwearMaterials:Record<string,THREE.MeshStandardMaterial>;
  faceFabric:THREE.MeshStandardMaterial;
+ shemaghFabric:THREE.MeshStandardMaterial;
  faceFabricDefaultHex:number;
  eyewearFrame:THREE.MeshStandardMaterial;
  eyewearLens:THREE.MeshStandardMaterial;
@@ -107,6 +108,8 @@ export function createWardrobeHeadLayers(head:THREE.Group,
  // Masks/wraps, scarf folds and goggle webbing receive the soft edge;
  // lenses, rubber, metal shell hardware and translucent faces do not.
  faceFabric.userData.fieldworkStudioSoftGear=true;
+ const shemaghFabric=faceFabric.clone();
+ shemaghFabric.flatShading=false;
  const faceFabricDefaultHex=faceFabric.color.getHex();
  const eyewearFrame=new THREE.MeshStandardMaterial({color:0x24282b,
   roughness:.68,metalness:.03,flatShading:true});
@@ -244,7 +247,7 @@ export function createWardrobeHeadLayers(head:THREE.Group,
  for(const id of ['gaiter','shemagh','bandana'] as const){
   const model=g(facewear,id,true);
   defer(deferredFacewear,id,model,()=>{
-   const wrap=createD2FabricWrap(id,faceFabric);
+   const wrap=createD2FabricWrap(id,id==='shemagh'?shemaghFabric:faceFabric);
    model.add(wrap);
    // The long drape lies across the torso. Looking sideways must never
    // swing it through the upper chest or the shoulder straps.
@@ -305,7 +308,7 @@ export function createWardrobeHeadLayers(head:THREE.Group,
  for(const set of [headwear,facewear,eyewear,headset])
   for(const model of Object.values(set))consolidateVisualGroup(model);
  const layers:WardrobeHeadLayers={headwear,facewear,eyewear,headset,headwearMaterials,
-  faceFabric,faceFabricDefaultHex,eyewearFrame,eyewearLens,shemaghChest,
+  faceFabric,shemaghFabric,faceFabricDefaultHex,eyewearFrame,eyewearLens,shemaghChest,
   eyewearStrap,maskRubber,deferredEyewear,deferredHeadwear,
   deferredFacewear,deferredHeadset,twoHoleMouthCover,m1Cover,m1Retention,
   ssh40Retention,m56Extras,
@@ -324,6 +327,7 @@ export function updateWardrobeHeadLayers(layers:WardrobeHeadLayers,
  // Update the already allocated material; do not recreate meshes or geometry.
  layers.faceFabric.color.setHex(faceSolid?
   D2_FACE_SOLID_COLORS[faceSolid].hex:layers.faceFabricDefaultHex);
+ layers.shemaghFabric.color.copy(layers.faceFabric.color);
  layers.maskRubber.color.setHex(D2_MASK_COLORS[maskColor??'black'].hex);
  const frame=D2_FRAME_COLORS[d2Eye?.eyeFrame??'black'];
  const tint=D2_LENS_MATERIALS[d2Eye?.eyeTint??'clear'];

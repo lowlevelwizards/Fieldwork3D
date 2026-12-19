@@ -14,8 +14,27 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
  const root=new THREE.Group();root.name='d2-wrap-'+mode;
  root.userData.d2WrapMode=mode;
  const positions:number[]=[];
+ const corners:THREE.Vector3[]=[];
+ let surface=new Map<Point,THREE.Vector3>();
  const panel=(...p:Point[])=>{
-  for(let i=1;i+1<p.length;i++)positions.push(...p[0],...p[i],...p[i+1]);
+  // Treat each authored fold as a panel, not as separate shading triangles.
+  // A corner shared by panels receives one averaged normal. Ending a surface
+  // at a turned hem or overlapping tail keeps the cloth edge deliberate.
+  const n=new THREE.Vector3();
+  for(let i=0;i<p.length;i++){
+   const [ax,ay,az]=p[i], [bx,by,bz]=p[(i+1)%p.length];
+   n.x+=(ay-by)*(az+bz); n.y+=(az-bz)*(ax+bx); n.z+=(ax-bx)*(ay+by);
+  }
+  n.normalize();
+  const normals=p.map(point=>{
+   let sum=surface.get(point);
+   if(!sum){sum=new THREE.Vector3();surface.set(point,sum);}
+   return sum.add(n);
+  });
+  for(let i=1;i+1<p.length;i++){
+   positions.push(...p[0],...p[i],...p[i+1]);
+   corners.push(normals[0],normals[i],normals[i+1]);
+  }
  };
  const bridge=(lower:Ring,upper:Ring,start=0)=>{
   for(let i=start;i<4;i++){
@@ -48,6 +67,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   panel(endLeft,dropLeft,crease,endRight);
   panel(endRight,crease,dropRight);
   // A single rolled hem visible from low angles; no dangling voxels.
+  surface=new Map();
   panel(endLeft,endRight,[1.72,-8.58,-8.73],[-.92,-8.03,-8.60]);
  }else{
   // A low, broad crossover keeps the shemagh distinct from a hanging
@@ -60,9 +80,15 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   panel(lower[1],fold,nose,cheeks[1]);
   bridge(lower,cheeks,1);
   const inset=(p:Point):Point=>[p[0]*.92,p[1]-.15,p[2]*.84];
-  for(let i=0;i<4;i++){
-   const j=(i+1)%4;
-   panel(lower[i],lower[j],inset(lower[j]),inset(lower[i]));
+  {
+   const wrapSurface=surface;
+   surface=new Map();
+   const liner=lower.map(inset);
+   for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    panel(lower[i],lower[j],liner[j],liner[i]);
+   }
+   surface=wrapSurface;
   }
   if(mode==='head-wrap'){
    // A pitched crown and an off-side folded tail, not a fitted ski mask.
@@ -74,14 +100,18 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
    const edge:Point=[-3.32,5.78,4.67];
    const tip:Point=[-4.65,-2.50,5.60];
    const hem:Point=[-5.83,-1.88,5.42];
+   surface=new Map();
    panel(hem,tip,edge,crown[3]);
+   surface=new Map();
    panel(hem,tip,[-4.43,-2.29,5.27],[-5.64,-1.72,5.12]);
    panel(hem,[-5.64,-1.72,5.12],crown[3]);
   }
  }
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
- geometry.computeVertexNormals();
+ for(const corner of new Set(corners))corner.normalize();
+ geometry.setAttribute('normal',new THREE.Float32BufferAttribute(
+  corners.flatMap(({x,y,z})=>[x,y,z]),3));
  geometry.computeBoundingBox();
  geometry.computeBoundingSphere();
  const mesh=new THREE.Mesh(geometry,material);

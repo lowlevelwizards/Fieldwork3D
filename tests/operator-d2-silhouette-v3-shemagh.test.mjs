@@ -34,15 +34,34 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.ok(bounds.max.y>8&&bounds.min.x< -5&&bounds.max.z>5,
   'tall crown and off-side rear fold break the balaclava profile');
 });
+test('cloth panels share shading across their triangulation diagonals',()=>{
+ const wrap=createD2FabricWrap('shemagh',cloth);
+ for(const mode of wrap.children){
+  const geometry=mode.children[0].geometry;
+  const position=geometry.getAttribute('position'),normal=geometry.getAttribute('normal');
+  // The first two triangles are the first authored quad. Its diagonal
+  // endpoints occupy slots 0/3 and 2/4 in the existing fan triangulation.
+  for(const [a,b] of [[0,3],[2,4]]){
+   const v=(attribute,index)=>new THREE.Vector3().fromBufferAttribute(attribute,index);
+   assert.deepEqual(v(position,a).toArray(),v(position,b).toArray());
+   assert.deepEqual(v(normal,a).toArray(),v(normal,b).toArray());
+   assert.ok(Math.abs(v(normal,a).length()-1)<1e-6);
+  }
+ }
+});
 test('chest drape stays with the torso through a head turn and mode changes',()=>{
  for(const lazy of [false,true]){
   const rig=createOperatorRig('rook','blue',lazy);
   const apply=(mode,headwear='bare',facewear='shemagh')=>updateOperatorAppearance(rig,
-   {wardrobe:readWardrobe({version:1,styles:{facewear,headwear},d2FaceMode:mode})});
+   {wardrobe:readWardrobe({version:1,styles:{facewear,headwear},d2FaceMode:mode,d2FaceSolid:'coyote'})});
   apply('draped');
   const layers=rig.visualKit.wardrobeHead,drape=layers.shemaghChest;
   assert.equal(drape.parent.parent,rig.visualKit.visualChest);
   assert.ok(drape.visible);
+  assert.equal(drape.material,layers.shemaghFabric);
+  assert.equal(layers.shemaghFabric.flatShading,false);
+  assert.equal(layers.faceFabric.flatShading,true);
+  assert.equal(layers.shemaghFabric.color.getHex(),layers.faceFabric.color.getHex());
   const initial=drape.getWorldPosition(new THREE.Vector3());
   layers.facewear.shemagh.parent.parent.rotation.y+=.8;
   assert.ok(drape.getWorldPosition(new THREE.Vector3()).distanceTo(initial)<1e-6);
