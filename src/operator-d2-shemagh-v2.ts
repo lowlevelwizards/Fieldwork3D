@@ -24,11 +24,11 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   }
  };
  if(mode==='draped'){
-  // One shoulder fold and one uninterrupted planar face. The short,
+  // Boxy collar sides and one uninterrupted planar face. The short,
   // centered point does the work, not a series of shaded creases.
-  const collar=rim(-2.86,2.86,-3.92,3.02,-1.23);
+  const collar=rim(-3.93,3.93,-3.92,3.02,-1.23);
   const neck=rim(-1.65,1.65,-1.70,1.70,-1.44);
-  const base=rim(-3.66,3.66,-4.24,3.70,-3.12);
+  const base=rim(-3.93,3.93,-4.24,3.70,-3.12);
   bridge(base,collar,1);bridge(collar,neck);
 
   const cloth=(x:number,y:number):Point=>[x,y,-7.40+(y+3.35)*.44];

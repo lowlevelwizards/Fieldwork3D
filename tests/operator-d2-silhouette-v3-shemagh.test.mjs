@@ -25,6 +25,7 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.equal(hit(draped,0,1,-20),undefined,'draped mode leaves the face uncovered');
  for(const sign of [-1,1]){
   assert.ok(hit(draped,sign*2,-6,-20),'the main drape is centered');
+  assert.ok(hit(draped,sign*3.7,-2.1,-20),'the collar keeps nearly the full panel width');
   assert.equal(hit(draped,sign*2,-8,-20),undefined,'hem tapers toward one center point');
  }
  assert.ok(hit(face,0,2.75,-20)?.z< -4.5,'high crossover covers the nose');
