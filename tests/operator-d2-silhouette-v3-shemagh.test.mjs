@@ -195,10 +195,11 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
  }
  const {data,width}=shemaghWeaveTexture().image;
  assert.equal(width,64,'border and field share one deliberately coarse atlas');
- const stitches=(row)=>[...Array(8)].map((_,i)=>data[(row*width+i)*4]);
- assert.notDeepEqual(stitches(56),stitches(16),'the turn changes the weave, not just its position');
+ const stitches=(row,offset=0)=>[...Array(16)].map((_,i)=>data[(row*width+i+offset)*4]);
+ assert.notDeepEqual(stitches(56),stitches(15),'the course shifts visibly');
+ assert.deepEqual(stitches(56),stitches(15,3),'same weave and scale, not a second pattern');
  const {cloth:base,thread}=SHEMAGH_PALETTE.olive;
- const binding=Math.round((base>>16)+((thread>>16)-(base>>16))*.76);
+ const binding=Math.round((base>>16)+((thread>>16)-(base>>16))*.48);
  for(const center of [16,48])assert.equal(data[(38*width+center)*4],binding,'one woven hem binding');
  const uvAt=(mesh,x)=>new THREE.Raycaster(new THREE.Vector3(x,-4.75,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mesh)[0].uv.x;
@@ -225,9 +226,14 @@ test('authored yarn colors share one coarse texture shape, including inverted co
   const atlas=shemaghWeaveTexture(id);
   assert.equal(atlas,shemaghWeaveTexture(id),'shared per dye');
   if(id==='winter-white')continue; // Legacy keeps the previous lit-color ramp exactly.
-  assert.equal(rgb(atlas,3,0),base);
-  assert.equal(rgb(atlas,0,0),thread);
-  assert.equal(rgb(atlas,16,38)===thread,id==='red-white','only red on white gets the strongest border');
+  assert.equal(rgb(atlas,0,0),base);
+  const mix=amount=>[16,8,0].reduce((hex,shift)=>{
+   const start=(base>>shift)&255,end=(thread>>shift)&255;
+   return hex|(Math.round(start+(end-start)*amount)<<shift);
+  },0);
+  assert.equal(rgb(atlas,8,0),mix(.56),'woven lines soften the yarn against the cloth');
+  assert.equal(rgb(atlas,16,38),mix(id==='red-white'?.65:.48));
+  assert.notEqual(rgb(atlas,8,0),thread,'no full-strength accent pixels in the field');
  }
  assert.ok(SHEMAGH_PALETTE.brown.cloth<SHEMAGH_PALETTE.brown.thread);
  assert.ok(SHEMAGH_PALETTE.black.cloth<SHEMAGH_PALETTE.black.thread);

@@ -10,9 +10,8 @@ type UV=readonly [number,number];
 type Ring=readonly [Point,Point,Point,Point];
 // One coarse texel pitch for the body, crown and sewn border.
 const WEAVE_SIZE=64,WEAVE_PITCH=1.8,DRAPE_SLOPE=.49;
-// The top course is cut on the bias. Give it its own atlas strip at
-// the same pixel density so a periodic translation cannot realign it.
-const BIAS_ROW=54;
+// The tucked course uses the same weave, shifted a few texels sideways.
+const FOLD_ROW=54;
 const UPPER_PHASE:UV=[0,41];
 const NO_PHASE:UV=[0,0];
 const drapePitch=WEAVE_PITCH*Math.hypot(1,DRAPE_SLOPE);
@@ -169,8 +168,8 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  return root;
 }
 
-// A knotted diamond repeat and a simple, blocky woven stripe. Both motifs
-// use the same square texels; no stipple or finer thread layer at the edge.
+// Broad stepped diamonds and a narrow binding at a shared pixel pitch.
+const foldPhase=3;
 // One cached 64px atlas per used dye; shared by all rigs and both UI pickers.
 const weaveMaps=new Map<ShemaghColor,THREE.DataTexture>();
 export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):THREE.DataTexture{
@@ -190,23 +189,26 @@ export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):TH
  const size=WEAVE_SIZE,bytes=new Uint8Array(size*size*4);
  const charts=[bibChart(false),bibChart(true)];
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  const bias=y>=BIAS_ROW;
-  const row=y-BIAS_ROW;
-  const dx=(bias?x+4+row:x)%8,dy=(bias?row+2:y)%6,d=Math.min(dx,8-dx);
-  const line=d===Math.round(Math.min(dy,6-dy)*4/3);
-  const knot=(d===0&&dy===0)||(d===4&&dy===3);
-  let amount=knot?1:line?.88:0;
-  let previousTone=y<34||bias?(knot?205:line?233:255):(knot?196:line?225:255);
-  if(y>=35&&!bias){
+  const upper=y>=FOLD_ROW;
+  const dx=(x+(upper?foldPhase:0))%16;
+  const dy=(y-(upper?UPPER_PHASE[1]:0))%8;
+  const diamond=Math.min(dx,16-dx)+2*Math.min(dy,8-dy);
+  let amount=diamond>=7&&diamond<=9?.56:0;
+  // Existing Winter White keeps the legacy fabric and its original contrast.
+  const row=y-FOLD_ROW;
+  const oldX=(upper?x+4+row:x)%8,oldY=(upper?row+2:y)%6,d=Math.min(oldX,8-oldX);
+  const oldKnot=(d===0&&oldY===0)||(d===4&&oldY===3);
+  const oldLine=d===Math.round(Math.min(oldY,6-oldY)*4/3);
+  let previousTone=y<34||upper?(oldKnot?205:oldLine?233:255):(oldKnot?196:oldLine?225:255);
+  if(y>=35&&!upper){
    const {center,origin,topY,pointY,hemY,hemHalf,frontHalf}=charts[x<32?0:1];
    const off=Math.abs(x+.5-center)/WEAVE_PITCH;
    const hem=off<hemHalf?pointY+(hemY-pointY)*off/hemHalf:
     hemY+(topY-hemY)*(off-hemHalf)/(frontHalf-hemHalf);
    const edge=Math.floor(y+.5-(origin+(hem-pointY)*drapePitch));
    if(off<=frontHalf+1){
-    // The red-on-white border is deliberately bolder without adding fine detail.
-    if(edge<=1){amount=boldBorder?1:.76;previousTone=211;}
-    else if(edge===2){amount=boldBorder?.78:.35;previousTone=235;}
+    if(edge<=1){amount=boldBorder?.65:.48;previousTone=211;}
+    else if(edge===2){amount*=.46;previousTone=235;}
    }
   }
   bytes.set(legacyRamp?.get(previousTone)??[channel(16,amount),channel(8,amount),channel(0,amount),255],(y*size+x)*4);
