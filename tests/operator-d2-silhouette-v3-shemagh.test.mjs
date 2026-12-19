@@ -19,13 +19,15 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
   assert.ok(mode.children[0].geometry.getAttribute('position').count/3<=64,
    'broad cloth panels, no dense stepped tessellation');
  }
- assert.ok(draped.children[0].geometry.getAttribute('position').count/3<=29,
-  'one chest panel, one collar fold, and tucked edges');
+ assert.ok(draped.children[0].geometry.getAttribute('position').count/3<=49,
+  'one chest panel, one raised collar, and tucked edges');
  assert.ok(hit(draped,0,-8,-20)?.z< -9,'center point projects over the chest');
  assert.equal(hit(draped,0,1,-20),undefined,'draped mode leaves the face uncovered');
+ assert.ok(hit(draped,0,-.55,-20),'standing collar rises below the jaw');
+ assert.ok(hit(draped,5.10,10,0,0,-1,0)?.y< -3.0,'lower fold spreads over the shoulder');
  for(const sign of [-1,1]){
   assert.ok(hit(draped,sign*2,-6,-20),'the main drape is centered');
-  assert.ok(hit(draped,sign*3.7,-2.1,-20),'the collar keeps nearly the full panel width');
+  assert.ok(hit(draped,sign*3.7,-2.1,-20),'the collar has squared sides');
   assert.equal(hit(draped,sign*2,-8,-20),undefined,'hem tapers toward one center point');
  }
  assert.ok(hit(face,0,2.75,-20)?.z< -4.5,'high crossover covers the nose');
