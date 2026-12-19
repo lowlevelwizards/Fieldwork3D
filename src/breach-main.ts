@@ -1,7 +1,7 @@
 import {createFailureDebriefDelay} from './breach-failure-debrief-delay.ts';
 import {investigationScope} from './campaign-intelligence.ts';
 import {assignmentGeneration} from './campaign-assignment-policy.ts';
-import {operationsForce} from './operations-campaign-profile.ts';
+import {isOperationsCareer,operationsForce} from './operations-campaign-profile.ts';
 import {operatorAccent as colorFor} from './breach-operator-accent.ts';
 import {deploymentPlacements,validDeploymentPlacements} from './breach-game.ts';
 import {campaignEnemyContext,campaignAmbientPersonality} from './campaign-rules.ts';
@@ -413,6 +413,10 @@ const missionScreens=createBreachMissionScreens({
   appFlow.settingsVisibility(visible.settings);
  },
  getSession:()=>state,getCampaign:()=>campaign,getMode:()=>appFlow.mode,
+ getPlaytestMode:()=>appFlow.mode==='mission'?
+   (campaign&&isOperationsCareer(campaign)?'Operations':campaign?.rules?.template==='wasteland'?'Wasteland':'Dispatch'):
+   appFlow.mode==='training'?'Training':'Quick Play',
+ getViewMode:()=>viewMode,
  getIncident:()=>readDispatchIncident(),
  isReplaying:()=>replaying,briefingPreviewEnabled,
  getEntryId:()=>missionController.entryId,

@@ -63,6 +63,11 @@
         <button id="quickPlaySetup" type="button" hidden>MISSION SETUP</button>
       </div>
       <p class="site-settings-hint">BRIEFING reviews the objective. RESTART returns this mission to the beginning.</p>
+      <div class="site-settings-row">
+        <button id="copyPlaytestContext" type="button">COPY PLAYTEST CONTEXT</button>
+      </div>
+      <p id="playtestContextStatus" class="site-settings-hint" role="status">Copy the build, mission seed and timestamp to paste with a bug report.</p>
+      <textarea id="playtestContextText" class="playtest-context-text" aria-label="Playtest context to copy" rows="4" readonly hidden></textarea>
       <div class="saved-missions" aria-label="Favorite missions">
         <div class="replay-library-entry">
           <button id="openReplayLibrary" type="button">REPLAY LIBRARY</button>

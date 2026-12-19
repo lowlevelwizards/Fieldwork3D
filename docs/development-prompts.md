@@ -15,6 +15,7 @@ Implement [one player-visible outcome] on [branch/PR]. Done when [observable beh
 Resume [PR/branch] from [handoff link]. Start with its next action and compare the current head with the last verified SHA. Reuse prior findings and results unless the diff, new evidence, or a required CI check calls for fresh verification. Do not restart the audit by default.
 
 ## Bug fix
+For playtest issues, start with [the Fieldwork development loop](fieldwork-development-loop.md) and paste the in-game Playtest Context.
 
 Trace the reported behavior through relevant code paths. Fix the root cause using existing systems and run focused regression tests.
 

@@ -18,6 +18,7 @@ import {graphCaseCause,graphSituation} from '../dispatch-campaign-graph.ts';
 import type {DispatchIncidentContext} from '../dispatch-incident-context.ts';
 import {createBriefingCardModel,type BriefingReport,type BriefingTab}
  from '../briefing/briefing-view-model.ts';
+import {playtestContextText} from './fieldwork-playtest-context.ts';
 import {createTacticalSheetNavigation} from './tactical-sheet-navigation.ts';
 import {INTEL_MODES,type IntelMode} from '../breach-intel.ts';
 import {objectiveIntelDescription} from '../breach-objective-intel.ts';
@@ -89,7 +90,7 @@ export type MissionScreensHooks={
  operationsBoard:HTMLElement;operationsToggle:HTMLButtonElement;
  getSession:()=>Session;getCampaign:()=>CampaignState|null;
  getIncident?:()=>DispatchIncidentContext|null;
- getMode:()=> CampaignMode;
+ getMode:()=> CampaignMode;getPlaytestMode:()=>string;getViewMode:()=>ViewMode;
  isReplaying:()=>boolean;briefingPreviewEnabled:boolean;
  getEntryId:()=>string;hideWeaponChooser:()=>void;
  hideContextPalette:()=>void;
@@ -327,6 +328,32 @@ const closeSiteSettingsButton=requireCloseButton();
 closeSiteSettingsButton.addEventListener('click',()=>{
  closeMissionSettings();tacticalSheetNavigation.sync();
 });
+const copyContext=ui.siteSettings.querySelector<HTMLButtonElement>('#copyPlaytestContext');
+const contextStatus=ui.siteSettings.querySelector<HTMLElement>('#playtestContextStatus');
+const contextText=ui.siteSettings.querySelector<HTMLTextAreaElement>('#playtestContextText');
+function clearPlaytestContext(){
+ if(contextText){contextText.hidden=true;contextText.value='';}
+ if(contextStatus)contextStatus.textContent='Copy the build, mission seed and timestamp to paste with a bug report.';
+}
+copyContext?.addEventListener('click',async()=>{
+ if(!contextStatus||!contextText)return;
+ const value=playtestContextText({
+  session:config.getSession(),replay:config.isReplaying(),
+  build:document.querySelector<HTMLMetaElement>('meta[name="fieldwork-build"]')?.content,
+  mode:config.getPlaytestMode(),view:config.getViewMode(),entry:config.getEntryId(),
+ });
+ try{
+  await navigator.clipboard.writeText(value);
+  if(ui.siteSettings.hidden)return;
+  contextText.hidden=true;contextText.value='';
+  contextStatus.textContent='Copied. Paste it with what you expected and what actually happened.';
+ }catch{
+  if(ui.siteSettings.hidden)return;
+  contextText.value=value;contextText.hidden=false;
+  contextStatus.textContent='Clipboard unavailable. Copy the text below manually.';
+  contextText.focus();contextText.select();
+ }
+});
 const missionSettingsTabs=Array.from(ui.siteSettings.querySelectorAll<HTMLButtonElement>(
  '[data-site-tab]'));
 const missionSettingsPanels=Array.from(ui.siteSettings.querySelectorAll<HTMLElement>(
@@ -415,7 +442,7 @@ ui.siteSettingsToggle.addEventListener('click',()=>{
   collapseTacticalSheets(opening?'settings':null);
   ui.siteSettings.hidden=!opening;
   ui.siteSettingsToggle.setAttribute('aria-expanded',String(opening));
-  if(opening)selectMissionSettingsTab('mission');
+  if(opening){clearPlaytestContext();selectMissionSettingsTab('mission');}
   tacticalSheetNavigation.sync();
   if(opening)tacticalSheetNavigation.focusFirst();
   else ui.siteSettingsToggle.focus();
