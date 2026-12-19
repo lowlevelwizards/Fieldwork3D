@@ -32,6 +32,7 @@ import {createAchMichDetails,updateAchMichDetails,type AchMichDetailLayers}
  from './operator-ach-mich-details.ts';
 import {createD2Balaclava} from './operator-d2-fabric-visuals.ts';
 import {createD2FabricWrap} from './operator-d2-fabric-wraps.ts';
+import {createCanonicalAttachment} from './operator-axis-convention.ts';
 import {createD2Glasses} from './operator-d2-eyewear-visuals.ts';
 import {createD2Goggles} from './operator-d2-goggle-visuals.ts';
 import {fittedEyeOffset} from './operator-d2-eyewear-fit.ts';
@@ -56,6 +57,7 @@ export type WardrobeHeadLayers={
  deferredHeadwear:Record<string,()=>void>;
  deferredFacewear:Record<string,()=>void>;
  deferredHeadset:Record<string,()=>void>;
+ shemaghChest?:THREE.Mesh;
  twoHoleMouthCover?:THREE.Group;
  m1Cover?:M1HelmetCoverLayers;
  m1Retention?:M1RetentionLayers;
@@ -78,12 +80,13 @@ const group=(parent:THREE.Group)=>{const g=new THREE.Group();parent.add(g);retur
 export function createWardrobeHeadLayers(head:THREE.Group,
  canonicalHead:THREE.Group,_cloth:THREE.Material,
  vest:THREE.Material,dark:THREE.Material,_skin:THREE.Material,
- lazyAccessories=false):WardrobeHeadLayers{
+ lazyAccessories=false,chest?:THREE.Group):WardrobeHeadLayers{
  const headwear:Model={},facewear:Model={},eyewear:Model={},headset:Model={};
  const deferredHeadwear:Record<string,()=>void>={};
  const deferredFacewear:Record<string,()=>void>={};
  const deferredHeadset:Record<string,()=>void>={};
  let layersRef:WardrobeHeadLayers|null=null;
+ let shemaghChest:THREE.Mesh|undefined;
  let m1Cover:M1HelmetCoverLayers|undefined;
  let m1Retention:M1RetentionLayers|undefined;
  let ssh40Retention:Ssh40RetentionLayers|undefined;
@@ -240,7 +243,21 @@ export function createWardrobeHeadLayers(head:THREE.Group,
  // D2-A2: one model per wrap family, with physically distinct prebuilt modes.
  for(const id of ['gaiter','shemagh','bandana'] as const){
   const model=g(facewear,id,true);
-  defer(deferredFacewear,id,model,()=>model.add(createD2FabricWrap(id,faceFabric)));
+  defer(deferredFacewear,id,model,()=>{
+   const wrap=createD2FabricWrap(id,faceFabric);
+   model.add(wrap);
+   // The long drape lies across the torso. Looking sideways must never
+   // swing it through the upper chest or the shoulder straps.
+   if(id==='shemagh'&&chest){
+    const canonicalChest=createCanonicalAttachment(chest);
+    canonicalChest.position.copy(head.position);
+    const draped=wrap.children[0].children[0] as THREE.Mesh;
+    canonicalChest.add(draped);
+    draped.visible=false;
+    if(layersRef)layersRef.shemaghChest=draped;
+    else shemaghChest=draped;
+   }
+  });
  }
  // The retired scarf ID is migrated in readWardrobe; never show a duplicate.
  // D2-C1: replace the old flat lower-face placeholder with two real shells.
@@ -288,7 +305,7 @@ export function createWardrobeHeadLayers(head:THREE.Group,
  for(const set of [headwear,facewear,eyewear,headset])
   for(const model of Object.values(set))consolidateVisualGroup(model);
  const layers:WardrobeHeadLayers={headwear,facewear,eyewear,headset,headwearMaterials,
-  faceFabric,faceFabricDefaultHex,eyewearFrame,eyewearLens,
+  faceFabric,faceFabricDefaultHex,eyewearFrame,eyewearLens,shemaghChest,
   eyewearStrap,maskRubber,deferredEyewear,deferredHeadwear,
   deferredFacewear,deferredHeadset,twoHoleMouthCover,m1Cover,m1Retention,
   ssh40Retention,m56Extras,
@@ -485,5 +502,7 @@ export function updateWardrobeHeadLayers(layers:WardrobeHeadLayers,
    d2FaceMode:fallback;
   for(const state of wrap.children)
    state.visible=state.userData.d2WrapMode===desired;
+  if(id==='shemagh'&&layers.shemaghChest)
+   layers.shemaghChest.visible=assembly.facewear===id&&desired==='draped';
  }
 }
