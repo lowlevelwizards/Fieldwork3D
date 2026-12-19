@@ -181,7 +181,7 @@ export function createOperatorVisualKit(
  part(cap,headCloth,4.05,5.92,0,4.3,.44,7.65);
  const wardrobeHead=createWardrobeHeadLayers(head,
   canonicalHead??createCanonicalAttachment(head),
-  headCloth,headArmor,dark,skin,lazyAccessories);
+  headCloth,headArmor,dark,skin,lazyAccessories,chest);
  // R7 diagnostic hard-shell rim eligibility is semantic, not based on
  // fragment hue or guessed vertex normals. Cloth hats remain unhighlighted.
  const rimHeadwear=new Set([

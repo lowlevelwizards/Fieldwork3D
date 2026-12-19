@@ -2,62 +2,71 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createD2FabricWrap} from '../src/operator-d2-fabric-wraps.ts';
+import {createOperatorRig} from '../src/breach-operator-rig.ts';
+import {updateOperatorAppearance} from '../src/breach-operator-appearance.ts';
+import {readWardrobe} from '../src/operator-wardrobe-data.ts';
+
 const cloth=new THREE.MeshStandardMaterial({color:0x5d594b});
-const parts=g=>g.children[0].geometry.userData.cuboids;
-test('R5 shemagh retains a large chest drape in four thick readable tiers',()=>{
+const hit=(object,x,y,z,dx=0,dy=0,dz=1)=>
+ new THREE.Raycaster(new THREE.Vector3(x,y,z),new THREE.Vector3(dx,dy,dz))
+  .intersectObject(object)[0]?.point;
+test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  const scarf=createD2FabricWrap('shemagh',cloth);
- assert.deepEqual(scarf.children.map(g=>g.userData.d2WrapMode),
-  ['draped','face-wrap','head-wrap']);
+ const [draped,face,head]=scarf.children;
+ assert.deepEqual(scarf.children.map(o=>o.userData.d2WrapMode),['draped','face-wrap','head-wrap']);
  for(const mode of scarf.children){
-  const c=parts(mode),names=c.map(x=>x.name);
   assert.equal(mode.children.length,1);
-  const bib=c.filter(x=>x.name.startsWith('broad-triangular-chest-bib-'));
-  assert.equal(bib.length,4);
-  assert.ok(bib.every(x=>x.height>1.1&&x.depth>=.70),
-   'use few heavy cloth masses instead of thin voxel steps');
-  assert.ok(names.includes('right-hanging-scarf-tail'));
-  assert.ok(names.includes('left-tucked-shoulder'));
-  assert.ok(names.filter(x=>x.includes('fold')).length>=2);
-  const box=new THREE.Box3().setFromObject(mode);
-  assert.ok(box.min.y< -7.1);
-  assert.ok(box.max.x>4.5);
+  assert.ok(mode.children[0].geometry.getAttribute('position').count/3<=64,
+   'broad cloth panels, no dense stepped tessellation');
+ }
+ assert.ok(hit(draped,0,-7,-20)?.z< -7,'bib actually projects forward over the chest');
+ assert.equal(hit(draped,0,1,-20),undefined,'draped mode leaves the face uncovered');
+ assert.ok(hit(face,0,2.75,-20)?.z< -4.5,'high crossover covers the nose');
+ assert.ok(hit(face,3,0,-20),'wrap remains broad under the mouth');
+ assert.equal(hit(face,0,-3,-20),undefined,'no bandana-like hanging point on face wrap');
+ assert.equal(hit(face,0,6,-20),undefined,'no crown on face wrap');
+ assert.ok(hit(head,0,5,-20),'head wrap covers the brow');
+ const eye=hit(head,0,3.62,-20);
+ assert.ok(!eye||eye.z>0,'front opening leaves the eye line exposed');
+ for(let y=0;y<7.25;y+=.25)
+  assert.ok(hit(head,0,y,20,0,0,-1)?.z>4,'closed rear amid all three bands, Y='+y);
+ const bounds=new THREE.Box3().setFromObject(head);
+ assert.ok(bounds.max.y>7.45&&bounds.max.y<7.70&&bounds.min.x< -6&&bounds.max.z>5,
+  'low crown and off-side rear fold break the balaclava profile');
+});
+test('visible bib and wraps are flat panels, not triangulated shading facets',()=>{
+ const [draped,face,head]=createD2FabricWrap('shemagh',cloth).children;
+ const normal=(mode,x,y)=>new THREE.Raycaster(
+  new THREE.Vector3(x,y,-20),new THREE.Vector3(0,0,1))
+  .intersectObject(mode)[0]?.face.normal;
+ for(const [mode,p,q] of [[draped,[1,-5],[2,-6]],[face,[0,-.25],[2,-.25]],[head,[-2,5],[2,6]]]){
+  const a=normal(mode,...p),b=normal(mode,...q);
+  assert.ok(a&&b&&a.z<-.8&&a.dot(b)>1-1e-6,'one plane across the visible face');
  }
 });
-test('R5 diagonal face folds are coarse and crown rear is genuinely closed',()=>{
- const modes=createD2FabricWrap('shemagh',cloth).children;
- const draped=parts(modes[0]),face=parts(modes[1]),head=parts(modes[2]);
- assert.equal(draped.filter(p=>p.name.startsWith('diagonal-face-wrap-')).length,0);
- for(const c of [face,head]){
-  const folds=c.filter(p=>p.name.startsWith('diagonal-face-wrap-'));
-  assert.equal(folds.length,3);
-  assert.ok(folds.every(p=>p.height>1.20&&p.depth>=.60));
+test('chest drape stays with the torso through a head turn and mode changes',()=>{
+ for(const lazy of [false,true]){
+  const rig=createOperatorRig('rook','blue',lazy);
+  const apply=(mode,headwear='bare',facewear='shemagh')=>updateOperatorAppearance(rig,
+   {wardrobe:readWardrobe({version:1,styles:{facewear,headwear},d2FaceMode:mode})});
+  apply('draped');
+  const layers=rig.visualKit.wardrobeHead,drape=layers.shemaghChest;
+  assert.equal(drape.parent.parent,rig.visualKit.visualChest);
+  assert.ok(drape.visible);
+  assert.equal(drape.material,layers.faceFabric);
+  assert.ok(drape.material.flatShading);
+  const initial=drape.getWorldPosition(new THREE.Vector3());
+  layers.facewear.shemagh.parent.parent.rotation.y+=.8;
+  assert.ok(drape.getWorldPosition(new THREE.Vector3()).distanceTo(initial)<1e-6);
+  apply('head-wrap','ach');
+  assert.equal(drape.visible,false);
+  const wrap=layers.facewear.shemagh.children.find(o=>o.userData.modelAxes);
+  assert.deepEqual(wrap.children.filter(o=>o.visible).map(o=>o.userData.d2WrapMode),['face-wrap']);
+  apply('draped','bare','face-none');
+  assert.equal(drape.visible,false);
+  apply('draped');
+  assert.equal(layers.shemaghChest,drape);
+  assert.ok(drape.visible);
+  rig.dispose();
  }
- assert.ok(head.some(p=>p.name==='second-crown-winding'));
- assert.ok(head.some(p=>p.name==='long-rear-head-wrap-tail'));
- assert.ok(!head.some(p=>p.name.includes('hood-front')||p.name.includes('balaclava')));
- const size=new THREE.Box3().setFromObject(modes[2]);
- assert.ok(size.max.y>7.3);
- const rear=head.find(p=>p.name==='continuous-rear-closure');
- const cap=head.find(p=>p.name==='draped-crown-top');
- const crown=head.filter(p=>p.name==='crown-rear-band');
- assert.ok(rear&&rear.width>8.5&&rear.depth>.8);
- assert.equal(crown.length,2);
- assert.ok(crown[0].x+crown[0].width/2>
-  crown[1].x-crown[1].width/2,'rear bands overlap across center seam');
- for(const band of crown){
-  assert.ok(band.y+band.height/2 > cap.y-cap.height/2,
-   'rear band must physically overlap crown top, not leave upper slit');
-  assert.ok(band.y-band.height/2 < rear.y+rear.height/2,
-   'rear band must overlap lower closure');
- }
- const cheek=head.find(p=>p.name==='wraparound-rear');
- assert.ok(cheek.y+cheek.height/2>rear.y-rear.height/2,
-  'rear closure joins existing lower face-wrap');
- // Sample the rear midline through eye level and crown, where the thin R4
- // exposed slit appeared. An authored rear sheet must cover every sample.
- for(let y=0;y<=7.25;y+=.20)
-  assert.ok(head.some(p=>p.x-p.width/2<=0&&p.x+p.width/2>=0&&
-    p.y-p.height/2<=y&&p.y+p.height/2>=y&&
-    p.z-p.depth/2<4.18&&p.z+p.depth/2>4.18),
-   'closed rear midline at Y '+y.toFixed(2));
 });
