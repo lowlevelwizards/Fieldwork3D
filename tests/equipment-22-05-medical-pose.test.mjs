@@ -35,3 +35,30 @@ test('22.05 mission treatment displays a replayed medical cue only during work',
  a.plan=[];stepSession(s,1/30);
  assert.equal(a.treatmentActive,false);
 });
+test('self-treatment keeps the entering heading and treats at the planned waypoint',()=>{
+ const s=newSession(),a=s.operators.find(o=>o.id==='rook');
+ s.operators=[a];s.civilians=[];
+ a.heading=a.bodyYaw=a.weaponYaw=Math.PI-.2;
+ const heading=a.heading,start={...a.p};
+ a.medicalSupplies=kitMedicalSupplies(initialEquipmentLoadout('carbine'));
+ registerWound(a.medical,22,'leg',2,0);
+ const waypoint={id:s.nextId++,kind:'move',p:{x:a.p.x+60,y:a.p.y}};
+ a.plan=[waypoint];
+ assert.equal(planMedicalTreatment(s,a.id,a.id,waypoint.id),true);
+ assert.deepEqual(a.plan.map(n=>n.kind),['move','treat']);
+ assert.deepEqual(a.plan[1].p,waypoint.p);
+ // Run the care order at the actor's current position to isolate heading from travel.
+ a.plan=[];
+ assert.equal(planMedicalTreatment(s,a.id,a.id),true);
+ s.phase='running';
+ let sawTreatment=false;
+ for(let i=0;i<300&&a.plan.length;i++){
+  stepSession(s,1/60);
+  sawTreatment ||= a.treatmentActive;
+  assert.equal(a.heading,heading);
+  assert.deepEqual(a.p,start);
+ }
+ assert.equal(sawTreatment,true);
+ assert.equal(a.plan.length,0);
+ assert.ok(a.medical.wounds.every(w=>w.stabilized));
+});

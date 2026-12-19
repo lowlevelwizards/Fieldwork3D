@@ -1696,7 +1696,8 @@ export function planMedicalTreatment(s:Session,id:string,patientId:string,
    a.plan.findIndex(n=>n.id===afterNodeId);
  if(afterNodeId!==undefined&&insertion<0)return false;
  const at=insertion>=0?a.plan[insertion].p:finalPoint(a);
- const distance=d(at,patient.p);
+ // For self-treatment the patient follows the actor to the planned waypoint.
+ const distance=patient===a?0:d(at,patient.p);
  if(patient!==a&&distance<=26&&!sweptBodyClear(at,patient.p,s.doors,5.5,sessionWorldGeometry(s)))return false;
  let goal=at;
  if(distance>26){
