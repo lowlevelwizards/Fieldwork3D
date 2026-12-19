@@ -19,27 +19,31 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
   assert.ok(mode.children[0].geometry.getAttribute('position').count/3<=64,
    'broad cloth panels, no dense stepped tessellation');
  }
- assert.ok(hit(draped,0,-7,-20)?.z< -7,'bib actually projects forward over the chest');
+ assert.ok(hit(draped,-2.7,-7,-20)?.z< -7,'the outboard corner projects over the chest');
  assert.equal(hit(draped,0,1,-20),undefined,'draped mode leaves the face uncovered');
+ assert.equal(hit(draped,2.6,-6,-20),undefined,'opposite chest remains open');
  assert.ok(hit(face,0,2.75,-20)?.z< -4.5,'high crossover covers the nose');
  assert.ok(hit(face,3,0,-20),'wrap remains broad under the mouth');
- assert.equal(hit(face,0,-3,-20),undefined,'no bandana-like hanging point on face wrap');
+ assert.equal(hit(face,0,-3,-20),undefined,'the front stays blunt without a centered hanging point');
+ assert.ok(hit(face,-20,-3,0,1,0,0)?.x< -4,'side fold hangs into the collar');
  assert.equal(hit(face,0,6,-20),undefined,'no crown on face wrap');
  assert.ok(hit(head,0,5,-20),'head wrap covers the brow');
  const eye=hit(head,0,3.62,-20);
  assert.ok(!eye||eye.z>0,'front opening leaves the eye line exposed');
- for(let y=0;y<7.25;y+=.25)
-  assert.ok(hit(head,0,y,20,0,0,-1)?.z>4,'closed rear amid all three bands, Y='+y);
+ for(let y=4.5;y<7.25;y+=.25)
+  assert.ok(hit(head,0,y,20,0,0,-1)?.z>4,'covered rear crown, Y='+y);
+ assert.equal(hit(head,0,1,-20),undefined,"head wrap leaves the nose and jaw bare");
+ assert.equal(hit(head,0,1,20,0,0,-1),undefined,"head wrap leaves the nape open at center");
  const bounds=new THREE.Box3().setFromObject(head);
  assert.ok(bounds.max.y>7.45&&bounds.max.y<7.70&&bounds.min.x< -6&&bounds.max.z>5,
   'low crown and off-side rear fold break the balaclava profile');
 });
-test('visible bib and wraps are flat panels, not triangulated shading facets',()=>{
+test('visible drape and wraps are flat panels, not triangulated shading facets',()=>{
  const [draped,face,head]=createD2FabricWrap('shemagh',cloth).children;
  const normal=(mode,x,y)=>new THREE.Raycaster(
   new THREE.Vector3(x,y,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mode)[0]?.face.normal;
- for(const [mode,p,q] of [[draped,[1,-5],[2,-6]],[face,[0,-.25],[2,-.25]],[head,[-2,5],[2,6]]]){
+ for(const [mode,p,q] of [[draped,[-3,-5],[-2.5,-6]],[face,[0,-.25],[2,-.25]],[head,[-2,5],[2,6]]]){
   const a=normal(mode,...p),b=normal(mode,...q);
   assert.ok(a&&b&&a.z<-.8&&a.dot(b)>1-1e-6,'one plane across the visible face');
  }

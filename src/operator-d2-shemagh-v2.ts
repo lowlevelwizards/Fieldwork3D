@@ -24,73 +24,72 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   }
  };
  if(mode==='draped'){
-  // Follow the high shoulder diagonally into a blunt, off-center end.
-  // The one folded overlap is the break; both sides of it stay planar.
-  const lip=rim(-3.85,3.78,-3.96,3.55,-1.16);
-  const inside=rim(-1.6,1.6,-1.65,1.65,-1.36);
-  const sheet=(x:number,y:number,over=0):Point=>[x,y,-6.84+(y+3)*.47-over];
-  const high=sheet(-5.03,-2.32),low=sheet(4.53,-3.38);
-  const shoulder:Ring=[high,low,[4.16,-3.54,3.85],[-4.58,-3.21,3.85]];
-  bridge(shoulder,lip,1);bridge(lip,inside);
-  const upper=sheet(-2.56,-2.60), hem=sheet(1.08,-8.57);
-  const endL=sheet(-.48,-8.22),endR=sheet(3.12,-8.13);
-  const overlap=(p:Point):Point=>sheet(p[0],p[1],.36);
-  panel(endR,hem,upper,low,sheet(4.39,-5.63));
-  panel(overlap(endL),overlap(sheet(-3.47,-5.49)),overlap(high),overlap(upper),overlap(hem));
-  panel(overlap(hem),overlap(upper),upper,hem);
-  const lipBreak:Point=[-1.89,-1.16,-3.96];
-  panel(overlap(high),lip[0],lipBreak,overlap(upper));
-  panel(upper,lipBreak,lip[1],low);
-  panel(overlap(upper),lipBreak,upper);
-  panel(high,lip[0],overlap(high));
+  // Close collar on three sides; the fourth edge opens into a single
+  // broad sheet carried by the left shoulder, not a symmetrical bib.
+  const collar=rim(-2.90,2.88,-3.90,3.02,-1.18);
+  const neck=rim(-1.65,1.65,-1.70,1.70,-1.44);
+  const base=rim(-4.25,3.27,-4.42,3.86,-3.25,-2.95,-3.30,-3.15);
+  bridge(base,collar,1);bridge(collar,neck);
+  const fall=(x:number,y:number):Point=>[x,y,-7.70+(y+4)*.41];
+  const tip=fall(-2.65,-7.94),outer=fall(-5.38,-6.14);
+  const shoulder=fall(-5.75,-3.54),inner=fall(.96,-3.74);
+  const end=fall(-1.72,-7.84);
+  panel(shoulder,inner,end,tip,outer);
+  panel(collar[0],collar[1],inner,shoulder);
+  panel(collar[1],base[1],inner);
+  panel(base[0],collar[0],shoulder);
+  // Return the outline under itself so the corner still reads from the side.
+  const tucked=(p:Point):Point=>[p[0]*.97,p[1]+.22,p[2]+.42];
+  const hem=[shoulder,outer,tip,end,inner];
+  for(let i=0;i<hem.length-1;i++)
+   panel(hem[i],hem[i+1],tucked(hem[i+1]),tucked(hem[i]));
+ }else if(mode==='face-wrap'){
+  // The nose panel is deliberately quiet. The identity lives in the broad
+  // side panel whose lower edge falls past the jaw into the collar.
+  const upper:readonly Point[]=[
+   [-4.38,2.42,-3.80],[-2.80,3.16,-4.95],
+   [2.74,3.16,-4.95],[4.33,2.42,-3.72],
+   [4.26,1.18,4.35],[-4.38,1.28,4.35]];
+  const hem:readonly Point[]=[
+   [-4.38,-1.05,-3.80],[-2.80,-.79,-4.95],
+   [2.74,-.79,-4.95],[4.33,-.85,-3.72],
+   [4.26,-.45,4.35],[-4.38,-.86,4.35]];
+  const tucked=(p:Point):Point=>[p[0]*.86,p[1]-.10,p[2]*.83];
+  for(let i=0;i<upper.length;i++){
+   const j=(i+1)%upper.length;
+   if(i===upper.length-1){
+    const corner:Point=[-4.38,-3.53,-.17];
+    const blunt:Point=[-4.38,-3.43,.79];
+    panel(upper[i],upper[j],hem[j],corner,blunt,hem[i]);
+    panel(hem[j],tucked(hem[j]),tucked(corner),corner);
+    panel(corner,tucked(corner),tucked(blunt),blunt);
+    panel(blunt,tucked(blunt),tucked(hem[i]),hem[i]);
+   }else{
+    panel(upper[i],upper[j],hem[j],hem[i]);
+    panel(hem[i],hem[j],tucked(hem[j]),tucked(hem[i]));
+   }
+   panel(upper[j],upper[i],tucked(upper[i]),tucked(upper[j]));
+  }
  }else{
-  // An angled overlap rides across the nose and turns the near cheek.
-  // One bent surface around the jaw, rather than a block stuck on its front.
-  const front=-4.67, rear=4.38;
-  const faceRim=(yLeft:number,yNose:number,yRight:number,over=0):Point[]=>[
-   [-4.34,yLeft,-3.98],[-2.59,(yLeft+yNose)/2,front-over],
-   [.43,yNose,front-over],[4.20,yRight,front-over]];
-  const base=faceRim(-.40,-1.25,-.88);
-  const seam=faceRim(1.22,.76,.05);
-  const rolled=faceRim(1.22,.76,.05,.37);
-  const top=faceRim(2.07,3.27,2.79,.37);
-  for(let i=0;i<3;i++){
-   const j=i+1;
-   panel(base[i],seam[i],seam[j],base[j]);
-   if(i>0)panel(seam[i],rolled[i],rolled[j],seam[j]);
-   else panel(seam[0],rolled[1],seam[1]);
-   panel(rolled[i],top[i],top[j],rolled[j]);
-  }
-  const lower:Ring=[base[0],base[3],[4.20,.05,rear],[-4.34,.08,rear]];
-  const cheeks:Ring=[top[0],top[3],[4.20,2.79,rear],[-4.34,2.07,rear]];
-  bridge(lower,cheeks,1);
-  const inset=(p:Point):Point=>[p[0]*.92,p[1]-.15,p[2]*.84];
-  for(let i=0;i<3;i++)panel(base[i],base[i+1],inset(base[i+1]),inset(base[i]));
-  for(let i=1;i<4;i++){
-   const j=(i+1)%4;
-   panel(lower[i],lower[j],inset(lower[j]),inset(lower[i]));
-  }
-  if(mode==='head-wrap'){
-   // Flatten the crown over the skull. The side fold runs from temple
-   // to rear, where the same strip turns down into its offset end.
-   const brow=rim(-4.50,4.24,-4.58,rear,4.46,3.94,3.34,4.30);
-   const crown=rim(-4.50,4.24,-4.58,rear,7.56,7.26,7.56,7.26);
-   bridge(cheeks,brow,1);bridge(brow,crown);
-   panel(...[...crown].reverse());
-   const sideTop:Point=[-4.78,6.20,-4.34];
-   const sideBottom:Point=[-4.78,4.60,-4.34];
-   const turnTop:Point=[-4.78,5.38,4.54];
-   const turnBottom:Point=[-4.78,3.63,4.54];
-   panel(turnBottom,turnTop,sideTop,sideBottom);
-   panel(sideTop,[-4.50,6.20,-4.34],[-4.50,5.39,4.40],turnTop);
-   const tailEnd=(x:number,y:number):Point=>[x,y,4.54-(x+4.78)*.43];
-   const endTop=tailEnd(-5.03,-1.49),endBottom=tailEnd(-6.52,-1.89);
-   const inside=(p:Point):Point=>[p[0]+.12,p[1],p[2]-.23];
-   panel(endBottom,endTop,turnTop,turnBottom);
-   panel(inside(turnBottom),inside(turnTop),inside(endTop),inside(endBottom));
-   panel(endTop,endBottom,inside(endBottom),inside(endTop));
-   panel(turnTop,endTop,inside(endTop),inside(turnTop));
-  }
+  // One shallow hood of cloth, no separate lower-face wrap. Both the jaw
+  // and ears have space to read. The rear edge turns into one broad tab.
+  const cuff=rim(-4.56,4.33,-4.56,4.52,4.62,4.62,3.94,3.30);
+  const roof=rim(-4.56,4.33,-4.56,4.52,7.60);
+  bridge(cuff,roof);
+  panel(...[...roof].reverse());
+  const inset=([x,y,z]:Point):Point=>[x*.90,y+.20,z*.90];
+  const inner:Ring=[inset(cuff[0]),inset(cuff[1]),inset(cuff[2]),inset(cuff[3])];
+  bridge(cuff,inner);
+  // One wedge folded over its own back edge, with front and back faces.
+  const a:Point=[-4.71,6.09,1.90],b:Point=[-4.29,5.62,4.81];
+  const c:Point=[-5.69,-1.24,5.37],d:Point=[-6.11,-.77,2.46];
+  panel(a,d,c,b);
+  const inside=(p:Point):Point=>[p[0]+.32,p[1],p[2]-.22];
+  panel(inside(b),inside(c),inside(d),inside(a));
+  panel(a,b,inside(b),inside(a));
+  panel(d,inside(d),inside(c),c);
+  panel(a,inside(a),inside(d),d);
+  panel(b,c,inside(c),inside(b));
  }
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
