@@ -503,6 +503,7 @@ export function updateWardrobeHeadLayers(layers:WardrobeHeadLayers,
   for(const state of wrap.children)
    state.visible=state.userData.d2WrapMode===desired;
   if(id==='shemagh'&&layers.shemaghChest)
-   layers.shemaghChest.visible=assembly.facewear===id&&desired==='draped';
+   layers.shemaghChest.visible=assembly.facewear===id&&
+    (desired==='draped'||desired==='face-wrap');
  }
 }

@@ -51,20 +51,32 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   const point=drape(0,-8.72);
   pointedFold(topLeft,topRight,bottomLeft,bottomRight,point);
  }else if(mode==='face-wrap'){
-  // The same squared band as the neck wrap, lifted over the nose. Its
-  // side panels slope gently down toward the back, away from the eyes.
-  const nose=rim(-4.43,4.43,-5.04,4.37,3.16,3.16,1.62,1.62);
-  const jaw=rim(-4.43,4.43,-5.04,4.37,-.90,-.90,-.68,-.68);
-  const upperLining=rim(-4.04,4.04,-4.12,4.02,3.01,3.01,1.47,1.47);
-  const jawLining=rim(-4.04,4.04,-4.12,4.02,-1.02,-1.02,-.76,-.76);
-  bridge(jaw,nose);bridge(nose,upperLining);bridge(jawLining,jaw);
-
-  // A short fold seats under the mask, then turns into a narrow centered
-  // point. Keep the cloth off the shoulder straps during a head turn.
-  const drop=(x:number,y:number):Point=>[x,y,-5.82+(y+1.58)*.36];
-  const topLeft=drop(-3.08,-1.58),topRight=drop(3.08,-1.58);
-  panel([-3.34,-.87,-5.04],[3.34,-.87,-5.04],topRight,topLeft);
-  pointedFold(topLeft,topRight,drop(-2.23,-2.75),drop(2.23,-2.75),drop(0,-4.36));
+  // Lift the upper fold over the nose. The separate shoulder drape
+  // stays with the torso in either wearing mode.
+  const upper:readonly Point[]=[
+   [-4.40,2.09,-3.88],[-2.70,3.16,-5.00],
+   [2.70,3.16,-5.00],[4.40,2.13,-3.88],
+   [4.36,1.18,4.32],[-4.36,1.40,4.32],
+  ];
+  // Flat across the lower face, then turn inward under the chin before
+  // opening out into the shoulder fold. Tilt the overlap, not the hem.
+  const chin:readonly Point[]=[
+   [-4.31,-.30,-3.82],[-2.70,-.76,-4.72],
+   [2.70,-.48,-4.74],[4.31,-.36,-3.82],
+   [4.29,-.61,4.20],[-4.29,-.60,4.20],
+  ];
+  const tucked:readonly Point[]=[
+   [-4.49,-3.26,-4.02],[-3.78,-3.74,-5.89],
+   [3.78,-3.63,-5.89],[4.49,-3.21,-4.02],
+   [4.50,-3.30,3.92],[-4.50,-3.30,3.92],
+  ];
+  const lining=([x,y,z]:Point):Point=>[x*.95,y-.12,z*.91];
+  for(let i=0;i<upper.length;i++){
+   const j=(i+1)%upper.length;
+   panel(upper[i],upper[j],chin[j],chin[i]);
+   panel(chin[i],chin[j],tucked[j],tucked[i]);
+   panel(upper[j],upper[i],lining(upper[i]),lining(upper[j]));
+  }
  }else{
   const cuff=rim(-4.56,4.33,-4.56,4.52,4.62,4.62,3.94,3.30);
   const rear=4.52;
