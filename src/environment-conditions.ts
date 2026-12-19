@@ -167,17 +167,18 @@ function sampleDeploymentLight(minute:number){
  const sky=environmentAtHour(minute/60);
  const skyGain=Math.max(0,Math.min(1,(sky.fillIntensity-.24)/.89));
  const direct=Math.max(0,Math.min(1,sky.sunlight/2.25));
- const ambient=.10+.68*skyGain+.07*direct;
+ const ambient=.12+.66*skyGain+.07*direct;
  const period=deploymentPeriod(minute);
  const tint=(value:number,scale:number)=>((Math.round((value>>16)*scale)<<16)|
   (Math.round(((value>>8)&255)*scale)<<8)|Math.round((value&255)*scale));
  return Object.freeze({
   period,ambient,night:period==='Night',exteriorFixtures:ambient<.54,
-  hemisphere:.33+.85*skyGain,sun:.18+2.17*direct,
+  hemisphere:.45+.73*skyGain,sun:.23+2.12*direct,
   floorTint:.49*Math.max(0,1-ambient/.85),
   floorColor:cssColor(tint(blendColor(sky.skyTop,sky.skyHorizon,direct*.75),.28)),
-  skyColor:sky.fillColor,groundColor:tint(sky.groundFillColor,.46),
-  sunColor:blendColor(sky.fillColor,sky.sunColor,Math.min(1,direct*3)),
+  skyColor:blendColor(0xb5c8e5,sky.fillColor,Math.min(1,skyGain*2)),
+  groundColor:tint(sky.groundFillColor,.56),
+  sunColor:blendColor(sky.fillColor,sky.sunColor,Math.min(1,direct*4)),
   background:tint(sky.skyTop,.43),
   shadowDirection:period==='Night'?null:Object.freeze({...sky.sunDirection,y:Math.max(.26,sky.sunDirection.y)}),
  });
