@@ -5,6 +5,7 @@ import {createD2ShemaghMode,shemaghWeaveTexture} from '../src/operator-d2-shemag
 import {createD2FabricWrap} from '../src/operator-d2-fabric-wraps.ts';
 import {createOperatorRig} from '../src/breach-operator-rig.ts';
 import {updateOperatorAppearance} from '../src/breach-operator-appearance.ts';
+import {createShemaghSwatch} from '../src/studio/shemagh-swatch.ts';
 import {SHEMAGH_PALETTE} from '../src/operator-shemagh-palette.ts';
 import {readWardrobe} from '../src/operator-wardrobe-data.ts';
 
@@ -199,7 +200,7 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
  assert.notDeepEqual(stitches(56),stitches(15),'the course shifts visibly');
  assert.deepEqual(stitches(56),stitches(15,3),'same weave and scale, not a second pattern');
  const {cloth:base,thread}=SHEMAGH_PALETTE.olive;
- const binding=Math.round((base>>16)+((thread>>16)-(base>>16))*.65);
+ const binding=Math.round((base>>16)+((thread>>16)-(base>>16))*.70);
  for(const center of [16,48]){
   assert.equal(data[(37*width+center)*4],binding,'woven hem binding');
   assert.notEqual(data[(39*width+center)*4],binding,'plain thread separates band from leaf marks');
@@ -234,12 +235,29 @@ test('authored yarn colors share one coarse texture shape, including inverted co
    const start=(base>>shift)&255,end=(thread>>shift)&255;
    return hex|(Math.round(start+(end-start)*amount)<<shift);
   },0);
-  assert.equal(rgb(atlas,3,0),mix(.61),'woven knots soften the yarn against the cloth');
-  assert.equal(rgb(atlas,2,0),mix(.32),'a lighter thread links the knots');
-  assert.equal(rgb(atlas,16,37),mix(id==='red-white'?.72:.65));
-  assert.notEqual(rgb(atlas,3,0),thread,'no full-strength accent pixels in the field');
+  const yarn=mix(id==='red-white'?.72:.70);
+  assert.equal(rgb(atlas,3,0),yarn,'one clearly defined yarn value');
+  assert.equal(rgb(atlas,6,0),base,'the open parts have no half-tone pixels');
+  assert.equal(rgb(atlas,16,37),yarn,'binding uses the same thread');
+  assert.notEqual(rgb(atlas,3,0),thread,'retain the softened pairing');
  }
  assert.ok(SHEMAGH_PALETTE.brown.cloth<SHEMAGH_PALETTE.brown.thread);
  assert.ok(SHEMAGH_PALETTE.black.cloth<SHEMAGH_PALETTE.black.thread);
  assert.ok(SHEMAGH_PALETTE.charcoal.cloth>SHEMAGH_PALETTE.charcoal.thread);
+});
+
+test('shemagh swatch shows the open weave using actual atlas pixels',()=>{
+ let pixels;
+ const canvas={setAttribute(){},getContext:()=>({
+  createImageData:(width,height)=>({data:new Uint8ClampedArray(width*height*4)}),
+  putImageData:sample=>{pixels=sample.data;}
+ })};
+ createShemaghSwatch({createElement:()=>canvas},'off-white','swatch');
+ assert.equal(canvas.width,24);
+ const texture=shemaghWeaveTexture('off-white').image;
+ for(let row=0;row<canvas.height;row++){
+  const source=((27-row)*texture.width+8)*4,length=canvas.width*4;
+  assert.deepEqual(pixels.slice(row*length,(row+1)*length),new Uint8ClampedArray(texture.data.slice(source,source+length)));
+ }
+ assert.equal(new Set(Array.from({length:pixels.length/4},(_,i)=>pixels[i*4])).size,2);
 });

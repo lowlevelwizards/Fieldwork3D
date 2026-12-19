@@ -170,14 +170,14 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
 
 // Hand-plotted stepped knots with open spaces, not outlined diamonds.
 const KNOT_NET=[
- '..+##+..',
- '.+#..#+.',
- '.##..+..',
- '#..+..+#',
- '+...##+.',
- '..+##+..',
- '.+#..+#.',
- '+#....#+',
+ '..###...',
+ '.##..#..',
+ '.##...#.',
+ '#......#',
+ '....###.',
+ '..###...',
+ '.##..##.',
+ '##....##',
 ] as const;
 const foldPhase=3;
 // One cached 64px atlas per used dye; shared by all rigs and both UI pickers.
@@ -204,7 +204,9 @@ export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):TH
   const stagger=(Math.floor(clothRow/8)%2)*4;
   const dx=(x+stagger+(upper?foldPhase:0))%8;
   const stitch=KNOT_NET[clothRow%8][dx];
-  let amount=stitch==='#'?.61:stitch==='+'?.32:0;
+  // One ink value in the field. The openings are cloth, not half-tone pixels.
+  const yarn=boldBorder?.72:.70;
+  let amount=stitch==='#'?yarn:0;
   // Existing Winter White keeps the legacy fabric and its original contrast.
   const row=y-FOLD_ROW;
   const oldX=(upper?x+4+row:x)%8,oldY=(upper?row+2:y)%6,d=Math.min(oldX,8-oldX);
@@ -221,11 +223,10 @@ export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):TH
     // A straight woven band and stepped leaf marks sit inside the hem,
     // following the cloth rather than painting a triangle over the mesh.
     const leaf=(x+Math.floor(Math.abs(x-center)/4))%6;
-    if(edge<=1)amount=boldBorder?.72:.65;
-    else if(edge===2)amount=.05;
-    else if(edge===3)amount=leaf<=2?.70:.08;
-    else if(edge===4)amount=leaf>=1&&leaf<=3?.58:.08;
-    else if(edge===5)amount=.13;
+    if(edge<=1)amount=yarn;
+    else if(edge===2||edge===5)amount=0;
+    else if(edge===3)amount=leaf<=2?yarn:0;
+    else if(edge===4)amount=leaf>=1&&leaf<=3?yarn:0;
     if(edge<=1)previousTone=211;
     else if(edge===2)previousTone=235;
    }
