@@ -18,15 +18,15 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.deepEqual(scarf.children.map(o=>o.userData.d2WrapMode),['draped','face-wrap','head-wrap']);
  for(const mode of scarf.children){
   assert.equal(mode.children.length,1);
-  assert.ok(mode.children[0].geometry.getAttribute('position').count/3<=64,
+  assert.ok(mode.children[0].geometry.getAttribute('position').count/3<=70,
    'broad cloth panels, no dense stepped tessellation');
  }
- assert.ok(draped.children[0].geometry.getAttribute('position').count/3<=49,
+ assert.ok(draped.children[0].geometry.getAttribute('position').count/3<=65,
   'one chest panel, one raised collar, and tucked edges');
  assert.ok(hit(draped,0,-8,-20)?.z< -9,'center point projects over the chest');
  assert.equal(hit(draped,0,1,-20),undefined,'draped mode leaves the face uncovered');
  assert.ok(hit(draped,0,-1.1,-20),'collar remains below the jaw');
- assert.ok(hit(draped,4.56,10,0,0,-1,0)?.y< -2.4,'fold still sits over the shoulder');
+ assert.ok(hit(draped,4.68,10,0,0,-1,0)?.y< -2.4,'fold still sits over the shoulder');
  assert.equal(hit(draped,5.10,10,0,0,-1,0),undefined,'outer corners no longer flare past the fold');
  assert.ok(hit(draped,0,-.68,-20),'taller collar rises slightly but does not cover the face');
  for(const sign of [-1,1]){
@@ -41,8 +41,8 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.equal(hit(face,3,1.93,-20),undefined,'the top edge falls away from the center peak');
  assert.ok(hit(face,0,1,-20).z<hit(face,3,1,-20).z-.3,'one shallow outward center fold');
  assert.ok(hit(face,3,0,-20),'wrap remains broad under the mouth');
- assert.equal(face.children[0].geometry.getAttribute('position').count/3,20,
-  'only the center fold adds a face to the simple wrap');
+ assert.equal(face.children[0].geometry.getAttribute('position').count/3,40,
+  'one extra cloth fold, no stacked bevels');
  assert.ok(hit(face,0,-3.4,-20),'upper wrap overlaps the torso fold');
  assert.equal(hit(face,0,-4,-20),undefined,'the long drape is separate from the head');
  assert.ok(hit(face,0,.55,20,0,0,-1)?.z>4,'back of the band still wraps the head');
@@ -68,7 +68,7 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.ok(hit(head,0,2.13,-20)?.z< -4.9,'head wrap keeps the same centered nose fold');
  assert.equal(hit(head,0,-5,-20),undefined,'the shared drape is mounted to the torso');
  const bounds=new THREE.Box3().setFromObject(head);
- assert.ok(bounds.max.y>7.45&&bounds.max.y<7.70&&Math.abs(bounds.min.x+4.72)<1e-5&&bounds.max.z<4.33,
+ assert.ok(bounds.max.y>7.45&&bounds.max.y<7.70&&bounds.min.x>-5.03&&bounds.min.x<-4.9&&bounds.max.z<4.55,
   'full wrap retains compact crown height, broad cheeks, and no tail');
 });
 test('visible drape and wraps are flat panels, not triangulated shading facets',()=>{
@@ -76,21 +76,23 @@ test('visible drape and wraps are flat panels, not triangulated shading facets',
  const normal=(mode,x,y)=>new THREE.Raycaster(
   new THREE.Vector3(x,y,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mode)[0]?.face.normal;
- for(const [mode,p,q] of [[draped,[-2,-5],[2,-5]],[face,[-2,.25],[-1,-1.8]],[face,[2,.25],[1,-1.8]],[head,[-2,6],[2,6]]]){
+ for(const [mode,p,q] of [[draped,[-2,-5],[2,-5]],[face,[-2,.25],[-1,-.6]],[face,[2,.25],[1,-.6]],[head,[-2,6],[2,6]]]){
   const a=normal(mode,...p),b=normal(mode,...q);
   assert.ok(a&&b&&a.z<-.8&&a.dot(b)>1-1e-6,'one plane across the visible face');
  }
  for(const sign of [-1,1]){
   const cheek=(y,z)=>new THREE.Raycaster(new THREE.Vector3(sign*15,y,z),
    new THREE.Vector3(-sign,0,0)).intersectObject(face)[0]?.face.normal;
-  const a=cheek(.2,-4),b=cheek(-2.4,2);
-  assert.ok(a&&b&&sign*a.x>.99&&a.dot(b)>1-1e-6,'one flat plane from cheek to neck');
+  for(const y of [.2,-2.4]){
+   const a=cheek(y,-3),b=cheek(y,2);
+   assert.ok(a&&b&&sign*a.x>.99&&a.dot(b)>1-1e-6,'each cheek band stays on one flat plane');
+  }
  }
 
  for(const sign of [-1,1]){
   const side=(y,z)=>new THREE.Raycaster(new THREE.Vector3(sign*15,y,z),
    new THREE.Vector3(-sign,0,0)).intersectObject(head)[0]?.face.normal;
-  for(const [p,q] of [[[5.9,-2],[3.15,2.35]],[[1,-3],[-2,2]]]){
+  for(const [p,q] of [[[5.9,-2],[3.15,2.35]],[[1,-3],[0,2]]]){
    const a=side(...p),b=side(...q);
    assert.ok(a&&b&&sign*a.x>.99&&a.dot(b)>1-1e-6,
     'crown and mask each have a flat side plane without diagonal facets');
@@ -167,14 +169,18 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
  const [draped,face]=createD2FabricWrap('shemagh',cloth).children;
  const mesh=face.children[0],p=mesh.geometry.getAttribute('position'),uv=mesh.geometry.getAttribute('uv');
  const corners=new Map();
+ let overlaps=0;
  for(let i=0;i<p.count;i++){
   const key=[p.getX(i),p.getY(i),p.getZ(i)].join(',');
   const prior=corners.get(key);
   if(prior){
    const du=uv.getX(i)-prior[0];
-   assert.ok(Math.abs(du-Math.round(du))<1e-6&&Math.abs(uv.getY(i)-prior[1])<1e-6);
+   const phase=Math.abs(du-Math.round(du));
+   assert.ok((phase<1e-6||Math.abs(phase-3/64)<1e-6)&&Math.abs(uv.getY(i)-prior[1])<1e-6);
+   if(phase>1e-6)overlaps++;
   } else corners.set(key,[uv.getX(i),uv.getY(i)]);
  }
+ assert.ok(overlaps>0,'the upper cloth starts at a different texture phase at the overlap');
  assert.ok(Math.max(...uv.array.filter((_,i)=>i%2===0))-Math.min(...uv.array.filter((_,i)=>i%2===0))>.9,
   'cloth coordinates continue around both cheeks and the nape');
  const bib=draped.children[0];
@@ -186,10 +192,19 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
  }
  const {data,width}=shemaghWeaveTexture().image;
  assert.equal(width,64,'border and field share one deliberately coarse atlas');
- for(const center of [16,48])assert.equal(data[(39*width+center)*4],200,'sparse square stitch above the hem');
+ for(const center of [16,48])assert.equal(data[(38*width+center)*4],211,'single low-contrast hem binding');
  const uvAt=(mesh,x)=>new THREE.Raycaster(new THREE.Vector3(x,-4.75,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mesh)[0].uv.x;
  const compact=createD2ShemaghMode('draped',cloth,true).children[0];
  assert.ok(Math.abs((uvAt(bib,1)-uvAt(bib,0))-(uvAt(compact,1)-uvAt(compact,0)))<1e-6,
   'compact drape keeps the same physical pixel pitch as the full-size drape');
+});
+
+test('each wrap has a broad lower course and one inset upper course',()=>{
+ const modes=createD2FabricWrap('shemagh',cloth).children;
+ for(const g of modes){
+  const mask=g.userData.d2WrapMode!=='draped',lower=mask?-2.2:-1.88,upper=mask?-.45:-1.23;
+  const a=hit(g,15,lower,0,-1,0,0),b=hit(g,15,upper,0,-1,0,0);
+  assert.ok(a&&b&&a.x>b.x+.16,'the lower cloth course projects beyond the upper course');
+ }
 });

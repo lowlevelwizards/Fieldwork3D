@@ -26,18 +26,18 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  // With the seam at the nape, adjacent panels share the same cloth phase.
  // Unwrap each panel around its first vertex; RepeatWrapping joins the nape.
  const wrapped=([x,y,z]:Point):UV=>[.5+Math.atan2(x,-z)/(2*Math.PI),(17+y*WEAVE_PITCH)/WEAVE_SIZE];
- const panel=(points:readonly Point[],map:(p:Point)=>UV=wrapped)=>{
+ const panel=(points:readonly Point[],map:(p:Point)=>UV=wrapped,phase=0)=>{
   const [a]=points, seam=map(a)[0];
   for(let i=1;i+1<points.length;i++)for(const point of [a,points[i],points[i+1]]){
    const [u,v]=map(point);
    positions.push(...point);
-   uvs.push(map===wrapped?u+Math.round(seam-u):u,v);
+   uvs.push(map===wrapped?u+Math.round(seam-u)+phase/WEAVE_SIZE:u,v);
   }
  };
- const bridge=(lower:Ring,upper:Ring,start=0,frontMap?:(p:Point)=>UV)=>{
-  for(let i=start;i<4;i++){
-   const j=(i+1)%4;
-   panel([lower[j],lower[i],upper[i],upper[j]],i===0?frontMap:undefined);
+ const bridge=(lower:readonly Point[],upper:readonly Point[],start=0,frontMap?:(p:Point)=>UV,phase=0)=>{
+  for(let i=start;i<lower.length;i++){
+   const j=(i+1)%lower.length;
+   panel([lower[j],lower[i],upper[i],upper[j]],i===0?frontMap:undefined,phase);
   }
  };
  const pointedFold=(topLeft:Point,topRight:Point,bottomLeft:Point,bottomRight:Point,point:Point,map:(p:Point)=>UV)=>{
@@ -50,14 +50,23 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
    panel([a,b,c,d],hemMap);
   }
  };
+ // A lower course rises into a shallow ledge and the narrower upper course.
+ // The offset is along the same woven grid, not a different-sized texture.
+ const layered=(base:readonly Point[],outer:readonly Point[],inner:readonly Point[],top:readonly Point[])=>{
+  bridge(base,outer);
+  bridge(outer,inner);
+  bridge(inner,top,0,undefined,3);
+ };
  if(mode==='draped'){
   // Two folds of the same scarf. A squared collar seats into its
   // lower fold, which spreads sideways over both shoulders.
   const inner=rim(-1.76,1.76,-1.90,1.78,-.76);
-  const collar=rim(-4.46,4.46,-5.35,3.96,-.58);
-  const lip=rim(-4.46,4.46,-5.35,3.96,-3.01);
+  const collar=rim(-4.38,4.38,-5.35,3.92,-.58);
+  const lip=rim(-4.53,4.53,-5.44,4.02,-3.01);
+  const outer=rim(-4.61,4.61,-5.59,4.03,-1.62,-1.62,-1.72,-1.72);
+  const innerEdge=rim(-4.31,4.31,-5.29,3.75,-1.57,-1.57,-1.67,-1.67);
   const tuck=rim(-4.31,4.31,-5.26,3.80,-2.08,-2.08,-2.55,-2.55);
-  bridge(collar,inner);bridge(lip,collar);bridge(tuck,lip);
+  bridge(collar,inner,0,undefined,3);layered(lip,outer,innerEdge,collar);bridge(tuck,lip);
   shoulderFoldStart=positions.length/3;
 
   const {center,origin,topY,pointY,hemY,hemHalf,frontHalf}=bibChart(compactChest);
@@ -94,10 +103,16 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
   const upper=[edge[0],peak,...edge.slice(1)];
   const lower=[tucked[0],foot,...tucked.slice(1)];
   const lining=([x,y,z]:Point):Point=>[x*.95,y-.12,z*.91];
+  const innerFold=lower.map(([x,y,z],i):Point=>{
+   const [ux,uy,uz]=upper[i];
+   return [x+(ux-x)*.43,y+(uy-y)*.43,z+(uz-z)*.43];
+  });
+  const widen=([x,y,z]:Point,amount:number,drop=0):Point=>
+   [x+Math.sign(x)*amount,y-drop,z+Math.sign(z)*amount];
+  layered(lower.map(p=>widen(p,.36,.08)),innerFold.map(p=>widen(p,.36,.08)),innerFold,upper);
   for(let i=0;i<upper.length;i++){
    const j=(i+1)%upper.length;
-   panel([lower[j],lower[i],upper[i],upper[j]]);
-   panel([upper[j],upper[i],lining(upper[i]),lining(upper[j])]);
+   panel([upper[j],upper[i],lining(upper[i]),lining(upper[j])],wrapped,3);
   }
   if(mode==='head-wrap'){
    // Trim the crown side to side without pulling it back off the forehead.
@@ -166,9 +181,9 @@ export function shemaghWeaveTexture():THREE.DataTexture{
     hemY+(topY-hemY)*(off-hemHalf)/(frontHalf-hemHalf);
    const edge=Math.floor(y+.5-(origin+(hem-pointY)*drapePitch));
    if(off<=frontHalf+1){
-    if(edge<=0)tone=202;
-    else if(edge===1)tone=182;
-    else if(edge===2)tone=x%4<2?200:249;
+    // One quiet binding rather than a second high-contrast zigzag.
+    if(edge<=1)tone=211;
+    else if(edge===2)tone=235;
    }
   }
   bytes.set([tone,tone,tone,255],(y*size+x)*4);
