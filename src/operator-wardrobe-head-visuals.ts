@@ -31,6 +31,7 @@ import {createHeadwearSilhouette,ACH_MICH_SHELLS} from './operator-headwear-silh
 import {createAchMichDetails,updateAchMichDetails,type AchMichDetailLayers}
  from './operator-ach-mich-details.ts';
 import {createD2Balaclava} from './operator-d2-fabric-visuals.ts';
+import {createD2ShemaghMode} from './operator-d2-shemagh-v2.ts';
 import {createD2FabricWrap} from './operator-d2-fabric-wraps.ts';
 import {createCanonicalAttachment} from './operator-axis-convention.ts';
 import {createD2Glasses} from './operator-d2-eyewear-visuals.ts';
@@ -58,6 +59,7 @@ export type WardrobeHeadLayers={
  deferredFacewear:Record<string,()=>void>;
  deferredHeadset:Record<string,()=>void>;
  shemaghChest?:THREE.Mesh;
+ shemaghCompactChest?:THREE.Mesh;
  twoHoleMouthCover?:THREE.Group;
  m1Cover?:M1HelmetCoverLayers;
  m1Retention?:M1RetentionLayers;
@@ -87,6 +89,7 @@ export function createWardrobeHeadLayers(head:THREE.Group,
  const deferredHeadset:Record<string,()=>void>={};
  let layersRef:WardrobeHeadLayers|null=null;
  let shemaghChest:THREE.Mesh|undefined;
+ let shemaghCompactChest:THREE.Mesh|undefined;
  let m1Cover:M1HelmetCoverLayers|undefined;
  let m1Retention:M1RetentionLayers|undefined;
  let ssh40Retention:Ssh40RetentionLayers|undefined;
@@ -252,7 +255,13 @@ export function createWardrobeHeadLayers(head:THREE.Group,
     const canonicalChest=createCanonicalAttachment(chest);
     canonicalChest.position.copy(head.position);
     const draped=wrap.children[0].children[0] as THREE.Mesh;
-    canonicalChest.add(draped);
+    const compact=createD2ShemaghMode('draped',faceFabric,true).children[0] as THREE.Mesh;
+    const start=compact.userData.shoulderFoldStart;
+    compact.geometry.setDrawRange(start,compact.geometry.getAttribute('position').count-start);
+    compact.visible=false;
+    canonicalChest.add(draped,compact);
+    if(layersRef)layersRef.shemaghCompactChest=compact;
+    else shemaghCompactChest=compact;
     draped.visible=false;
     if(layersRef)layersRef.shemaghChest=draped;
     else shemaghChest=draped;
@@ -305,7 +314,7 @@ export function createWardrobeHeadLayers(head:THREE.Group,
  for(const set of [headwear,facewear,eyewear,headset])
   for(const model of Object.values(set))consolidateVisualGroup(model);
  const layers:WardrobeHeadLayers={headwear,facewear,eyewear,headset,headwearMaterials,
-  faceFabric,faceFabricDefaultHex,eyewearFrame,eyewearLens,shemaghChest,
+  faceFabric,faceFabricDefaultHex,eyewearFrame,eyewearLens,shemaghChest,shemaghCompactChest,
   eyewearStrap,maskRubber,deferredEyewear,deferredHeadwear,
   deferredFacewear,deferredHeadset,twoHoleMouthCover,m1Cover,m1Retention,
   ssh40Retention,m56Extras,
@@ -504,9 +513,11 @@ export function updateWardrobeHeadLayers(layers:WardrobeHeadLayers,
    state.visible=state.userData.d2WrapMode===desired;
   if(id==='shemagh'&&layers.shemaghChest){
    const drape=layers.shemaghChest;
-   drape.visible=assembly.facewear===id;
+   const compact=layers.shemaghCompactChest;
+   drape.visible=assembly.facewear===id&&desired!=='head-wrap';
+   if(compact)compact.visible=assembly.facewear===id&&desired==='head-wrap';
    // In either raised mode the lifted cloth replaces the standing collar.
-   // Keep the same torso-bound shoulder fold and chest point.
+   // Both versions retain the same shoulder fold; only the full wrap has a shorter point.
    const start=desired==='draped'?0:drape.userData.shoulderFoldStart;
    if(drape.geometry.drawRange.start!==start)
     drape.geometry.setDrawRange(start,drape.geometry.getAttribute('position').count-start);

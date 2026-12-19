@@ -45,16 +45,14 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.equal(hit(face,0,2.4,20,0,0,-1)?.z>0,false,'the band sits below nose height at the back');
  assert.equal(hit(face,3,-4.5,-20),undefined,'only the front panel drops past the jaw');
  assert.equal(hit(face,0,6,-20),undefined,'no crown on face wrap');
- assert.ok(hit(head,0,5,-20),'head wrap covers the brow');
- const faceVertices=face.children[0].geometry.getAttribute('position').array;
- const headVertices=head.children[0].geometry.getAttribute('position').array;
- assert.deepEqual(headVertices.slice(0,faceVertices.length),faceVertices,
-  'the full head wrap starts with the exact same lower-face mesh');
- for(const x of [-4.3,4.3])for(const z of [-4.4,4.2])
+ assert.ok(hit(head,0,6,-20),'head wrap covers the brow');
+ assert.ok(hit(head,4.62,1,-20)&&!hit(face,4.62,1,-20),'full wrap has a wider cheek layer');
+ assert.ok(!hit(head,4.17,7.61,-20),'the upper crown tapers toward the top on both sides');
+ for(const x of [-3.95,3.95])for(const z of [-4.28,4.05])
   assert.ok(Math.abs((hit(head,x,12,z,0,-1,0)?.y??0)-7.64)<1e-5,
    'the square top retains its full height at all four corners');
  for(const x of [-2.2,0,2.2]){
-  const opening=hit(head,x,3.62,-20);
+  const opening=hit(head,x,5.05,-20);
   assert.ok(!opening||opening.z>0,'the eye strip stays open across the front');
  }
 
@@ -66,15 +64,15 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.ok(hit(head,0,2.13,-20)?.z< -4.9,'head wrap keeps the same centered nose fold');
  assert.equal(hit(head,0,-5,-20),undefined,'the shared drape is mounted to the torso');
  const bounds=new THREE.Box3().setFromObject(head);
- assert.ok(bounds.max.y>7.45&&bounds.max.y<7.70&&Math.abs(bounds.min.x+4.42)<1e-5&&bounds.max.z<4.33,
-  'square crown stays the same width as the cheeks with no extra tail');
+ assert.ok(bounds.max.y>7.45&&bounds.max.y<7.70&&Math.abs(bounds.min.x+4.72)<1e-5&&bounds.max.z<4.33,
+  'full wrap retains compact crown height, broad cheeks, and no tail');
 });
 test('visible drape and wraps are flat panels, not triangulated shading facets',()=>{
  const [draped,face,head]=createD2FabricWrap('shemagh',cloth).children;
  const normal=(mode,x,y)=>new THREE.Raycaster(
   new THREE.Vector3(x,y,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mode)[0]?.face.normal;
- for(const [mode,p,q] of [[draped,[-2,-5],[2,-5]],[face,[-2,.25],[-1,-1.8]],[face,[2,.25],[1,-1.8]],[head,[-2,5],[2,6]]]){
+ for(const [mode,p,q] of [[draped,[-2,-5],[2,-5]],[face,[-2,.25],[-1,-1.8]],[face,[2,.25],[1,-1.8]],[head,[-2,6],[2,6]]]){
   const a=normal(mode,...p),b=normal(mode,...q);
   assert.ok(a&&b&&a.z<-.8&&a.dot(b)>1-1e-6,'one plane across the visible face');
  }
@@ -85,6 +83,15 @@ test('visible drape and wraps are flat panels, not triangulated shading facets',
   assert.ok(a&&b&&sign*a.x>.99&&a.dot(b)>1-1e-6,'one flat plane from cheek to neck');
  }
 
+ for(const sign of [-1,1]){
+  const side=(y,z)=>new THREE.Raycaster(new THREE.Vector3(sign*15,y,z),
+   new THREE.Vector3(-sign,0,0)).intersectObject(head)[0]?.face.normal;
+  for(const [p,q] of [[[5.9,-2],[3.15,2.35]],[[1,-3],[-2,2]]]){
+   const a=side(...p),b=side(...q);
+   assert.ok(a&&b&&sign*a.x>.99&&a.dot(b)>1-1e-6,
+    'crown and mask each have a flat side plane without diagonal facets');
+  }
+ }
 });
 test('chest drape stays with the torso through a head turn and mode changes',()=>{
  for(const lazy of [false,true]){
@@ -111,10 +118,24 @@ test('chest drape stays with the torso through a head turn and mode changes',()=
   assert.ok(drape.visible);
   assert.ok(drape.getWorldPosition(new THREE.Vector3()).distanceTo(initial)<1e-6);
   apply('head-wrap');
-  assert.ok(drape.visible,'the full wrap uses the same shoulder and chest fold');
-  assert.equal(drape.geometry.drawRange.start,shoulderFoldStart);
+  const compact=layers.shemaghCompactChest;
+  assert.ok(compact.visible&&!drape.visible,'full wrap switches to its shorter torso-bound drape');
+  assert.equal(compact.parent,drape.parent);
+  assert.equal(compact.geometry.drawRange.start,shoulderFoldStart);
+  const compactPositions=compact.geometry.getAttribute('position');
+  const topSeam=[];
+  for(let i=shoulderFoldStart;i<compactPositions.count;i++){
+   if(Math.abs(compactPositions.getY(i)+3.34)<1e-5)
+    topSeam.push(Math.abs(compactPositions.getX(i)));
+  }
+  assert.ok(topSeam.length>=4&&topSeam.every(x=>Math.abs(x-4.45)<1e-5),
+   'shoulder fold and drape share the same two front seam corners');
+  const localDrape=new THREE.Mesh(compact.geometry,compact.material);
+  assert.ok(hit(localDrape,0,-6.9,-20));
+  assert.equal(hit(localDrape,0,-8,-20),undefined,'compact hem ends higher');
+  assert.equal(hit(localDrape,4.9,-3.8,-20),undefined,'compact hem is inset from the shoulders');
   apply('head-wrap','ach');
-  assert.ok(drape.visible,'helmet fallback uses the complete lower face wrap');
+  assert.ok(drape.visible&&!compact.visible,'helmet fallback uses the complete lower face wrap');
   const wrap=layers.facewear.shemagh.children.find(o=>o.userData.modelAxes);
   assert.deepEqual(wrap.children.filter(o=>o.visible).map(o=>o.userData.d2WrapMode),['face-wrap']);
   apply('draped','bare','face-none');

@@ -10,7 +10,7 @@ const rim=(left:number,right:number,front:number,back:number,
  [[left,frontLeft,front],[right,frontRight,front],
   [right,rearRight,back],[left,rearLeft,back]];
 
-export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):THREE.Group{
+export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,compactChest=false):THREE.Group{
  const root=new THREE.Group();root.name='d2-wrap-'+mode;
  root.userData.d2WrapMode=mode;
  const positions:number[]=[];
@@ -44,19 +44,27 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   shoulderFoldStart=positions.length/3;
 
   const drape=(x:number,y:number):Point=>[x,y,-7.44+(y+3.89)*.49];
-  const topLeft=drape(-5.45,-3.34),topRight=drape(5.45,-3.34);
+  // The shoulder fold and front bib share this exact edge.
+  const frontHalf=compactChest?4.45:5.45;
+  const topLeft=drape(-frontHalf,-3.34),topRight=drape(frontHalf,-3.34);
   const shoulders:Ring=[topLeft,topRight,[5.42,-3.24,4.19],[-5.42,-3.24,4.19]];
   const backEdge=rim(-5.22,5.22,-7.15,4.00,-3.54);
   bridge(shoulders,tuck);bridge(backEdge,shoulders,1);
 
-  const bottomLeft=drape(-3.45,-6.31),bottomRight=drape(3.45,-6.31);
-  const point=drape(0,-8.72);
+  const hemHalf=compactChest?2.65:3.45,hemY=compactChest?-5.65:-6.31;
+  const bottomLeft=drape(-hemHalf,hemY),bottomRight=drape(hemHalf,hemY);
+  const point=drape(0,compactChest?-7.30:-8.72);
   pointedFold(topLeft,topRight,bottomLeft,bottomRight,point);
  }else{
   // One shallow fold down the center and one flat plane per cheek.
   // Keep the nose point low and leave the torso-bound drape alone.
-  const edge=rim(-4.42,4.42,-4.82,4.32,1.73,1.73,.72,.72);
-  const tucked=rim(-4.42,4.42,-5.86,4.04,-3.70,-3.70,-3.48,-3.48);
+  const sidePlane=(ring:Ring,halfAt:(y:number)=>number):Ring=>{
+   const onPlane=([x,y,z]:Point):Point=>[Math.sign(x)*halfAt(y),y,z];
+   return [onPlane(ring[0]),onPlane(ring[1]),onPlane(ring[2]),onPlane(ring[3])];
+  };
+  const cheekHalf=(y:number)=>mode==='head-wrap'?4.72+(y-1.73)*.026:4.42;
+  const edge=sidePlane(rim(-1,1,-4.82,4.32,1.73,1.73,.72,.72),cheekHalf);
+  const tucked=sidePlane(rim(-1,1,-5.86,4.04,-3.70,-3.70,-3.48,-3.48),cheekHalf);
   const peakY=2.25,depth=.53;
   const pitch=(edge[0][2]-tucked[0][2])/(edge[0][1]-tucked[0][1]);
   const peak:Point=[0,peakY,edge[0][2]+(peakY-edge[0][1])*pitch-depth];
@@ -70,15 +78,37 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
    panel(upper[j],upper[i],lining(upper[i]),lining(upper[j]));
   }
   if(mode==='head-wrap'){
-   // Use the exact lower-face wrap in both modes. The square crown
-   // joins the same cheek and nape planes, leaving the front open at eye level.
-   const half=edge[1][0],back=edge[2][2],front=back-2*half;
-   const brow=rim(-half,half,front,back,4.47);
-   const roof=rim(-half,half,front,back,7.64);
-   bridge(edge,brow,1);
-   bridge(brow,roof);
+   // Trim the crown side to side without pulling it back off the forehead.
+   const half=4.26,back=edge[2][2],front=back-8.84;
+   const roofY=7.64,templeY=3.72;
+   // Keep each crown side on a single plane all the way to the mask.
+   const crownHalf=(y:number)=>half-.20*(y-templeY)/(roofY-templeY);
+   const temples=sidePlane(rim(-1,1,front,back,templeY,templeY,4.47,4.47),crownHalf);
+   const roof=sidePlane(rim(-1,1,front+.17,back-.17,roofY),crownHalf);
+   // Tuck the side hem just under the mask edge, preserving the eye opening.
+   const nape=sidePlane(rim(-1,1,front,back,.37),crownHalf);
+   const join=(sign:number,a:Point,b:Point):Point=>{
+    const y=a[1]+(b[1]-a[1])*.43-.35;
+    return [sign*crownHalf(y),y,a[2]+(b[2]-a[2])*.43];
+   };
+   const left=join(-1,edge[0],edge[3]),right=join(1,edge[1],edge[2]);
+   panel(temples[1],temples[2],nape[2],right);
+   panel(temples[3],temples[0],left,nape[3]);
+   panel(nape[3],nape[2],temples[2],temples[3]);
+   panel(temples[1],right,lining(right),lining(temples[1]));
+   panel(left,temples[0],lining(temples[0]),lining(left));
+   bridge(temples,roof,1);
    panel(...[...roof].reverse());
-   panel(brow[0],brow[1],lining(brow[1]),lining(brow[0]));
+   const browZ=front+.17*(5.33-templeY)/(roofY-templeY);
+   const opening:readonly Point[]=[
+    temples[0],[-2.42,5.33,browZ],[2.42,5.33,browZ],temples[1],
+   ];
+   const browTop=([x]:Point):Point=>[x*roof[1][0]/half,roof[1][1],roof[1][2]];
+   for(let i=0;i<opening.length-1;i++){
+    const a=opening[i],b=opening[i+1];
+    panel(b,a,browTop(a),browTop(b));
+    panel(a,b,lining(b),lining(a));
+   }
   }
  }
  const geometry=new THREE.BufferGeometry();
