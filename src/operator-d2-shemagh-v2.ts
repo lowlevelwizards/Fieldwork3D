@@ -13,10 +13,19 @@ const rim=(left:number,right:number,front:number,back:number,
 export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,compactChest=false):THREE.Group{
  const root=new THREE.Group();root.name='d2-wrap-'+mode;
  root.userData.d2WrapMode=mode;
- const positions:number[]=[];
+ const positions:number[]=[],uvs:number[]=[];
  let shoulderFoldStart=0;
  const panel=(...p:Point[])=>{
-  for(let i=1;i+1<p.length;i++)positions.push(...p[0],...p[i],...p[i+1]);
+  const [a,b,c]=p;
+  const nx=(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]);
+  const nz=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  // Project once per panel so triangles on the same fold never get a UV seam.
+  // The front bib and sloped shoulder fold use the same cloth coordinates.
+  const side=Math.abs(nx)>Math.abs(nz)&&Math.abs(nx)>.001;
+  for(let i=1;i+1<p.length;i++)for(const [x,y,z] of [a,p[i],p[i+1]]){
+   positions.push(x,y,z);
+   uvs.push((side?z:x)/4,(side?y:y-z*.65)/4);
+  }
  };
  const bridge=(lower:Ring,upper:Ring,start=0)=>{
   for(let i=start;i<4;i++){
@@ -36,8 +45,8 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  if(mode==='draped'){
   // Two folds of the same scarf. A squared collar seats into its
   // lower fold, which spreads sideways over both shoulders.
-  const inner=rim(-1.76,1.76,-1.90,1.78,-1.19);
-  const collar=rim(-4.46,4.46,-5.35,3.96,-1.01);
+  const inner=rim(-1.76,1.76,-1.90,1.78,-.76);
+  const collar=rim(-4.46,4.46,-5.35,3.96,-.58);
   const lip=rim(-4.46,4.46,-5.35,3.96,-3.01);
   const tuck=rim(-4.31,4.31,-5.26,3.80,-2.08,-2.08,-2.55,-2.55);
   bridge(collar,inner);bridge(lip,collar);bridge(tuck,lip);
@@ -45,10 +54,10 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
 
   const drape=(x:number,y:number):Point=>[x,y,-7.44+(y+3.89)*.49];
   // The shoulder fold and front bib share this exact edge.
-  const frontHalf=compactChest?4.45:5.45;
+  const frontHalf=compactChest?4.32:4.95;
   const topLeft=drape(-frontHalf,-3.34),topRight=drape(frontHalf,-3.34);
-  const shoulders:Ring=[topLeft,topRight,[5.42,-3.24,4.19],[-5.42,-3.24,4.19]];
-  const backEdge=rim(-5.22,5.22,-7.15,4.00,-3.54);
+  const shoulders:Ring=[topLeft,topRight,[4.76,-3.24,4.19],[-4.76,-3.24,4.19]];
+  const backEdge=rim(-4.62,4.62,-7.15,4.00,-3.54);
   bridge(shoulders,tuck);bridge(backEdge,shoulders,1);
 
   const hemHalf=compactChest?2.65:3.45,hemY=compactChest?-5.65:-6.31;
@@ -113,6 +122,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  }
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
  geometry.computeVertexNormals();
  geometry.computeBoundingBox();
  geometry.computeBoundingSphere();
@@ -122,4 +132,28 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  if(mode==='draped')mesh.userData.shoulderFoldStart=shoulderFoldStart;
  root.add(mesh);
  return root;
+}
+
+// Neutral cloth mask: stepped interlocking diamonds and sparse woven knots.
+// Leave most texels untouched so all existing dyes still read at game scale.
+let weaveMap:THREE.DataTexture|undefined;
+export function shemaghWeaveTexture():THREE.DataTexture{
+ if(weaveMap)return weaveMap;
+ const size=16,bytes=new Uint8Array(size*size*4);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const dx=Math.min(x,size-x),dy=Math.min(y,size-y);
+  const diamond=dx+dy;
+  const knot=(x%8===3||x%8===4)&&(y%8===3||y%8===4);
+  const tone=diamond===5||diamond===11?211:diamond===6||diamond===10||knot?234:255;
+  bytes.set([tone,tone,tone,255],(y*size+x)*4);
+ }
+ const texture=new THREE.DataTexture(bytes,size,size);
+ texture.name='Shemagh pixel weave';
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+ texture.magFilter=THREE.NearestFilter;
+ texture.minFilter=THREE.LinearMipmapLinearFilter;
+ texture.generateMipmaps=true;
+ texture.needsUpdate=true;
+ return weaveMap=texture;
 }

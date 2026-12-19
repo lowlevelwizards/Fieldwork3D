@@ -25,6 +25,7 @@ test('D2-R4 swatches survive the full pose ledger for every fabric family',()=>{
    assert.equal(look.d2FaceSolid,faceSolid);
    poseOperator(rig,pose(chosen.kit,look),0);
    assert.equal(textile.color.getHex(),D2_FACE_SOLID_COLORS[faceSolid].hex,facewear+' / '+faceSolid);
+   if(facewear==='shemagh')assert.equal(rig.visualKit.wardrobeHead.shemaghFabric.color.getHex(),D2_FACE_SOLID_COLORS[faceSolid].hex);
    assert.equal(rig.visualKit.wardrobeHead.faceFabric,textile);
   }
  }

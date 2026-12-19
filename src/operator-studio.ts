@@ -98,7 +98,7 @@ import {readWardrobe,initialWardrobe,resolvedWardrobe,setWardrobeStyle,
  type WardrobeOptions,type WardrobeSlot} from './operator-wardrobe-data.ts';
 import {fabricCamoChoices,type FabricCamoChannel} from './operator-fabric-camo-policy.ts';
 import {resolveAutomaticGearColors} from './operator-gear-color-policy.ts';
-import {D2_FACE_SOLIDS,D2_FACE_SOLID_COLORS,isD2Facewear,
+import {D2_FACE_SOLIDS,D2_FACE_SOLID_COLORS,SHEMAGH_DEFAULT_SOLID,isD2Facewear,
  D2_FRAME_SOLIDS,D2_FRAME_COLORS,D2_LENS_TINTS,D2_LENS_MATERIALS,
  D2_MASK_SOLIDS,D2_MASK_COLORS,isD2Eyewear} from './operator-head-accessory-catalog.ts';
 import {RIG_VISUAL_TEXTILES,ARMOR_VISUAL_TEXTILES,rigSignature,armorSignature,rigColorAssembly}
@@ -1407,9 +1407,10 @@ function renderMaterials(){
       'gaiter','shemagh','bandana'].includes(item)){
    const section=row('FACEWEAR FABRIC','Independent textile colors; headwear and uniform colors stay unchanged.');
    const swatches=document.createElement('div');swatches.className='solid-swatches';
+   const selection=w.d2FaceSolid??(item==='shemagh'?SHEMAGH_DEFAULT_SOLID:undefined);
    for(const id of D2_FACE_SOLIDS){
     const info=D2_FACE_SOLID_COLORS[id];
-    const b=makeButton(info.label,w.d2FaceSolid===id,()=>
+    const b=makeButton(info.label,selection===id,()=>
      changeWardrobe({...current(),d2FaceSolid:id}));
     b.className='swatch';b.title=info.label;
     const chip=document.createElement('span');chip.className='swatch-chip';

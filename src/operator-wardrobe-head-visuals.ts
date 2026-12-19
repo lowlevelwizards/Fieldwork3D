@@ -31,14 +31,14 @@ import {createHeadwearSilhouette,ACH_MICH_SHELLS} from './operator-headwear-silh
 import {createAchMichDetails,updateAchMichDetails,type AchMichDetailLayers}
  from './operator-ach-mich-details.ts';
 import {createD2Balaclava} from './operator-d2-fabric-visuals.ts';
-import {createD2ShemaghMode} from './operator-d2-shemagh-v2.ts';
+import {createD2ShemaghMode,shemaghWeaveTexture} from './operator-d2-shemagh-v2.ts';
 import {createD2FabricWrap} from './operator-d2-fabric-wraps.ts';
 import {createCanonicalAttachment} from './operator-axis-convention.ts';
 import {createD2Glasses} from './operator-d2-eyewear-visuals.ts';
 import {createD2Goggles} from './operator-d2-goggle-visuals.ts';
 import {fittedEyeOffset} from './operator-d2-eyewear-fit.ts';
 import {createD2Mask} from './operator-d2-mask-visuals.ts';
-import {D2_FACE_SOLID_COLORS,D2_FRAME_COLORS,D2_LENS_MATERIALS,D2_MASK_COLORS,
+import {D2_FACE_SOLID_COLORS,SHEMAGH_DEFAULT_SOLID,D2_FRAME_COLORS,D2_LENS_MATERIALS,D2_MASK_COLORS,
  resolveD2HeadAssembly,type D2FaceSolid,type D2AccessoryOptions,type D2MaskSolid} from './operator-head-accessory-catalog.ts';
 import {createHeadwearDetailMaterial} from './operator-headwear-materials.ts';
 import type {HeadSilhouetteId} from './operator-headwear-silhouettes.ts';
@@ -49,6 +49,7 @@ export type WardrobeHeadLayers={
  headwearMaterials:Record<string,THREE.MeshStandardMaterial>;
  faceFabric:THREE.MeshStandardMaterial;
  faceFabricDefaultHex:number;
+ shemaghFabric:THREE.MeshStandardMaterial;
  eyewearFrame:THREE.MeshStandardMaterial;
  eyewearLens:THREE.MeshStandardMaterial;
  eyewearStrap:THREE.MeshStandardMaterial;
@@ -111,6 +112,8 @@ export function createWardrobeHeadLayers(head:THREE.Group,
  // lenses, rubber, metal shell hardware and translucent faces do not.
  faceFabric.userData.fieldworkStudioSoftGear=true;
  const faceFabricDefaultHex=faceFabric.color.getHex();
+ const shemaghFabric=faceFabric.clone();
+ shemaghFabric.color.setHex(D2_FACE_SOLID_COLORS[SHEMAGH_DEFAULT_SOLID].hex);
  const eyewearFrame=new THREE.MeshStandardMaterial({color:0x24282b,
   roughness:.68,metalness:.03,flatShading:true});
  const eyewearLens=new THREE.MeshStandardMaterial({
@@ -247,7 +250,8 @@ export function createWardrobeHeadLayers(head:THREE.Group,
  for(const id of ['gaiter','shemagh','bandana'] as const){
   const model=g(facewear,id,true);
   defer(deferredFacewear,id,model,()=>{
-   const wrap=createD2FabricWrap(id,faceFabric);
+   if(id==='shemagh')shemaghFabric.map=shemaghWeaveTexture();
+   const wrap=createD2FabricWrap(id,id==='shemagh'?shemaghFabric:faceFabric);
    model.add(wrap);
    // The long drape lies across the torso. Looking sideways must never
    // swing it through the upper chest or the shoulder straps.
@@ -255,7 +259,7 @@ export function createWardrobeHeadLayers(head:THREE.Group,
     const canonicalChest=createCanonicalAttachment(chest);
     canonicalChest.position.copy(head.position);
     const draped=wrap.children[0].children[0] as THREE.Mesh;
-    const compact=createD2ShemaghMode('draped',faceFabric,true).children[0] as THREE.Mesh;
+    const compact=createD2ShemaghMode('draped',shemaghFabric,true).children[0] as THREE.Mesh;
     const start=compact.userData.shoulderFoldStart;
     compact.geometry.setDrawRange(start,compact.geometry.getAttribute('position').count-start);
     compact.visible=false;
@@ -314,7 +318,7 @@ export function createWardrobeHeadLayers(head:THREE.Group,
  for(const set of [headwear,facewear,eyewear,headset])
   for(const model of Object.values(set))consolidateVisualGroup(model);
  const layers:WardrobeHeadLayers={headwear,facewear,eyewear,headset,headwearMaterials,
-  faceFabric,faceFabricDefaultHex,eyewearFrame,eyewearLens,shemaghChest,shemaghCompactChest,
+  faceFabric,faceFabricDefaultHex,shemaghFabric,eyewearFrame,eyewearLens,shemaghChest,shemaghCompactChest,
   eyewearStrap,maskRubber,deferredEyewear,deferredHeadwear,
   deferredFacewear,deferredHeadset,twoHoleMouthCover,m1Cover,m1Retention,
   ssh40Retention,m56Extras,
@@ -333,6 +337,7 @@ export function updateWardrobeHeadLayers(layers:WardrobeHeadLayers,
  // Update the already allocated material; do not recreate meshes or geometry.
  layers.faceFabric.color.setHex(faceSolid?
   D2_FACE_SOLID_COLORS[faceSolid].hex:layers.faceFabricDefaultHex);
+ layers.shemaghFabric.color.setHex(D2_FACE_SOLID_COLORS[faceSolid??SHEMAGH_DEFAULT_SOLID].hex);
  layers.maskRubber.color.setHex(D2_MASK_COLORS[maskColor??'black'].hex);
  const frame=D2_FRAME_COLORS[d2Eye?.eyeFrame??'black'];
  const tint=D2_LENS_MATERIALS[d2Eye?.eyeTint??'clear'];

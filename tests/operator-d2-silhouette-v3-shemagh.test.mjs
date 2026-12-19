@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {createD2FabricWrap} from '../src/operator-d2-fabric-wraps.ts';
 import {createOperatorRig} from '../src/breach-operator-rig.ts';
 import {updateOperatorAppearance} from '../src/breach-operator-appearance.ts';
+import {D2_FACE_SOLID_COLORS} from '../src/operator-head-accessory-catalog.ts';
 import {readWardrobe} from '../src/operator-wardrobe-data.ts';
 
 const cloth=new THREE.MeshStandardMaterial({color:0x5d594b});
@@ -24,7 +25,9 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.ok(hit(draped,0,-8,-20)?.z< -9,'center point projects over the chest');
  assert.equal(hit(draped,0,1,-20),undefined,'draped mode leaves the face uncovered');
  assert.ok(hit(draped,0,-1.1,-20),'collar remains below the jaw');
- assert.ok(hit(draped,5.10,10,0,0,-1,0)?.y< -2.65,'lower fold spreads over the shoulder');
+ assert.ok(hit(draped,4.56,10,0,0,-1,0)?.y< -2.4,'fold still sits over the shoulder');
+ assert.equal(hit(draped,5.10,10,0,0,-1,0),undefined,'outer corners no longer flare past the fold');
+ assert.ok(hit(draped,0,-.68,-20),'taller collar rises slightly but does not cover the face');
  for(const sign of [-1,1]){
   assert.ok(hit(draped,sign*2,-6,-20),'the main drape is centered');
   assert.ok(hit(draped,sign*3.7,-2.1,-20),'the collar has squared sides');
@@ -102,7 +105,14 @@ test('chest drape stays with the torso through a head turn and mode changes',()=
   const layers=rig.visualKit.wardrobeHead,drape=layers.shemaghChest;
   assert.equal(drape.parent.parent,rig.visualKit.visualChest);
   assert.ok(drape.visible);
-  assert.equal(drape.material,layers.faceFabric);
+  assert.equal(drape.material,layers.shemaghFabric);
+  assert.equal(drape.material.color.getHex(),D2_FACE_SOLID_COLORS.olive.hex);
+  assert.equal(layers.faceFabric.map,null,'weave does not leak to other facewear');
+  assert.equal(drape.material.map.magFilter,THREE.NearestFilter);
+  const weave=drape.material.map;
+  assert.equal(weave.generateMipmaps,true);
+  assert.ok(new Set(weave.image.data).size>=3,'weave is not a single-tone fill');
+  assert.equal(drape.geometry.getAttribute('uv').count,drape.geometry.getAttribute('position').count);
   assert.ok(drape.material.flatShading);
   assert.equal(drape.geometry.drawRange.start,0);
   const initial=drape.getWorldPosition(new THREE.Vector3());
@@ -128,7 +138,7 @@ test('chest drape stays with the torso through a head turn and mode changes',()=
    if(Math.abs(compactPositions.getY(i)+3.34)<1e-5)
     topSeam.push(Math.abs(compactPositions.getX(i)));
   }
-  assert.ok(topSeam.length>=4&&topSeam.every(x=>Math.abs(x-4.45)<1e-5),
+  assert.ok(topSeam.length>=4&&topSeam.every(x=>Math.abs(x-4.32)<1e-5),
    'shoulder fold and drape share the same two front seam corners');
   const localDrape=new THREE.Mesh(compact.geometry,compact.material);
   assert.ok(hit(localDrape,0,-6.9,-20));
@@ -138,6 +148,10 @@ test('chest drape stays with the torso through a head turn and mode changes',()=
   assert.ok(drape.visible&&!compact.visible,'helmet fallback uses the complete lower face wrap');
   const wrap=layers.facewear.shemagh.children.find(o=>o.userData.modelAxes);
   assert.deepEqual(wrap.children.filter(o=>o.visible).map(o=>o.userData.d2WrapMode),['face-wrap']);
+  updateOperatorAppearance(rig,{wardrobe:readWardrobe({version:1,
+   styles:{facewear:'shemagh',headwear:'bare'},d2FaceMode:'head-wrap',d2FaceSolid:'coyote'})});
+  assert.equal(drape.material.color.getHex(),D2_FACE_SOLID_COLORS.coyote.hex,'saved dyes win over the default');
+  assert.equal(compact.material.map,weave,'one weave across wearing modes');
   apply('draped','bare','face-none');
   assert.equal(drape.visible,false);
   apply('draped');
