@@ -25,21 +25,22 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
  };
  if(mode==='draped'){
   // One shoulder fold and one uninterrupted planar face. The short,
-  // offset silhouette does the work, not a series of shaded creases.
-  const collar=rim(-2.86,2.83,-3.92,3.02,-1.23);
+  // centered point does the work, not a series of shaded creases.
+  const collar=rim(-2.86,2.86,-3.92,3.02,-1.23);
   const neck=rim(-1.65,1.65,-1.70,1.70,-1.44);
-  const base=rim(-4.12,3.12,-4.24,3.70,-3.12,-2.81,-3.30,-3.15);
+  const base=rim(-3.66,3.66,-4.24,3.70,-3.12);
   bridge(base,collar,1);bridge(collar,neck);
 
   const cloth=(x:number,y:number):Point=>[x,y,-7.40+(y+3.35)*.44];
-  const topLeft=cloth(-5.54,-3.35),topRight=cloth(1.24,-3.35);
-  const bottomLeft=cloth(-4.55,-7.51),bottomRight=cloth(-.72,-8.14);
-  panel(topLeft,topRight,bottomRight,bottomLeft);
+  const topLeft=cloth(-4.12,-3.35),topRight=cloth(4.12,-3.35);
+  const bottomLeft=cloth(-3.05,-6.13),bottomRight=cloth(3.05,-6.13);
+  const point=cloth(0,-8.30);
+  panel(topLeft,topRight,bottomRight,point,bottomLeft);
   panel(collar[0],collar[1],topRight,topLeft);
 
   // The small return tucks away from the camera underneath the sheet.
   const inset=([x,y,z]:Point):Point=>[x*.96,y+.23,z+.27];
-  const edge=[topLeft,bottomLeft,bottomRight,topRight];
+  const edge=[topLeft,bottomLeft,point,bottomRight,topRight];
   for(let i=0;i<edge.length-1;i++){
    const a=edge[i],b=edge[i+1];
    panel(a,b,inset(b),inset(a));
