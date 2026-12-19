@@ -6,6 +6,8 @@ import {bareLabEquipment} from '../src/operator-lab-baseline.ts';
 import {selectWardrobeItem} from '../src/operator-wardrobe-unified.ts';
 import {D2_FACE_SOLID_COLORS,D2_MASK_COLORS} from '../src/operator-head-accessory-catalog.ts';
 
+import {shemaghWeaveTexture} from '../src/operator-d2-shemagh-v2.ts';
+
 const pose=(equipment,wardrobe,down=false)=>({
  x:0,z:0,heading:0,velocity:0,seconds:0,stride:0,
  posture:'stand',injury:0,weapon:'carbine',reload:0,reloadDuration:0,
@@ -25,7 +27,7 @@ test('D2-R4 swatches survive the full pose ledger for every fabric family',()=>{
    assert.equal(look.d2FaceSolid,faceSolid);
    poseOperator(rig,pose(chosen.kit,look),0);
    assert.equal(textile.color.getHex(),D2_FACE_SOLID_COLORS[faceSolid].hex,facewear+' / '+faceSolid);
-   if(facewear==='shemagh')assert.equal(rig.visualKit.wardrobeHead.shemaghFabric.color.getHex(),D2_FACE_SOLID_COLORS[faceSolid].hex);
+   if(facewear==='shemagh')assert.equal(rig.visualKit.wardrobeHead.shemaghFabric.map,shemaghWeaveTexture(faceSolid));
    assert.equal(rig.visualKit.wardrobeHead.faceFabric,textile);
   }
  }

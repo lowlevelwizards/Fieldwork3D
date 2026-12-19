@@ -56,6 +56,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
  justify-content:center;gap:3px;padding:4px;min-height:57px;font-size:10px;
  line-height:1.05;text-align:center}
 .studio-materials .swatch-chip{display:block;width:100%;height:28px;border:1px solid #dfddcf88;border-radius:3px}
+.studio-materials .shemagh-swatch{image-rendering:pixelated;object-fit:cover}
 .studio-materials .camo-swatches{grid-template-columns:repeat(3,minmax(0,1fr))}
 .studio-materials .camo-swatches canvas{width:100%;height:42px;object-fit:cover;
  image-rendering:pixelated}

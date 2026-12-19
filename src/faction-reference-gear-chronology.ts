@@ -99,7 +99,7 @@ export function referenceGearSettings(referenceId:string):
   else put('headgear','detail.'+key,value);
  }
  for(const key of ['helmetSetup','helmetField','beretDrape','headwearCamoRoll',
-  'd2FaceMode','d2FaceSolid','d2MaskColor','d2Accessories'] as const)
+  'd2FaceMode','d2FaceSolid','shemaghColor','d2MaskColor','d2Accessories'] as const)
   put('headgear','detail.'+key,w[key]);
  for(const key of ['m1956Variant','aliceLoad','strapSolid','pouchSolid'] as const)
   put('carriage','detail.'+key,w[key]);

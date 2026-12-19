@@ -63,7 +63,6 @@ export const D2_FACE_SOLID_COLORS:Record<D2FaceSolid,{label:string;hex:number}>=
  'off-white':{label:'Off white',hex:tonedOperatorSolid('off-white',.85)},
  'winter-white':{label:'Winter white',hex:tonedOperatorSolid('winter-white',.94)}
 };
-export const SHEMAGH_DEFAULT_SOLID:D2FaceSolid='olive';
 export const isD2FaceSolid=(v:unknown):v is D2FaceSolid=>
  typeof v==='string'&&(D2_FACE_SOLIDS as readonly string[]).includes(v);
 /** Avoid a heavy head-wrap clipping through a ballistic helmet, hat or headset. */

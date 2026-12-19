@@ -5,7 +5,7 @@ import {createD2ShemaghMode,shemaghWeaveTexture} from '../src/operator-d2-shemag
 import {createD2FabricWrap} from '../src/operator-d2-fabric-wraps.ts';
 import {createOperatorRig} from '../src/breach-operator-rig.ts';
 import {updateOperatorAppearance} from '../src/breach-operator-appearance.ts';
-import {D2_FACE_SOLID_COLORS} from '../src/operator-head-accessory-catalog.ts';
+import {SHEMAGH_PALETTE} from '../src/operator-shemagh-palette.ts';
 import {readWardrobe} from '../src/operator-wardrobe-data.ts';
 
 const cloth=new THREE.MeshStandardMaterial({color:0x5d594b});
@@ -109,7 +109,7 @@ test('chest drape stays with the torso through a head turn and mode changes',()=
   assert.equal(drape.parent.parent,rig.visualKit.visualChest);
   assert.ok(drape.visible);
   assert.equal(drape.material,layers.shemaghFabric);
-  assert.equal(drape.material.color.getHex(),D2_FACE_SOLID_COLORS.olive.hex);
+  assert.equal(drape.material.map,shemaghWeaveTexture('olive'));
   assert.equal(layers.faceFabric.map,null,'weave does not leak to other facewear');
   assert.equal(drape.material.map.magFilter,THREE.NearestFilter);
   const weave=drape.material.map;
@@ -153,8 +153,8 @@ test('chest drape stays with the torso through a head turn and mode changes',()=
   assert.deepEqual(wrap.children.filter(o=>o.visible).map(o=>o.userData.d2WrapMode),['face-wrap']);
   updateOperatorAppearance(rig,{wardrobe:readWardrobe({version:1,
    styles:{facewear:'shemagh',headwear:'bare'},d2FaceMode:'head-wrap',d2FaceSolid:'coyote'})});
-  assert.equal(drape.material.color.getHex(),D2_FACE_SOLID_COLORS.coyote.hex,'saved dyes win over the default');
-  assert.equal(compact.material.map,weave,'one weave across wearing modes');
+  assert.equal(drape.material.map,shemaghWeaveTexture('coyote'),'saved dyes win over the default');
+  assert.equal(compact.material.map,drape.material.map,'one weave across wearing modes');
   apply('draped','bare','face-none');
   assert.equal(drape.visible,false);
   apply('draped');
@@ -197,7 +197,9 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
  assert.equal(width,64,'border and field share one deliberately coarse atlas');
  const stitches=(row)=>[...Array(8)].map((_,i)=>data[(row*width+i)*4]);
  assert.notDeepEqual(stitches(56),stitches(16),'the turn changes the weave, not just its position');
- for(const center of [16,48])assert.equal(data[(38*width+center)*4],211,'single low-contrast hem binding');
+ const {cloth:base,thread}=SHEMAGH_PALETTE.olive;
+ const binding=Math.round((base>>16)+((thread>>16)-(base>>16))*.76);
+ for(const center of [16,48])assert.equal(data[(38*width+center)*4],binding,'one woven hem binding');
  const uvAt=(mesh,x)=>new THREE.Raycaster(new THREE.Vector3(x,-4.75,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mesh)[0].uv.x;
  const compact=createD2ShemaghMode('draped',cloth,true).children[0];
@@ -212,4 +214,22 @@ test('each wrap has a broad lower course and one inset upper course',()=>{
   const a=hit(g,15,lower,0,-1,0,0),b=hit(g,15,upper,0,-1,0,0);
   assert.ok(a&&b&&a.x>b.x+.16,'the lower cloth course projects beyond the upper course');
  }
+});
+
+test('authored yarn colors share one coarse texture shape, including inverted contrast',()=>{
+ const rgb=(tex,x,y)=>{
+  const at=(y*tex.image.width+x)*4,b=tex.image.data;
+  return (b[at]<<16)|(b[at+1]<<8)|b[at+2];
+ };
+ for(const [id,{cloth:base,thread}] of Object.entries(SHEMAGH_PALETTE)){
+  const atlas=shemaghWeaveTexture(id);
+  assert.equal(atlas,shemaghWeaveTexture(id),'shared per dye');
+  if(id==='winter-white')continue; // Legacy keeps the previous lit-color ramp exactly.
+  assert.equal(rgb(atlas,3,0),base);
+  assert.equal(rgb(atlas,0,0),thread);
+  assert.equal(rgb(atlas,16,38)===thread,id==='red-white','only red on white gets the strongest border');
+ }
+ assert.ok(SHEMAGH_PALETTE.brown.cloth<SHEMAGH_PALETTE.brown.thread);
+ assert.ok(SHEMAGH_PALETTE.black.cloth<SHEMAGH_PALETTE.black.thread);
+ assert.ok(SHEMAGH_PALETTE.charcoal.cloth>SHEMAGH_PALETTE.charcoal.thread);
 });

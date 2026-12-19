@@ -1,3 +1,4 @@
+import {isShemaghColor,type ShemaghColor} from './operator-shemagh-palette.ts';
 import {FOOTWEAR,FOOTWEAR_IDS,canonicalFootwear,footwearForEquipment,footwearColorChoices,footwearHemOptions} from './operator-footwear-catalog.ts';
 import {BELT_PROFILES,beltStyleForEquipment,canonicalBeltStyle,beltSolidChoices} from './operator-belt-profile.ts';
 /** Tactical Wardrobe 2.0: style recipes, not new weapons or magic inventory.
@@ -184,6 +185,7 @@ export type WardrobeOptions=HelmetCoverConfig&{
  d2FaceMode?:'three-hole'|'two-hole'|'lowered'|'mouth'|'nose'|
   'draped'|'face-wrap'|'head-wrap'|'raised';
  d2FaceSolid?:D2FaceSolid;
+ shemaghColor?:ShemaghColor;
  d2MaskColor?:D2MaskSolid;
  /** Eyewear frame, lens and subtype stay independent of the physical model. */
  d2Accessories?:D2AccessoryOptions;
@@ -249,6 +251,7 @@ export function readWardrobe(raw:unknown):WardrobeOptions{
      'draped','face-wrap','head-wrap','raised'].includes(v.d2FaceMode??''))
   result.d2FaceMode=v.d2FaceMode;
  if(isD2FaceSolid(v.d2FaceSolid))result.d2FaceSolid=v.d2FaceSolid;
+ if(isShemaghColor(v.shemaghColor))result.shemaghColor=v.shemaghColor;
  if(isD2MaskSolid(v.d2MaskColor))result.d2MaskColor=v.d2MaskColor;
  if(v.styles&&typeof v.styles==='object'&&!Array.isArray(v.styles)){
   for(const slot of WARDROBE_SLOTS){

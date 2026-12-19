@@ -1,6 +1,8 @@
 /** Three deliberately different silhouettes, with no voxel tiers. Canonical
  * -Z forward; dimensions follow the existing square head and neck. */
 import * as THREE from 'three';
+import {D2_FACE_SOLID_COLORS} from './operator-head-accessory-catalog.ts';
+import {SHEMAGH_PALETTE,SHEMAGH_DEFAULT_COLOR,type ShemaghColor} from './operator-shemagh-palette.ts';
 
 export type D2ShemaghMode='draped'|'face-wrap'|'head-wrap';
 type Point=readonly [number,number,number];
@@ -169,9 +171,22 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
 
 // A knotted diamond repeat and a simple, blocky woven stripe. Both motifs
 // use the same square texels; no stipple or finer thread layer at the edge.
-let weaveMap:THREE.DataTexture|undefined;
-export function shemaghWeaveTexture():THREE.DataTexture{
- if(weaveMap)return weaveMap;
+// One cached 64px atlas per used dye; shared by all rigs and both UI pickers.
+const weaveMaps=new Map<ShemaghColor,THREE.DataTexture>();
+export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):THREE.DataTexture{
+ const cached=weaveMaps.get(color);
+ if(cached)return cached;
+ const {cloth,thread,boldBorder}=SHEMAGH_PALETTE[color];
+ // Bake the exact previous material × grayscale texture for saved Winter White.
+ const legacyRamp=color==='winter-white'?new Map([196,205,211,225,233,235,255].map(tone=>{
+  const factor=new THREE.Color().setRGB(tone/255,tone/255,tone/255,THREE.SRGBColorSpace);
+  const hex=new THREE.Color(D2_FACE_SOLID_COLORS['winter-white'].hex).multiply(factor).getHex();
+  return [tone,[(hex>>16)&255,(hex>>8)&255,hex&255,255]];
+ })):undefined;
+ const channel=(shift:number,amount:number)=>{
+  const base=(cloth>>shift)&255,yarn=(thread>>shift)&255;
+  return Math.round(base+(yarn-base)*amount);
+ };
  const size=WEAVE_SIZE,bytes=new Uint8Array(size*size*4);
  const charts=[bibChart(false),bibChart(true)];
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -180,7 +195,8 @@ export function shemaghWeaveTexture():THREE.DataTexture{
   const dx=(bias?x+4+row:x)%8,dy=(bias?row+2:y)%6,d=Math.min(dx,8-dx);
   const line=d===Math.round(Math.min(dy,6-dy)*4/3);
   const knot=(d===0&&dy===0)||(d===4&&dy===3);
-  let tone=y<34||bias?(knot?205:line?233:255):(knot?196:line?225:255);
+  let amount=knot?1:line?.88:0;
+  let previousTone=y<34||bias?(knot?205:line?233:255):(knot?196:line?225:255);
   if(y>=35&&!bias){
    const {center,origin,topY,pointY,hemY,hemHalf,frontHalf}=charts[x<32?0:1];
    const off=Math.abs(x+.5-center)/WEAVE_PITCH;
@@ -188,20 +204,21 @@ export function shemaghWeaveTexture():THREE.DataTexture{
     hemY+(topY-hemY)*(off-hemHalf)/(frontHalf-hemHalf);
    const edge=Math.floor(y+.5-(origin+(hem-pointY)*drapePitch));
    if(off<=frontHalf+1){
-    // One quiet binding rather than a second high-contrast zigzag.
-    if(edge<=1)tone=211;
-    else if(edge===2)tone=235;
+    // The red-on-white border is deliberately bolder without adding fine detail.
+    if(edge<=1){amount=boldBorder?1:.76;previousTone=211;}
+    else if(edge===2){amount=boldBorder?.78:.35;previousTone=235;}
    }
   }
-  bytes.set([tone,tone,tone,255],(y*size+x)*4);
+  bytes.set(legacyRamp?.get(previousTone)??[channel(16,amount),channel(8,amount),channel(0,amount),255],(y*size+x)*4);
  }
  const texture=new THREE.DataTexture(bytes,size,size);
- texture.name='Shemagh pixel weave';
+ texture.name='Shemagh pixel weave: '+color;
  texture.colorSpace=THREE.SRGBColorSpace;
  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
  texture.magFilter=THREE.NearestFilter;
  texture.minFilter=THREE.LinearMipmapLinearFilter;
  texture.generateMipmaps=true;
  texture.needsUpdate=true;
- return weaveMap=texture;
+ weaveMaps.set(color,texture);
+ return texture;
 }

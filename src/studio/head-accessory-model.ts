@@ -5,6 +5,7 @@ import {SKIN_TONE_IDS,SKIN_TONES,HAIR_STYLE_IDS,HAIR_STYLES,HAIR_TONE_IDS,HAIR_T
 import {D2_FACEWEAR,D2_EYEWEAR,D2_FACE_SOLIDS,D2_FACE_SOLID_COLORS,D2_MASK_SOLIDS,D2_MASK_COLORS,
  D2_FRAME_SOLIDS,D2_FRAME_COLORS,D2_LENS_TINTS,D2_LENS_MATERIALS,D2_GOGGLE_POSITIONS,
  resolveD2HeadAssembly,effectiveD2FabricMode,type D2AccessoryOptions} from '../operator-head-accessory-catalog.ts';
+import {SHEMAGH_PALETTE,resolvedShemaghColor,shemaghPickerColors} from '../operator-shemagh-palette.ts';
 import type {AppearanceChoice,AppearanceGroup} from './appearance-model.ts';
 
 const title=(value:string)=>value.replaceAll('-',' ').replace(/^./,c=>c.toUpperCase());
@@ -38,7 +39,13 @@ export function studioHeadAccessoryGroups(kit:EquipmentLoadout,w:WardrobeOptions
    note:effectiveD2FabricMode(face,id,outfit.headwear)!==id?'Uses face wrap with this headgear':undefined,
    change:now=>({...now,d2FaceMode:id as WardrobeOptions['d2FaceMode']})
   })));
-  add('face-fabric','Facewear fabric',D2_FACE_SOLIDS.map(id=>({id,label:D2_FACE_SOLID_COLORS[id].label,
+  if(face==='shemagh'){
+   const current=resolvedShemaghColor(w.shemaghColor,w.d2FaceSolid);
+   add('face-fabric','Shemagh weave',shemaghPickerColors(current).map(id=>({
+    id,label:SHEMAGH_PALETTE[id].label,shemaghColor:id,selected:current===id,
+    change:now=>({...now,shemaghColor:id})
+   })),'materials');
+  }else add('face-fabric','Facewear fabric',D2_FACE_SOLIDS.map(id=>({id,label:D2_FACE_SOLID_COLORS[id].label,
    hex:D2_FACE_SOLID_COLORS[id].hex,selected:w.d2FaceSolid===id,change:now=>({...now,d2FaceSolid:id})})),'materials');
  }else if(descriptor){
   if(descriptor.modes.length>1)add('mask-construction','Mask construction',descriptor.modes.map(id=>({
