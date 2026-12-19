@@ -5,8 +5,12 @@ import {IDENTITY_MARKINGS} from '../src/operator-identity-markings.ts';
 import {markingBitmap} from '../src/operator-identity-marking-art.ts';
 import {createIdentityVisuals,updateIdentityVisuals}
  from '../src/operator-identity-marking-visuals.ts';
-import {headwearCuboidVolumes,createHeadwearSilhouette,
+import {createHeadwearSilhouette,
  HEAD_SILHOUETTE_METRICS} from '../src/operator-headwear-silhouettes.ts';
+import {createHeadwearDetailMaterial} from '../src/operator-headwear-materials.ts';
+import {createOperatorRig} from '../src/breach-operator-rig.ts';
+import {updateOperatorAppearance} from '../src/breach-operator-appearance.ts';
+import {readWardrobe} from '../src/operator-wardrobe-data.ts';
 import {headwearColorChoices,headwearSolidHex}
  from '../src/operator-headwear-colors.ts';
 import {headwearCamoChoices} from '../src/operator-headwear-camo.ts';
@@ -58,20 +62,66 @@ test('national flags fit the outer sleeve without IK stretch or edge-on ribbons'
  }
  assert.equal(visuals.meshes.chest.parent,chest);
 });
-test('R5C: independent directional beret mass, not a scaled patrol cap',()=>{
- const volumes=headwearCuboidVolumes('beret');
- assert.ok(volumes.length>=8&&volumes.length<=16);
- assert.ok(volumes.some(x=>x.x>4&&x.name.includes('drape')));
+test('R5C: fitted beret is a small closed asymmetric mesh that covers the cube corners',()=>{
  const m=HEAD_SILHOUETTE_METRICS.beret;
- assert.ok(m.top>8&&m.earEdge>4);
- assert.ok(headwearColorChoices('beret').includes('beret-scarlet'));
+ assert.equal(m.billLength,0);
  assert.ok(headwearColorChoices('beret').includes('beret-maroon'));
  assert.deepEqual(headwearCamoChoices('beret'),[]);
  assert.ok(headwearSolidHex('beret','beret-scarlet')!==null);
- const group=createHeadwearSilhouette('beret',new THREE.MeshStandardMaterial());
- assert.equal(group.userData.silhouette,'beret');
+ const material=createHeadwearDetailMaterial('beret');
+ const group=createHeadwearSilhouette('beret',material);
  assert.equal(group.children.length,1);
+ assert.equal(group.userData.primitive,'beret-one-piece-felt-profile');
+ const mesh=group.children[0],geo=mesh.geometry;
+ assert.equal(mesh.material,material);
+ assert.equal(material.flatShading,false,'broad panels keep a single normal');
+ const p=geo.getAttribute('position'),idx=geo.getIndex();
+ assert.equal(idx.count/3,76);
+ assert.equal(geo.getAttribute('uv').count,p.count);
+ assert.equal(geo.getAttribute('color').count,p.count);
+ const box=geo.boundingBox;
+ assert.ok(box.max.x+box.min.x>1.2,'overhang belongs to one side');
+ assert.ok(box.max.y<8.7&&box.max.y>7.6,'low crown above the skull');
+ assert.ok(Math.abs(box.min.z-m.frontExtent)<1e-5&&Math.abs(box.max.z-m.rearExtent)<1e-5);
+ const edges=new Map(),point=i=>[p.getX(i),p.getY(i),p.getZ(i)].join(',');
+ for(let i=0;i<idx.count;i+=3)for(let k=0;k<3;k++){
+  const a=point(idx.getX(i+k)),b=point(idx.getX(i+(k+1)%3));
+  const key=[a,b].sort().join('/');
+  const edge=edges.get(key)??{count:0,dir:0};
+  edge.count++;edge.dir+=a<b?1:-1;edges.set(key,edge);
+ }
+ assert.ok([...edges.values()].every(e=>e.count===2&&e.dir===0),'no exposed or reversed seams');
+ const ray=(x,y,z,dx,dy,dz)=>new THREE.Raycaster(new THREE.Vector3(x,y,z),
+  new THREE.Vector3(dx,dy,dz)).intersectObject(mesh)[0]?.point;
+ for(const x of [-3.99,3.99])for(const z of [-3.99,3.99]){
+  assert.ok(ray(x,20,z,0,-1,0)?.y>7,'top covers all skull corners');
+  assert.ok((ray(x,6.5,z<0?-20:20,0,0,z<0?1:-1)?.z??0)*Math.sign(z)>4,
+   'no bare-head stripe between wool and band at the corners');
+ }
+ geo.dispose();material.dispose();
 });
+
+test('R5C: saved drape and colors use the same beret on eager and lazy head rigs',()=>{
+ for(const lazy of [false,true]){
+  const rig=createOperatorRig('rook','blue',lazy);
+  const layers=rig.visualKit.wardrobeHead,beret=layers.headwear.beret;
+  const apply=(drape,color)=>updateOperatorAppearance(rig,{wardrobe:readWardrobe({
+   version:1,styles:{headwear:'beret'},beretDrape:drape,headwearColor:color})});
+  const appliedColor=()=>rig.colors.get(layers.headwearMaterials.beret)?.getHex();
+  apply('right','olive-drab');
+  const initialMesh=beret.getObjectByName('beret-one-piece-felt-profile')??beret.children[0];
+  assert.ok(beret.visible&&beret.scale.x===1);
+  assert.equal(appliedColor(),headwearSolidHex('beret','olive-drab'));
+  const count=beret.children.length;
+  apply('left','black');
+  assert.equal(beret.scale.x,-1);
+  assert.equal(beret.getObjectByName('beret-one-piece-felt-profile')??beret.children[0],initialMesh);
+  assert.equal(beret.children.length,count,'changing drape reuses the geometry');
+  assert.equal(appliedColor(),headwearSolidHex('beret','black'));
+  rig.dispose();
+ }
+});
+
 test('R5C: reference preview preserves the equipped kit',()=>{
  const r=resolveFactionReference('indonesian-kopassus-1990');
  assert.equal(r.wardrobe.styles.headwear,'beret');
