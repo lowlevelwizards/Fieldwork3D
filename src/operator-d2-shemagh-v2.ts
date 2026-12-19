@@ -168,17 +168,25 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  return root;
 }
 
-// Hand-plotted stepped knots with open spaces, not outlined diamonds.
-const KNOT_NET=[
- '..###...',
- '.##..#..',
- '.##...#.',
- '#......#',
- '....###.',
- '..###...',
- '.##..##.',
- '##....##',
+// Thin diagonal yarns enclose open, tilted rectangular cells. The thicker
+// joins make the crossing read as a knot rather than a dotted line.
+const OPEN_WEB=[
+ '##.....#',
+ '.#.....#',
+ '..#...#.',
+ '...#.#..',
+ '...###..',
+ '...#.#..',
+ '..#...#.',
+ '.#.....#',
 ] as const;
+// Stored bottom to top, with two raised wings and an open notch.
+const WING_BAND=[
+ '...##...',
+ '..####..',
+ '.##..##.',
+] as const;
+const STRIPE_START=44,STRIPE_END=45,WING_START=40;
 const foldPhase=3;
 // One cached 64px atlas per used dye; shared by all rigs and both UI pickers.
 const weaveMaps=new Map<ShemaghColor,THREE.DataTexture>();
@@ -201,32 +209,30 @@ export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):TH
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const upper=y>=FOLD_ROW;
   const clothRow=y-(upper?UPPER_PHASE[1]:0);
-  const stagger=(Math.floor(clothRow/8)%2)*4;
-  const dx=(x+stagger+(upper?foldPhase:0))%8;
-  const stitch=KNOT_NET[clothRow%8][dx];
+  const dx=(x+(upper?foldPhase:0))%8;
+  const stitch=OPEN_WEB[clothRow%8][dx];
   // One ink value in the field. The openings are cloth, not half-tone pixels.
   const yarn=boldBorder?.72:.70;
   let amount=stitch==='#'?yarn:0;
+  // The two bib charts are cut from the same border, not outlined independently.
+  // Full and compact bibs therefore show the same stripe at the same texel pitch.
+  if(y>=WING_START-1&&y<=STRIPE_END+1){
+   const wingRow=WING_BAND[y-WING_START];
+   amount=(y>=STRIPE_START&&y<=STRIPE_END)||wingRow?.[(x+4)%8]==='#'?yarn:0;
+  }
   // Existing Winter White keeps the legacy fabric and its original contrast.
   const row=y-FOLD_ROW;
   const oldX=(upper?x+4+row:x)%8,oldY=(upper?row+2:y)%6,d=Math.min(oldX,8-oldX);
   const oldKnot=(d===0&&oldY===0)||(d===4&&oldY===3);
   const oldLine=d===Math.round(Math.min(oldY,6-oldY)*4/3);
   let previousTone=y<34||upper?(oldKnot?205:oldLine?233:255):(oldKnot?196:oldLine?225:255);
-  if(y>=35&&!upper){
+  if(legacyRamp&&y>=35&&!upper){
    const {center,origin,topY,pointY,hemY,hemHalf,frontHalf}=charts[x<32?0:1];
    const off=Math.abs(x+.5-center)/WEAVE_PITCH;
    const hem=off<hemHalf?pointY+(hemY-pointY)*off/hemHalf:
     hemY+(topY-hemY)*(off-hemHalf)/(frontHalf-hemHalf);
    const edge=Math.floor(y+.5-(origin+(hem-pointY)*drapePitch));
    if(off<=frontHalf+1){
-    // A straight woven band and stepped leaf marks sit inside the hem,
-    // following the cloth rather than painting a triangle over the mesh.
-    const leaf=(x+Math.floor(Math.abs(x-center)/4))%6;
-    if(edge<=1)amount=yarn;
-    else if(edge===2||edge===5)amount=0;
-    else if(edge===3)amount=leaf<=2?yarn:0;
-    else if(edge===4)amount=leaf>=1&&leaf<=3?yarn:0;
     if(edge<=1)previousTone=211;
     else if(edge===2)previousTone=235;
    }
