@@ -34,7 +34,10 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  }
  assert.ok(hit(face,0,2.75,-20)?.z< -4.5,'high crossover covers the nose');
  assert.ok(hit(face,3,0,-20),'wrap remains broad under the mouth');
- assert.ok(hit(face,0,-5,-20)?.z< -7.8,'the cloth hangs in front of the neckline');
+ assert.ok(hit(face,0,-4,-20)?.z< -6.6,'the centered point hangs just below the neckline');
+ assert.equal(hit(face,0,-4.7,-20),undefined,'the face point ends above the chest drape');
+ assert.ok(hit(face,0,1.3,20,0,0,-1),'back of the band still wraps the head');
+ assert.equal(hit(face,0,2.4,20,0,0,-1)?.z>0,false,'the band sits below nose height at the back');
  assert.equal(hit(face,3,-4.5,-20),undefined,'only the front panel drops past the jaw');
  assert.equal(hit(face,0,6,-20),undefined,'no crown on face wrap');
  assert.ok(hit(head,0,5,-20),'head wrap covers the brow');

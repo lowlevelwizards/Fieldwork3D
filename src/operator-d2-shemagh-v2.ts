@@ -23,6 +23,15 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
    panel(lower[j],lower[i],upper[i],upper[j]);
   }
  };
+ const pointedFold=(topLeft:Point,topRight:Point,bottomLeft:Point,bottomRight:Point,point:Point)=>{
+  panel(topLeft,topRight,bottomRight,point,bottomLeft);
+  const inset=([x,y,z]:Point):Point=>[x*.96,y+.21,z+.29];
+  const hem=[topLeft,bottomLeft,point,bottomRight,topRight];
+  for(let i=0;i<hem.length-1;i++){
+   const a=hem[i],b=hem[i+1];
+   panel(a,b,inset(b),inset(a));
+  }
+ };
  if(mode==='draped'){
   // Two folds of the same scarf. A squared collar seats into its
   // lower fold, which spreads sideways over both shoulders.
@@ -40,73 +49,58 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
 
   const bottomLeft=drape(-3.45,-6.31),bottomRight=drape(3.45,-6.31);
   const point=drape(0,-8.72);
-  panel(topLeft,topRight,bottomRight,point,bottomLeft);
-  const inset=([x,y,z]:Point):Point=>[x*.96,y+.21,z+.29];
-  const hem=[topLeft,bottomLeft,point,bottomRight,topRight];
-  for(let i=0;i<hem.length-1;i++){
-   const a=hem[i],b=hem[i+1];
-   panel(a,b,inset(b),inset(a));
-  }
+  pointedFold(topLeft,topRight,bottomLeft,bottomRight,point);
+ }else if(mode==='face-wrap'){
+  // The same squared band as the neck wrap, lifted over the nose. Its
+  // side panels slope gently down toward the back, away from the eyes.
+  const nose=rim(-4.43,4.43,-5.04,4.37,3.16,3.16,1.62,1.62);
+  const jaw=rim(-4.43,4.43,-5.04,4.37,-.90,-.90,-.68,-.68);
+  const upperLining=rim(-4.04,4.04,-4.12,4.02,3.01,3.01,1.47,1.47);
+  const jawLining=rim(-4.04,4.04,-4.12,4.02,-1.02,-1.02,-.76,-.76);
+  bridge(jaw,nose);bridge(nose,upperLining);bridge(jawLining,jaw);
+
+  // A short fold seats under the mask, then turns into a narrow centered
+  // point. Keep the cloth off the shoulder straps during a head turn.
+  const drop=(x:number,y:number):Point=>[x,y,-5.82+(y+1.58)*.36];
+  const topLeft=drop(-3.08,-1.58),topRight=drop(3.08,-1.58);
+  panel([-3.34,-.87,-5.04],[3.34,-.87,-5.04],topRight,topLeft);
+  pointedFold(topLeft,topRight,drop(-2.23,-2.75),drop(2.23,-2.75),drop(0,-4.36));
  }else{
-  const full=mode==='head-wrap';
   const cuff=rim(-4.56,4.33,-4.56,4.52,4.62,4.62,3.94,3.30);
-  const left=full?cuff[0][0]:-4.38;
-  const right=4.33;
-  const rear=full?4.52:4.35;
+  const rear=4.52;
   const upper:readonly Point[]=[
-   [left,2.42,-3.80],[-2.80,3.16,-4.95],
-   [2.74,3.16,-4.95],[right,2.42,-3.72],
-   full?cuff[2]:[4.26,1.18,rear],full?cuff[3]:[left,1.28,rear]];
+   [-4.56,2.42,-3.80],[-2.80,3.16,-4.95],
+   [2.74,3.16,-4.95],[4.33,2.42,-3.72],cuff[2],cuff[3]];
   const hem:readonly Point[]=[
-   [left,-1.05,-3.80],[-2.80,-.79,-4.95],
-   [2.74,-.79,-4.95],[right,-.85,-3.72],
-   [full?right:4.26,-.45,rear],[left,-.86,rear]];
+   [-4.56,-1.05,-3.80],[-2.80,-.79,-4.95],
+   [2.74,-.79,-4.95],[4.33,-.85,-3.72],
+   [4.33,-.45,rear],[-4.56,-.86,rear]];
   const tucked=(p:Point):Point=>[p[0]*.86,p[1]-.10,p[2]*.83];
-  const under=(edge:readonly Point[])=>{
-   for(let i=0;i<edge.length-1;i++){
-    const [a,b]=[edge[i],edge[i+1]];
-    panel(b,a,tucked(a),tucked(b));
-   }
-  };
   for(let i=0;i<upper.length;i++){
    const j=(i+1)%upper.length;
    panel(upper[i],upper[j],hem[j],hem[i]);
-   if(i===1&&!full){
-    // One broad forward drop, continuous from the nose panel. The short
-    // diagonal hem suggests a folded scarf rather than a pointed bandana.
-    const drop=(x:number,y:number):Point=>[x,y,-4.95+(y+.79)*.69];
-    const rightEnd=drop(2.21,-4.02);
-    const centerEnd=drop(.12,-6.02);
-    const leftEnd=drop(-1.29,-5.82);
-    panel(hem[i],hem[j],rightEnd,centerEnd,leftEnd);
-    under([hem[j],rightEnd,centerEnd,leftEnd,hem[i]]);
-   }else{
-    under([hem[j],hem[i]]);
-   }
-   if(!full||i<3)
-    panel(upper[j],upper[i],tucked(upper[i]),tucked(upper[j]));
+   panel(hem[i],hem[j],tucked(hem[j]),tucked(hem[i]));
+   if(i<3)panel(upper[j],upper[i],tucked(upper[i]),tucked(upper[j]));
   }
-  if(full){
-   // The eye slit is open at the front. The cloth joins around the
-   // temples and nape, instead of looking like a hat over a separate mask.
-   const roof=rim(-4.56,4.33,-4.56,4.52,7.60);
-   bridge(cuff,roof);
-   panel(...[...roof].reverse());
-   panel(upper[3],cuff[1],cuff[2]);
-   panel(cuff[3],cuff[0],upper[0]);
-   const innerFront=(p:Point):Point=>[p[0]*.90,p[1]+.20,p[2]*.90];
-   panel(cuff[0],cuff[1],innerFront(cuff[1]),innerFront(cuff[0]));
-   // One wedge folded over its own back edge, with front and back faces.
-   const a:Point=[-4.71,6.09,1.90],b:Point=[-4.29,5.62,4.81];
-   const c:Point=[-5.69,-1.24,5.37],d:Point=[-6.11,-.77,2.46];
-   panel(a,d,c,b);
-   const inside=(p:Point):Point=>[p[0]+.32,p[1],p[2]-.22];
-   panel(inside(b),inside(c),inside(d),inside(a));
-   panel(a,b,inside(b),inside(a));
-   panel(d,inside(d),inside(c),c);
-   panel(a,inside(a),inside(d),d);
-   panel(b,c,inside(c),inside(b));
-  }
+  // The eye slit is open at the front. The cloth joins around the
+  // temples and nape, instead of looking like a hat over a separate mask.
+  const roof=rim(-4.56,4.33,-4.56,4.52,7.60);
+  bridge(cuff,roof);
+  panel(...[...roof].reverse());
+  panel(upper[3],cuff[1],cuff[2]);
+  panel(cuff[3],cuff[0],upper[0]);
+  const innerFront=(p:Point):Point=>[p[0]*.90,p[1]+.20,p[2]*.90];
+  panel(cuff[0],cuff[1],innerFront(cuff[1]),innerFront(cuff[0]));
+  // One wedge folded over its own back edge, with front and back faces.
+  const a:Point=[-4.71,6.09,1.90],b:Point=[-4.29,5.62,4.81];
+  const c:Point=[-5.69,-1.24,5.37],d:Point=[-6.11,-.77,2.46];
+  panel(a,d,c,b);
+  const inside=(p:Point):Point=>[p[0]+.32,p[1],p[2]-.22];
+  panel(inside(b),inside(c),inside(d),inside(a));
+  panel(a,b,inside(b),inside(a));
+  panel(d,inside(d),inside(c),c);
+  panel(a,inside(a),inside(d),d);
+  panel(b,c,inside(c),inside(b));
  }
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
