@@ -33,7 +33,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   bridge(collar,inner);bridge(lip,collar);bridge(tuck,lip);
 
   const drape=(x:number,y:number):Point=>[x,y,-7.44+(y+3.89)*.49];
-  const topLeft=drape(-5.45,-2.70),topRight=drape(5.45,-2.70);
+  const topLeft=drape(-5.45,-3.34),topRight=drape(5.45,-3.34);
   const shoulders:Ring=[topLeft,topRight,[5.42,-3.24,4.19],[-5.42,-3.24,4.19]];
   const backEdge=rim(-5.22,5.22,-7.15,4.00,-3.54);
   bridge(shoulders,tuck);bridge(backEdge,shoulders,1);
