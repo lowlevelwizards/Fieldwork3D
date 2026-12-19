@@ -10,6 +10,18 @@ const modifiers:Record<EncounterPremise,number>={
  routine:0,'after-hours':-1.1,hideout:1.2,guarded:1.6,
  disturbance:.4,defensive:3.1,vacant:-1.9,incident:1.1
 };
+/** Extra budget is a small progression step, never a new minimum.
+ * Routine / quiet orders and earlier contracts retain their existing counts. */
+export function operationsPopulationBonus(site:Pick<Site,'scale'|'seed'>,
+ context:EncounterContext,premise:EncounterPremise):number{
+ const band=context.operationsPacing;
+ if(!band||band==='opening'||validCareerCaseBand(context.careerBand)||(context.risk??1)===1||
+    premise==='vacant'||premise==='after-hours')return 0;
+ if(band==='veteran'&&site.scale==='expanded'&&context.risk===3)
+  return encounterRng(context.seed??site.seed,317)()<.30?3:2;
+ return 1;
+}
+
 export function chooseHostileBudget(site:Site,context:EncounterContext,
  premise:EncounterPremise):number{
  const zones=new Set(site.rooms.filter(r=>r.kind==='room').map(r=>r.zoneId??r.id));
@@ -42,7 +54,8 @@ export function chooseHostileBudget(site:Site,context:EncounterContext,
  // The case constraint cannot override mandatory objective population.
  const limit=validCareerCaseBand(context.careerBand)?CAREER_CASE_BANDS[context.careerBand].max:Number.isInteger(context.hostileLimit)&&context.hostileLimit!>=0?
   Math.max(minimum,Math.min(12,context.hostileLimit!)):12;
- const bounded=(n:number)=>Math.min(limit,n);
+ const bonus=operationsPopulationBonus(site,context,premise);
+ const bounded=(n:number)=>Math.min(12,Math.min(limit,n)+bonus);
  // Some patrol calls have a single armed occupant, even in properties whose
  // legacy room-based mean would always saturate the two-person ceiling.
  if(context.careerBand===0&&encounterRng(context.seed??site.seed,91)()<.40)return 1;

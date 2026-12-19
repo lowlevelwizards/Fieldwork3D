@@ -1,10 +1,14 @@
 /** Campaign map baseline: real board offers -> accept -> campaign Session.
  * Run: node --experimental-strip-types scripts/audit-operations-c0.mjs
  * Pass --c1 to compare the same contracts with their authored C1 plans.
- * Default freezes the C0 generation policy even on branches with C1.
+ * Pass --spread-only to hold counts fixed, or --c2 for full C2.
+ * Add --contact-probe for host CPU timings on four fixtures (not phone FPS).
+ * Default freezes the C0 generation policy.
  */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {performance} from 'node:perf_hooks';
+import {enemies,isDetected,planMove,planMoveStroke,stepSession,team} from '../src/breach-game.ts';
 import {acceptContract,createContracts,investigationScope,newOperationsCampaign} from '../src/campaign-state.ts';
 import {assignmentGeneration} from '../src/campaign-assignment-policy.ts';
 import {campaignAmbientPersonality,campaignDeploymentSettings,campaignEnemyContext} from '../src/campaign-rules.ts';
@@ -55,8 +59,35 @@ const fixtures=[
  ['veteran', 'eastern', 12, 'ct-42-1-67cef615', 'house', 1741616661],
  ['veteran', 'eastern', 13, 'ct-42-2-2fbdc946', 'house', 800966982],
 ];
-const compareC1=process.argv.includes('--c1');
-const rows=fixtures.map(([band,force,campaignSeed,contractId,archetype,worldSeed])=>{
+const compareC2=process.argv.includes('--c2');
+const spreadOnly=process.argv.includes('--spread-only');
+const compareC1=compareC2||spreadOnly||process.argv.includes('--c1');
+const contactSeeds=new Set([2672842292,3186080577,93674158,2553145268]);
+const probeContact=process.argv.includes('--contact-probe');
+function contactProbe(s){
+ let orders=0;
+ for(const a of team(s).slice(0,2))
+  if(planMoveStroke(s,a.id,[s.site.entrance,s.site.objective],false,true)||
+     planMove(s,a.id,s.site.entrance))orders++;
+ if(!orders)return {orders};
+ const reds=enemies(s),shotStart=s.nextShotId;
+ const frameMs=[],windowMs=[];
+ let firstRevealTick=null,firstShotTick=null;
+ s.phase='running';s.started=true;
+ for(let i=0;i<14*30&&s.phase==='running';i++){
+  const start=performance.now();
+  stepSession(s,1/30);
+  const elapsed=performance.now()-start;
+  frameMs.push(elapsed);
+  if(firstRevealTick===null&&reds.some(red=>isDetected(s,red)))firstRevealTick=i;
+  if(firstShotTick===null&&s.nextShotId>shotStart)firstShotTick=i;
+  if(firstRevealTick!==null&&i-firstRevealTick<30)windowMs.push(elapsed);
+ }
+ const p95=a=>a.length?+a.sort((a,b)=>a-b)[Math.floor((a.length-1)*.95)].toFixed(2):null;
+ return {orders,firstRevealTick,firstShotTick,frameP95Ms:p95(frameMs),postRevealP95Ms:p95(windowMs)};
+}
+const sampledFixtures=probeContact?fixtures.filter(row=>contactSeeds.has(row[5])):fixtures;
+const rows=sampledFixtures.map(([band,force,campaignSeed,contractId,archetype,worldSeed])=>{
  const campaign=acceptContract(board(campaignSeed,force,band),contractId);
  assert.equal(campaign.activeContractId,contractId);
  const job=campaign.contracts.find(k=>k.id===contractId);
@@ -80,6 +111,7 @@ const rows=fixtures.map(([band,force,campaignSeed,contractId,archetype,worldSeed
   ambientPersonality:campaignAmbientPersonality('mission',campaign),
   ...assignmentGeneration(job),
   ...(!compareC1?{propertyPlanV1:undefined}:{}),
+  ...(!compareC2?{operationsPacing:spreadOnly?'opening':undefined}:{}),
  });
  const site=s.site;
  assert.equal(site.seed,job.seed);
@@ -107,6 +139,8 @@ const rows=fixtures.map(([band,force,campaignSeed,contractId,archetype,worldSeed
   band,force,campaignSeed,contractId,seed:job.seed,archetype:site.archetype,
   ...(compareC1?{
    requestedPlan:job.assignment.propertyPlanV1,
+   targetHostiles:site.encounter.hostileBudget,
+   largestRoom:Math.max(0,...site.rooms.map(room=>site.encounter.actors.filter(a=>a.roomId===room.id).length)),
    propertyFeatures:{
     outbuildingRooms:site.rooms.filter(r=>r.structureId).map(r=>r.purpose),
     courtDoors:site.doors.filter(d=>d.id.startsWith('COURT-')).length,
@@ -124,12 +158,15 @@ const rows=fixtures.map(([band,force,campaignSeed,contractId,archetype,worldSeed
   runtimePower:environmentReport(s.lightingMode,s.sitePower),
   hostiles,liveHostiles:s.operators.filter(a=>a.side==='red').length,groups,occupiedZones,emptyZones,largestGroup,closestPair,
   hardMobilityIssues:audit.designQuality.hardMobilityIssues??0,errors:observed.hardFailures,warnings:observed.warnings,semanticIssues,
+  ...(probeContact&&contactSeeds.has(job.seed)?{contact:contactProbe(s)}:{}),
  };
 });
-assert.equal(rows.length,24);
-for(const band of Object.keys(stages))for(const force of ['western','eastern'])for(const archetype of ['house','motel'])
- assert.equal(rows.filter(r=>r.band===band&&r.force===force&&r.archetype===archetype).length,2);
-assert.equal(new Set(rows.map(r=>r.seed)).size,24,'duplicate world seeds in corpus');
+if(!probeContact){
+ assert.equal(rows.length,24);
+ for(const band of Object.keys(stages))for(const force of ['western','eastern'])for(const archetype of ['house','motel'])
+  assert.equal(rows.filter(r=>r.band===band&&r.force===force&&r.archetype===archetype).length,2);
+}
+assert.equal(new Set(rows.map(r=>r.seed)).size,rows.length,'duplicate world seeds in corpus');
 const distribution=(rows,get)=>Object.fromEntries([...new Set(rows.flatMap(get))].sort().map(key=>[key,rows.filter(r=>get(r).includes(key)).length]));
 const summary=(sample)=>({
  samples:sample.length,scales:distribution(sample,r=>[r.actualScale]),lighting:distribution(sample,r=>[r.lighting]),
