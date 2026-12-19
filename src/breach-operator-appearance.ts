@@ -357,7 +357,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   // final pose restoration/desaturation (which otherwise erases Studio edits).
   const headLayers=r.visualKit.wardrobeHead;
   for(const material of [
-    headLayers.faceFabric,headLayers.shemaghFabric,headLayers.maskRubber,
+    headLayers.faceFabric,headLayers.maskRubber,
     headLayers.eyewearFrame,headLayers.eyewearLens
   ])r.colors.set(material,material.color.clone());
   // H8: the same reversible appearance ledger must own helmet field dyes.

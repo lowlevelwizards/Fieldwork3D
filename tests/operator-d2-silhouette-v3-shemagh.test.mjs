@@ -34,34 +34,27 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.ok(bounds.max.y>8&&bounds.min.x< -5&&bounds.max.z>5,
   'tall crown and off-side rear fold break the balaclava profile');
 });
-test('cloth panels share shading across their triangulation diagonals',()=>{
- const wrap=createD2FabricWrap('shemagh',cloth);
- for(const mode of wrap.children){
-  const geometry=mode.children[0].geometry;
-  const position=geometry.getAttribute('position'),normal=geometry.getAttribute('normal');
-  // The first two triangles are the first authored quad. Its diagonal
-  // endpoints occupy slots 0/3 and 2/4 in the existing fan triangulation.
-  for(const [a,b] of [[0,3],[2,4]]){
-   const v=(attribute,index)=>new THREE.Vector3().fromBufferAttribute(attribute,index);
-   assert.deepEqual(v(position,a).toArray(),v(position,b).toArray());
-   assert.deepEqual(v(normal,a).toArray(),v(normal,b).toArray());
-   assert.ok(Math.abs(v(normal,a).length()-1)<1e-6);
-  }
+test('visible bib and wraps are flat panels, not triangulated shading facets',()=>{
+ const [draped,face,head]=createD2FabricWrap('shemagh',cloth).children;
+ const normal=(mode,x,y)=>new THREE.Raycaster(
+  new THREE.Vector3(x,y,-20),new THREE.Vector3(0,0,1))
+  .intersectObject(mode)[0]?.face.normal;
+ for(const [mode,p,q] of [[draped,[-1,-6],[1,-7]],[face,[-2,0],[2,1]],[head,[-2,5],[2,6]]]){
+  const a=normal(mode,...p),b=normal(mode,...q);
+  assert.ok(a&&b&&a.z<-.8&&a.dot(b)>1-1e-6,'one plane across the visible face');
  }
 });
 test('chest drape stays with the torso through a head turn and mode changes',()=>{
  for(const lazy of [false,true]){
   const rig=createOperatorRig('rook','blue',lazy);
   const apply=(mode,headwear='bare',facewear='shemagh')=>updateOperatorAppearance(rig,
-   {wardrobe:readWardrobe({version:1,styles:{facewear,headwear},d2FaceMode:mode,d2FaceSolid:'coyote'})});
+   {wardrobe:readWardrobe({version:1,styles:{facewear,headwear},d2FaceMode:mode})});
   apply('draped');
   const layers=rig.visualKit.wardrobeHead,drape=layers.shemaghChest;
   assert.equal(drape.parent.parent,rig.visualKit.visualChest);
   assert.ok(drape.visible);
-  assert.equal(drape.material,layers.shemaghFabric);
-  assert.equal(layers.shemaghFabric.flatShading,false);
-  assert.equal(layers.faceFabric.flatShading,true);
-  assert.equal(layers.shemaghFabric.color.getHex(),layers.faceFabric.color.getHex());
+  assert.equal(drape.material,layers.faceFabric);
+  assert.ok(drape.material.flatShading);
   const initial=drape.getWorldPosition(new THREE.Vector3());
   layers.facewear.shemagh.parent.parent.rotation.y+=.8;
   assert.ok(drape.getWorldPosition(new THREE.Vector3()).distanceTo(initial)<1e-6);
