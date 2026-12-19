@@ -4,10 +4,8 @@
  * operator's right. They attach to the canonical head node, preserving
  * the old +X animation frame beneath it.
  *
- * Each helmet consists of authored rectangular VOLUMES whose exterior
- * is joined to eliminate coplanar overlaps. Every resulting polygon is
- * axis-aligned, with no arcs, facets, extrusions or smoothed curved shells.
- * The ACH and high-cut have independent actual lower-edge profiles.
+ * Box-derived models union their exterior volumes. Profile-derived models
+ * use a small set of authored planes where the silhouette needs them.
  */
 import * as THREE from 'three';
 import {unionCuboids,type HeadwearCuboid} from './operator-cuboid-union.ts';
@@ -19,13 +17,14 @@ import {createUnifiedHelmetShellGeometry}
 import {createM1ProfileGeometry} from './operator-m1-helmet-profile.ts';
 import {createSsh40ProfileGeometry} from './operator-ssh40-helmet-profile.ts';
 import {createM56UnifiedShellGeometry} from './operator-m56-unified-shell.ts';
+import {BERET_PROFILE_METRICS,createBeretProfileGeometry} from './operator-beret-profile.ts';
 export type HeadSilhouetteId='patrol-cap'|'boonie'|'beanie'|'beret'|'pasgt'|'soviet-steel'|'m1-steel'|'ddr-m56'|'ach'|'mich-2001'|'mich-2002';
 export type HeadSilhouetteMetrics={
  id:HeadSilhouetteId;frontExtent:number;rearExtent:number;top:number;
  earEdge:number;foreheadEdge:number;billLength:number;
 };
 export const HEAD_SILHOUETTE_METRICS:Readonly<Record<HeadSilhouetteId,HeadSilhouetteMetrics>>={
- 'beret':{id:'beret',frontExtent:-5.10,rearExtent:5.10,top:8.56,earEdge:4.80,foreheadEdge:4.80,billLength:0},
+ 'beret':{id:'beret',...BERET_PROFILE_METRICS},
  'patrol-cap':{id:'patrol-cap',frontExtent:-7.365,rearExtent:4.83,
   top:8.28,earEdge:4.64,foreheadEdge:4.64,billLength:2.85},
  'boonie':{id:'boonie',frontExtent:-6.725,rearExtent:6.725,
@@ -53,31 +52,6 @@ export const HEAD_SILHOUETTE_METRICS:Readonly<Record<HeadSilhouetteId,HeadSilhou
  * facial region and the space beneath the brim OPEN.
  * -Z is front; +Z is nape; X sides are symmetric unless stated otherwise.
  */
-
-/** R5C BERET: knitted/wool fabric broad asymmetry. Fitted hollow band wraps
- * the unchanged 8x8 skull; one displaced crown and a strong drooped right lip
- * give the profile. Right/left drape is a mirrored whole-model variant.
- * No brim, floating disc, curved surface, or tiny ornamental staircases.
- */
-const BERET_CUBOIDS:readonly HeadwearCuboid[]=[
- {name:'beret-crown',x:.6,y:7.76,z:0,width:10.25,height:1.55,depth:10.2},
- {name:'beret-oversized-shoulder',x:1.6,y:8.06,z:.15,
-  width:10.60,height:1.00,depth:10.0},
- {name:'beret-right-drape',x:5.4,y:7.15,z:.10,
-  width:2.45,height:1.65,depth:8.65},
- {name:'beret-dropped-lip',x:5.65,y:6.35,z:.50,
-  width:1.80,height:1.08,depth:7.85},
- {name:'beret-front-band',x:0,y:5.55,z:-4.37,
-  width:9.25,height:1.50,depth:1.02},
- {name:'beret-rear-band',x:0,y:5.55,z:4.37,
-  width:9.25,height:1.50,depth:1.02},
- ...([-1,1] as const).map(sign=>({
-  name:sign===-1?'beret-left-band':'beret-right-band',
-  x:sign*4.16,y:5.55,z:0,width:.95,height:1.50,depth:9.50
- })),
- {name:'beret-badge-stiffener',x:-2.0,y:5.74,z:-4.96,
-  width:2.1,height:1.62,depth:.55}
-];
 
 /** Stage 1N PATROL: taller band, still THREE reads. A flat fitted crown, ONE lower
  * band, ONE bill. Each hollow four-wall structure deliberately shares its
@@ -434,7 +408,7 @@ export const HEADWEAR_FIT_TARGETS=Object.freeze({
  * by scaling another helmet or by swapping detail strips.
  */
 const HEADGEAR_VOLUMES:Readonly<Record<HeadSilhouetteId,readonly HeadwearCuboid[]>>={
- 'beret':BERET_CUBOIDS,
+ 'beret':[], // Authored contour, no cuboid fit volumes.
  'patrol-cap':PATROL_CAP_CUBOIDS,
  'boonie':BOONIE_CUBOIDS,
  'beanie':BEANIE_CUBOIDS,
@@ -445,16 +419,15 @@ const HEADGEAR_VOLUMES:Readonly<Record<HeadSilhouetteId,readonly HeadwearCuboid[
  'ach':ACH_CUBOIDS,
  'mich-2001':MICH_2001_CUBOIDS,'mich-2002':MICH_2002_CUBOIDS
 };
-/** All seven authored shapes use one exterior union mesh and the same -Z
- * head-local attachment, in battle as well as Operator Lab.
- */
+/** Legacy box fit volumes. Authored beret geometry has no proxy cuboids. */
 export function headwearCuboidVolumes(id:HeadSilhouetteId):readonly HeadwearCuboid[]{
  return HEADGEAR_VOLUMES[id];
 }
 function headwearFromVolumes(g:THREE.Group,m:THREE.Material,id:HeadSilhouetteId){
  const volume=headwearCuboidVolumes(id);
  const unified=id==='ach'||id==='mich-2002'||id==='mich-2001';
- const geometry=id==='m1-steel'?createM1ProfileGeometry('steel'):
+ const geometry=id==='beret'?createBeretProfileGeometry():
+  id==='m1-steel'?createM1ProfileGeometry('steel'):
   id==='soviet-steel'?createSsh40ProfileGeometry():
   id==='ddr-m56'?createM56UnifiedShellGeometry():unified?
   createUnifiedHelmetShellGeometry(id,
@@ -499,11 +472,12 @@ function headwearFromVolumes(g:THREE.Group,m:THREE.Material,id:HeadSilhouetteId)
  // M56's handmade quad normals are intentionally *flat per broad panel*.
  // Three.js flatShading bypasses supplied normals and exposes the two
  // non-coplanar triangle halves as mismatched dark wedges; disable it for
- // this shell alone. Every other headgear material remains unchanged.
- if(id==='ddr-m56'&&m instanceof THREE.MeshStandardMaterial)
+ // these authored shells only. Cuboid-based headwear remains unchanged.
+ if((id==='ddr-m56'||id==='beret')&&m instanceof THREE.MeshStandardMaterial)
   m.flatShading=false;
  const mesh=new THREE.Mesh(geometry,m);
- mesh.name=id+(id==='m1-steel'?'-one-piece-faceted-steel-shell':
+ mesh.name=id+(id==='beret'?'-one-piece-felt-profile':
+  id==='m1-steel'?'-one-piece-faceted-steel-shell':
   id==='soviet-steel'?'-one-piece-faceted-bell-shell':
   id==='ddr-m56'?'-single-stamped-steel-shell':
   unified?'-unified-lowpoly-shell':'-continuous-cuboid-exterior');
@@ -517,7 +491,7 @@ export function createHeadwearSilhouette(
  id:HeadSilhouetteId,material:THREE.Material
 ):THREE.Group{
  const group=new THREE.Group();
- group.name='cuboid-'+id+'-minus-Z-forward';
+ group.name=(id==='beret'?'faceted-':'cuboid-')+id+'-minus-Z-forward';
  headwearFromVolumes(group,material,id);
  group.userData.stage=({
   'patrol-cap':'1N','boonie':'1N','beanie':'1N','beret':'R5C',
@@ -526,7 +500,8 @@ export function createHeadwearSilhouette(
  } as const)[id];
  group.userData.modelAxes='-Z-forward,+X-right,+Y-up';
  group.userData.silhouette=id;
- group.userData.primitive=id==='m1-steel'?'m1-one-piece-faceted-profile':
+ group.userData.primitive=id==='beret'?'beret-one-piece-felt-profile':
+  id==='m1-steel'?'m1-one-piece-faceted-profile':
   id==='soviet-steel'?'ssh40-one-piece-faceted-bell':
   id==='ddr-m56'?'m56-one-piece-stamped-flare':
   id==='ach'||id==='mich-2002'||id==='mich-2001'?
