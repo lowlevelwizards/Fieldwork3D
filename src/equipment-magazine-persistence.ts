@@ -3,7 +3,7 @@
  * existing combat magazine states remain authoritative during the operation.
  */
 import {WEAPONS,type WeaponId} from './breach-combat.ts';
-import {magazineKit,reserveRounds,type MagazineItem} from './breach-magazines.ts';
+import {magazineKit,reserveRounds,validMagazineCapacity,type MagazineItem} from './breach-magazines.ts';
 
 const validId=(id:unknown):id is string=>
  typeof id==='string'&&id.length>0&&id.length<=120;
@@ -29,13 +29,14 @@ export function readPersistentMagazines(
  for(const entry of raw){
   if(!entry||typeof entry!=='object')return fallback();
   const m=entry as Partial<MagazineItem>;
+  const ownCapacity=validMagazineCapacity(m.capacity)?m.capacity:undefined;
   if(!validId(m.id)||seen.has(m.id)||m.weapon!==weapon||
    typeof m.rounds!=='number'||!Number.isInteger(m.rounds)||
-   m.rounds<=0||m.rounds>max)return fallback();
+   m.rounds<=0||m.rounds>(ownCapacity??max))return fallback();
   seen.add(m.id);
   const loc=location(m.location);
-  result.push(loc?{id:m.id,weapon,rounds:m.rounds,location:loc}:
-   {id:m.id,weapon,rounds:m.rounds});
+  result.push({id:m.id,weapon,rounds:m.rounds,
+   ...(ownCapacity===undefined?{}:{capacity:ownCapacity}),...(loc?{location:loc}:{})});
  }
  return reserveRounds(result)===total?result:fallback();
 }
@@ -56,7 +57,7 @@ export function addReserveRounds(
  const cap=Math.max(1,Math.floor(capacity));
  let remaining=boundedRounds(added,300);
  const result=mags.map(m=>{
-  const n=Math.min(remaining,Math.max(0,cap-m.rounds));
+  const n=Math.min(remaining,Math.max(0,(m.capacity??cap)-m.rounds));
   remaining-=n;return {...m,rounds:m.rounds+n};
  });
  const existing=new Set(result.map(m=>m.id));

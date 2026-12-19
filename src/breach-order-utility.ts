@@ -10,7 +10,7 @@ import {failedGeneratedStackSyncMember}
 import type {Session,TeamActor} from './breach-game.ts';
 import type {PlanNode} from './breach-plan.ts';
 import type {Pt} from './breach-core.ts';
-import {liveMagazineCapacity} from './arsenal/live-magazine-capacity.ts';
+import {insertedPrimaryCapacity} from './breach-primary-ammo.ts';
 import {validateThrow} from './breach-flash.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {quoteDeployedFieldUse,spendDeployedFieldItem}
@@ -136,7 +136,7 @@ export function executeTacticalUtilityOrder(s:Session,a:TeamActor,n:PlanNode,
     // refills when the final available magazine isn't completely full.
     if(a.actionTimer>0&&a.reload===0){h.pop(a);return true;}
     if(a.actionTimer===0){
-      if(a.magazine>=liveMagazineCapacity(a.weapon,a.weaponConfiguration)){h.pop(a);return true;}
+      if(a.magazine>=insertedPrimaryCapacity(a)){h.pop(a);return true;}
       if(a.reload>0){a.velocity=0;return true;}
       if(!h.beginReload(s,a)){
         h.fail(s,a,n,'RELOAD UNAVAILABLE · CHECK AMMO');return true;

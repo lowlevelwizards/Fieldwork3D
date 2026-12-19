@@ -519,7 +519,7 @@ export function createTacticalHudController(
     writeDomTitle(ammo,ammunition?.hand==='holstered'?(ammunition.label==='GROUNDED'?'Primary is on the ground':'Weapon holstered · draw to use'):ammunition?(ammunition.hand==='secondary'?
       'SECONDARY · ':'PRIMARY · ')+shownLoaded+' / '+capacity+
       ' loaded · '+shownSpare+' reserve rounds'+
-      (ammunition.hand==='secondary'?' · '+ammunition.spareMagazines+
+      (ammunition.hand==='secondary'||a?.weapon!=='shotgun'?' · '+ammunition.spareMagazines+
         ' carried magazines':''):'');
     writeDomAttribute(button,'aria-pressed',String(id===selected));
     const clinical=a?casualtyCondition(a.health,a.injuryStage,a.medical,a.deathAt):null;

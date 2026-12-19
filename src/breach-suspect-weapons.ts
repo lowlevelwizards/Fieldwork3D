@@ -16,7 +16,7 @@ export type DroppedFirearm={
  /** Original mission issuer survives a change in physical custodian. */
  originOwnerId?:string;
  weapon:TeamActor['weapon'];weaponConfiguration?:TeamActor['weaponConfiguration'];
- loadedRounds:number;reserveRounds:number;magazineId:string;
+ loadedRounds:number;reserveRounds:number;magazineId:string;magazineCapacity?:number;
  secondaryWeapon?:GlockAppearanceId;
  /** Actual issued pistol+magazines, no fabricated kit on retrieval. */
  secondaryEquipment?:SecondaryEquipment;
@@ -68,7 +68,7 @@ export function releaseDownedSuspectWeapons(s:Session,a:TeamActor):void{
   const item:DroppedFirearm={
    id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),...droppedItemPlacement(s,a),at:s.seconds,weapon:a.weapon,
    weaponConfiguration:a.weaponConfiguration?structuredClone(a.weaponConfiguration):undefined,
-   loadedRounds:a.magazine,reserveRounds:a.reserve,magazineId:a.insertedMagazineId,
+   loadedRounds:a.magazine,reserveRounds:a.reserve,magazineId:a.insertedMagazineId,magazineCapacity:a.insertedMagazineCapacity,
    status:'loose'
   };
   s.droppedFirearms.push(item);a.releasedWeaponId=item.id;
@@ -96,6 +96,7 @@ export function releaseSuspectHeldFirearm(s:Session,a:TeamActor):DroppedFirearm{
   loadedRounds:pistol?(secondary?.loadedRounds??0):a.magazine,
   reserveRounds:pistol?0:a.reserve,
   magazineId:pistol?(secondary?.loadedMagazineId??'secondary:'+a.id):a.insertedMagazineId,
+  ...(!pistol&&a.insertedMagazineCapacity?{magazineCapacity:a.insertedMagazineCapacity}:{}),
   ...(pistol&&secondary?.weapon?{
    secondaryWeapon:secondary.weapon,
    secondaryEquipment:structuredClone(secondary)}:{}),

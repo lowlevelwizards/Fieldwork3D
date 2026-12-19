@@ -76,6 +76,7 @@ export type ReplayActorFrame=ActorFrame & {
  primaryFirearmOriginId?:string|null;
  secondaryFirearmId?:string|null;
  groundedPrimaryId?:number|null;
+ insertedMagazineCapacity?:number;
  primaryPlacement?:TeamActor['primaryPlacement'];
  /** S8.2: historical pistol magazine identity, rounds and handoff clock. */
  secondaryEquipment?:SecondaryEquipment;
@@ -257,6 +258,7 @@ export function snapshot(s:Session,seenGround?:string[],
       unifiedCarry:a.unifiedCarry?reuseFrozenReplayValue(a.unifiedCarry,prior?.unifiedCarry,()=>structuredClone(a.unifiedCarry!)):undefined,
       secondaryReload:a.secondaryReload?{...a.secondaryReload}:null,
       insertedMagazineId:a.insertedMagazineId,
+      insertedMagazineCapacity:a.insertedMagazineCapacity,
       spareMagazines:reuseFrozenReplayValue(a.spareMagazines,
         prior?.spareMagazines,()=>a.spareMagazines.map(m=>({...m}))),
       reloadMode:a.reloadMode,reloadStartedAt:a.reloadStartedAt,
@@ -716,6 +718,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       primaryFirearmOriginId:copy.primaryFirearmOriginId??null,
       secondaryFirearmId:copy.secondaryFirearmId??null,
       groundedPrimaryId:copy.groundedPrimaryId??null,
+      insertedMagazineCapacity:copy.insertedMagazineCapacity,
        primaryPlacement:copy.primaryPlacement?{...copy.primaryPlacement,point:copy.primaryPlacement.point?position(copy.primaryPlacement.point):undefined}:undefined,
        retentionTransition:copy.retentionTransition?{...copy.retentionTransition}:undefined,
        retentionHolstering:copy.retentionHolstering===true,

@@ -7,6 +7,7 @@ import type {DroppedFirearm} from './breach-suspect-weapons.ts';
 import {hasIssuedPrimary,syncPrimaryWeapon,initialEquipmentLoadout} from './equipment-loadouts.ts';
 import {validFamilyBuild} from './equipment-weapon-families.ts';
 import {liveMagazineCapacity} from './arsenal/live-magazine-capacity.ts';
+import {carriedMagazineFits,droppedPrimaryCapacity,restorePrimaryAmmo} from './breach-primary-ammo.ts';
 import {shieldIsHeld} from './breach-shield-state.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {initialSecondarySwitch} from './secondary-switching.ts';
@@ -24,15 +25,16 @@ export function canEquipDroppedPrimary(a:TeamActor,item:DroppedFirearm):boolean{
  // Until a mixed-carrier model exists, foreign pickup is restricted to an
  // empty slot or a grounded slot with compatible spares.
  if(!Number.isInteger(item.loadedRounds)||item.loadedRounds<0||
-    item.loadedRounds>liveMagazineCapacity(item.weapon,item.weaponConfiguration)||
+    item.loadedRounds>droppedPrimaryCapacity(item)||
     typeof item.magazineId!=='string'||!item.magazineId||
     a.spareMagazines.some(m=>m.id===item.magazineId))return false;
- // The current carrier model represents one primary magazine type. Preserve
- // all existing spares; reject a type change rather than discard or convert.
- if(a.reserve>0||a.spareMagazines.length){
-  if(a.weapon!==item.weapon||!a.weaponConfiguration?.build||
-     a.weaponConfiguration.build.parts.magazine!==item.weaponConfiguration.build.parts.magazine)return false;
- }
+ // One carried feed at a time. Different bodies and magazine lengths can
+ // share an authored feed; different feeds must not consume the carried kit.
+ if((a.reserve>0||a.spareMagazines.length)&&!carriedMagazineFits(a,item))return false;
+ // A legacy round counter has no physical spare to transfer to a new size.
+ if(a.weapon!=='shotgun'&&a.reserve>0&&!a.spareMagazines.length&&
+    (a.unifiedCarry||liveMagazineCapacity(a.weapon,a.weaponConfiguration)!==
+      liveMagazineCapacity(item.weapon,item.weaponConfiguration)))return false;
  return true;
 }
 export function equipDroppedPrimary(s:Session,a:TeamActor,item:DroppedFirearm):boolean{
@@ -43,10 +45,10 @@ export function equipDroppedPrimary(s:Session,a:TeamActor,item:DroppedFirearm):b
  const config=structuredClone(item.weaponConfiguration!);
  const kit=syncPrimaryWeapon(a.equipment??initialEquipmentLoadout(null),item.weapon);
  // Commit once after all validation. The retired handle is replay history.
+ restorePrimaryAmmo(a,item,false);
  a.equipment=kit;a.weapon=item.weapon;a.weaponConfiguration=config;
  a.primaryFirearmId=physicalId;
  a.primaryFirearmOriginId=item.originOwnerId??item.ownerId;
- a.magazine=item.loadedRounds;a.insertedMagazineId=item.magazineId;
  a.groundedPrimaryId=null;a.primaryPlacement=undefined;
  a.retentionTransition=undefined;a.retentionHolstering=false;
  a.secondarySwitch=initialSecondarySwitch();a.secondaryReload=null;
