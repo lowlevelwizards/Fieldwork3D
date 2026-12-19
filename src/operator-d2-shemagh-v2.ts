@@ -8,9 +8,10 @@ type UV=readonly [number,number];
 type Ring=readonly [Point,Point,Point,Point];
 // One coarse texel pitch for the body, crown and sewn border.
 const WEAVE_SIZE=64,WEAVE_PITCH=1.8,DRAPE_SLOPE=.49;
-// Half a diamond across plus one stitch down. Avoid shifting by half
-// a diamond on both axes, which would line up with the next woven knot.
-const UPPER_PHASE:UV=[4,-1];
+// The top course is cut on the bias. Give it its own atlas strip at
+// the same pixel density so a periodic translation cannot realign it.
+const BIAS_ROW=54;
+const UPPER_PHASE:UV=[0,41];
 const NO_PHASE:UV=[0,0];
 const drapePitch=WEAVE_PITCH*Math.hypot(1,DRAPE_SLOPE);
 function bibChart(compact:boolean){
@@ -174,11 +175,13 @@ export function shemaghWeaveTexture():THREE.DataTexture{
  const size=WEAVE_SIZE,bytes=new Uint8Array(size*size*4);
  const charts=[bibChart(false),bibChart(true)];
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  const dx=x%8,dy=y%6,d=Math.min(dx,8-dx);
+  const bias=y>=BIAS_ROW;
+  const row=y-BIAS_ROW;
+  const dx=(bias?x+4+row:x)%8,dy=(bias?row+2:y)%6,d=Math.min(dx,8-dx);
   const line=d===Math.round(Math.min(dy,6-dy)*4/3);
   const knot=(d===0&&dy===0)||(d===4&&dy===3);
-  let tone=y<34?(knot?205:line?233:255):(knot?196:line?225:255);
-  if(y>=35){
+  let tone=y<34||bias?(knot?205:line?233:255):(knot?196:line?225:255);
+  if(y>=35&&!bias){
    const {center,origin,topY,pointY,hemY,hemHalf,frontHalf}=charts[x<32?0:1];
    const off=Math.abs(x+.5-center)/WEAVE_PITCH;
    const hem=off<hemHalf?pointY+(hemY-pointY)*off/hemHalf:

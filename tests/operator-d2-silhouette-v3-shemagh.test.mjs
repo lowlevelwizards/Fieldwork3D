@@ -178,7 +178,7 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
    const phase=Math.abs(du-Math.round(du));
    const dy=Math.abs(uv.getY(i)-prior[1]);
    const sameCourse=phase<1e-6&&dy<1e-6;
-   const newCourse=Math.abs(phase-4/64)<1e-6&&Math.abs(dy-1/64)<1e-6;
+   const newCourse=phase<1e-6&&Math.abs(dy-41/64)<1e-6;
    assert.ok(sameCourse||newCourse,'only the cloth overlap shifts the two-axis weave phase');
    if(newCourse)overlaps++;
   } else corners.set(key,[uv.getX(i),uv.getY(i)]);
@@ -195,6 +195,8 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
  }
  const {data,width}=shemaghWeaveTexture().image;
  assert.equal(width,64,'border and field share one deliberately coarse atlas');
+ const stitches=(row)=>[...Array(8)].map((_,i)=>data[(row*width+i)*4]);
+ assert.notDeepEqual(stitches(56),stitches(16),'the turn changes the weave, not just its position');
  for(const center of [16,48])assert.equal(data[(38*width+center)*4],211,'single low-contrast hem binding');
  const uvAt=(mesh,x)=>new THREE.Raycaster(new THREE.Vector3(x,-4.75,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mesh)[0].uv.x;
