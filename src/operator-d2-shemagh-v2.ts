@@ -172,24 +172,36 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
 // threads room to read without flattening the knots into the same weight.
 const WEAVE_DETAIL=2;
 const WING_ROW=[
- '..##...##...',
- '.####.####..',
- '...#####....',
- '.....#......',
+ '...##.....##...',
+ '..####...####..',
+ '....#######....',
+ '......###......',
+ '.......#.......',
 ] as const;
+
 function clothInk(x:number,y:number,bold:boolean){
  const dark=bold?1:.94;
- if(y>=76&&y<=94){
-  if((y>=86&&y<=89)||y===83||y===92)return dark;
-  return WING_ROW[81-y]?.[(x+9)%12]==='#'?dark:0;
+ // The two bib islands are cuts from cloth folded on the bias, not a
+ // full-atlas trim. A single intact border crosses each bib diagonally.
+ if(y>=68&&y<108){
+  const center=x<64?32:96;
+  const across=x-center;
+  const fromBand=y-87-Math.floor(across*.75);
+  if(Math.abs(across)<=22&&fromBand>=-8&&fromBand<=9){
+   if((fromBand>=-1&&fromBand<=1)||fromBand===-4||fromBand===4)return dark;
+   return WING_ROW[9-fromBand]?.[(across+37)%15]==='#'?dark:0;
+  }
  }
  const folded=y>=FOLD_ROW*WEAVE_DETAIL;
  const v=(y-(folded?UPPER_PHASE[1]*WEAVE_DETAIL:0))%16;
- const u=(x+(folded?10:0))%16;
- // Axes of the open net lie on the diagonal. Small, denser rectangular
- // knots at the crossings carry the pattern when the fabric is viewed small.
- if((v<=1&&(u<=1||u===15))||(v>=8&&v<=9&&u>=7&&u<=9))return dark;
- if(u===v||((u+v)%16===0))return bold?.60:.56;
+ // Thirteen shorter courses round the cloth, with the final course
+ // shortened to close cleanly at the nape. Keep the rectangular knots
+ // stronger than the open web even on the small model.
+ const col=(x+(folded?7:0))%128;
+ const u=col>=120?Math.floor((col-120)*10/8):col%10;
+ const cross=Math.floor(v*10/16);
+ if((v<=1&&(u<=1||u===9))||(v>=8&&v<=9&&u>=4&&u<=6))return dark;
+ if(u===cross||((u+cross)%10===0))return bold?.60:.56;
  return 0;
 }
 // One cached atlas per used dye, shared by all rigs and both UI pickers.
