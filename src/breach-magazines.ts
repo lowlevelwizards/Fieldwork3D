@@ -2,8 +2,12 @@
 import type {WeaponId} from './breach-combat.ts';
 export type ReloadMode='emergency'|'retention'|'shells';
 export type MagazineItem={id:string;weapon:WeaponId;rounds:number;
+ /** Capacity of a carried item when different from its default game loadout. */
+ capacity?:number;
  /** Optional until older roster/session save data is migrated. */
  location?:'rig'|'belt'|'backpack'|'pocket'|'overflow';};
+export const validMagazineCapacity=(n:unknown):n is number=>
+ typeof n==='number'&&Number.isInteger(n)&&n>0&&n<=100;
 export const magazineKit=(actorId:string,weapon:WeaponId,
   rounds:number,capacity:number):MagazineItem[]=>{
  const result:MagazineItem[]=[];

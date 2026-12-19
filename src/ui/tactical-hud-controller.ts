@@ -519,7 +519,7 @@ export function createTacticalHudController(
     writeDomTitle(ammo,ammunition?.hand==='holstered'?(ammunition.label==='GROUNDED'?'Primary is on the ground':'Weapon holstered · draw to use'):ammunition?(ammunition.hand==='secondary'?
       'SECONDARY · ':'PRIMARY · ')+shownLoaded+' / '+capacity+
       ' loaded · '+shownSpare+' reserve rounds'+
-      (ammunition.hand==='secondary'?' · '+ammunition.spareMagazines+
+      (ammunition.hand==='secondary'||a?.weapon!=='shotgun'?' · '+ammunition.spareMagazines+
         ' carried magazines':''):'');
     writeDomAttribute(button,'aria-pressed',String(id===selected));
     const clinical=a?casualtyCondition(a.health,a.injuryStage,a.medical,a.deathAt):null;
@@ -802,16 +802,21 @@ export function createTacticalHudController(
     ui,state,brief,recorder,campaign,campaignMode:mode,
     incident,operationsLogged:operationsLogged,captureAfterActionModels
   });
-  for(const id of ['rook','moss','ash','vale'] as const){
-    renderOperatorCard({
-      state,replaying,selected,id,actor:friendly.find(o=>o.id===id),peers:friendly,
-      button:ui[id],
-      ammo:ui[(id+'Ammo') as 'rookAmmo'|'mossAmmo'|'ashAmmo'|'valeAmmo'],
-      hp:ui[(id+'Hp') as 'rookHp'|'mossHp'|'ashHp'|'valeHp'],
-      paintAccent:paintOperatorAccent
-    });
+  // Geometry follows the currently displayed live or recorded roster, not a
+  // particular callsign. Retain each card for keyboard focus and stable identity.
+  writeDomHidden(ui.squadUnits,!friendly.length);
+  const columns=String(friendly.length<=4?Math.max(1,friendly.length):Math.ceil(friendly.length/2));
+  writeDomStyle(ui.squadUnits,'--squad-columns',columns);
+  for(const card of ui.operatorCards){
+    const actor=friendly.find(a=>a.id===card.id);
+    if(!actor){
+      writeDomHidden(card.button,true);
+      writeDomClass(card.button,'selected',false);
+      writeDomAttribute(card.button,'aria-pressed','false');
+      continue;
+    }
+    renderOperatorCard({state,replaying,selected,actor,peers:friendly,paintAccent:paintOperatorAccent,...card});
   }
-  for(const card of ui.reinforcements)renderOperatorCard({state,replaying,selected,id:card.id,actor:friendly.find(a=>a.id===card.id),peers:friendly,button:card.button,hp:card.hp,ammo:card.ammo,paintAccent:paintOperatorAccent});
   const groupPanel=ui.tacticalHud.querySelector<HTMLDetailsElement>('.field-group-orders');
   if(groupPanel){
    if(groupPanel.hidden&&(replaying||friendly.length<2))groupPanel.open=false;
@@ -949,7 +954,6 @@ port.ui.feed.addEventListener('click',event=>{
     'OPERATOR LOCATED · FAILED ORDER MAY ALREADY BE CANCELLED',3200);
  port.updateHud();
 });
-port.ui.rook.addEventListener('click',()=>port.selectUnit('rook'));
 port.ui.back.addEventListener('click',()=>{
   if(!available().back)return;
   port.audio.uiClickTone('select');
@@ -965,10 +969,7 @@ port.ui.back.addEventListener('click',()=>{
   }
   port.updateHud();
 });
-port.ui.moss.addEventListener('click',()=>port.selectUnit('moss'));
-port.ui.ash.addEventListener('click',()=>port.selectUnit('ash'));
-port.ui.vale.addEventListener('click',()=>port.selectUnit('vale'));
-for(const card of port.ui.reinforcements)card.button.addEventListener('click',()=>port.selectUnit(card.id));
+for(const card of port.ui.operatorCards)card.button.addEventListener('click',()=>port.selectUnit(card.id));
 port.ui.clear.addEventListener('click',async()=>{
  if(!available().clear)return;
  const session=port.state,targetId=port.selected;

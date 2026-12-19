@@ -8,11 +8,26 @@ import {contactWithinReach,type PhysicalContact}
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import type {Session,TeamActor} from './breach-game.ts';
 const reach=20.2,retain=22.4;
+type LockpickPose=Pick<TeamActor,'p'|'heading'|'posture'>;
+/** Both staging and live acquisition use the same in-game hand envelope. */
+export function lockpickContactHeading(p:Pt,d:Door):number{
+ const handle=handlePoint(d);
+ return Math.atan2(handle.y-p.y,handle.x-p.x);
+}
+export function lockpickStanceClear(s:Session,a:TeamActor,d:Door,p:Pt):boolean{
+ const pose={p,heading:lockpickContactHeading(p,d),posture:a.posture};
+ // Leave a little reach in reserve for the motor's arrival tolerance.
+ return !!keywayContact(s,pose,d,null,1.5);
+}
 export function lockpickContactCandidate(s:Session,a:TeamActor,d:Door,
  prior:PhysicalContact|null=null):PhysicalContact|null{
  if(a.health<=0||a.surrendered||a.reload>0||a.treatmentActive||
-    a.traversal||a.squeeze||a.pace==='run'||!lockpickReachable(a.p,d)||
+    a.traversal||a.squeeze||a.velocity>=8||!lockpickReachable(a.p,d)||
     d.kind==='shutter'||d.kind==='sliding')return null;
+ return keywayContact(s,a,d,prior);
+}
+function keywayContact(s:Session,a:LockpickPose,d:Door,
+ prior:PhysicalContact|null,margin=0):PhysicalContact|null{
  const handle=handlePoint(d),leaf=doorLeafSegment(d);
  const dx=leaf.b.x-leaf.a.x,dz=leaf.b.y-leaf.a.y;
  const len=Math.hypot(dx,dz);
@@ -35,7 +50,7 @@ export function lockpickContactCandidate(s:Session,a:TeamActor,d:Door,
    normal:{x:nx,y:0,z:nz}},
   startedAt:prior?.intent==='tool'&&prior.releasedAt===null&&
     prior.anchor.id===d.id+':keyway'?prior.startedAt:s.seconds,releasedAt:null};
- const e={from:origin,acquireReach:reach,retainReach:retain,
+ const e={from:origin,acquireReach:reach-margin,retainReach:retain,
    lineClear:sessionWorldGeometry(s).isClear(
     {x:origin.x,y:origin.z},target,s.doors)};
  return contactWithinReach(physical,e,!!prior&&

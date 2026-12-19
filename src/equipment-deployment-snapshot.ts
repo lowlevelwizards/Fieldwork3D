@@ -134,6 +134,7 @@ export function applyCapturedDeploymentInventory(actor:TeamActor,snapshot:Deploy
  actor.magazine=snapshot.magazine;
  actor.reserve=snapshot.reserve;
  actor.insertedMagazineId=snapshot.insertedMagazineId;
+ actor.insertedMagazineCapacity=undefined;
  actor.spareMagazines=snapshot.spareMagazines;
  actor.medicalSupplies=snapshot.medicalSupplies;
  actor.flashCharges=snapshot.flashCharges;

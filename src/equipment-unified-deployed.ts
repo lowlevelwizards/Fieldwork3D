@@ -2,6 +2,9 @@
  * location authority for opted-in deployments; the existing actor counters
  * and magazine records remain the only stock authority. No implicit opt-in
  * and no legacy fallback after a unified deployment has been accepted. */
+import {insertedPrimaryCapacity} from './breach-primary-ammo.ts';
+import {liveMagazineCapacity} from './arsenal/live-magazine-capacity.ts';
+import {nativeMagazineDimensions} from './equipment-unified-loadout.ts';
 import {equipmentRetrievalSeconds} from './equipment-carry-placement.ts';
 import {initialEquipmentLoadout} from './equipment-loadouts.ts';
 import type {TeamActor} from './breach-game.ts';
@@ -78,6 +81,25 @@ export function exchangeUnifiedMagazine(state:UnifiedDeployedCarry,incoming:stri
   return {...p,contentIds:content,itemIds:content.filter((v):v is string=>v!==null)};
  });
  return {...state,manifest:{...state.manifest,placements}};
+}
+
+/** Different-sized primary magazines can share a receiver, not necessarily
+ * the same pouch. Reuse the actual carrier fit when retaining a different
+ * size. An unfit exchange leaves both bodies and their rounds untouched.
+ */
+export function exchangeUnifiedPrimaryMagazine(actor:TeamActor,incoming:TeamActor['spareMagazines'][number],retain:boolean):UnifiedDeployedCarry|null{
+ const state=actor.unifiedCarry;if(!state)return null;
+ const oldId=actor.insertedMagazineId;
+ const fallback=liveMagazineCapacity(actor.weapon,actor.weaponConfiguration);
+ if(!retain||insertedPrimaryCapacity(actor)===(incoming.capacity??fallback))
+  return exchangeUnifiedMagazine(state,incoming.id,retain?oldId:null);
+ const previous=state.input.items.find(item=>item.id===oldId&&item.kind==='primary-mag');
+ const part=actor.weaponConfiguration?.build?.parts.magazine;
+ const size=previous?.dimensions??(part&&!actor.insertedMagazineCapacity?nativeMagazineDimensions(part):null);
+ if(!size)return null;
+ const item=previous??{id:oldId,kind:'primary-mag' as const,dimensions:size,units:1};
+ const manifest=quoteManifestReturn(removeManifestContent(state.manifest,incoming.id),item,state.input);
+ return manifest?{manifest,input:previous?state.input:{...state.input,items:[...state.input.items,item]}}:null;
 }
 
 /** Select from carried primary magazines only, with stable serial ties.

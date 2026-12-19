@@ -4,7 +4,7 @@
  */
 import {WEAPONS,type WeaponId} from '../breach-combat.ts';
 import type {WeaponConfiguration} from '../equipment-weapon-assemblies.ts';
-import {magazineKit,type MagazineItem} from '../breach-magazines.ts';
+import {magazineKit,validMagazineCapacity,type MagazineItem} from '../breach-magazines.ts';
 import {ARSENAL_MAGAZINE_CAPACITIES} from './magazine-identities.ts';
 import {r870Tube} from '../weapons/geometry/r870-front-p14.ts';
 
@@ -59,14 +59,16 @@ export function fitMagazineInventory(owner:string,weapon:WeaponId,
  const used=new Set<string>();
  const add=(entry:MagazineItem)=>{
   let remaining=integer(entry.rounds),index=0;
+  const bodyCapacity=validMagazineCapacity(entry.capacity)?entry.capacity:undefined;
   while(remaining>0){
-   const rounds=Math.min(cap,remaining);
+   const rounds=Math.min(bodyCapacity??cap,remaining);
    let id=index===0?entry.id:entry.id+'/fit-'+index;
    let suffix=1;
    while(used.has(id))id=entry.id+'/fit-'+index+'-'+suffix++;
    used.add(id);
-   magazines.push(entry.location?
-    {id,weapon,rounds,location:entry.location}:{id,weapon,rounds});
+   magazines.push({id,weapon,rounds,
+    ...(bodyCapacity===undefined?{}:{capacity:bodyCapacity}),
+    ...(entry.location?{location:entry.location}:{})});
    remaining-=rounds;index++;
   }
  };

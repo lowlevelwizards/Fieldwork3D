@@ -5,7 +5,7 @@
  */
 import type {TeamActor} from './breach-game.ts';
 import {WEAPONS} from './breach-combat.ts';
-import {liveMagazineCapacity} from './arsenal/live-magazine-capacity.ts';
+import {insertedPrimaryCapacity} from './breach-primary-ammo.ts';
 import {SECONDARY_CAPACITY} from './secondary-equipment.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import type {WeaponHand} from './secondary-switching.ts';
@@ -38,7 +38,7 @@ export function tacticalActiveAmmo(a:TeamActor,
  if(a.groundedPrimaryId!=null)return unavailable('GROUNDED');
  if(!hasIssuedPrimary(a.equipment))return unavailable('HOLSTERED');
  return {hand:'primary',label:WEAPONS[a.weapon].label,
-  loaded:a.magazine,capacity:liveMagazineCapacity(a.weapon,a.weaponConfiguration),
+  loaded:a.magazine,capacity:insertedPrimaryCapacity(a),
   reserve:a.reserve,spareMagazines:a.spareMagazines.length,
   reloading:a.reload>0,reloadProgress:a.reload>0?
    clamp(1-a.reload/Math.max(.001,a.reloadDuration)):0};
