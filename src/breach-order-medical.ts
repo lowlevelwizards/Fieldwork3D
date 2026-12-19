@@ -201,7 +201,9 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
         y:patient.p.y+Math.sin(direction)*21};
       a.actionTimer=0;approach(a,destination,dt,s,.58);return true;
     }
-    a.velocity=0;rotate(a,angle(a.p,patient.p),dt);
+    a.velocity=0;
+    // There is no bearing to a self-treatment target. Keep the entering heading.
+    if(patient!==a)rotate(a,angle(a.p,patient.p),dt);
     if(s.seconds-a.lastHitAt<.35){a.actionTimer=0;return true;}
     if(!prepareHandsFree(a,dt,s))return true;
     if(a.actionTimer===0){

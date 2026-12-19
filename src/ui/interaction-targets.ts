@@ -47,7 +47,7 @@ export function interactionTargets(s:Session,selected:string,peopleOnly=false):I
   const powerState=electricalDeviceState(d,s);
   result.push({kind:'electrical',id:d.id,p:d.p,height:d.height,
    label:electricalDeviceLabel(d)+' · '+powerState.toUpperCase(),
-   powerState,glyph:d.kind,radius:d.kind==='breaker'?10:8});
+   powerState,glyph:d.kind,radius:d.kind==='breaker'?10:5 * 1.15});
  }
  return result;
 }
@@ -62,18 +62,27 @@ export function paintInteractionTargets(ctx:CanvasRenderingContext2D,targets:rea
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
   if(t.kind==='electrical'){
    const r=t.radius;
-   ctx.globalAlpha=1;ctx.fillStyle='#14231f';ctx.strokeStyle='#ecf1e4';ctx.lineWidth=selected?2.5:1.5;
-   ctx.beginPath();ctx.rect(p.x-r,p.y-r,2*r,2*r);ctx.fill();ctx.stroke();
+   ctx.globalAlpha=1;
+   if(t.glyph==='breaker'){
+    ctx.fillStyle='#14231f';ctx.strokeStyle='#ecf1e4';ctx.lineWidth=selected?2.5:1.5;
+    ctx.beginPath();ctx.rect(p.x-r,p.y-r,2*r,2*r);ctx.fill();ctx.stroke();
+   }
    ctx.strokeStyle=t.powerState==='on'?'#a8f0b9':t.powerState==='unpowered'||t.powerState==='failed'?'#f6ae79':t.powerState==='mixed'?'#ffe19a':'#c2ccd3';
    ctx.lineWidth=2;ctx.beginPath();
    if(t.glyph==='breaker'){
     ctx.moveTo(p.x+1,p.y-6);ctx.lineTo(p.x-4,p.y+1);ctx.lineTo(p.x+3,p.y+1);ctx.lineTo(p.x-1,p.y+6);
    }else{
-    // Toggle direction remains legible without relying on state color.
-    ctx.moveTo(p.x-3,p.y+2);ctx.lineTo(p.x+3,p.y+(t.powerState==='on'?-3:2));
-    ctx.moveTo(p.x-3,p.y+4);ctx.lineTo(p.x-3,p.y);
+    // Restore the original power-button shape at 115% of its old maximum size.
+    ctx.arc(p.x,p.y,r,-Math.PI*.26,Math.PI*1.26);
+    ctx.moveTo(p.x,p.y-r*1.25);ctx.lineTo(p.x,p.y);
+    if(t.powerState!=='on'){ctx.moveTo(p.x-r*.6,p.y);ctx.lineTo(p.x+r*.6,p.y);}
    }
-   ctx.stroke();continue;
+   ctx.stroke();
+   if(selected&&t.glyph==='switch'){
+    ctx.strokeStyle='#e9eee5';ctx.lineWidth=1;
+    ctx.beginPath();ctx.arc(p.x,p.y,r+3,0,Math.PI*2);ctx.stroke();
+   }
+   continue;
   }
   ctx.globalAlpha=selected?1:t.glyph==='furniture'?.20+.07*t.radius:.40+.10*t.radius;
   ctx.fillStyle=t.friendlyWeapon?'#a9cfbd':'#f5f5ef';ctx.strokeStyle='#20322e';ctx.lineWidth=1.5;
