@@ -34,7 +34,8 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  }
  assert.ok(hit(face,0,2.75,-20)?.z< -4.5,'high crossover covers the nose');
  assert.ok(hit(face,3,0,-20),'wrap remains broad under the mouth');
- assert.ok(hit(face,0,-.4,-20)?.z> -4.85,'the cloth turns in toward the chin');
+ assert.equal(face.children[0].geometry.getAttribute('position').count/3,16,
+  'four broad cloth planes and the turned top hem');
  assert.ok(hit(face,0,-3.4,-20),'upper wrap overlaps the torso fold');
  assert.equal(hit(face,0,-4,-20),undefined,'the long drape is separate from the head');
  assert.ok(hit(face,0,1,20,0,0,-1)?.z>4,'back of the band still wraps the head');
@@ -62,6 +63,13 @@ test('visible drape and wraps are flat panels, not triangulated shading facets',
   const a=normal(mode,...p),b=normal(mode,...q);
   assert.ok(a&&b&&a.z<-.8&&a.dot(b)>1-1e-6,'one plane across the visible face');
  }
+ for(const sign of [-1,1]){
+  const cheek=(y,z)=>new THREE.Raycaster(new THREE.Vector3(sign*15,y,z),
+   new THREE.Vector3(-sign,0,0)).intersectObject(face)[0]?.face.normal;
+  const a=cheek(.2,-4),b=cheek(-2.4,2);
+  assert.ok(a&&b&&sign*a.x>.99&&a.dot(b)>1-1e-6,'one flat plane from cheek to neck');
+ }
+
 });
 test('chest drape stays with the torso through a head turn and mode changes',()=>{
  for(const lazy of [false,true]){

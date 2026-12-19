@@ -53,32 +53,13 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   const point=drape(0,-8.72);
   pointedFold(topLeft,topRight,bottomLeft,bottomRight,point);
  }else if(mode==='face-wrap'){
-  // Lift the upper fold over the nose. The separate shoulder drape
-  // stays with the torso in either wearing mode.
-  const upper:readonly Point[]=[
-   [-4.40,2.09,-3.88],[-2.70,3.16,-5.00],
-   [2.70,3.16,-5.00],[4.40,2.13,-3.88],
-   [4.36,1.18,4.32],[-4.36,1.40,4.32],
-  ];
-  // Flat across the lower face, then turn inward under the chin before
-  // opening out into the shoulder fold. Tilt the overlap, not the hem.
-  const chin:readonly Point[]=[
-   [-4.31,-.30,-3.82],[-2.70,-.76,-4.72],
-   [2.70,-.48,-4.74],[4.31,-.36,-3.82],
-   [4.29,-.61,4.20],[-4.29,-.60,4.20],
-  ];
-  const tucked:readonly Point[]=[
-   [-4.72,-3.49,-4.17],[-3.95,-3.76,-6.42],
-   [3.95,-3.69,-6.42],[4.72,-3.46,-4.17],
-   [4.74,-3.46,3.98],[-4.74,-3.46,3.98],
-  ];
-  const lining=([x,y,z]:Point):Point=>[x*.95,y-.12,z*.91];
-  for(let i=0;i<upper.length;i++){
-   const j=(i+1)%upper.length;
-   panel(upper[i],upper[j],chin[j],chin[i]);
-   panel(chin[i],chin[j],tucked[j],tucked[i]);
-   panel(upper[j],upper[i],lining(upper[i]),lining(upper[j]));
-  }
+  // One flat plane across the front and one per cheek. Let the
+  // neckline and shoulder fold give the cloth its shape, not bevels.
+  const nose=rim(-4.42,4.42,-4.89,4.32,3.16,3.16,1.18,1.18);
+  const tucked=rim(-4.42,4.42,-5.86,4.04,-3.70,-3.70,-3.48,-3.48);
+  const lining=rim(-4.19,4.19,-4.17,4.10,3.04,3.04,1.06,1.06);
+  bridge(tucked,nose);
+  bridge(nose,lining);
  }else{
   const cuff=rim(-4.56,4.33,-4.56,4.52,4.62,4.62,3.94,3.30);
   const rear=4.52;
