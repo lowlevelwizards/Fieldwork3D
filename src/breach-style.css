@@ -4623,7 +4623,7 @@ html[data-fieldwork-render-recovery="floor-plan"] #tacticalRenderRecovery{displa
  .tactical-hud .bar{display:flex;flex-wrap:wrap;gap:4px;align-items:stretch}
  .tactical-hud .bar .units{
   flex:0 0 100%;width:100%;min-width:0;display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+  grid-template-columns:repeat(var(--squad-columns,4),minmax(0,1fr));gap:4px;
  }
  .tactical-hud .bar .unit{
   grid-template-columns:minmax(0,1fr);grid-template-rows:14px 3px 11px 9px;
@@ -4766,12 +4766,11 @@ body.nvg-selected-view #nvgOptics{
 .context-tools .context-person-toggle[hidden],.context-tools .context-person[hidden]{display:none!important}
 .context-tools .context-person-toggle{border-style:dashed;background:#263d35;color:#c4d6c8;white-space:normal!important;line-height:1.1!important;text-align:center}
 .context-tools .context-person-toggle[aria-expanded=true]{background:#435c50;border-color:#b5c9b6;color:#f3f6ef}
-.context-tools[data-layout="dock"][data-person-focused="true"] .fw-context-heading{display:block!important;white-space:normal;overflow-wrap:anywhere;line-height:1.15;padding:3px 2px;color:#d4e0d3;font-size:11px}
+.context-tools[data-layout="dock"]:is([data-person-focused="true"],[data-action-mode="electrical"]) .fw-context-heading{display:block!important;white-space:normal;overflow-wrap:anywhere;line-height:1.15;padding:3px 2px;color:#d4e0d3;font-size:11px}
 .context-tools .context-person{max-height:min(28dvh,190px);overflow:auto;overscroll-behavior:contain}
 .context-tools .context-person button{white-space:normal;min-width:0}
 
-/* OD-A: eight operators use the same compact rail, with horizontal paging
- * on narrow screens instead of squeezing every operator into the action bar. */
+/* OD-A: group orders remain separate from the live squad grid. */
 .field-group-orders{position:relative;flex:0 0 auto;align-self:end}
 .field-group-orders>summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;padding:0 6px;font-weight:700;font-size:10px}
 .field-group-orders[hidden]{display:none!important}
@@ -4780,8 +4779,15 @@ body.nvg-selected-view #nvgOptics{
 .field-group-menu{position:absolute;bottom:calc(100% + 6px);right:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:min(250px,78vw);padding:6px;background:#15211c;border:1px solid #657b6c;border-radius:6px;z-index:30}
 .field-group-menu button{min-height:44px;font-size:11px;white-space:normal}
 .field-group-menu button[aria-pressed=true]{border-color:#d2dece;color:#fff}
-.units:has(#kite:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr));max-height:148px;overflow-y:auto;align-content:start}
-@media(max-width:650px){.units:has(#kite:not([hidden])){grid-template-columns:repeat(4,minmax(58px,1fr));grid-auto-flow:column;grid-template-rows:repeat(2,minmax(33px,auto));overflow-x:auto;overflow-y:hidden;max-height:80px;scroll-snap-type:x proximity}.units:has(#kite:not([hidden]))>.unit{scroll-snap-align:start}.field-group-orders>summary{min-width:39px;padding:0 3px}}
+/* The roster grid reflows on extraction; no scrolling or fixed empty slots. */
+.tactical-hud .bar .units{grid-template-columns:repeat(var(--squad-columns,4),minmax(0,1fr));align-content:start}
+.tactical-hud .bar .units[hidden]{display:none}
+.tactical-hud .bar .unit{min-height:44px}
+.tactical-hud .bar .unit :is(strong,em){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tactical-hud .bar .unit .unit-execution{grid-column:1}
+@media(max-width:650px){
+ .field-group-orders>summary{min-width:39px;padding:0 3px}
+}
 
 /* D: contribution cards and the single retained model share actual roster count.
  * Large squads use a readable card list below the overview rather than

@@ -46,7 +46,7 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
   for(const t of interactionTargets(state,selected,state.phase!=='planning')){
     const p=interactionMarkerPoint(t,worldToScreen,viewMode==='plan2d');
     people.push({kind:t.kind,personId:t.kind==='person'?t.id:undefined,electricalId:t.kind==='electrical'?t.id:undefined,objectId:t.kind==='object'?t.id:undefined,
-      distancePx:distance(p,screen),corePx:touch?15:pen?12:9,interactionDot:true});
+      distancePx:distance(p,screen),corePx:t.kind==='electrical'?(touch?22:pen?18:12):touch?15:pen?12:9,interactionDot:true});
   }
   // GO/PAUSE still permit direct operator selection. The rest of the
   // planning surface is deliberately non-interactive while executing.

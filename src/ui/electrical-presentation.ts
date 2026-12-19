@@ -20,6 +20,9 @@ export function electricalDevices(site:Site):readonly ElectricalDevice[]{
  }
  const result=[...devices.values()];deviceCache.set(site,result);return result;
 }
+export function electricalDeviceLabel(device:ElectricalDevice):string{
+ return device.kind==='breaker'?'BREAKER PANEL':'LIGHT SWITCH';
+}
 export function electricalDeviceState(device:ElectricalDevice,s:Session):'on'|'off'|'mixed'|'unpowered'|'failed'{
  const power=s.sitePower;if(!power)return 'off';
  let on=0;for(const c of device.controls)if(currentControlState(c,power.circuits,power.switches))on++;
@@ -30,9 +33,9 @@ export function electricalDeviceState(device:ElectricalDevice,s:Session):'on'|'o
  }
  return on===0?'off':on===device.controls.length?'on':'mixed';
 }
-export function visibleElectricalDevices(s:Session):readonly ElectricalDevice[]{
+export function visibleElectricalDevices(s:Session,near?:(d:ElectricalDevice)=>boolean):readonly ElectricalDevice[]{
  if(!s.site||!s.sitePower||s.sitePower.mode!==s.lightingMode)return [];
- return electricalDevices(s.site).filter(d=>liveVisibility(s,d.p));
+ return electricalDevices(s.site).filter(d=>(!near||near(d))&&liveVisibility(s,d.p));
 }
 export function nearbyElectricalDevices(s:Session,a:TeamActor,at:Pt):readonly ElectricalDevice[]{
  if(!s.site||!s.sitePower||s.sitePower.mode!==s.lightingMode)return [];

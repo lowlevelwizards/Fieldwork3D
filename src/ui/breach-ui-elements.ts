@@ -1,6 +1,7 @@
 /** The fixed tactical HTML contract and one-time icon decoration.
  * Stateless DOM lookup only. No mission, replay, pointer or render authority. */
 import {tacticalIcon,decorateIconButton} from './tactical-icons.ts';
+import {DEPLOYMENT_SLOTS} from '../breach-deployment-slots.ts';
 
 export const requiredBreachElement=<T extends HTMLElement>(id:string)=>{
   const node=document.getElementById(id);
@@ -11,10 +12,10 @@ export const requiredBreachElement=<T extends HTMLElement>(id:string)=>{
 export function createBreachUiElements(){
  const el=requiredBreachElement;
 const ui={
-  reinforcements:['rook','moss','ash','vale','kite','piper','juno','ember'].slice(4).map(id=>({id,button:el<HTMLButtonElement>(id),hp:el<HTMLElement>(id+'Hp'),ammo:el<HTMLElement>(id+'Ammo')})),
-  rook:el<HTMLButtonElement>('rook'),
-  moss:el<HTMLButtonElement>('moss'),
-  rookHp:el<HTMLElement>('rookHp'),mossHp:el<HTMLElement>('mossHp'),
+  squadUnits:el<HTMLElement>('squadUnits'),
+  operatorCards:DEPLOYMENT_SLOTS.map(id=>({
+    id,button:el<HTMLButtonElement>(id),hp:el<HTMLElement>(id+'Hp'),ammo:el<HTMLElement>(id+'Ammo')
+  })),
   clear:el<HTMLButtonElement>('clear'),
   play:el<HTMLButtonElement>('play'),restart:el<HTMLButtonElement>('restart'),
   phase:el<HTMLElement>('phase'),clock:el<HTMLOutputElement>('clock'),
@@ -118,8 +119,6 @@ const ui={
   cameraFit:el<HTMLButtonElement>('cameraFit'),
   cameraFitQuick:el<HTMLButtonElement>('cameraFitQuick'),
   intelMode:el<HTMLButtonElement>('intelMode'),
-  ash:el<HTMLButtonElement>('ash'),vale:el<HTMLButtonElement>('vale'),
-  ashHp:el<HTMLElement>('ashHp'),valeHp:el<HTMLElement>('valeHp'),
   back:el<HTMLButtonElement>('back'),
   undo:el<HTMLButtonElement>('undo'),redo:el<HTMLButtonElement>('redo'),
   wait:el<HTMLButtonElement>('wait'),sync:el<HTMLButtonElement>('sync'),
@@ -214,8 +213,6 @@ const ui={
   replayFeedFilter:el<HTMLSelectElement>('replayFeedFilter'),
   replayFeed:el<HTMLElement>('replayFeed'),
   replayFeedInfo:el<HTMLOutputElement>('replayFeedInfo'),
-  rookAmmo:el<HTMLElement>('rookAmmo'),mossAmmo:el<HTMLElement>('mossAmmo'),
-  ashAmmo:el<HTMLElement>('ashAmmo'),valeAmmo:el<HTMLElement>('valeAmmo'),
 };
 for(const key of ['back','undo','redo','siteSettingsToggle','cancelTarget'] as const){
   decorateIconButton(ui[key],key);

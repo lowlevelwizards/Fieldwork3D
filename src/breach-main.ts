@@ -886,8 +886,10 @@ function updateHud(){
   // An individually extracted member no longer exists in live command space.
   // Preserve replay's independent camera/observer selection.
   if(!replaying&&!team(state).some(a=>a.id===selected)){
-    const next=team(state).find(a=>a.health>0);
-    if(next)selected=next.id;
+    selected=team(state).find(a=>a.health>0)?.id??'';
+    selectedNode=null;selectedActiveWatch=false;
+    personFocusId=null;powerFocusId=null;objectFocusId=null;doorFocusId=null;
+    doorMenuDismissedId=null;targeting.reset();hideWeaponChooser();
   }
   if(state.phase!=='planning')targeting.reset();
   // Read-only reconciliation prevents stale waypoint/WATCH UI following

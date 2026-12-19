@@ -23,7 +23,7 @@ import {currentControlState,plannedPowerControlState,powerControlLabel} from '..
 import {visibleTacticalPerson} from './tactical-person-status.ts';
 import {interactionTargets,type InteractionTarget} from './interaction-targets.ts';
 import {coverTargetToken} from '../worldgen/site-object-identity.ts';
-import {nearbyElectricalDevices,visibleElectricalDevices,electricalDeviceState,type ElectricalDevice} from './electrical-presentation.ts';
+import {nearbyElectricalDevices,visibleElectricalDevices,electricalDeviceState,electricalDeviceLabel,type ElectricalDevice} from './electrical-presentation.ts';
 import {clearsWatch} from '../breach-plan.ts';
 import {equippedEntryMethods} from '../equipment-entry-tools.ts';
 import {entryToolVerdict} from '../breach-entry-tools.ts';
@@ -276,10 +276,10 @@ export function createTacticalPaletteController(config:{
     const heading=context.querySelector<HTMLElement>('.fw-context-heading');
     if(heading){
       const index=node?a.plan.findIndex(n=>n.id===node.id)+1:0;
-      const title=objectTarget?objectTarget.label:powerDevice?(powerDevice.kind==='breaker'?'ELECTRICAL PANEL':'ROOM SWITCH')+' · '+electricalDeviceState(powerDevice,state).toUpperCase():door?'DOOR · '+(door.open?'OPEN':'CLOSED'):
+      const title=objectTarget?objectTarget.label:powerDevice?electricalDeviceLabel(powerDevice)+' · '+electricalDeviceState(powerDevice,state).toUpperCase():door?'DOOR · '+(door.open?'OPEN':'CLOSED'):
         node?'WAYPOINT '+String(index).padStart(2,'0'):
         selectedWatch?'WATCH TARGET':'OPERATOR / HERE';
-      const scope=objectTarget?'Actions for the selected object':powerDevice?'Choose an electrical state to queue at the selected position':door?'Door interactions':
+      const scope=objectTarget?'Actions for the selected object':powerDevice?(actions.some(x=>x.id.startsWith('ctxPower:'))?'Choose which circuit or light state to queue':'Plan a waypoint within reach of this control') :door?'Door interactions':
         node?'Orders queued at this waypoint':
         selectedWatch?'Drag the ring to reposition or DELETE WATCH to release':
         'Orders for the selected operator';
