@@ -70,15 +70,18 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
    panel(upper[j],upper[i],lining(upper[i]),lining(upper[j]));
   }
  }else{
-  const cuff=rim(-4.56,4.33,-4.56,4.52,4.62,4.62,3.94,3.30);
-  const rear=4.52;
+  // Square, flat cloth crown: no crown taper or bevels. Keep the
+  // lower face and open eye strip part of the same head wrap.
+  const half=4.72;
+  const cuff=rim(-half,half,-half,half,4.47);
+  const rear=half;
   const upper:readonly Point[]=[
-   [-4.56,2.42,-3.80],[-2.80,3.16,-4.95],
-   [2.74,3.16,-4.95],[4.33,2.42,-3.72],cuff[2],cuff[3]];
+   [-half,2.42,-3.80],[-2.80,3.16,-4.95],
+   [2.74,3.16,-4.95],[half,2.42,-3.72],cuff[2],cuff[3]];
   const hem:readonly Point[]=[
-   [-4.56,-1.05,-3.80],[-2.80,-.79,-4.95],
-   [2.74,-.79,-4.95],[4.33,-.85,-3.72],
-   [4.33,-.45,rear],[-4.56,-.86,rear]];
+   [-half,-1.05,-3.80],[-2.80,-.79,-4.95],
+   [2.74,-.79,-4.95],[half,-.85,-3.72],
+   [half,-.45,rear],[-half,-.86,rear]];
   const tucked=(p:Point):Point=>[p[0]*.86,p[1]-.10,p[2]*.83];
   for(let i=0;i<upper.length;i++){
    const j=(i+1)%upper.length;
@@ -88,7 +91,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   }
   // The eye slit is open at the front. The cloth joins around the
   // temples and nape, instead of looking like a hat over a separate mask.
-  const roof=rim(-4.56,4.33,-4.56,4.52,7.60);
+  const roof=rim(-half,half,-half,half,7.64);
   bridge(cuff,roof);
   panel(...[...roof].reverse());
   panel(upper[3],cuff[1],cuff[2]);
@@ -96,7 +99,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   const innerFront=(p:Point):Point=>[p[0]*.90,p[1]+.20,p[2]*.90];
   panel(cuff[0],cuff[1],innerFront(cuff[1]),innerFront(cuff[0]));
   // One wedge folded over its own back edge, with front and back faces.
-  const a:Point=[-4.71,6.09,1.90],b:Point=[-4.29,5.62,4.81];
+  const a:Point=[-4.82,6.09,1.90],b:Point=[-4.46,5.62,4.96];
   const c:Point=[-5.69,-1.24,5.37],d:Point=[-6.11,-.77,2.46];
   panel(a,d,c,b);
   const inside=(p:Point):Point=>[p[0]+.32,p[1],p[2]-.22];

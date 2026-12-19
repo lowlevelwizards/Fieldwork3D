@@ -46,6 +46,14 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.equal(hit(face,3,-4.5,-20),undefined,'only the front panel drops past the jaw');
  assert.equal(hit(face,0,6,-20),undefined,'no crown on face wrap');
  assert.ok(hit(head,0,5,-20),'head wrap covers the brow');
+ for(const x of [-4.6,4.6])for(const z of [-4.6,4.6])
+  assert.ok(Math.abs((hit(head,x,12,z,0,-1,0)?.y??0)-7.64)<1e-5,
+   'the square top retains its full height at all four corners');
+ for(const x of [-2.2,0,2.2]){
+  const opening=hit(head,x,3.62,-20);
+  assert.ok(!opening||opening.z>0,'the eye strip stays open across the front');
+ }
+
  const eye=hit(head,0,3.62,-20);
  assert.ok(!eye||eye.z>0,'front opening leaves the eye line exposed');
  for(let y=0;y<7.25;y+=.25)
