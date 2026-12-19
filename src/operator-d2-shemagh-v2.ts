@@ -168,7 +168,17 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  return root;
 }
 
-// Broad stepped diamonds and a narrow binding at a shared pixel pitch.
+// Hand-plotted stepped knots with open spaces, not outlined diamonds.
+const KNOT_NET=[
+ '..+##+..',
+ '.+#..#+.',
+ '.##..+..',
+ '#..+..+#',
+ '+...##+.',
+ '..+##+..',
+ '.+#..+#.',
+ '+#....#+',
+] as const;
 const foldPhase=3;
 // One cached 64px atlas per used dye; shared by all rigs and both UI pickers.
 const weaveMaps=new Map<ShemaghColor,THREE.DataTexture>();
@@ -190,10 +200,11 @@ export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):TH
  const charts=[bibChart(false),bibChart(true)];
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const upper=y>=FOLD_ROW;
-  const dx=(x+(upper?foldPhase:0))%16;
-  const dy=(y-(upper?UPPER_PHASE[1]:0))%8;
-  const diamond=Math.min(dx,16-dx)+2*Math.min(dy,8-dy);
-  let amount=diamond>=7&&diamond<=9?.56:0;
+  const clothRow=y-(upper?UPPER_PHASE[1]:0);
+  const stagger=(Math.floor(clothRow/8)%2)*4;
+  const dx=(x+stagger+(upper?foldPhase:0))%8;
+  const stitch=KNOT_NET[clothRow%8][dx];
+  let amount=stitch==='#'?.61:stitch==='+'?.32:0;
   // Existing Winter White keeps the legacy fabric and its original contrast.
   const row=y-FOLD_ROW;
   const oldX=(upper?x+4+row:x)%8,oldY=(upper?row+2:y)%6,d=Math.min(oldX,8-oldX);
@@ -207,8 +218,16 @@ export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):TH
     hemY+(topY-hemY)*(off-hemHalf)/(frontHalf-hemHalf);
    const edge=Math.floor(y+.5-(origin+(hem-pointY)*drapePitch));
    if(off<=frontHalf+1){
-    if(edge<=1){amount=boldBorder?.65:.48;previousTone=211;}
-    else if(edge===2){amount*=.46;previousTone=235;}
+    // A straight woven band and stepped leaf marks sit inside the hem,
+    // following the cloth rather than painting a triangle over the mesh.
+    const leaf=(x+Math.floor(Math.abs(x-center)/4))%6;
+    if(edge<=1)amount=boldBorder?.72:.65;
+    else if(edge===2)amount=.05;
+    else if(edge===3)amount=leaf<=2?.70:.08;
+    else if(edge===4)amount=leaf>=1&&leaf<=3?.58:.08;
+    else if(edge===5)amount=.13;
+    if(edge<=1)previousTone=211;
+    else if(edge===2)previousTone=235;
    }
   }
   bytes.set(legacyRamp?.get(previousTone)??[channel(16,amount),channel(8,amount),channel(0,amount),255],(y*size+x)*4);

@@ -199,8 +199,11 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
  assert.notDeepEqual(stitches(56),stitches(15),'the course shifts visibly');
  assert.deepEqual(stitches(56),stitches(15,3),'same weave and scale, not a second pattern');
  const {cloth:base,thread}=SHEMAGH_PALETTE.olive;
- const binding=Math.round((base>>16)+((thread>>16)-(base>>16))*.48);
- for(const center of [16,48])assert.equal(data[(38*width+center)*4],binding,'one woven hem binding');
+ const binding=Math.round((base>>16)+((thread>>16)-(base>>16))*.65);
+ for(const center of [16,48]){
+  assert.equal(data[(37*width+center)*4],binding,'woven hem binding');
+  assert.notEqual(data[(39*width+center)*4],binding,'plain thread separates band from leaf marks');
+ }
  const uvAt=(mesh,x)=>new THREE.Raycaster(new THREE.Vector3(x,-4.75,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mesh)[0].uv.x;
  const compact=createD2ShemaghMode('draped',cloth,true).children[0];
@@ -231,9 +234,10 @@ test('authored yarn colors share one coarse texture shape, including inverted co
    const start=(base>>shift)&255,end=(thread>>shift)&255;
    return hex|(Math.round(start+(end-start)*amount)<<shift);
   },0);
-  assert.equal(rgb(atlas,8,0),mix(.56),'woven lines soften the yarn against the cloth');
-  assert.equal(rgb(atlas,16,38),mix(id==='red-white'?.65:.48));
-  assert.notEqual(rgb(atlas,8,0),thread,'no full-strength accent pixels in the field');
+  assert.equal(rgb(atlas,3,0),mix(.61),'woven knots soften the yarn against the cloth');
+  assert.equal(rgb(atlas,2,0),mix(.32),'a lighter thread links the knots');
+  assert.equal(rgb(atlas,16,37),mix(id==='red-white'?.72:.65));
+  assert.notEqual(rgb(atlas,3,0),thread,'no full-strength accent pixels in the field');
  }
  assert.ok(SHEMAGH_PALETTE.brown.cloth<SHEMAGH_PALETTE.brown.thread);
  assert.ok(SHEMAGH_PALETTE.black.cloth<SHEMAGH_PALETTE.black.thread);
