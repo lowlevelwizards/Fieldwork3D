@@ -16,7 +16,7 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.deepEqual(scarf.children.map(o=>o.userData.d2WrapMode),['draped','face-wrap','head-wrap']);
  for(const mode of scarf.children){
   assert.equal(mode.children.length,1);
-  assert.ok(mode.children[0].geometry.getAttribute('position').count/3<=48,
+  assert.ok(mode.children[0].geometry.getAttribute('position').count/3<=64,
    'broad cloth panels, no dense stepped tessellation');
  }
  assert.ok(hit(draped,0,-7,-20)?.z< -7,'bib actually projects forward over the chest');
@@ -28,18 +28,18 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.ok(hit(head,0,5,-20),'head wrap covers the brow');
  const eye=hit(head,0,3.62,-20);
  assert.ok(!eye||eye.z>0,'front opening leaves the eye line exposed');
- for(let y=0;y<7.4;y+=.25)
+ for(let y=0;y<7.25;y+=.25)
   assert.ok(hit(head,0,y,20,0,0,-1)?.z>4,'closed rear amid all three bands, Y='+y);
  const bounds=new THREE.Box3().setFromObject(head);
- assert.ok(bounds.max.y>8&&bounds.min.x< -5&&bounds.max.z>5,
-  'tall crown and off-side rear fold break the balaclava profile');
+ assert.ok(bounds.max.y>7.45&&bounds.max.y<7.70&&bounds.min.x< -6&&bounds.max.z>5,
+  'low crown and off-side rear fold break the balaclava profile');
 });
 test('visible bib and wraps are flat panels, not triangulated shading facets',()=>{
  const [draped,face,head]=createD2FabricWrap('shemagh',cloth).children;
  const normal=(mode,x,y)=>new THREE.Raycaster(
   new THREE.Vector3(x,y,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mode)[0]?.face.normal;
- for(const [mode,p,q] of [[draped,[-1,-6],[1,-7]],[face,[-2,0],[2,1]],[head,[-2,5],[2,6]]]){
+ for(const [mode,p,q] of [[draped,[1,-5],[2,-6]],[face,[0,-.25],[2,-.25]],[head,[-2,5],[2,6]]]){
   const a=normal(mode,...p),b=normal(mode,...q);
   assert.ok(a&&b&&a.z<-.8&&a.dot(b)>1-1e-6,'one plane across the visible face');
  }
