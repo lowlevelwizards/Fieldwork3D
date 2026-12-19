@@ -1,3 +1,4 @@
+import {restorePrimaryAmmo} from './breach-primary-ammo.ts';
 import {groundItemFit} from './breach-ground-item-fit.ts';
 import {GROUND_CONTACT_SECONDS,GROUND_RISE_SECONDS} from './breach-ground-action-pose.ts';
 import {firearmIdentity} from './breach-firearm-identity.ts';
@@ -38,9 +39,7 @@ export function retrieveGroundedPrimary(s:Session,a:TeamActor):boolean{
  // Weapon identity and stored ammunition stay exactly as placed.
  a.primaryFirearmId=item.physicalId??firearmIdentity(a,'primary');
  a.primaryFirearmOriginId=item.originOwnerId??item.ownerId;
- a.magazine=item.loadedRounds;
- if(!item.reserveWithCarrier)a.reserve=item.reserveRounds; // legacy world objects
- a.insertedMagazineId=item.magazineId;
+ restorePrimaryAmmo(a,item,true);
  item.status='retrieved';a.groundedPrimaryId=null;
  a.primaryPlacement={order:a.plan[0]?.id??-1,kind:'retrieved',elapsed:0,point:{...item.p},heading:item.heading};
  refreshCarriedBurden(a);
@@ -85,10 +84,10 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberat
  const item:DroppedFirearm={id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),originOwnerId:a.primaryFirearmOriginId??a.id,p:point,
   heading:a.primaryPlacement.heading??a.heading,at:s.seconds,weapon:a.weapon,
   weaponConfiguration:a.weaponConfiguration?structuredClone(a.weaponConfiguration):undefined,
-  loadedRounds:a.magazine,reserveRounds:0,reserveWithCarrier:true,magazineId:a.insertedMagazineId,
+  loadedRounds:a.magazine,reserveRounds:0,reserveWithCarrier:true,magazineId:a.insertedMagazineId,magazineCapacity:a.insertedMagazineCapacity,
   status:'loose',temporaryPlacement:true,deliberatePlacement:deliberate||undefined};
  s.droppedFirearms.push(item);a.groundedPrimaryId=item.id;
- a.magazine=0;a.insertedMagazineId=''; // only the inserted ammunition follows the body
+ a.magazine=0;a.insertedMagazineId='';a.insertedMagazineCapacity=undefined; // only the inserted ammunition follows the body
  refreshCarriedBurden(a);
  a.primaryPlacement={order,kind:'placed',elapsed:0,point:{...point},heading:item.heading};
  return true;
@@ -139,10 +138,10 @@ export function releaseCasualtyPrimary(s:Session,a:TeamActor):boolean{
  const item:DroppedFirearm={id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),originOwnerId:a.primaryFirearmOriginId??a.id,
   ...droppedItemPlacement(s,a),at:s.seconds,weapon:a.weapon,
   weaponConfiguration:a.weaponConfiguration?structuredClone(a.weaponConfiguration):undefined,
-  loadedRounds:a.magazine,reserveRounds:0,reserveWithCarrier:true,magazineId:a.insertedMagazineId,
+  loadedRounds:a.magazine,reserveRounds:0,reserveWithCarrier:true,magazineId:a.insertedMagazineId,magazineCapacity:a.insertedMagazineCapacity,
   status:'loose',temporaryPlacement:true,deliberatePlacement:true};
  s.droppedFirearms.push(item);a.groundedPrimaryId=item.id;
- a.magazine=0;a.insertedMagazineId='';a.primaryPlacement=undefined;
+ a.magazine=0;a.insertedMagazineId='';a.insertedMagazineCapacity=undefined;a.primaryPlacement=undefined;
  refreshCarriedBurden(a);return true;
 }
 

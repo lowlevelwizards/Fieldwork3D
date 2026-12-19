@@ -9,7 +9,7 @@ import {readWeaponFamilyBuild,validFamilyBuild,type WeaponFamilyBuild} from './e
 import {newSerializedWeapon,MAX_OWNED_WEAPONS,type SerializedWeapon} from './equipment-weapon-identity.ts';
 import {firearmIdentity} from './breach-firearm-identity.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
-import {liveMagazineCapacity} from './arsenal/live-magazine-capacity.ts';
+import {droppedPrimaryCapacity,insertedPrimaryCapacity} from './breach-primary-ammo.ts';
 export type RecoveredPrimaryReceipt={physicalId:string;custodianId:string;platform:WeaponId;body:WeaponFamilyBuild;loadedRounds:number};
 export function allowsCapturedPrimaryStock(c:Pick<CampaignState,'rules'>):boolean{
  return c.rules?.template==='operations'||c.rules?.template==='wasteland';
@@ -26,7 +26,7 @@ export function captureRecoveredPrimaries(s:Pick<Session,'operators'|'droppedFir
      !body||!validFamilyBuild(body,item.weapon))continue;
   seen.add(id);
   result.push({physicalId:id,custodianId:careerId(carrier),platform:item.weapon,body:structuredClone(body),
-   loadedRounds:Math.max(0,Math.min(liveMagazineCapacity(item.weapon,item.weaponConfiguration),Math.floor(item.loadedRounds)))});
+   loadedRounds:Math.max(0,Math.min(droppedPrimaryCapacity(item),Math.floor(item.loadedRounds)))});
  }
  for(const a of s.operators){
   const body=a.weaponConfiguration?.build,id=firearmIdentity(a,'primary');
@@ -34,7 +34,7 @@ export function captureRecoveredPrimaries(s:Pick<Session,'operators'|'droppedFir
      !a.primaryFirearmOriginId||!red.has(a.primaryFirearmOriginId)||seen.has(id)||!body||!validFamilyBuild(body,a.weapon))continue;
   seen.add(id);
   result.push({physicalId:id,custodianId:careerId(a.id),platform:a.weapon,body:structuredClone(body),
-   loadedRounds:Math.max(0,Math.min(liveMagazineCapacity(a.weapon,a.weaponConfiguration),Math.floor(a.magazine)))});
+   loadedRounds:Math.max(0,Math.min(insertedPrimaryCapacity(a),Math.floor(a.magazine)))});
  }
  return result;
 }

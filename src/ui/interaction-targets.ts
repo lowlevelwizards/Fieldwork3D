@@ -6,8 +6,8 @@ import {canRelocateCover} from '../breach-movable-cover.ts';
 import {coverTargetToken} from '../worldgen/site-object-identity.ts';
 import {windowCanBash} from '../breach-window-bash.ts';
 import {normalizeWindowCovering} from '../breach-window-coverings.ts';
-import {visibleElectricalDevices,electricalDeviceState} from './electrical-presentation.ts';
-export type InteractionTarget={kind:'person'|'object'|'electrical';id:string;p:Pt;height:number;label:string;radius:number;powerState?:ReturnType<typeof electricalDeviceState>;friendlyWeapon?:boolean;status?:'active'|'surrendered'|'restrained'|'down';glyph?:'person'|'furniture'|'window'|'weapon'|'light'|'power'};
+import {visibleElectricalDevices,electricalDeviceState,electricalDeviceLabel} from './electrical-presentation.ts';
+export type InteractionTarget={kind:'person'|'object'|'electrical';id:string;p:Pt;height:number;label:string;radius:number;powerState?:ReturnType<typeof electricalDeviceState>;friendlyWeapon?:boolean;status?:'active'|'surrendered'|'restrained'|'down';glyph?:'person'|'furniture'|'window'|'weapon'|'light'|'switch'|'breaker'};
 export function interactionTargets(s:Session,selected:string,peopleOnly=false):InteractionTarget[]{
  const actor=s.operators.find(a=>a.id===selected&&a.side==='blue'&&a.health>0);
  if(!actor)return [];
@@ -15,8 +15,8 @@ export function interactionTargets(s:Session,selected:string,peopleOnly=false):I
  const add=(kind:InteractionTarget['kind'],id:string,p:Pt,height:number,label:string,powerState?:InteractionTarget['powerState'],status?:InteractionTarget['status'],reach=Infinity,edgeDistance?:number)=>{
   const distance=edgeDistance??Math.hypot(p.x-actor.p.x,p.y-actor.p.y);
   // Distant objects remain physically visible but do not carpet the map with UI.
-  const glyph=kind==='person'?'person':kind==='electrical'?'power':id.startsWith('prop:')?'furniture':id.startsWith('weapon:')?'weapon':id.startsWith('window:')?'window':'light';
-  const limit=kind==='person'?Infinity:Math.min(reach,glyph==='furniture'?42:glyph==='weapon'?34:glyph==='window'?65:glyph==='power'?50:42);
+  const glyph=kind==='person'?'person':id.startsWith('prop:')?'furniture':id.startsWith('weapon:')?'weapon':id.startsWith('window:')?'window':'light';
+  const limit=kind==='person'?Infinity:Math.min(reach,glyph==='furniture'?42:glyph==='weapon'?34:glyph==='window'?65:42);
   if(distance>limit)return;
   result.push({kind,id,p:{x:p.x,y:p.y},height,label,powerState,status,glyph,radius:2+3*Math.max(0,Math.min(1,1-distance/(kind==='person'?120:limit)))});
  };
@@ -41,7 +41,14 @@ export function interactionTargets(s:Session,selected:string,peopleOnly=false):I
   add('object','weapon:'+w.id,w.p,3,w.temporaryPlacement?(w.ownerId===actor.id?'YOUR GROUNDED PRIMARY':'FRIENDLY GROUNDED PRIMARY'):'DROPPED WEAPON');
   if(w.temporaryPlacement&&result.at(-1)?.id==='weapon:'+w.id)result.at(-1)!.friendlyWeapon=true;
  }
- for(const d of visibleElectricalDevices(s))add('electrical',d.id,d.p,d.height,(d.kind==='breaker'?'ELECTRICAL PANEL':'ROOM SWITCH')+' · '+electricalDeviceState(d,s).toUpperCase(),electricalDeviceState(d,s),undefined,d.kind==='breaker'?45:30);
+ // Reveal slightly beyond interaction reach so the player can plan an
+ // approach. Limit candidates before LOS; no remote or unseen controls.
+ for(const d of visibleElectricalDevices(s,d=>Math.hypot(d.p.x-actor.p.x,d.p.y-actor.p.y)<=65)){
+  const powerState=electricalDeviceState(d,s);
+  result.push({kind:'electrical',id:d.id,p:d.p,height:d.height,
+   label:electricalDeviceLabel(d)+' · '+powerState.toUpperCase(),
+   powerState,glyph:d.kind,radius:d.kind==='breaker'?10:8});
+ }
  return result;
 }
 export function interactionMarkerPoint(t:InteractionTarget,project:(p:Pt,h:number)=>Pt,flat:boolean):Pt{
@@ -53,8 +60,23 @@ export function paintInteractionTargets(ctx:CanvasRenderingContext2D,targets:rea
  for(const t of targets){
   const p=interactionMarkerPoint(t,project,flat),selected=t.id===focus;
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
+  if(t.kind==='electrical'){
+   const r=t.radius;
+   ctx.globalAlpha=1;ctx.fillStyle='#14231f';ctx.strokeStyle='#ecf1e4';ctx.lineWidth=selected?2.5:1.5;
+   ctx.beginPath();ctx.rect(p.x-r,p.y-r,2*r,2*r);ctx.fill();ctx.stroke();
+   ctx.strokeStyle=t.powerState==='on'?'#a8f0b9':t.powerState==='unpowered'||t.powerState==='failed'?'#f6ae79':t.powerState==='mixed'?'#ffe19a':'#c2ccd3';
+   ctx.lineWidth=2;ctx.beginPath();
+   if(t.glyph==='breaker'){
+    ctx.moveTo(p.x+1,p.y-6);ctx.lineTo(p.x-4,p.y+1);ctx.lineTo(p.x+3,p.y+1);ctx.lineTo(p.x-1,p.y+6);
+   }else{
+    // Toggle direction remains legible without relying on state color.
+    ctx.moveTo(p.x-3,p.y+2);ctx.lineTo(p.x+3,p.y+(t.powerState==='on'?-3:2));
+    ctx.moveTo(p.x-3,p.y+4);ctx.lineTo(p.x-3,p.y);
+   }
+   ctx.stroke();continue;
+  }
   ctx.globalAlpha=selected?1:t.glyph==='furniture'?.20+.07*t.radius:.40+.10*t.radius;
-  ctx.fillStyle=t.powerState==='on'?'#9be8b3':t.powerState==='off'?'#b5bbc2':t.powerState==='unpowered'||t.powerState==='failed'?'#e5ac73':t.powerState==='mixed'?'#e8df8f':t.friendlyWeapon?'#a9cfbd':'#f5f5ef';ctx.strokeStyle='#20322e';ctx.lineWidth=1.5;
+  ctx.fillStyle=t.friendlyWeapon?'#a9cfbd':'#f5f5ef';ctx.strokeStyle='#20322e';ctx.lineWidth=1.5;
   const r=t.radius;
   ctx.beginPath();
   if(t.status==='active'){ctx.strokeStyle='#d7a97e';ctx.moveTo(p.x-r,p.y-r/2);ctx.lineTo(p.x-r,p.y-r);ctx.lineTo(p.x-r/2,p.y-r);ctx.moveTo(p.x+r,p.y+r/2);ctx.lineTo(p.x+r,p.y+r);ctx.lineTo(p.x+r/2,p.y+r);ctx.stroke();ctx.beginPath();ctx.arc(p.x,p.y,Math.max(1.4,r*.45),0,Math.PI*2);ctx.fill();}
@@ -64,9 +86,7 @@ export function paintInteractionTargets(ctx:CanvasRenderingContext2D,targets:rea
   else if(t.glyph==='weapon'){ctx.moveTo(p.x-r,p.y-r*.35);ctx.lineTo(p.x+r,p.y-r*.35);ctx.lineTo(p.x+r,p.y+r*.20);ctx.lineTo(p.x+r*.2,p.y+r*.20);ctx.lineTo(p.x-r*.1,p.y+r);ctx.lineTo(p.x-r*.6,p.y+r);ctx.lineTo(p.x-r*.4,p.y+r*.20);ctx.closePath();ctx.fill();ctx.stroke();}
   else if(t.glyph==='furniture'){ctx.strokeStyle='#c6cfc3';ctx.rect(p.x-r,p.y-r,r*2,r*2);ctx.moveTo(p.x-r*.65,p.y);ctx.lineTo(p.x+r*.65,p.y);ctx.moveTo(p.x+r*.15,p.y-r*.42);ctx.lineTo(p.x+r*.65,p.y);ctx.lineTo(p.x+r*.15,p.y+r*.42);ctx.stroke();}
   else if(t.glyph==='window'){ctx.strokeStyle='#e5e6dc';ctx.rect(p.x-r,p.y-r,r*2,r*2);ctx.moveTo(p.x,p.y-r);ctx.lineTo(p.x,p.y+r);ctx.stroke();}
-  else if(t.glyph==='power'){ctx.strokeStyle=ctx.fillStyle;ctx.arc(p.x,p.y,r,-Math.PI*.26,Math.PI*1.26);ctx.moveTo(p.x,p.y-r*1.25);ctx.lineTo(p.x,p.y);ctx.stroke();}
   else{ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();}
-  if(t.powerState&&t.powerState!=='on'){ctx.beginPath();ctx.moveTo(p.x-t.radius*.6,p.y);ctx.lineTo(p.x+t.radius*.6,p.y);ctx.stroke();}
   if(selected||t.radius>=4.7){ctx.strokeStyle='#e9eee5';ctx.lineWidth=1;ctx.beginPath();ctx.arc(p.x,p.y,t.radius+3,0,Math.PI*2);ctx.stroke();}
  }
  ctx.restore();

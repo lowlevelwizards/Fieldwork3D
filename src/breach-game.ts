@@ -9,7 +9,7 @@ import {projectedShieldState,requestShieldState,readShieldCommand} from './breac
 import {throwableItem,throwableLabel,type ThrowableItem} from './breach-utility-kind.ts';
 import {availableFlashOrders,availableThrowableOrders,availableWedgeOrders,availableChargeOrders,availableMarkerOrders} from './breach-utility-budget.ts';
 import {advanceSmokeRegions,smokeObscures,type SmokeRegion} from './breach-utility-smoke.ts';
-import {deployedCarryLocation,unifiedPrimaryReloadIndex,exchangeUnifiedMagazine,consumeUnifiedShells,unifiedShellAccess,unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
+import {deployedCarryLocation,unifiedPrimaryReloadIndex,exchangeUnifiedPrimaryMagazine,consumeUnifiedShells,unifiedShellAccess,unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {operatingLeaves} from './breach-door-operating-modes.ts';
 import {hardCoveringBlocksPaneContact} from './breach-window-covering-physical.ts';
 import {coveringActionSeconds} from './breach-window-covering-interaction.ts';
@@ -189,7 +189,8 @@ import {discoverObjective,holdObjectiveBounds,inHoldObjectiveBounds,type Objecti
 
 import {stageMagazines,chooseReloadMagazine,reloadMagazineDelay} from './equipment-magazine-placement.ts';
 import {magazineKit,reloadDuration as reloadTiming,type MagazineItem,type ReloadMode} from './breach-magazines.ts';
-import {liveMagazineCapacity,freshMagazineIssue} from './arsenal/live-magazine-capacity.ts';
+import {insertedPrimaryCapacity} from './breach-primary-ammo.ts';
+import {freshMagazineIssue} from './arsenal/live-magazine-capacity.ts';
 import {canRetrieveHandheldFlashlight} from './breach-handheld-flashlight.ts';
 import {handheldSidearmReloadScale} from './equipment-weapon-light-operations.ts';
 import {beginTimedSecondaryReload} from './secondary-timed-reload.ts';
@@ -254,7 +255,7 @@ export type TeamActor=Operator & {
   aim: number;targetId:string|null;suppression:number;stamina:number;
   magazine:number;reserve:number;reload:number;hits:number;kills:number;
   pointShots:number;aimedShots:number;longHits:number;
-  insertedMagazineId:string;spareMagazines:MagazineItem[];
+  insertedMagazineId:string;insertedMagazineCapacity?:number;spareMagazines:MagazineItem[];
   reloadMode:ReloadMode|null;reloadStartedAt:number;
   reloadDuration:number;reloadRemoved:boolean;reloadInserted:boolean;
   reloadFromRounds:number;reloadTargetRounds:number;
@@ -1733,7 +1734,7 @@ export function redoPlan(s:Session,id:string){
 export function beginReload(s:Session,a:TeamActor):boolean{
   if(!hasIssuedPrimary(a.equipment)||a.groundedPrimaryId!=null||a.retentionHolstering||a.retentionTransition?.weight)return false;
   const w=WEAPONS[a.weapon];
-  const capacity=liveMagazineCapacity(a.weapon,a.weaponConfiguration);
+  const capacity=insertedPrimaryCapacity(a);
   if(a.health<=0||a.reload>0||a.reserve<=0||a.magazine>=capacity)return false;
   if(a.weapon!=='shotgun'&&!a.spareMagazines.length&&!a.unifiedCarry){
     const replacement=magazineKit(a.id,a.weapon,a.reserve,capacity);
@@ -1742,7 +1743,7 @@ export function beginReload(s:Session,a:TeamActor):boolean{
   const mode:ReloadMode=a.weapon==='shotgun'?'shells':
     a.magazine===0?'emergency':'retention';
   const selected=a.weapon==='shotgun'?-1:a.unifiedCarry?unifiedPrimaryReloadIndex(a):chooseReloadMagazine(a.spareMagazines);
-  if(a.unifiedCarry&&(a.weapon==='shotgun'?!Number.isFinite(unifiedShellAccess(a)):selected<0))return false;
+  if(mode==='shells'?a.unifiedCarry&&!Number.isFinite(unifiedShellAccess(a)):selected<0)return false;
   a.reloadMode=mode;a.reloadStartedAt=s.seconds;
   a.reloadSelectedMagazineId=selected>=0?a.spareMagazines[selected].id:null;
   const source=selected>=0?a.spareMagazines[selected]:undefined;
@@ -1783,16 +1784,22 @@ export function advanceReload(s:Session,a:TeamActor,dt:number){
     const retain=mode==='retention'&&oldRounds>0;
     const q=incoming?deployedCarryLocation(a,incoming.id):null;
     const next=incoming&&oldId&&q?.placement.kind==='primary-mag'?
-     exchangeUnifiedMagazine(a.unifiedCarry,incoming.id,retain?oldId:null):null;
+     exchangeUnifiedPrimaryMagazine(a,incoming,retain):null;
     if(next&&q){
      a.spareMagazines.splice(index,1);
      a.reserve-=incoming.rounds;
-     if(retain){a.spareMagazines.push({id:oldId,weapon:a.weapon,rounds:oldRounds,location:q.location});a.reserve+=oldRounds;}
+     if(retain){
+      const location=deployedCarryLocation({equipment:a.equipment,spareMagazines:a.spareMagazines,unifiedCarry:next},oldId)?.location??q.location;
+      a.spareMagazines.push({id:oldId,weapon:a.weapon,rounds:oldRounds,location,
+       ...(a.insertedMagazineCapacity?{capacity:a.insertedMagazineCapacity}:{})});
+      a.reserve+=oldRounds;
+     }
      else{
       s.dropped.push({id:s.nextEffectId++,p:clone(a.p),side:a.side,age:0,weapon:a.weapon,rounds:oldRounds,magazineId:oldId});
       if(s.dropped.length>48)s.dropped.shift();
      }
      a.unifiedCarry=next;a.magazine=incoming.rounds;a.insertedMagazineId=incoming.id;
+     a.insertedMagazineCapacity=incoming.capacity;
      a.reloadRemoved=true;a.reloadInserted=true;
     }else{
      a.reload=0;a.reloadMode=null;a.reloadSelectedMagazineId=null;
@@ -1805,10 +1812,10 @@ export function advanceReload(s:Session,a:TeamActor,dt:number){
      a.reloadRemoved=true;
      const oldRounds=a.magazine;
      a.magazine=0;
-     const oldId=a.insertedMagazineId;
-     a.insertedMagazineId='';
+     const oldId=a.insertedMagazineId,capacity=a.insertedMagazineCapacity;
+     a.insertedMagazineId='';a.insertedMagazineCapacity=undefined;
      if(mode==='retention'&&oldRounds>0){
-       a.spareMagazines.push({id:oldId,weapon:a.weapon,rounds:oldRounds});
+       a.spareMagazines.push({id:oldId,weapon:a.weapon,rounds:oldRounds,...(capacity?{capacity}:{})});
         if(a.equipment)a.spareMagazines=stageMagazines(a.spareMagazines,a.equipment);
        a.reserve+=oldRounds;
      }else{
@@ -1824,7 +1831,7 @@ export function advanceReload(s:Session,a:TeamActor,dt:number){
      if(index>=0){
        const mag=a.spareMagazines.splice(index,1)[0];
        a.magazine=mag.rounds;a.reserve-=mag.rounds;
-       a.insertedMagazineId=mag.id;
+       a.insertedMagazineId=mag.id;a.insertedMagazineCapacity=mag.capacity;
      }
      a.reloadInserted=true;
    }
@@ -1962,7 +1969,7 @@ export function equipWeaponChoice(s:Session,id:string,next:WeaponId):boolean{
   if(a.weaponConfiguration)a.weaponConfiguration=changeWeaponPlatform(a.weaponConfiguration,next);
   const issue=freshMagazineIssue(a.id,next,a.weaponConfiguration);
    a.magazine=issue.magazine;a.reserve=issue.reserve;a.reload=0;a.aim=0;
-   a.insertedMagazineId=issue.loadedMagazineId;
+   a.insertedMagazineId=issue.loadedMagazineId;a.insertedMagazineCapacity=undefined;
    a.spareMagazines=issue.magazines;
   a.reloadMode=null;a.reloadRemoved=false;a.reloadInserted=false;
   notify(s,a.name+' EQUIPPED '+WEAPONS[next].label);
