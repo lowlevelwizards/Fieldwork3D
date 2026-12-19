@@ -43,53 +43,66 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   const hem=[shoulder,outer,tip,end,inner];
   for(let i=0;i<hem.length-1;i++)
    panel(hem[i],hem[i+1],tucked(hem[i+1]),tucked(hem[i]));
- }else if(mode==='face-wrap'){
-  // The nose panel is deliberately quiet. The identity lives in the broad
-  // side panel whose lower edge falls past the jaw into the collar.
+ }else{
+  const full=mode==='head-wrap';
+  const cuff=rim(-4.56,4.33,-4.56,4.52,4.62,4.62,3.94,3.30);
+  const left=full?cuff[0][0]:-4.38;
+  const right=4.33;
+  const rear=full?4.52:4.35;
   const upper:readonly Point[]=[
-   [-4.38,2.42,-3.80],[-2.80,3.16,-4.95],
-   [2.74,3.16,-4.95],[4.33,2.42,-3.72],
-   [4.26,1.18,4.35],[-4.38,1.28,4.35]];
+   [left,2.42,-3.80],[-2.80,3.16,-4.95],
+   [2.74,3.16,-4.95],[right,2.42,-3.72],
+   full?cuff[2]:[4.26,1.18,rear],full?cuff[3]:[left,1.28,rear]];
   const hem:readonly Point[]=[
-   [-4.38,-1.05,-3.80],[-2.80,-.79,-4.95],
-   [2.74,-.79,-4.95],[4.33,-.85,-3.72],
-   [4.26,-.45,4.35],[-4.38,-.86,4.35]];
+   [left,-1.05,-3.80],[-2.80,-.79,-4.95],
+   [2.74,-.79,-4.95],[right,-.85,-3.72],
+   [full?right:4.26,-.45,rear],[left,-.86,rear]];
   const tucked=(p:Point):Point=>[p[0]*.86,p[1]-.10,p[2]*.83];
+  const under=(edge:readonly Point[])=>{
+   for(let i=0;i<edge.length-1;i++){
+    const [a,b]=[edge[i],edge[i+1]];
+    panel(b,a,tucked(a),tucked(b));
+   }
+  };
   for(let i=0;i<upper.length;i++){
    const j=(i+1)%upper.length;
-   if(i===upper.length-1){
-    const corner:Point=[-4.38,-3.53,-.17];
-    const blunt:Point=[-4.38,-3.43,.79];
-    panel(upper[i],upper[j],hem[j],corner,blunt,hem[i]);
-    panel(hem[j],tucked(hem[j]),tucked(corner),corner);
-    panel(corner,tucked(corner),tucked(blunt),blunt);
-    panel(blunt,tucked(blunt),tucked(hem[i]),hem[i]);
+   panel(upper[i],upper[j],hem[j],hem[i]);
+   if(i===1&&!full){
+    // One broad forward drop, continuous from the nose panel. The short
+    // diagonal hem suggests a folded scarf rather than a pointed bandana.
+    const drop=(x:number,y:number):Point=>[x,y,-4.95+(y+.79)*.69];
+    const rightEnd=drop(2.21,-4.02);
+    const centerEnd=drop(.12,-6.02);
+    const leftEnd=drop(-1.29,-5.82);
+    panel(hem[i],hem[j],rightEnd,centerEnd,leftEnd);
+    under([hem[j],rightEnd,centerEnd,leftEnd,hem[i]]);
    }else{
-    panel(upper[i],upper[j],hem[j],hem[i]);
-    panel(hem[i],hem[j],tucked(hem[j]),tucked(hem[i]));
+    under([hem[j],hem[i]]);
    }
-   panel(upper[j],upper[i],tucked(upper[i]),tucked(upper[j]));
+   if(!full||i<3)
+    panel(upper[j],upper[i],tucked(upper[i]),tucked(upper[j]));
   }
- }else{
-  // One shallow hood of cloth, no separate lower-face wrap. Both the jaw
-  // and ears have space to read. The rear edge turns into one broad tab.
-  const cuff=rim(-4.56,4.33,-4.56,4.52,4.62,4.62,3.94,3.30);
-  const roof=rim(-4.56,4.33,-4.56,4.52,7.60);
-  bridge(cuff,roof);
-  panel(...[...roof].reverse());
-  const inset=([x,y,z]:Point):Point=>[x*.90,y+.20,z*.90];
-  const inner:Ring=[inset(cuff[0]),inset(cuff[1]),inset(cuff[2]),inset(cuff[3])];
-  bridge(cuff,inner);
-  // One wedge folded over its own back edge, with front and back faces.
-  const a:Point=[-4.71,6.09,1.90],b:Point=[-4.29,5.62,4.81];
-  const c:Point=[-5.69,-1.24,5.37],d:Point=[-6.11,-.77,2.46];
-  panel(a,d,c,b);
-  const inside=(p:Point):Point=>[p[0]+.32,p[1],p[2]-.22];
-  panel(inside(b),inside(c),inside(d),inside(a));
-  panel(a,b,inside(b),inside(a));
-  panel(d,inside(d),inside(c),c);
-  panel(a,inside(a),inside(d),d);
-  panel(b,c,inside(c),inside(b));
+  if(full){
+   // The eye slit is open at the front. The cloth joins around the
+   // temples and nape, instead of looking like a hat over a separate mask.
+   const roof=rim(-4.56,4.33,-4.56,4.52,7.60);
+   bridge(cuff,roof);
+   panel(...[...roof].reverse());
+   panel(upper[3],cuff[1],cuff[2]);
+   panel(cuff[3],cuff[0],upper[0]);
+   const innerFront=(p:Point):Point=>[p[0]*.90,p[1]+.20,p[2]*.90];
+   panel(cuff[0],cuff[1],innerFront(cuff[1]),innerFront(cuff[0]));
+   // One wedge folded over its own back edge, with front and back faces.
+   const a:Point=[-4.71,6.09,1.90],b:Point=[-4.29,5.62,4.81];
+   const c:Point=[-5.69,-1.24,5.37],d:Point=[-6.11,-.77,2.46];
+   panel(a,d,c,b);
+   const inside=(p:Point):Point=>[p[0]+.32,p[1],p[2]-.22];
+   panel(inside(b),inside(c),inside(d),inside(a));
+   panel(a,b,inside(b),inside(a));
+   panel(d,inside(d),inside(c),c);
+   panel(a,inside(a),inside(d),d);
+   panel(b,c,inside(c),inside(b));
+  }
  }
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));

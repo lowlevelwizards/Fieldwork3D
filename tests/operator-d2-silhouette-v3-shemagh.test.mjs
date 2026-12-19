@@ -24,16 +24,17 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.equal(hit(draped,2.6,-6,-20),undefined,'opposite chest remains open');
  assert.ok(hit(face,0,2.75,-20)?.z< -4.5,'high crossover covers the nose');
  assert.ok(hit(face,3,0,-20),'wrap remains broad under the mouth');
- assert.equal(hit(face,0,-3,-20),undefined,'the front stays blunt without a centered hanging point');
- assert.ok(hit(face,-20,-3,0,1,0,0)?.x< -4,'side fold hangs into the collar');
+ assert.ok(hit(face,0,-5,-20)?.z< -7.8,'the cloth hangs in front of the neckline');
+ assert.equal(hit(face,3,-4.5,-20),undefined,'only the front panel drops past the jaw');
  assert.equal(hit(face,0,6,-20),undefined,'no crown on face wrap');
  assert.ok(hit(head,0,5,-20),'head wrap covers the brow');
  const eye=hit(head,0,3.62,-20);
  assert.ok(!eye||eye.z>0,'front opening leaves the eye line exposed');
- for(let y=4.5;y<7.25;y+=.25)
-  assert.ok(hit(head,0,y,20,0,0,-1)?.z>4,'covered rear crown, Y='+y);
- assert.equal(hit(head,0,1,-20),undefined,"head wrap leaves the nose and jaw bare");
- assert.equal(hit(head,0,1,20,0,0,-1),undefined,"head wrap leaves the nape open at center");
+ for(let y=0;y<7.25;y+=.25)
+  assert.ok(hit(head,0,y,20,0,0,-1)?.z>4,'continuous crown and nape, Y='+y);
+ assert.ok(hit(head,0,1,-20)?.z< -4.5,'head wrap keeps the lower face covered');
+ assert.ok(hit(head,0,2.75,-20)?.z< -4.5,'head wrap covers the nose under the eye slit');
+ assert.equal(hit(head,0,-5,-20),undefined,'head wrap retains a different silhouette from the front drape');
  const bounds=new THREE.Box3().setFromObject(head);
  assert.ok(bounds.max.y>7.45&&bounds.max.y<7.70&&bounds.min.x< -6&&bounds.max.z>5,
   'low crown and off-side rear fold break the balaclava profile');
