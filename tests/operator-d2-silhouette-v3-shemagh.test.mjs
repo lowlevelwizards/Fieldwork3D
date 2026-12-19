@@ -74,11 +74,17 @@ test('chest drape stays with the torso through a head turn and mode changes',()=
   assert.ok(drape.visible);
   assert.equal(drape.material,layers.faceFabric);
   assert.ok(drape.material.flatShading);
+  assert.equal(drape.geometry.drawRange.start,0);
   const initial=drape.getWorldPosition(new THREE.Vector3());
   layers.facewear.shemagh.parent.parent.rotation.y+=.8;
   assert.ok(drape.getWorldPosition(new THREE.Vector3()).distanceTo(initial)<1e-6);
   apply('face-wrap');
   assert.equal(layers.shemaghChest,drape,'the two styles share the same shoulder and chest fold');
+  const shoulderFoldStart=drape.userData.shoulderFoldStart;
+  assert.ok(shoulderFoldStart>0);
+  assert.deepEqual(drape.geometry.drawRange,{start:shoulderFoldStart,
+   count:drape.geometry.getAttribute('position').count-shoulderFoldStart},
+  'the lifted wrap replaces the standing collar, not the shared drape');
   assert.ok(drape.visible);
   assert.ok(drape.getWorldPosition(new THREE.Vector3()).distanceTo(initial)<1e-6);
   apply('head-wrap');
@@ -91,6 +97,7 @@ test('chest drape stays with the torso through a head turn and mode changes',()=
   assert.equal(drape.visible,false);
   apply('draped');
   assert.equal(layers.shemaghChest,drape);
+  assert.equal(drape.geometry.drawRange.start,0,'the original collar returns in neck mode');
   assert.ok(drape.visible);
   rig.dispose();
  }

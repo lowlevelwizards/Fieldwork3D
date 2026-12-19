@@ -14,6 +14,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
  const root=new THREE.Group();root.name='d2-wrap-'+mode;
  root.userData.d2WrapMode=mode;
  const positions:number[]=[];
+ let shoulderFoldStart=0;
  const panel=(...p:Point[])=>{
   for(let i=1;i+1<p.length;i++)positions.push(...p[0],...p[i],...p[i+1]);
  };
@@ -40,6 +41,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   const lip=rim(-4.46,4.46,-5.35,3.96,-3.01);
   const tuck=rim(-4.31,4.31,-5.26,3.80,-2.08,-2.08,-2.55,-2.55);
   bridge(collar,inner);bridge(lip,collar);bridge(tuck,lip);
+  shoulderFoldStart=positions.length/3;
 
   const drape=(x:number,y:number):Point=>[x,y,-7.44+(y+3.89)*.49];
   const topLeft=drape(-5.45,-3.34),topRight=drape(5.45,-3.34);
@@ -66,9 +68,9 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
    [4.29,-.61,4.20],[-4.29,-.60,4.20],
   ];
   const tucked:readonly Point[]=[
-   [-4.49,-3.26,-4.02],[-3.78,-3.74,-5.89],
-   [3.78,-3.63,-5.89],[4.49,-3.21,-4.02],
-   [4.50,-3.30,3.92],[-4.50,-3.30,3.92],
+   [-4.72,-3.49,-4.17],[-3.95,-3.76,-6.42],
+   [3.95,-3.69,-6.42],[4.72,-3.46,-4.17],
+   [4.74,-3.46,3.98],[-4.74,-3.46,3.98],
   ];
   const lining=([x,y,z]:Point):Point=>[x*.95,y-.12,z*.91];
   for(let i=0;i<upper.length;i++){
@@ -122,6 +124,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
  const mesh=new THREE.Mesh(geometry,material);
  mesh.name='shemagh-profile-'+mode;mesh.castShadow=true;mesh.receiveShadow=true;
  mesh.userData.d2ClothExterior=true;
+ if(mode==='draped')mesh.userData.shoulderFoldStart=shoulderFoldStart;
  root.add(mesh);
  return root;
 }
