@@ -76,17 +76,23 @@ test('R5C: fitted beret is a small closed asymmetric mesh that covers the cube c
  assert.equal(mesh.material,material);
  assert.equal(material.flatShading,false,'broad panels keep a single normal');
  const p=geo.getAttribute('position'),idx=geo.getIndex();
- assert.equal(idx.count/3,76);
+ assert.equal(idx.count/3,36);
  assert.equal(geo.getAttribute('uv').count,p.count);
  assert.equal(geo.getAttribute('color').count,p.count);
  const box=geo.boundingBox;
  assert.ok(box.max.x+box.min.x>1.2,'overhang belongs to one side');
- assert.ok(box.max.y>9&&box.max.y<9.35,'fuller crown without a tall cap');
+ assert.ok(box.max.y>10.2&&box.max.y<10.5,'tall crown still reads as a beret');
  assert.ok(box.max.x-box.min.x>11,'crown is visibly wider than the fitted base');
+ const roofCorners=new Set();
  const outerSide=new Set();
- for(let k=0;k<p.count;k++)if(p.getX(k)>6.2)outerSide.add(p.getZ(k));
- assert.ok(Math.max(...outerSide)-Math.min(...outerSide)>5,
-  'the drape spans a broad outboard face instead of a single pointed vertex');
+ for(let k=0;k<p.count;k++){
+  const x=p.getX(k),y=p.getY(k),z=p.getZ(k);
+  if(y>8)roofCorners.add([x,z].join(','));
+  if(x>6.6)outerSide.add(z);
+ }
+ assert.equal(roofCorners.size,4,'one straight-edged roof without corner chamfers');
+ assert.ok(Math.max(...outerSide)-Math.min(...outerSide)>9,
+  'the blunt fold spans the full depth of the crown');
  assert.ok(Math.abs(box.min.z-m.frontExtent)<1e-5&&Math.abs(box.max.z-m.rearExtent)<1e-5);
  const edges=new Map(),point=i=>[p.getX(i),p.getY(i),p.getZ(i)].join(',');
  for(let i=0;i<idx.count;i+=3)for(let k=0;k<3;k++){

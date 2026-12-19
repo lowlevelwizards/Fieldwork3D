@@ -6,31 +6,27 @@ import * as THREE from 'three';
 import {PIXEL_WORLD_SIZE} from './rendering/pixel-recipes.ts';
 
 type Point=readonly [number,number,number];
+// Square on purpose: the hat echoes the game's blocky head rather than
+// rounding every corner into another lit facet.
 const band:readonly Point[]=[
- [-3.91,5.53,-4.28],[3.89,5.53,-4.28],[4.29,5.42,-3.91],
- [4.29,5.42,3.91],[3.91,5.52,4.27],[-3.91,5.52,4.27],
- [-4.27,5.55,3.91],[-4.27,5.55,-3.91]
+ [-4.22,5.48,-4.23],[4.22,5.48,-4.23],
+ [4.22,5.48,4.23],[-4.22,5.48,4.23]
 ];
 const hem=band.map(([x,y,z]):Point=>[x,y+.57,z]);
+// A single fabric slab over a tucked underside. The straight right edge
+// falls toward the ear; the left edge stays proud above the band.
 const fold:readonly Point[]=[
- [-3.83,7.47,-4.63],[3.96,7.33,-4.70],[6.29,6.48,-3.13],
- [6.43,6.42,2.70],[4.31,7.09,4.64],[-3.73,7.36,4.62],
- [-4.63,7.35,3.57],[-4.69,7.46,-3.44]
+ [-4.50,7.07,-4.54],[6.68,6.64,-4.54],
+ [6.68,6.64,4.54],[-4.50,7.07,4.54]
 ];
-// The end of the drape spans a broad plane instead of tapering to a tip.
-const topFootprint:readonly (readonly [number,number])[]=[
- [-2.80,-3.67],[3.06,-3.75],[5.52,-2.68],[5.68,2.24],
- [3.42,3.63],[-2.73,3.64],[-3.98,2.42],[-4.06,-2.36]
-];
-// One shallow tilted roof: no radial shading or raised disc on top.
-const roof=topFootprint.map(([x,z]):Point=>[x,8.47-.158*x-.030*z,z]);
+const roof=fold.map(([x,,z]):Point=>[x,9.61-.15*x,z]);
 const turnedUnder=band.map(([x,y,z]):Point=>[x*.86,y+.12,z*.86]);
 
 export const BERET_PROFILE_METRICS={
  frontExtent:Math.min(...fold.map(p=>p[2])),
  rearExtent:Math.max(...fold.map(p=>p[2])),
  top:Math.max(...roof.map(p=>p[1])),
- earEdge:band[2][1],foreheadEdge:band[0][1],billLength:0
+ earEdge:band[1][1],foreheadEdge:band[0][1],billLength:0
 };
 
 export function createBeretProfileGeometry():THREE.BufferGeometry{
@@ -59,7 +55,7 @@ export function createBeretProfileGeometry():THREE.BufferGeometry{
  for(let i=0;i<band.length;i++){
   const j=(i+1)%band.length;
   face([band[j],band[i],hem[i],hem[j]],1,.81);
-  face([hem[j],hem[i],fold[i],fold[j]],0,i===2?.88:.96);
+  face([hem[j],hem[i],fold[i],fold[j]],0,.93);
   face([fold[j],fold[i],roof[i],roof[j]],0,1);
   face([band[i],band[j],turnedUnder[j],turnedUnder[i]],1,.82);
  }
