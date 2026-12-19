@@ -1,16 +1,5 @@
 name: E6.23 opt-in rigid fixture model templates
 on:
-  pull_request:
-    paths:
-      - 'src/rendering/breach-fixture-template.ts'
-      - 'src/rendering/breach-site-scene-builder.ts'
-      - 'src/breach-3d.ts'
-      - 'src/rendering/breach-repeated-fixture-batches.ts'
-      - 'src/rendering/fieldwork-visual-template-library.ts'
-      - 'tests/refactor-e6-23-rigid-fixture-template.test.mjs'
-      - 'scripts/verification/e6-23-fixture-template-node-bench.mjs'
-      - 'scripts/verification/e6-23-fixture-template-browser.mjs'
-      - '.github/workflows/refactor-e6-23-rigid-fixture-template.yml'
   workflow_dispatch:
 permissions:
   contents: read

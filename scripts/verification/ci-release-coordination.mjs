@@ -1,5 +1,16 @@
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
+
+// Primary CI owns change-selected regression and its required nested jobs.
+// These additional path-filtered critical families can block when they run;
+// specialist evidence remains visible, but isn't a second release gate.
+export const RELEASE_BLOCKING_WORKFLOWS=Object.freeze([
+ '.github/workflows/ci.yml',
+ '.github/workflows/ci-operator-loadout-acceptance.yml',
+ '.github/workflows/ci-visual-world-acceptance.yml',
+ '.github/workflows/startup-resilience.yml',
+ '.github/workflows/tactical-render-recovery.yml'
+]);
 export function validateReleaseCandidate({pull,main,comparison,runs,expectedHead}){
  assert.equal(pull.state,'open','PR must be open');
  assert.equal(pull.draft,false,'Draft PR is not a release candidate');
@@ -12,14 +23,27 @@ export function validateReleaseCandidate({pull,main,comparison,runs,expectedHead
  const newest=new Map();
  for(const run of runs){
   if(run.event!=='pull_request'||run.head_sha!==expectedHead||run.head_branch!==pull.head.ref)continue;
-  const key=run.workflow_id;
+  if(run.pull_requests?.length&&!run.pull_requests.some(pr=>
+   pr.number===pull.number&&pr.base?.ref==='main'))continue;
+  // GitHub can include @ref in a reusable workflow's path. Compare the
+  // exact file, never a display name supplied by an unrelated workflow.
+  const path=run.path?.split('@')[0];
+  if(!path)continue;
+  const key=path;
   const old=newest.get(key);
   if(!old||run.run_number>old.run_number||(run.run_number===old.run_number&&run.run_attempt>old.run_attempt))newest.set(key,run);
  }
- const checks=[...newest.values()];
- assert.ok(checks.some(run=>run.path==='.github/workflows/ci.yml'&&run.conclusion==='success'&&run.status==='completed'),'Missing successful primary CI for this head');
- for(const run of checks)assert.ok(run.status==='completed'&&['success','skipped','neutral'].includes(run.conclusion),run.name+' is '+run.status+'/'+run.conclusion);
- return {main,head:expectedHead,pr:pull.number,validatedRuns:checks.length};
+ const primary=newest.get(RELEASE_BLOCKING_WORKFLOWS[0]);
+ assert.ok(primary?.status==='completed'&&primary.conclusion==='success',
+  'Missing successful primary CI for this head');
+ const accepted=run=>run.status==='completed'&&['success','skipped','neutral'].includes(run.conclusion);
+ const checks=[...newest].filter(([path])=>RELEASE_BLOCKING_WORKFLOWS.includes(path));
+ for(const [,run] of checks)assert.ok(accepted(run),run.name+' is '+run.status+'/'+run.conclusion);
+ const advisory=[...newest].filter(([path,run])=>
+  !RELEASE_BLOCKING_WORKFLOWS.includes(path)&&!accepted(run)).map(([path,run])=>({
+   path,name:run.name,status:run.status,conclusion:run.conclusion,url:run.html_url
+  }));
+ return {main,head:expectedHead,pr:pull.number,validatedRuns:checks.length,advisory};
 }
 async function main(){
  const {GITHUB_REPOSITORY:repo,GITHUB_TOKEN:token,RELEASE_PR:number,RELEASE_HEAD:expectedHead}=process.env;

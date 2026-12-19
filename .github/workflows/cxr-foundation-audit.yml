@@ -1,13 +1,5 @@
 name: CXR Foundation — baseline and visual audit
 on:
-  pull_request:
-    paths:
-      - 'src/campaign-ui.ts'
-      - 'src/campaign-style.css'
-      - 'src/ui/campaign/**'
-      - 'src/ui/campaign-uxr-workspaces.css'
-      - 'scripts/audit-cxr-foundation.mjs'
-      - '.github/workflows/cxr-foundation-audit.yml'
   workflow_dispatch:
 permissions:
   contents: read

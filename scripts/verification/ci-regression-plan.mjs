@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {shardTestPaths} from './test-shards.mjs';
+import {criticalTestPaths} from './breach-critical-suite.mjs';
 
 export const baseline=[
  'tests/breach-roadmap2-stage1-contracts.test.mjs',
@@ -139,11 +140,17 @@ function userFiles(args){
  for(let j=i+1;j<args.length&&!args[j].startsWith('--');j++)files.push(args[j]);
  return files;
 }
-/** Same selected-then-broad sequence as the former CI loops, with one plan. */
+const broadCovered=new Set(criticalTestPaths);
+/** Retain the union when broad fallback is needed, but execute each test once.
+ * Diff-selected test files outside that fallback still run first. */
+export function selectedRegressionFiles(plan,includeBroad=plan.runBroadCritical){
+ return includeBroad?plan.tests.filter(file=>!broadCovered.has(file)):plan.tests;
+}
+
 export function regressionCommands(plan,total){
  const commands=[];
  for(let i=1;i<=total;i++){
-  const args=['--shard='+i+'/'+total],files=shardTestPaths(plan.tests,args);
+  const args=['--shard='+i+'/'+total],files=shardTestPaths(selectedRegressionFiles(plan),args);
   if(files.length)commands.push({kind:'selected',files});
  }
  if(plan.runBroadCritical)for(let i=1;i<=total;i++)commands.push({kind:'broad',args:['--shard='+i+'/'+total]});
@@ -164,9 +171,9 @@ function main(){
   throw Error('Use --check, --list or --run [--files paths...]');
  checkCatalog();
  const plan=selectCiTests(userFiles(args)??diffFiles());
- console.log('A9 CI selection '+JSON.stringify({files:plan.files,domains:plan.domains,unknown:plan.unknown,changedTests:plan.changedTests,deletedTests:plan.deletedTests,riskPaths:plan.riskPaths,tests:plan.tests.length,broadCritical:plan.runBroadCritical}));
+ console.log('A9 CI selection '+JSON.stringify({files:plan.files,domains:plan.domains,unknown:plan.unknown,changedTests:plan.changedTests,deletedTests:plan.deletedTests,riskPaths:plan.riskPaths,tests:plan.tests.length,broadCritical:plan.runBroadCritical,uniqueExecutionFiles:new Set([...plan.tests,...(plan.runBroadCritical?criticalTestPaths:[])]).size}));
  if(args.includes('--list')){
-  console.log(plan.tests.join('\n'));
+  console.log([...new Set([...plan.tests,...(plan.runBroadCritical?criticalTestPaths:[])])].sort().join('\n'));
   if(plan.runBroadCritical)console.log('scripts/verification/breach-critical-suite.mjs');
   return;
  }
@@ -178,7 +185,7 @@ function main(){
  }
  const shardArgs=args.filter(arg=>arg.startsWith('--shard='));
  const broadOnly=args.includes('--broad-only');
- const selected=shardTestPaths(plan.tests,args);
+ const selected=shardTestPaths(selectedRegressionFiles(plan,plan.runBroadCritical&&shardArgs.length===0),args);
  if(!broadOnly&&selected.length)executeRegressionCommand({kind:'selected',files:selected});
  if(plan.runBroadCritical&&(broadOnly||shardArgs.length===0))executeRegressionCommand({kind:'broad',args:shardArgs});
 }

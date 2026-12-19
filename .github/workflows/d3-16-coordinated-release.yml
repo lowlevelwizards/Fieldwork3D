@@ -1,19 +1,5 @@
 name: D3.16 coordinated A+B production checkpoint
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/d3-16-coordinated-release.yml'
-      - 'src/breach-actor-initial-state.ts'
-      - 'src/breach-order-lifecycle.ts'
-      - 'src/breach-execution-state.ts'
-      - 'src/breach-order-outcome.ts'
-      - 'src/breach-authored-goal-block.ts'
-      - 'src/ui/recovery-guidance.ts'
-      - 'src/ui/execution-feedback.ts'
-      - 'tests/release-d3-16a-honest-order-outcomes.test.mjs'
-      - 'tests/release-d3-16b-fixed-goal-feedback.test.mjs'
-      - 'tests/tactical-integration-14-execution-feedback.test.mjs'
-      - 'tests/release-d3-10b-authored-obstruction.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read

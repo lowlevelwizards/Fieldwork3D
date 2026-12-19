@@ -1,13 +1,5 @@
 name: D3.16A forensic 88-operator physical vs logical truth
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/d3-16a-historical-truth.yml'
-      - 'scripts/audit-r7-squad-execution.mjs'
-      - 'src/breach-order-lifecycle.ts'
-      - 'src/breach-execution-state.ts'
-      - 'src/breach-order-outcome.ts'
-      - 'tests/release-d3-16a-honest-order-outcomes.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read

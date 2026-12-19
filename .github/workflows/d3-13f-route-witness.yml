@@ -1,9 +1,5 @@
 name: D3.13F read-only doorway route forensics
 on:
-  pull_request:
-    paths:
-      - scripts/audit-r7-squad-execution.mjs
-      - .github/workflows/d3-13f-route-witness.yml
   workflow_dispatch:
 
 permissions:

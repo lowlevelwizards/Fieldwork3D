@@ -1,6 +1,7 @@
 name: E6.19 exact transparent-pass visual provenance
 on:
   pull_request:
+    branches-ignore: [main]
     paths:
       - 'src/rendering/breach-live-main-pass-profiler.ts'
       - 'src/rendering/breach-post-ready-attribution.ts'

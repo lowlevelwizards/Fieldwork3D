@@ -36,6 +36,7 @@ Run a focused regression with `node --experimental-strip-types --test tests/<nam
 - [Weapon art production standard](docs/art/weapons/weapon-production-standard.md)
 
 ## Development hygiene
+See [verification lanes](docs/fieldwork-verification-lanes.md) for what runs per edit, what gates a release, and what remains on demand.
 
 Follow [AGENTS.md](AGENTS.md) for efficient implementation and release handoffs. Prefer existing domain tests, workflows and reusable tools over new stage-specific infrastructure. Test current behavior rather than historical implementation steps. Keep only living documentation and necessary contracts; completed implementation notes belong in PRs and Git history. Remove superseded code and temporary diagnostics once their replacements are verified. Do not remove save compatibility, runtime paths or unique regression coverage without a consumer audit.
 

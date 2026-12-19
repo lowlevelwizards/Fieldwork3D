@@ -7,13 +7,6 @@ on:
       - 'scripts/report-d3-19c-four-site-triage.mjs'
       - 'tests/release-d3-19c-four-site-triage.test.mjs'
       - '.github/workflows/d3-19c-four-site-triage.yml'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'scripts/lib/d3-19c-four-site-triage.mjs'
-      - 'scripts/report-d3-19c-four-site-triage.mjs'
-      - 'tests/release-d3-19c-four-site-triage.test.mjs'
-      - '.github/workflows/d3-19c-four-site-triage.yml'
   workflow_dispatch:
 permissions:
   contents: read
