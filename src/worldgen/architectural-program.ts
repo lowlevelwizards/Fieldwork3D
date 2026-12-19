@@ -2,6 +2,7 @@
  * Each slot is a rectangle; adjacent matching roles become one continuous
  * functional zone (including L-shaped rooms). Void cells cut the footprint.
  */
+import type {PropertyPlanV1} from './property-plan.ts';
 import type {BuildingArchetype} from '../breach-site.ts';
 export type Blueprint={kind:BuildingArchetype;family:string;
   widths:readonly number[];depths:readonly number[];
@@ -318,9 +319,23 @@ const quaternary:Record<BuildingArchetype,Spec>={
    ['waiting','hallway','waiting',null],
    ['waiting','reception','waiting',null]]}
 };
-export function architecturalBlueprint(kind:BuildingArchetype,seed=0):Blueprint{
+// Rooms belong to opposite wings, not a single row behind a long gallery.
+// The south-facing court is real exterior; its arms connect to a rear hall.
+const twoWingCourt:Spec={
+ family:'two-wing motel / open arrival court',widths:[176,76,180,76,176],
+ depths:[130,228,75,228],front:{col:1,row:3},cells:[
+  ['maintenance','hallway','reception','hallway','laundry'],
+  ['guest','hallway','lobby','hallway','guest'],
+  [null,'hallway','hallway','hallway',null],
+  ['guest','hallway',null,'hallway','guest']],
+};
+export function architecturalBlueprint(kind:BuildingArchetype,seed=0,plan?:PropertyPlanV1):Blueprint{
  const topology=(seed>>>0)%11;
- const original=[3,5,8].includes(topology)?quaternary[kind]:
+ const fixedPlan=(plan==='guest-gallery'&&kind==='motel')||
+   (plan==='domestic-hall'&&kind==='house');
+ const original=plan==='two-wing-court'&&kind==='motel'?twoWingCourt:
+  fixedPlan?layouts[kind]:
+  [3,5,8].includes(topology)?quaternary[kind]:
   seed%13<3&&tertiary[kind]?tertiary[kind]!:
   seed%7<3&&alternate[kind]?alternate[kind]!:layouts[kind];
  // Independent architectural stream: variation never changes the intended

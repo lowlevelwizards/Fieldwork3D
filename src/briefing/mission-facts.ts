@@ -23,7 +23,7 @@ export function compileMissionFacts(
     risk,riskFromContract:opts.contractRisk!==undefined,
     intelMode:s.intel.mode,roomCount:site?.rooms.length??0,
     ...(s.sitePower?.ambientModel==='room-aware'&&!s.started?
-      {environment:environmentReport(s.lightingMode,s.sitePower)}:{}),
+      {environment:environmentReport(s.lightingMode,s.sitePower,s.deploymentMinute)}:{}),
     threatGroups:threatGroupFacts(s.operators),
     hostileCount:population.hostileCount,armedProfileCount:population.armedProfileCount,
     activeCivilianCount:population.activeCivilianCount,

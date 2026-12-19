@@ -28,7 +28,7 @@ type Anchor={room:Room;p:Pt;capacity:number;choices:Pt[]};
 
 export function placeEncounterActors(site:Site,planned:EncounterActorSpec[],
  groups:EncounterGroup[],seed:number,
- profile:EncounterProfile='scattered',mission?:OperationKind):PlacementResult{
+ profile:EncounterProfile='scattered',mission?:OperationKind,spread=false):PlacementResult{
  const rng=encounterRng(seed,5);
  const bounds=site.bounds??{minX:0,minY:0,maxX:640,maxY:740};
  let rejected=0,fallbacks=0;
@@ -135,6 +135,11 @@ export function placeEncounterActors(site:Site,planned:EncounterActorSpec[],
  const placed=new Map<string,EncounterActorSpec>();
  const used=new Map<string,number>();
  const occupiedZones=new Set<string>();
+ // C2 shares the existing bounded anchor and route pass. No extra grid,
+ // second spawn solver or patrol/AI updates once the Session starts.
+ const zoneOf=(a:Anchor)=>a.room.zoneId??a.room.id;
+ const pairedProfile=profile==='clustered'||profile==='prepared';
+ let keptPair=false;
  const occupiedStructures=new Set<string>();
  const multipleStructures=site.rooms.some(r=>r.structureId);
  const actorById=new Map(planned.map(actor=>[actor.id,actor]));
@@ -162,7 +167,7 @@ export function placeEncounterActors(site:Site,planned:EncounterActorSpec[],
    // Empty rooms win over repeated group stacks; location still varies by seed.
    // Distinct encounter shapes, but capacity, route checks, safe insertion
    // and physical body clearance below remain completely authoritative.
-   const zone=anchor.room.zoneId??anchor.room.id;
+   const zone=zoneOf(anchor);
    const zoneOccupied=occupiedZones.has(zone);
    const {entryDist,nearestDoor,nearActivity,tactical}=
      immutableScore.get(anchor.room.id)!;
@@ -191,7 +196,8 @@ export function placeEncounterActors(site:Site,planned:EncounterActorSpec[],
    const distribution=multipleStructures?
     occupiedStructures.size===0?(structure===PRIMARY_STRUCTURE?30:0):
     profile!=='clustered'&&!occupiedStructures.has(structure)?26:0:0;
-   const score=(count===0?110:-90)+distribution+
+   const headroom=spread&&!zoneOccupied?70:0;
+   const score=(count===0?110:-90)+headroom+distribution+
      (anchor.capacity-count)*12-Math.min(32,originalDist*.065)+
      profileBonus+defendObjective+
      tactical+
@@ -209,9 +215,16 @@ export function placeEncounterActors(site:Site,planned:EncounterActorSpec[],
    return Number(empty2)-Number(empty1)||d1-d2||
      a.room.id.localeCompare(b.room.id);
   });
+  let atHome=0;
   for(const member of members){
+   // Keep one authored pair on clustered/prepared maps. Other members take
+   // a nearby unoccupied functional zone before sharing a home, if it fits.
+   // This is a preference: physical access and actor capacity can override it.
+   const pairAtHome=pairedProfile&&!keptPair&&atHome===1;
+   const choices=spread&&atHome>0&&!pairAtHome?
+    [...preferred.filter(a=>!occupiedZones.has(zoneOf(a))),...preferred.filter(a=>occupiedZones.has(zoneOf(a)))]:preferred;
    let accepted=false;
-   for(const anchor of preferred){
+   for(const anchor of choices){
     if((used.get(anchor.room.id)??0)>=anchor.capacity||
        !roomReachable(anchor))continue;
     for(const p of anchor.choices){
@@ -223,7 +236,11 @@ export function placeEncounterActors(site:Site,planned:EncounterActorSpec[],
        roomId:anchor.room.id,zoneId:anchor.room.zoneId??anchor.room.id});
      occupied.push({p,roomId:anchor.room.id,groupId:group.id});
      used.set(anchor.room.id,(used.get(anchor.room.id)??0)+1);
-     occupiedZones.add(anchor.room.zoneId??anchor.room.id);
+     occupiedZones.add(zoneOf(anchor));
+     if(anchor===home){
+      if(spread&&pairAtHome)keptPair=true;
+      atHome++;
+     }
      if(multipleStructures)occupiedStructures.add(structureOf(anchor.room));
      if(anchor!==home)fallbacks++;
      accepted=true;break;

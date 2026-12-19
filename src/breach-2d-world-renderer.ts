@@ -18,6 +18,7 @@ import {previewKnownDoorSwing} from './breach-door-swing-preview.ts';
 import {spatialSurfaceKnown,spatialSurfaceState,windowPresentationKnown,windowCoveringPresentationKnown} from './breach-presentation.ts';
 import {windowApertureSegment} from './worldgen/window-geometry-contract.ts';
 import {doorKnown} from './breach-intel.ts';
+import {deploymentLightAt} from './environment-conditions.ts';
 import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
 import {fillTransientLightReach,TRANSIENT_LIGHT_SECTORS,transientLightingGeometry} from './rendering/breach-transient-light-geometry.ts';
 import {TRANSIENT_LIGHT_PROFILES,transientLightIntensity,transientVisualScale} from './rendering/breach-transient-light-profile.ts';
@@ -397,15 +398,19 @@ function renderTransientFloorLight(s:Session){
 }
 function renderLightingMood2D(){
   const state=getState();
- const mood=lightingPresentation(exteriorLightingMode(state.lightingMode,roomAwareLighting(state)));
+ const sky=deploymentLightAt(state.deploymentMinute);
+ const mood=sky??lightingPresentation(exteriorLightingMode(state.lightingMode,roomAwareLighting(state)));
  const personal=isReplaying()&&replayKnowledge.groundLensOn&&!!replayKnowledge.observerId;
- const roomShade=roomAwareLighting(state)&&!personal?roomShadeOpacity(state.lightingMode):0;
+ const roomShade=roomAwareLighting(state)&&!personal?roomShadeOpacity(state.lightingMode,state.deploymentMinute):0;
  if(mood.floorTint<=0&&roomShade<=0)return;
  draw.save();
- draw.fillStyle='rgba(2,7,11,'+mood.floorTint+')';
+ const priorAlpha=draw.globalAlpha;
+ if(sky){draw.fillStyle=sky.floorColor;draw.globalAlpha*=mood.floorTint;}
+ else draw.fillStyle='rgba(2,7,11,'+mood.floorTint+')';
  const bounds=state.site?.bounds??{minX:0,minY:0,maxX:W,maxY:H};
  draw.fillRect(bounds.minX-9,bounds.minY-9,
   bounds.maxX-bounds.minX+18,bounds.maxY-bounds.minY+18);
+ if(sky)draw.globalAlpha=priorAlpha;
  if(roomShade>0&&state.site){
   const fill=fixtureLightingVisuals(state).roomFill;
   for(const room of state.site.rooms){

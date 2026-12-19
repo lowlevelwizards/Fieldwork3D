@@ -21,6 +21,7 @@ export type ReplayManifest={
   variant:number;
   intelMode:Session['intel']['mode'];
   lightingMode:Session['lightingMode'];
+  deploymentMinute?:number;
   sitePower?:Session['sitePower'];
   missionType:Session['missionType'];
   site:Site|null;
@@ -33,6 +34,7 @@ export function captureReplayManifest(s:Session,
   return {
     schemaVersion:2,variant:s.variant,
     intelMode:s.intel.mode,lightingMode:s.lightingMode,
+    ...(s.deploymentMinute!==undefined?{deploymentMinute:s.deploymentMinute}:{}),
     sitePower:copySitePowerState(s.sitePower),
     missionType:s.missionType,
     dossier:s.operationDossier?structuredClone(s.operationDossier):undefined,

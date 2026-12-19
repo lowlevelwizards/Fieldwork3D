@@ -15,7 +15,10 @@ export type EncounterRole =
 export type EncounterActivity =
   'idle'|'talking'|'seated'|'working'|'inspecting'|'watching'|'resting'|'patrolling';
 export type EncounterReadiness = 'unaware'|'relaxed'|'attentive'|'suspicious'|'alerted'|'prepared';
+export type OperationsPacing='opening'|'established'|'veteran';
 export type EncounterContext = {
+  /** Generation policy for newly authored independent Operations contracts. */
+  operationsPacing?:OperationsPacing;
   /** Explicit live scenario policy; absent on legacy generation and saved sites. */
   livingNpc?:true;
   /** Explicit reusable quiet-life refinement, independent of affiliation. */
@@ -30,6 +33,7 @@ export type EncounterContext = {
   /** Quick Play adjusts population only, not AI intelligence or accuracy. */
   presence?:'light'|'typical'|'heavy';
   /** Explicit generated-case constraint; absent preserves existing encounters. */
+  propertyPlanV1?:import('./property-plan.ts').PropertyPlanV1;
   hostileLimit?:number;
   careerBand?:CareerCaseBand;
   pressure?:CareerPressure;

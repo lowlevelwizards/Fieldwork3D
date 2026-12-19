@@ -19,8 +19,9 @@ const programs:Partial<Record<BuildingArchetype,{role:string;w:number;h:number;l
  clinic:{role:'supply',w:144,h:132,label:'supply annex'}
 };
 const p=(x:number,y:number):Pt=>({x,y});
-export function addDetachedStructure(site:Site,seed:number):Site|null{
- const spec=programs[site.archetype??'house'];
+export function addDetachedStructure(site:Site,seed:number,compactHouse=false):Site|null{
+ const spec=compactHouse&&site.archetype==='house'?
+  {role:'storage',w:130,h:122,label:'detached garden shed'}:programs[site.archetype??'house'];
  if(!spec||!site.rooms.length||site.rooms.some(r=>r.unitId||r.polygon||r.structureId)||
    site.cover.length||site.windows?.length)return null;
  const minX=Math.min(...site.rooms.map(r=>r.x)),maxX=Math.max(...site.rooms.map(r=>r.x+r.w));

@@ -9,6 +9,8 @@ export const OPERATION_KINDS=['clear','intel','rescue','hold','capture'] as cons
 export const missionForSeed=(seed:number):OperationKind=>
  OPERATION_KINDS[(seed>>>0)%OPERATION_KINDS.length];
 
+export const HOLD_OBJECTIVE_SECONDS=7;
+
 export type OperationBrief={
   code:string;name:string;objective:string;condition:string;
   extraction:string;notes:string;
@@ -38,7 +40,7 @@ export const BRIEFS:Record<OperationKind,OperationBrief>={
   hold:{
     code:'DEFENSIVE ACTION',name:'Secure & Hold',
     objective:'Locate and secure the designated defensive position.',
-    condition:'Hold for seven cumulative uncontested seconds.',
+    condition:`Hold for ${HOLD_OBJECTIVE_SECONDS} uncontested seconds. Progress falls when contested or vacated.`,
     extraction:'Withdraw once the hold is secure.',
     notes:'Enemies near the objective interrupt the hold clock.',
   },

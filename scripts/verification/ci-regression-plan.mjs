@@ -73,7 +73,7 @@ export const domains=[
    'tests/arsenal-r15-finish-ui.test.mjs',
    'tests/weapon-workbench-mobile-sockets.test.mjs']},
  {name:'app-and-campaign',match:/^src\/.*(?:campaign|quick.?play|mission|config|settings|storage|menu|app-|bootstrap|main|ui\/|app\/)/i,
-  tests:['tests/operations-squad-extraction.test.mjs','tests/campaign-portrait-lifecycle.test.mjs','tests/consolidation-stage3-app-flow.test.mjs','tests/consolidation-stage2-config-persistence.test.mjs','tests/quick-play-scenario-generator.test.mjs','tests/campaign-02.test.mjs','tests/operator-studio-main-menu.test.mjs']}
+  tests:['tests/operations-property-variety.test.mjs','tests/operations-encounter-pacing.test.mjs','tests/operations-mission-brief.test.mjs','tests/operations-deployment-clock.test.mjs','tests/operations-squad-extraction.test.mjs','tests/campaign-portrait-lifecycle.test.mjs','tests/consolidation-stage3-app-flow.test.mjs','tests/consolidation-stage2-config-persistence.test.mjs','tests/quick-play-scenario-generator.test.mjs','tests/campaign-02.test.mjs','tests/operator-studio-main-menu.test.mjs']}
 ];
 export const configuredTestPaths=()=>[...new Set([...baseline,...domains.flatMap(g=>g.tests)])].sort();
 

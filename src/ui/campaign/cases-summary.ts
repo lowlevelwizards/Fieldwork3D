@@ -28,7 +28,8 @@ export function summarizeCareerCase(c:CampaignState,k:Contract){
  const environment=contractEnvironment(k,campaignEnemyContext('mission',c));
  return {id:k.id,title,location:k.region,lead:narrative?.report.lead??k.description,
   site:narrative?.place.label??k.dispatchCase?.archetype.replace(/-/g,' ')??'Site',scale:k.scale,
-  conditions:operationEnvironmentLabel(environment),exceptionalConditions:environment.mode!=='day'||environment.power!=='supplied',
+  conditions:operationEnvironmentLabel(environment),hasDeploymentTime:environment.deploymentMinute!==undefined,
+  exceptionalConditions:environment.mode!=='day'||environment.power!=='supplied',
   deadlineLabel:window.deferred?'Scheduled day '+k.deferredUntil:window.priority==='emergency'?'Emergency · today':window.days===0?'Due today':window.days===1?'Due tomorrow':window.days+' days left',
   risk:['','Low','Moderate','High'][k.risk]+' risk',status:caseStatus(c,k),
   timing:window.label,window,objective:({clear:'Secure site',rescue:'Recover person',capture:'Apprehend subject',intel:'Recover evidence',hold:'Hold position'} as const)[k.kind],

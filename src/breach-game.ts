@@ -182,7 +182,7 @@ import {advanceRescueEscort,type RescueEscort} from './breach-rescue-escort.ts';
 import {exteriorBriefedAt} from './breach-site-footprint.ts';
 import {smartDeploymentEnabled,smartDeploymentPlan,smartSlotClear,SMART_NEAR_DIST} from './breach-smart-deployment.ts';
 import {verifiedDeploymentChoices,type DeploymentChoice,type DeploymentPlacement} from './breach-deployment.ts';
-import type {OperationKind} from './breach-operations.ts';
+import {HOLD_OBJECTIVE_SECONDS,type OperationKind} from './breach-operations.ts';
 
 import {initialIntel,bindIntelWorld,observeIntel,routeWithIntel,intelPassable,intelNudgeSegmentClear,doorKnown,knownEntryDoor,type IntelMode,type IntelState} from './breach-intel.ts';
 import {discoverObjective,holdObjectiveBounds,inHoldObjectiveBounds,type ObjectiveKnowledge} from './breach-objective-intel.ts';
@@ -483,6 +483,8 @@ export type Session=Omit<TacticalState,'operators'> & {
   trainingHits?:Record<string,import('./training/training-targets.ts').TrainingTargetStrike>;
   /** L1.1 live electrical authority; absent in historical sessions. */
   sitePower?:import('./equipment-site-power.ts').SitePowerState;
+  /** Fixed local clock for authored deployments, independent of electric power. */
+  deploymentMinute?:number;
   /** Invalidate light samples on portable light/power edits in this 8 Hz bucket. */
   illuminationRevision:number;
   operators:TeamActor[];civilians:CivilianActor[];
@@ -2389,16 +2391,21 @@ function mission(s:Session,dt:number){
        targetId:capturePerson.id});
     return;
   }
-  if(s.mission==='clear'&&
-    (captured||(s.missionType!=='capture'&&((s.manualCloseout||s.squadExtractionRequired)&&s.missionType!=='clear'&&!s.missingRecoveryTargetId||enemies(s).every(a=>!activeCombatant(a)))))){
+  const directOperationsObjective=s.squadExtractionRequired&&!s.missingRecoveryTargetId&&
+    (s.missionType==='intel'||s.missionType==='rescue'||s.missionType==='hold');
+  const directHandoverObjective=s.manualCloseout&&s.missionType!=='clear'&&!s.missingRecoveryTargetId;
+  if(s.mission==='clear'&&(s.missionType==='capture'?captured:
+     directOperationsObjective||directHandoverObjective||enemies(s).every(a=>!activeCombatant(a)))){
     s.mission='secure';
     if(captured){
       const target=enemies(s).find(a=>a.id===s.captureTarget);
       if(target)s.scenario.objective=clone(target.p);
     }
-    notify(s,s.missionType==='capture'?'TARGET NEUTRALIZED — SECURE':
-      'CLEAR — SECURE OBJECTIVE');
-    battleEvent(s,'objective',null,s.scenario.objective,'HOSTILES SECURED');
+    if(!directOperationsObjective){
+      notify(s,s.missionType==='capture'?'TARGET NEUTRALIZED — SECURE':
+        'CLEAR — SECURE OBJECTIVE');
+      battleEvent(s,'objective',null,s.scenario.objective,'HOSTILES SECURED');
+    }
   }
   // Wall-adjacent proximity alone does not permit a remote interaction.
   const objectivePoint=rescuePerson?rescuePerson.p:
@@ -2419,13 +2426,14 @@ function mission(s:Session,dt:number){
       // A contested position is not secured merely by standing on its
       // marker. Nearby active defenders arrest the actual hold clock.
       const contested=enemies(s).some(e=>activeCombatant(e)&&
-        near(e.p,s.scenario.objective,74));
+        (s.squadExtractionRequired&&holdBounds?inHoldObjectiveBounds(e.p,holdBounds):
+          near(e.p,s.scenario.objective,74)));
       if(contested){
         s.holdTime=Math.max(0,s.holdTime-dt*.6);
         return;
       }
       s.holdTime+=dt;
-      if(s.holdTime<7)return;
+      if(s.holdTime<HOLD_OBJECTIVE_SECONDS)return;
     }
     if(s.missionType==='intel'){
       // The physical cache stays visible until the support-hand reach completes.
@@ -2490,7 +2498,8 @@ function mission(s:Session,dt:number){
       s.missionType==='hold'?'POSITION HELD':
       s.missionType==='intel'?'DOCUMENTS RECOVERED':
       s.missionType==='capture'?'TARGET SECURED':'OBJECTIVE SECURED';
-    notify(s,verb+(s.manualCloseout&&!s.missingRecoveryTargetId?' — CONTINUE OR HAND OVER SCENE':' — EXTRACT'));
+    notify(s,verb+(s.manualCloseout&&!s.missingRecoveryTargetId?' — CONTINUE OR HAND OVER SCENE':
+      s.squadExtractionRequired&&s.missionType==='rescue'?' — ESCORT OR TRANSPORT TO EXIT':' — EXTRACT'));
     battleEvent(s,'objective',null,s.scenario.objective,verb,
       {action:'objective-secure',objectId:s.missionType,
        contributorId:atObjective[0]?.id});
@@ -2560,7 +2569,7 @@ function mission(s:Session,dt:number){
       s.missionType==='intel'?s.primaryIntelDelivered:
       s.missionType==='capture'?s.extractedSuspects?.some(a=>a.id===s.captureTarget):
       s.missionType==='rescue'?s.extractedCivilians?.some(c=>c.rescueTarget)||
-        atExit.some(validRescueCustody):true);
+        (!!s.rescue&&!rescuePerson&&!s.missingRecoveryTargetId&&atExit.some(validRescueCustody)):true);
     if(operationsDepartureReady(s)){
       if(delivered){
         const missing=deriveOperationOutcome(s).leftBehindOperatorIds.length;
@@ -2626,7 +2635,8 @@ function completeWithdrawal(s:Session){
   s.withdrawalCompleted=true;
   s.phase='lost';
   s.report=['ORGANIZED WITHDRAWAL','PRIMARY OBJECTIVE '+
-    (s.mission==='extract'&&!s.squadExtractionRequired?'SECURED':'INCOMPLETE')];
+    (s.mission==='extract'&&!s.squadExtractionRequired?'SECURED':
+     s.squadExtractionRequired&&s.missionType==='rescue'?'INCOMPLETE · RESCUE PERSON NOT EVACUATED':'INCOMPLETE')];
   notify(s,'SQUAD WITHDRAWN — OPERATION CLOSED');
   battleEvent(s,'objective',null,s.scenario.extract,
     'SQUAD WITHDRAWN',{action:'withdrawal-complete'});

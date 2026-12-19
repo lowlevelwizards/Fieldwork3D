@@ -1,4 +1,5 @@
 /** Room-aware ambient and bounded exterior aperture sources. No vision authority. */
+import {deploymentLightAt} from './environment-conditions.ts';
 import {doorTransmitsSightAndLight,type Pt} from './breach-core.ts';
 import type {Session} from './breach-game.ts';
 import type {Site} from './breach-site.ts';
@@ -11,8 +12,9 @@ import type {LightingMode,SiteLightingProgram} from './equipment-site-lighting.t
 export const DAYLIGHT_SOURCE_CAP=12;
 export const roomAwareLighting=(s:Session)=>s.sitePower?.ambientModel==='room-aware';
 /** Restrained floor cue shared by the two tactical views. It is not fog. */
-export function roomShadeOpacity(mode:LightingMode):number{
- return mode==='day'?.78:mode==='evening'?.66:.48;
+export function roomShadeOpacity(mode:LightingMode,minute?:number):number{
+ const sky=deploymentLightAt(minute);
+ return sky ? .44+.34*(sky.ambient/.85) : mode==='day'?.78:mode==='evening'?.66:.48;
 }
 export function enclosedAmbient(ambient:number):number{
  return Math.min(ambient,.0015+ambient*.003);
@@ -42,7 +44,8 @@ export function windowLightTransmission(w:NonNullable<Site['windows']>[number]):
 }
 export function daylightSources(s:Session,ambient:number,limit=DAYLIGHT_SOURCE_CAP):DaylightSource[]{
  if(!roomAwareLighting(s)||!s.site)return [];
- const night=s.lightingMode==='night'||s.lightingMode==='blackout'||s.lightingMode==='emergency';
+ const night=deploymentLightAt(s.deploymentMinute)?.night??
+  (s.lightingMode==='night'||s.lightingMode==='blackout'||s.lightingMode==='emergency');
  const result:DaylightSource[]=[];
  for(const w of s.windows??[]){
   if(result.length>=limit)break;

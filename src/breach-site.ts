@@ -24,6 +24,7 @@ import {reconcileFurnishingFlow} from './worldgen/furnishing-flow-reconciliation
 import {unreachablePartitionRooms} from './worldgen/site-physical-integrity.ts';
 import {addAngledInteriorPartition} from './worldgen/angled-interior-partitions.ts';
 import {selectChamferPrototype,chamferPlacementValid} from './worldgen/prototype-chamfer-room.ts';
+import {propertyPlans,type PropertyPlanV1} from './worldgen/property-plan.ts';
 import {addDetachedStructure,detachedStructuresReachable} from './worldgen/detached-structures.ts';
 import {addConnectedAnnex} from './worldgen/connected-annexes.ts';
 import {auditPropertyPopulation} from './worldgen/property-topology.ts';
@@ -130,6 +131,8 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  onProgress?:(phase:'layout'|'furnishing'|'scoring',attempt:number)=>void,
  encounterContext:EncounterContext={},
  generationOptions:{archetype?:BuildingArchetype;vehiclePlacement?:boolean;streetInfrastructure?:boolean;expandedDoorFamilies?:boolean;
+  /** Saved campaign plan. Absent preserves the original seed policy. */
+  propertyPlanV1?:PropertyPlanV1;
   /** AD7: default bounded polygon cohort; false disables it explicitly. */
   chamferPilot?:boolean;
   /** Explicit AD8 pilot override; default is a bounded seed cohort. */
@@ -159,6 +162,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
   [(seed>>>0)%11];
+ const requestedPlan=generationOptions.propertyPlanV1;
+ const plan=(scale==='standard'||scale==='expanded')&&requestedPlan&&
+  propertyPlans(kind).includes(requestedPlan)?requestedPlan:undefined;
  // Keep one semantic building identity and a reproducible sequence of
  // massing variants when a furniture arrangement blocks the critical route.
  const subtype=buildingIdentity(kind,seed,scale,0).subtype;
@@ -210,21 +216,26 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const ordinaryFallback=fallbackForHardFlow&&attempt===firstSuccess+2;
    const allowDiversity=generationOptions.architecturalDiversity!==false&&!ordinaryFallback;
    const layoutSeed=ordinaryFallback?firstLayoutSeed:seed+attempt*9973;
+   const propertyPlan=allowDiversity&&attempt<5?plan:undefined;
    const compiled=partitionMotelGuestUnits(
      compileArchitecturalSite(kind,layoutSeed,scale,subtype,
-       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity,spatialDesign,functionalProgram,architecturalTransitions,circulationDesign,residentialDesign,publicDesign,industrialDesign,wholeZoneFurnishing,specializedInstallations));
-   const pilot=allowDiversity&&(generationOptions.chamferPilot??((seed>>>0)%23===13))&&
+       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity,spatialDesign,functionalProgram,architecturalTransitions,circulationDesign,residentialDesign,publicDesign,industrialDesign,wholeZoneFurnishing,specializedInstallations,propertyPlan));
+   const pilot=propertyPlan?propertyPlan==='angled-wing':
+    allowDiversity&&(generationOptions.chamferPilot??((seed>>>0)%23===13))&&
      (scale==='medium'||scale==='expanded')&&attempt<5;
-   const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
+   const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973,propertyPlan==='angled-wing')??compiled):compiled;
    // Separate property grammar from polygon pilots and preserve a final
-   // ordinary-layout retry. No private-unit or compact-scale expansion.
-   const propertyCohort=allowDiversity&&!pilot&&(scale==='medium'||scale==='expanded')&&attempt<5;
+   // ordinary-layout retry. Keep the historical cohort off compact maps.
+   const propertyCohort=!propertyPlan&&allowDiversity&&!pilot&&(scale==='medium'||scale==='expanded')&&attempt<5;
    const connected=propertyCohort&&(generationOptions.connectedAnnexes??
     (generationOptions.detachedStructures===undefined&&(seed>>>0)%19===12));
-   const detached=propertyCohort&&(generationOptions.detachedStructures??((seed>>>0)%19===11));
+   const detached=propertyPlan==='side-outbuilding'||propertyCohort&&(generationOptions.detachedStructures??((seed>>>0)%19===11));
    const propertySeed=seed+attempt*9973;
    const geometry=(connected?addConnectedAnnex(chamfered,propertySeed):null)??
-    (detached?addDetachedStructure(chamfered,propertySeed):null)??chamfered;
+    (detached?addDetachedStructure(chamfered,propertySeed,propertyPlan==='side-outbuilding'&&scale==='standard'):null)??chamfered;
+   if((propertyPlan==='angled-wing'&&!geometry.rooms.some(r=>r.polygon))||
+      (propertyPlan==='side-outbuilding'&&!geometry.rooms.some(r=>r.structureId)))
+    throw Error('Requested property feature did not fit');
    geometry.seed=seed;
    geometry.identity=buildingIdentity(kind,seed,scale,geometry.roomCount);
    onProgress?.('furnishing',attempt);
@@ -239,7 +250,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const accessible=newGeometry||circulationDesign?reconcileFurnishingFlow(tidied).site:tidied;
    // AD7a: use actual furnished geometry, never insert a wall through a
    // fixture or change the rectangular floor/roof disclosure contract.
-   const partitioned=allowDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%17===7?
+   const partitioned=!propertyPlan&&allowDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%17===7?
      addAngledInteriorPartition(accessible,seed):accessible;
    // New independent partitions must preserve access to every room, not
    // merely the current objective. Reject before encounter placement.
