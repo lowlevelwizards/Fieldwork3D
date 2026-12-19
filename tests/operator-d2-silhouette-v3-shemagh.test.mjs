@@ -32,13 +32,16 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
   assert.ok(hit(draped,sign*4.2,-2.98,-20)?.z< -5.2,'the collar meets the lower fold');
   assert.equal(hit(draped,sign*2,-8,-20),undefined,'hem tapers toward one center point');
  }
- assert.ok(hit(face,0,2.75,-20)?.z< -4.5,'high crossover covers the nose');
+ assert.ok(hit(face,0,2.5,-20)?.z< -4.9,'the nose peak still covers the front');
+ assert.equal(hit(face,0,2.85,-20),undefined,'the lower top edge keeps the upper face clear');
+ assert.equal(hit(face,3,2.3,-20),undefined,'the top edge falls away from the center peak');
+ assert.ok(hit(face,0,1,-20).z<hit(face,3,1,-20).z-.3,'one shallow outward center fold');
  assert.ok(hit(face,3,0,-20),'wrap remains broad under the mouth');
- assert.equal(face.children[0].geometry.getAttribute('position').count/3,16,
-  'four broad cloth planes and the turned top hem');
+ assert.equal(face.children[0].geometry.getAttribute('position').count/3,20,
+  'only the center fold adds a face to the simple wrap');
  assert.ok(hit(face,0,-3.4,-20),'upper wrap overlaps the torso fold');
  assert.equal(hit(face,0,-4,-20),undefined,'the long drape is separate from the head');
- assert.ok(hit(face,0,1,20,0,0,-1)?.z>4,'back of the band still wraps the head');
+ assert.ok(hit(face,0,.7,20,0,0,-1)?.z>4,'back of the band still wraps the head');
  assert.equal(hit(face,0,2.4,20,0,0,-1)?.z>0,false,'the band sits below nose height at the back');
  assert.equal(hit(face,3,-4.5,-20),undefined,'only the front panel drops past the jaw');
  assert.equal(hit(face,0,6,-20),undefined,'no crown on face wrap');
@@ -59,7 +62,7 @@ test('visible drape and wraps are flat panels, not triangulated shading facets',
  const normal=(mode,x,y)=>new THREE.Raycaster(
   new THREE.Vector3(x,y,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mode)[0]?.face.normal;
- for(const [mode,p,q] of [[draped,[-2,-5],[2,-5]],[face,[-2,.25],[2,.25]],[head,[-2,5],[2,6]]]){
+ for(const [mode,p,q] of [[draped,[-2,-5],[2,-5]],[face,[-2,.25],[-1,-1.8]],[face,[2,.25],[1,-1.8]],[head,[-2,5],[2,6]]]){
   const a=normal(mode,...p),b=normal(mode,...q);
   assert.ok(a&&b&&a.z<-.8&&a.dot(b)>1-1e-6,'one plane across the visible face');
  }

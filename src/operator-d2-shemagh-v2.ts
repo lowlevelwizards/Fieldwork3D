@@ -53,13 +53,22 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   const point=drape(0,-8.72);
   pointedFold(topLeft,topRight,bottomLeft,bottomRight,point);
  }else if(mode==='face-wrap'){
-  // One flat plane across the front and one per cheek. Let the
-  // neckline and shoulder fold give the cloth its shape, not bevels.
-  const nose=rim(-4.42,4.42,-4.89,4.32,3.16,3.16,1.18,1.18);
+  // One shallow fold down the center and one flat plane per cheek.
+  // Keep the nose point low and leave the torso-bound drape alone.
+  const edge=rim(-4.42,4.42,-4.82,4.32,2.10,2.10,.9,.9);
   const tucked=rim(-4.42,4.42,-5.86,4.04,-3.70,-3.70,-3.48,-3.48);
-  const lining=rim(-4.19,4.19,-4.17,4.10,3.04,3.04,1.06,1.06);
-  bridge(tucked,nose);
-  bridge(nose,lining);
+  const peakY=2.62,depth=.53;
+  const pitch=(edge[0][2]-tucked[0][2])/(edge[0][1]-tucked[0][1]);
+  const peak:Point=[0,peakY,edge[0][2]+(peakY-edge[0][1])*pitch-depth];
+  const foot:Point=[0,tucked[0][1],tucked[0][2]-depth];
+  const upper=[edge[0],peak,...edge.slice(1)];
+  const lower=[tucked[0],foot,...tucked.slice(1)];
+  const lining=([x,y,z]:Point):Point=>[x*.95,y-.12,z*.91];
+  for(let i=0;i<upper.length;i++){
+   const j=(i+1)%upper.length;
+   panel(lower[j],lower[i],upper[i],upper[j]);
+   panel(upper[j],upper[i],lining(upper[i]),lining(upper[j]));
+  }
  }else{
   const cuff=rim(-4.56,4.33,-4.56,4.52,4.62,4.62,3.94,3.30);
   const rear=4.52;
