@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import {shemaghWeaveTexture} from '../src/operator-d2-shemagh-v2.ts';
 import {createD2FabricWrap} from '../src/operator-d2-fabric-wraps.ts';
 import {createOperatorRig} from '../src/breach-operator-rig.ts';
 import {updateOperatorAppearance} from '../src/breach-operator-appearance.ts';
@@ -160,4 +161,29 @@ test('chest drape stays with the torso through a head turn and mode changes',()=
   assert.ok(drape.visible);
   rig.dispose();
  }
+});
+
+test('woven UVs meet at cheek corners and follow the bib hem instead of a flat decal',()=>{
+ const [draped,face]=createD2FabricWrap('shemagh',cloth).children;
+ const mesh=face.children[0],p=mesh.geometry.getAttribute('position'),uv=mesh.geometry.getAttribute('uv');
+ const corners=new Map();
+ for(let i=0;i<p.count;i++){
+  const key=[p.getX(i),p.getY(i),p.getZ(i)].join(',');
+  const prior=corners.get(key);
+  if(prior){
+   const du=uv.getX(i)-prior[0];
+   assert.ok(Math.abs(du-Math.round(du))<1e-6&&Math.abs(uv.getY(i)-prior[1])<1e-6);
+  } else corners.set(key,[uv.getX(i),uv.getY(i)]);
+ }
+ assert.ok(Math.max(...uv.array.filter((_,i)=>i%2===0))-Math.min(...uv.array.filter((_,i)=>i%2===0))>.9,
+  'cloth coordinates continue around both cheeks and the nape');
+ const bib=draped.children[0];
+ for(const x of [0,2.1,-2.1]){
+  const y=-8.72+Math.abs(x)*.70+.36;
+  const intersection=new THREE.Raycaster(new THREE.Vector3(x,y,-20),new THREE.Vector3(0,0,1))
+   .intersectObject(bib)[0];
+  assert.ok(intersection?.uv?.y>.61,'lower edges stay in the woven band chart');
+ }
+ const {data,width}=shemaghWeaveTexture().image;
+ assert.equal(data[(81*width+64)*4],181,'striped hem is baked into the cloth texture');
 });

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 export type D2ShemaghMode='draped'|'face-wrap'|'head-wrap';
 type Point=readonly [number,number,number];
+type UV=readonly [number,number];
 type Ring=readonly [Point,Point,Point,Point];
 const rim=(left:number,right:number,front:number,back:number,
  frontLeft:number,frontRight=frontLeft,rearLeft=frontLeft,rearRight=frontRight):Ring=>
@@ -15,31 +16,31 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  root.userData.d2WrapMode=mode;
  const positions:number[]=[],uvs:number[]=[];
  let shoulderFoldStart=0;
- const panel=(...p:Point[])=>{
-  const [a,b,c]=p;
-  const nx=(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]);
-  const nz=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-  // Project once per panel so triangles on the same fold never get a UV seam.
-  // The front bib and sloped shoulder fold use the same cloth coordinates.
-  const side=Math.abs(nx)>Math.abs(nz)&&Math.abs(nx)>.001;
-  for(let i=1;i+1<p.length;i++)for(const [x,y,z] of [a,p[i],p[i+1]]){
-   positions.push(x,y,z);
-   uvs.push((side?z:x)/4,(side?y:y-z*.65)/4);
+ // With the seam at the nape, adjacent panels share the same cloth phase.
+ // Unwrap each panel around its first vertex; RepeatWrapping joins the nape.
+ const wrapped=([x,y,z]:Point):UV=>[.5+Math.atan2(x,-z)/(2*Math.PI),(34+y*3)/128];
+ const panel=(points:readonly Point[],map:(p:Point)=>UV=wrapped)=>{
+  const [a]=points, seam=map(a)[0];
+  for(let i=1;i+1<points.length;i++)for(const point of [a,points[i],points[i+1]]){
+   const [u,v]=map(point);
+   positions.push(...point);
+   uvs.push(map===wrapped?u+Math.round(seam-u):u,v);
   }
  };
- const bridge=(lower:Ring,upper:Ring,start=0)=>{
+ const bridge=(lower:Ring,upper:Ring,start=0,frontMap?:(p:Point)=>UV)=>{
   for(let i=start;i<4;i++){
    const j=(i+1)%4;
-   panel(lower[j],lower[i],upper[i],upper[j]);
+   panel([lower[j],lower[i],upper[i],upper[j]],i===0?frontMap:undefined);
   }
  };
- const pointedFold=(topLeft:Point,topRight:Point,bottomLeft:Point,bottomRight:Point,point:Point)=>{
-  panel(topLeft,topRight,bottomRight,point,bottomLeft);
+ const pointedFold=(topLeft:Point,topRight:Point,bottomLeft:Point,bottomRight:Point,point:Point,map:(p:Point)=>UV)=>{
+  panel([topLeft,topRight,bottomRight,point,bottomLeft],map);
   const inset=([x,y,z]:Point):Point=>[x*.96,y+.21,z+.29];
   const hem=[topLeft,bottomLeft,point,bottomRight,topRight];
   for(let i=0;i<hem.length-1;i++){
-   const a=hem[i],b=hem[i+1];
-   panel(a,b,inset(b),inset(a));
+   const a=hem[i],b=hem[i+1],c=inset(b),d=inset(a);
+   const hemMap=(p:Point)=>map(p===c?b:p===d?a:p);
+   panel([a,b,c,d],hemMap);
   }
  };
  if(mode==='draped'){
@@ -58,12 +59,19 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
   const topLeft=drape(-frontHalf,-3.34),topRight=drape(frontHalf,-3.34);
   const shoulders:Ring=[topLeft,topRight,[4.76,-3.24,4.19],[-4.76,-3.24,4.19]];
   const backEdge=rim(-4.62,4.62,-7.15,4.00,-3.54);
-  bridge(shoulders,tuck);bridge(backEdge,shoulders,1);
-
   const hemHalf=compactChest?2.65:3.45,hemY=compactChest?-5.65:-6.31;
   const bottomLeft=drape(-hemHalf,hemY),bottomRight=drape(hemHalf,hemY);
   const point=drape(0,compactChest?-7.30:-8.72);
-  pointedFold(topLeft,topRight,bottomLeft,bottomRight,point);
+  // Unfold the shoulder into the same chart as the bib. The stepped
+  // band in this chart follows the pointed hem, not the camera axes.
+  const bibMap=(p:Point):UV=>{
+   if(p===point)return [64/128,79/128];
+   if(p===bottomLeft||p===bottomRight)return [(64+Math.sign(p[0])*20)/128,92/128];
+   if(p===topLeft||p===topRight)return [(64+Math.sign(p[0])*26)/128,110/128];
+   return [(64+p[0]*5)/128,118/128];
+  };
+  bridge(shoulders,tuck,0,bibMap);bridge(backEdge,shoulders,1);
+  pointedFold(topLeft,topRight,bottomLeft,bottomRight,point,bibMap);
  }else{
   // One shallow fold down the center and one flat plane per cheek.
   // Keep the nose point low and leave the torso-bound drape alone.
@@ -83,8 +91,8 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
   const lining=([x,y,z]:Point):Point=>[x*.95,y-.12,z*.91];
   for(let i=0;i<upper.length;i++){
    const j=(i+1)%upper.length;
-   panel(lower[j],lower[i],upper[i],upper[j]);
-   panel(upper[j],upper[i],lining(upper[i]),lining(upper[j]));
+   panel([lower[j],lower[i],upper[i],upper[j]]);
+   panel([upper[j],upper[i],lining(upper[i]),lining(upper[j])]);
   }
   if(mode==='head-wrap'){
    // Trim the crown side to side without pulling it back off the forehead.
@@ -101,13 +109,13 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
     return [sign*crownHalf(y),y,a[2]+(b[2]-a[2])*.43];
    };
    const left=join(-1,edge[0],edge[3]),right=join(1,edge[1],edge[2]);
-   panel(temples[1],temples[2],nape[2],right);
-   panel(temples[3],temples[0],left,nape[3]);
-   panel(nape[3],nape[2],temples[2],temples[3]);
-   panel(temples[1],right,lining(right),lining(temples[1]));
-   panel(left,temples[0],lining(temples[0]),lining(left));
+   panel([temples[1],temples[2],nape[2],right]);
+   panel([temples[3],temples[0],left,nape[3]]);
+   panel([nape[3],nape[2],temples[2],temples[3]]);
+   panel([temples[1],right,lining(right),lining(temples[1])]);
+   panel([left,temples[0],lining(temples[0]),lining(left)]);
    bridge(temples,roof,1);
-   panel(...[...roof].reverse());
+   panel([...roof].reverse(),([x,,z])=>[(64+x*4)/128,(32+z*4)/128]);
    const browZ=front+.17*(5.33-templeY)/(roofY-templeY);
    const opening:readonly Point[]=[
     temples[0],[-2.42,5.33,browZ],[2.42,5.33,browZ],temples[1],
@@ -115,8 +123,8 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
    const browTop=([x]:Point):Point=>[x*roof[1][0]/half,roof[1][1],roof[1][2]];
    for(let i=0;i<opening.length-1;i++){
     const a=opening[i],b=opening[i+1];
-    panel(b,a,browTop(a),browTop(b));
-    panel(a,b,lining(b),lining(a));
+    panel([b,a,browTop(a),browTop(b)]);
+    panel([a,b,lining(b),lining(a)]);
    }
   }
  }
@@ -134,17 +142,30 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  return root;
 }
 
-// Neutral cloth mask: stepped interlocking diamonds and sparse woven knots.
-// Leave most texels untouched so all existing dyes still read at game scale.
+// An original, compact pixel interpretation: knotted net in the field,
+ // stepped leaf stitches and a narrow stripe at the sewn edge of the bib.
+ // One neutral atlas preserves dye colors and costs no geometry/draw calls.
 let weaveMap:THREE.DataTexture|undefined;
 export function shemaghWeaveTexture():THREE.DataTexture{
  if(weaveMap)return weaveMap;
- const size=16,bytes=new Uint8Array(size*size*4);
+ const size=128,bytes=new Uint8Array(size*size*4);
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  const dx=Math.min(x,size-x),dy=Math.min(y,size-y);
-  const diamond=dx+dy;
-  const knot=(x%8===3||x%8===4)&&(y%8===3||y%8===4);
-  const tone=diamond===5||diamond===11?211:diamond===6||diamond===10||knot?234:255;
+  const dx=x%16,dy=y%12;
+  const d=Math.min(dx,16-dx);
+  const line=Math.abs(d-Math.round(Math.min(dy,12-dy)*4/3))<=.5;
+  const knot=(d<=1&&(dy<=1||dy>=11))|| (d>=7&&Math.abs(dy-6)<=1);
+  let tone=knot?192:line?226:255;
+  if(y<65)tone=knot?209:line?237:255; // quieter around the face and crown
+  if(y>=75){
+   const off=Math.abs(x+.5-64);
+   // Inward distance from the two lower segments of the sewn edge.
+   const hem=Math.max(79+off*13/20,92+(off-20)*3);
+   const edge=Math.floor(y+.5-hem);
+   const stitch=(x+Math.floor(y/2))%6;
+   if(edge<2)tone=214;
+   else if(edge===2||edge===7)tone=181;
+   else if(edge<7)tone=(edge===4&&stitch<4||edge!==4&&stitch===2)?192:248;
+  }
   bytes.set([tone,tone,tone,255],(y*size+x)*4);
  }
  const texture=new THREE.DataTexture(bytes,size,size);
