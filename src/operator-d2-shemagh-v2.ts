@@ -55,9 +55,9 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
  }else if(mode==='face-wrap'){
   // One shallow fold down the center and one flat plane per cheek.
   // Keep the nose point low and leave the torso-bound drape alone.
-  const edge=rim(-4.42,4.42,-4.82,4.32,2.10,2.10,.9,.9);
+  const edge=rim(-4.42,4.42,-4.82,4.32,1.73,1.73,.72,.72);
   const tucked=rim(-4.42,4.42,-5.86,4.04,-3.70,-3.70,-3.48,-3.48);
-  const peakY=2.62,depth=.53;
+  const peakY=2.25,depth=.53;
   const pitch=(edge[0][2]-tucked[0][2])/(edge[0][1]-tucked[0][1]);
   const peak:Point=[0,peakY,edge[0][2]+(peakY-edge[0][1])*pitch-depth];
   const foot:Point=[0,tucked[0][1],tucked[0][2]-depth];
