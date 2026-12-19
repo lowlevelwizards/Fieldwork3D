@@ -32,6 +32,7 @@ import {ordinaryDoorOpeningWidth} from '../breach-door-proportions.ts';
 import {primaryEntranceSpan} from './primary-entrance.ts';
 import {chooseMissionObjective} from './mission-objective-placement.ts';
 import {chooseTopologyAwareObjective} from './objective-entry-topology.ts';
+import type {PropertyPlanV1} from './property-plan.ts';
 import type {OperationKind} from '../breach-operations.ts';
 type Cell={col:number;row:number;role:string;room:Room};
 type Edge={a:number;b:number;wall:Segment;length:number;
@@ -102,14 +103,15 @@ function cutPaired(wall:Segment,id:string,walls:Segment[],doors:Door[],fraction=
 }
 export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  scale:SiteScale='expanded',subtype='',mission?:OperationKind,
- expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false,circulationDesign=false,residentialDesign=false,publicDesign=false,industrialDesign=false,wholeZoneFurnishing=false,specializedInstallations=false):Site{
- const baseline=architecturalBlueprint(kind,seed);
+ expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false,circulationDesign=false,residentialDesign=false,publicDesign=false,industrialDesign=false,wholeZoneFurnishing=false,specializedInstallations=false,propertyPlan?:PropertyPlanV1):Site{
+ const baseline=architecturalBlueprint(kind,seed,propertyPlan);
  const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale,architecturalDiversity):
    scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline,architecturalDiversity):baseline;
  // AD4 uses purpose-authored physical circulation as a separate seed cohort.
  // Keep its hall/hub structure intact instead of optimizing it back into a
  // generic room arrangement. Legacy, small and large sizes remain unchanged.
- const circulationPlan=architecturalDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===3?
+ const circulationPlan=propertyPlan==='living-hub'?circulationBlueprint(kind,seed,'hub'):
+   !propertyPlan&&architecturalDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===3?
    circulationBlueprint(kind,seed):null;
  const program=ensureFacilityProgram(specializeBlueprint(circulationPlan??selected,subtype,seed),scale);
  const functional=circulationPlan?program:fitSpatialProgram(program);
@@ -117,13 +119,13 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  // unit-aware topology and broad mobile benchmarks are completed.
  // AD1: bounded outer-wing trials on medium/legacy maps. Leave compact
  // small and large authored programs untouched until their separate audit.
- const setback=!circulationPlan&&seed%3===0?synthesizeFootprint(functional,seed):functional;
- const massing=architecturalDiversity&&scale!=='small'&&scale!=='large'&&(seed>>>0)%5===2?
+ const setback=!propertyPlan&&!circulationPlan&&seed%3===0?synthesizeFootprint(functional,seed):functional;
+ const massing=!propertyPlan&&architecturalDiversity&&scale!=='small'&&scale!=='large'&&(seed>>>0)%5===2?
    synthesizeOuterWing(setback,seed):setback;
  // AD6: a separate medium/expanded cohort evolves its existing building
  // instead of replacing the core program. Compact and large scale budgets
  // remain governed by their dedicated authored plans.
- const authored=architecturalDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===0?
+ const authored=!propertyPlan&&architecturalDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===0?
    evolveConstruction(massing,seed):massing;
  // Compact buildings use the identical architectural grammar, with smaller
  // habitable rooms while preserving the minimum operator aperture clearance.
@@ -139,19 +141,22 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  };
  // Guest units must reserve enough physical area for a real private wet room.
  // Never scale a compact motel into a bed-only cube without a bathroom.
+ const twoWing=propertyPlan==='two-wing-court';
+ const guestMinWidth=twoWing?176:publicDesign?150:112;
+ const guestMinDepth=twoWing?238:publicDesign?225:145;
  const b:Blueprint=fitFunctionalBaySizes(kind==='motel'?{
   ...basePlan,
   widths:basePlan.widths.map((w,col)=>basePlan.cells.some(row=>row[col]==='guest')?
-    Math.max(publicDesign?150:112,w):w),
+    Math.max(guestMinWidth,w):twoWing&&col!==2?78:w),
   depths:basePlan.depths.map((d,row)=>basePlan.cells[row].some(role=>role==='guest')?
-    Math.max(publicDesign?225:145,d):d)
+    Math.max(guestMinDepth,d):d)
  }:basePlan);
  const rng=seeded(seed^0x2a33bedd);
  const frontage=choosePublicFrontage(b,seed);
  const openRetailCheckout=kind==='retail'&&
    (subtype==='convenience-store'||(seed>>>0)%4===1);
  const hubRole=circulationHubRole(b);
- const circulationStyle=circulationPlan?(hubRole?'enfilade':'spine'):circulationFor(kind,seed);
+ const circulationStyle=propertyPlan==='two-wing-court'?'loop':propertyPlan==='guest-gallery'?'gallery':circulationPlan?(hubRole?'enfilade':'spine'):circulationFor(kind,seed);
  const xs=[80],ys=[92];
  for(const w of b.widths)xs.push(xs[xs.length-1]+w);
  for(const h of b.depths)ys.push(ys[ys.length-1]+h);
@@ -169,12 +174,12 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  }
  // AD2 is intentionally orthogonal and bounded: no ownership changes,
  // no exterior shape edits, and no new geometry path for unaffected seeds.
- const staggered=architecturalDiversity&&kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
+ const staggered=!propertyPlan&&architecturalDiversity&&kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
    (seed>>>0)%5===4?staggerRoomPartition(cells,frontage,seed):null;
  if(staggered)cells.forEach((c,i)=>{c.room=staggered[i];});
  // AD3 uses the same exact contact compiler. New pieces have no authored
  // grid coordinates, and are never eligible to become the main entrance.
- const compound=architecturalDiversity&&kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
+ const compound=!propertyPlan&&architecturalDiversity&&kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
    (seed>>>0)%5===1?compoundRoomCells(cells,frontage,seed):null;
  if(compound)cells.splice(0,cells.length,...compound);
  const physicalRooms=staggered||compound?cells.map(c=>c.room):null;

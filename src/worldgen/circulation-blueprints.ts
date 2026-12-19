@@ -75,10 +75,10 @@ const grammars:Partial<Record<BuildingArchetype,readonly Grammar[]>>={
     ['dining','reception','dining']]}
  ]
 };
-export function circulationBlueprint(kind:BuildingArchetype,seed:number):Blueprint|null{
+export function circulationBlueprint(kind:BuildingArchetype,seed:number,patternOverride?:Pattern):Blueprint|null{
  const options=grammars[kind];
  if(!options)return null;
- const source=options[Math.floor((seed>>>0)/5)%options.length];
+ const source=(patternOverride&&options.find(x=>x.pattern===patternOverride))||options[Math.floor((seed>>>0)/5)%options.length];
  const mirror=(Math.imul(seed^0x18bf53,2654435761)>>>0)%2===1;
  const {pattern,family,widths,depths,cells,front}=source;
  const result:Blueprint={kind,family:'circulation '+pattern+' / '+family,

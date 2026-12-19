@@ -1,6 +1,7 @@
 /** Campaign map baseline: real board offers -> accept -> campaign Session.
  * Run: node --experimental-strip-types scripts/audit-operations-c0.mjs
- * Development-only. No player-facing data or generator overrides.
+ * Pass --c1 to compare the same contracts with their authored C1 plans.
+ * Default freezes the C0 generation policy even on branches with C1.
  */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -54,6 +55,7 @@ const fixtures=[
  ['veteran', 'eastern', 12, 'ct-42-1-67cef615', 'house', 1741616661],
  ['veteran', 'eastern', 13, 'ct-42-2-2fbdc946', 'house', 800966982],
 ];
+const compareC1=process.argv.includes('--c1');
 const rows=fixtures.map(([band,force,campaignSeed,contractId,archetype,worldSeed])=>{
  const campaign=acceptContract(board(campaignSeed,force,band),contractId);
  assert.equal(campaign.activeContractId,contractId);
@@ -77,6 +79,7 @@ const rows=fixtures.map(([band,force,campaignSeed,contractId,archetype,worldSeed
   oppositionScope:investigationScope(campaign,job),
   ambientPersonality:campaignAmbientPersonality('mission',campaign),
   ...assignmentGeneration(job),
+  ...(!compareC1?{propertyPlanV1:undefined}:{}),
  });
  const site=s.site;
  assert.equal(site.seed,job.seed);
@@ -102,6 +105,14 @@ const rows=fixtures.map(([band,force,campaignSeed,contractId,archetype,worldSeed
  };
  return {
   band,force,campaignSeed,contractId,seed:job.seed,archetype:site.archetype,
+  ...(compareC1?{
+   requestedPlan:job.assignment.propertyPlanV1,
+   propertyFeatures:{
+    outbuildingRooms:site.rooms.filter(r=>r.structureId).map(r=>r.purpose),
+    courtDoors:site.doors.filter(d=>d.id.startsWith('COURT-')).length,
+    guestUnits:site.units?.filter(unit=>unit.kind==='motel').length??0,
+   },
+  }:{}),
   mission:job.kind,risk:job.risk,incident:job.assignment.incidentId,hostileLimit:job.assignment.hostileLimit,
   requestedScale:scale,actualScale:site.scale,roomCount:site.roomCount,layout:site.layout,
   family:observed.family,topology:observed.topology,geometryId:createHash('sha256').update(JSON.stringify(geometry)).digest('hex').slice(0,16),
@@ -125,7 +136,7 @@ const summary=(sample)=>({
  families:distribution(sample,r=>[r.family]),layouts:distribution(sample,r=>[r.layout]),missions:distribution(sample,r=>[r.mission]),
  uniqueTopologies:new Set(sample.map(r=>r.topology)).size,
  uniqueGeometry:new Set(sample.map(r=>r.geometryId)).size,
- polygonSites:sample.filter(r=>r.polygonRooms).length,detachedSites:sample.filter(r=>r.detached.length).length,
+ polygonSites:sample.filter(r=>r.polygonRooms).length,detachedSites:sample.filter(r=>r.propertyFeatures?.outbuildingRooms.length??r.detached.length).length,
  annexSites:sample.filter(r=>r.connectedAnnex).length,angledDividerSites:sample.filter(r=>r.angledDivider).length,
  policyDowngrades:distribution(sample,r=>r.policyDowngrades),
  occupiedZoneTotals:sample.reduce((a,r)=>[a[0]+r.occupiedZones,a[1]+r.occupiedZones+r.emptyZones],[0,0]),

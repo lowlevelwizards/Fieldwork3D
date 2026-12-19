@@ -48,9 +48,9 @@ export function prototypeChamferRoom(site:Site,roomId:string,corner:0|1|2|3,cut=
 }
 
 /** Deterministic, bounded opt-in pilot selection. No RNG stream is consumed. */
-export function selectChamferPrototype(site:Site,seed:number):Site|null{
+export function selectChamferPrototype(site:Site,seed:number,domestic=false):Site|null{
  if(site.archetype==='apartment'||site.archetype==='motel')return null;
- const roles=new Set(['living','sales','dining','lobby','reception','waiting','cubicles','storage']);
+ const roles=new Set(['living','sales','dining','lobby','reception','waiting','cubicles','storage',...(domestic?['bedroom','study']:[])]);
  const candidates=site.rooms.flatMap((room,index)=>roles.has(room.purpose??'')?
   ([0,1,2,3] as const).map(corner=>({room,corner,rank:(Math.imul(seed^0x67ab31,index*97+corner*73+1)>>>0)%997})):[]);
  candidates.sort((a,b)=>a.rank-b.rank);

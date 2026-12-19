@@ -30,6 +30,7 @@ export type EncounterContext = {
   /** Quick Play adjusts population only, not AI intelligence or accuracy. */
   presence?:'light'|'typical'|'heavy';
   /** Explicit generated-case constraint; absent preserves existing encounters. */
+  propertyPlanV1?:import('./property-plan.ts').PropertyPlanV1;
   hostileLimit?:number;
   careerBand?:CareerCaseBand;
   pressure?:CareerPressure;

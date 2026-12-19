@@ -48,6 +48,7 @@ export type MissionCreation={
   oppositionScope?:string;
   ambientPersonality?:1;
   campaignPressure?:'heightened';
+  propertyPlanV1?:import('./worldgen/property-plan.ts').PropertyPlanV1;
   hostileLimit?:number;
   assignmentEnvironment?:import('./equipment-operation-environment.ts').OperationEnvironment;
   careerBand?:import('./dispatch-career-case-band.ts').CareerCaseBand;
@@ -114,7 +115,7 @@ export class BreachMissionController{
       {risk:request.risk,enableCivilians:prefs.civilianPreview,livingNpc:true,
        enableIncidentIntent:true,incidentId:request.incidentId,
        archetype:request.archetype,electricalInfrastructure:!request.restartStart,forceContext:request.forceContext,operationsOpposition:request.operationsOpposition,oppositionScope:request.oppositionScope,ambientPersonality:request.ambientPersonality,strictIncident:!!request.incidentId,
-       campaignPressure:request.campaignPressure,hostileLimit:request.hostileLimit,careerBand:request.careerBand,pressure:request.pressure},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
+       propertyPlanV1:request.propertyPlanV1,campaignPressure:request.campaignPressure,hostileLimit:request.hostileLimit,careerBand:request.careerBand,pressure:request.pressure},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
     setSessionLightingMode(session,request.trainingLighting??
       request.restartStart?.lightingMode??prefs.selectedLightingMode);
     if(request.restartStart?.sitePower)

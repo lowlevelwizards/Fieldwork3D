@@ -71,6 +71,7 @@ The rooms/zones describe initial placement, not where opponents move after GO.
   measure actual brightness.
 
 ## C1 comparison
+See the [C1 implementation and observed results](operations-c1-property-variety.md).
 
 1. Compare physical floor-plan differences, not just renamed families, mirrored
    variants or uniqueness hashes. Start with a motel without the long guest

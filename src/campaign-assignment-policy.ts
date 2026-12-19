@@ -3,13 +3,14 @@
  * and knobs without changing world, objective, or settlement owners. */
 import type {Contract} from './campaign-state.ts';
 import type {OperationKind} from './breach-operations.ts';
+import {propertyPlans,rotationPlan,type PropertyPlanV1} from './worldgen/property-plan.ts';
 import type {BuildingArchetype} from './breach-site.ts';
 import type {IncidentDefinition} from './briefing/briefing-types.ts';
 import {OPERATIONS_ASSIGNMENTS} from './briefing/operations-assignment-catalog.ts';
 import {assignmentHash,selectCampaignAssignment} from './campaign-assignment-selection.ts';
 import {campaignEnvironment,operationEnvironmentLabel,type OperationEnvironment,type EnvironmentWeights} from './equipment-operation-environment.ts';
 export type AssignmentBand='opening'|'established'|'veteran';
-export type CampaignAssignmentV1=Readonly<{version:1;profile:'operations';incidentId:string;archetype:BuildingArchetype;band:AssignmentBand;environment:OperationEnvironment;hostileLimit:number}>;
+export type CampaignAssignmentV1=Readonly<{version:1;profile:'operations';incidentId:string;archetype:BuildingArchetype;band:AssignmentBand;environment:OperationEnvironment;hostileLimit:number;propertyPlanV1?:PropertyPlanV1}>;
 export type AssignmentSettings=Readonly<{maxRisk:1|2|3;riskMix:readonly [number,number,number];expandedChance:number;hostileLimit:number;environment:EnvironmentWeights;window:number}>;
 export const ASSIGNMENT_SETTINGS:Readonly<Record<AssignmentBand,AssignmentSettings>>={
  opening:{maxRisk:2,riskMix:[.46,.54,0],expandedChance:0,hostileLimit:4,environment:{night:.08,evening:.22,failure:.06,deliberate:0},window:4},
@@ -45,7 +46,10 @@ export function assignAuthoredCampaignContract(contract:Contract,profileId:Assig
  const risk=assignmentRisk(contract,settings,routine);
  const scale=sample(contract.seed,0x11734)<settings.expandedChance?'expanded':'standard';
  const environment=campaignEnvironment(contract.seed,profile.forceContext,undefined,undefined,undefined,routine?profile.routineEnvironment:settings.environment);
- const assignment:CampaignAssignmentV1={version:1,profile:profileId,incidentId:selected.definition.id,archetype:selected.archetype,band:actualBand,environment,hostileLimit:settings.hostileLimit};
+ const propertyPlanV1=contract.followUpOf||contract.continuity?undefined:rotationPlan(
+  selected.archetype,assignmentHash(contract.seed^0x76d3e19),recent.slice(-24).flatMap(k=>
+   k.status!=='expired'&&k.assignment?.archetype===selected.archetype&&k.assignment.propertyPlanV1?[k.assignment.propertyPlanV1]:[]));
+ const assignment:CampaignAssignmentV1={version:1,profile:profileId,incidentId:selected.definition.id,archetype:selected.archetype,band:actualBand,environment,hostileLimit:settings.hostileLimit,...(propertyPlanV1?{propertyPlanV1}:{})};
  return {...contract,assignment,risk,scale,title:selected.definition.name,
   description:selected.definition.leads[0]+' '+selected.definition.contexts[0]+(contract.followUpOf?' This order follows a previous assignment.':''),
   reward:profile.reward.base+risk*profile.reward.perRisk+(scale==='expanded'?profile.reward.expanded:0),deadline:day+settings.window+(sample(contract.seed,0x7882)<.5?1:0),
@@ -54,10 +58,13 @@ export function assignAuthoredCampaignContract(contract:Contract,profileId:Assig
 export function validCampaignAssignment(value:unknown,kind:OperationKind):value is CampaignAssignmentV1{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const a=value as CampaignAssignmentV1;
- if(Object.keys(a).length!==7||a.version!==1||!Object.hasOwn(ASSIGNMENT_PROFILES,a.profile)||!Object.hasOwn(ASSIGNMENT_SETTINGS,a.band))return false;
+ if(!Object.keys(a).every(k=>['version','profile','incidentId','archetype','band','environment','hostileLimit','propertyPlanV1'].includes(k))||
+   a.version!==1||!Object.hasOwn(ASSIGNMENT_PROFILES,a.profile)||!Object.hasOwn(ASSIGNMENT_SETTINGS,a.band))return false;
  const profile=ASSIGNMENT_PROFILES[a.profile];
  const def=profile.definitions.find(d=>d.id===a.incidentId);
  if(!def?.missions.includes(kind)||!def.buildings?.includes(a.archetype)||a.hostileLimit!==profile.settings[a.band].hostileLimit)return false;
+ if(Object.hasOwn(a,'propertyPlanV1')&&
+   (a.propertyPlanV1===undefined||!propertyPlans(a.archetype).includes(a.propertyPlanV1)))return false;
  const e=a.environment;
  return !!e&&typeof e==='object'&&Object.keys(e).every(k=>['mode','power','blackoutIntent','emergencyPattern'].includes(k))&&
   ['day','evening','night','emergency','blackout'].includes(e.mode)&&['supplied','partial','outage','backup'].includes(e.power)&&
@@ -72,7 +79,7 @@ export function assignmentSummary(a:CampaignAssignmentV1):string{
  * persisted case envelope, not a duplicated or silently migrated record. */
 export function assignmentGeneration(contract:Pick<Contract,'assignment'|'dispatchCase'>){
  const a=contract.assignment,d=contract.dispatchCase;
- return {incidentId:a?.incidentId??d?.incidentId,archetype:a?.archetype??d?.archetype,hostileLimit:a?.hostileLimit??d?.hostileLimit,assignmentEnvironment:a?.environment,careerBand:d?.careerBand,environmentPolicy:d?.environmentPolicy,pressure:d?.pressure};
+ return {incidentId:a?.incidentId??d?.incidentId,archetype:a?.archetype??d?.archetype,hostileLimit:a?.hostileLimit??d?.hostileLimit,assignmentEnvironment:a?.environment,propertyPlanV1:a?.propertyPlanV1,careerBand:d?.careerBand,environmentPolicy:d?.environmentPolicy,pressure:d?.pressure};
 }
 export function contractEnvironment(contract:Pick<Contract,'seed'|'assignment'|'dispatchCase'>,context?:'military'|'civilian'|'survival'){
  return contract.assignment?.environment??campaignEnvironment(contract.seed,context,contract.dispatchCase?.careerBand,contract.dispatchCase?.environmentPolicy,contract.dispatchCase?.pressure);
