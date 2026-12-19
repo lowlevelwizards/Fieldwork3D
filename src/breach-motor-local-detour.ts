@@ -7,6 +7,7 @@ import type {TeamActor} from './breach-game.ts';
 import type {Pt} from './breach-core.ts';
 import {narrowExitWaypointTolerance} from './breach-squeeze-leaf-exit.ts';
 import {ownsD326FineMotorRoute} from './breach-d326-fine-route-gate.ts';
+export const STANDARD_MOTOR_ARRIVAL=3;
 const detours=new WeakMap<TeamActor,Pt>();
 export function notePreciseLocalDetour(a:TeamActor,target:Pt):void{
  detours.set(a,{...target});
@@ -18,10 +19,10 @@ export function localDetourWaypointTolerance(a:TeamActor,next:Pt):number{
  const narrowTolerance=narrowExitWaypointTolerance(a,next);
  if(narrowTolerance!==null)return narrowTolerance;
  const point=detours.get(a);
- if(!point)return 3;
+ if(!point)return STANDARD_MOTOR_ARRIVAL;
  if(Math.hypot(point.x-next.x,point.y-next.y)>1){
   detours.delete(a);
-  return 3;
+  return STANDARD_MOTOR_ARRIVAL;
  }
  return 1;
 }

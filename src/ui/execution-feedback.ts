@@ -39,6 +39,8 @@ export function classifyExecutionTransition(event:Pick<ExecutionEvent,'kind'|'re
  switch(event.kind){
   case 'blocked':return event.reason==='door-open-locked'?
    {label:'DOOR LOCKED',severity:'warning',priority:3.5,duration:4200}:
+   event.reason==='pick-lock-failed'?
+   {label:'PICK LOCK FAILED',severity:'warning',priority:3.5,duration:4200}:
    {label:'OBSTRUCTED',severity:'warning',priority:3,duration:2400};
   case 'recovering':return {label:'RECOVERING',severity:'progress',priority:2,duration:1800};
   case 'resumed':return {label:'RESUMED',severity:'progress',priority:2,duration:1750};
@@ -118,7 +120,7 @@ export class ExecutionNoticeFeed{
     for(const event of fresh){
       // A later operator state invalidates a previously displayed obstruction.
       this.queue=this.queue.filter(n=>n.actorId!==event.actor||
-        n.severity!=='warning'||n.reason==='door-open-locked');
+        n.severity!=='warning'||n.reason==='door-open-locked'||n.reason==='pick-lock-failed');
       const classification=classifyExecutionTransition(event);
       if(!classification)continue;
       this.queue.push({text:event.text,label:classification.label,

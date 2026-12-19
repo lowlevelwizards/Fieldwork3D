@@ -1,6 +1,7 @@
 import {prepareHandsFree} from './breach-weapon-retention-live.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
-import {lockpickContactCandidate} from './breach-lockpick-contact.ts';
+import {lockpickContactCandidate,lockpickContactHeading,lockpickStanceClear} from './breach-lockpick-contact.ts';
+import {STANDARD_MOTOR_ARRIVAL} from './breach-motor-local-detour.ts';
 import {releasePhysicalContact} from './breach-physical-contact-anchor.ts';
 /** Stage 8: authored door-tool use and access/lock/latch timings.
  * This consumes a node only on real successful completion.
@@ -38,17 +39,11 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
  // Fixed-time, actor/order-scoped guard. Preparation or correction can
  // fail without consuming subsequent orders or falsely unlocking the door.
  const pickDeadline=new WeakMap<TeamActor,{id:number;elapsed:number;
-   target?:Pt;best:number;stalled:number;retried:boolean}>();
+   target?:Pt|null;best:number;stalled:number;retried:boolean}>();
  const failCurrentOrder=(s:Session,a:TeamActor,n:PlanNode,reason:string)=>
   failOrder(s,a,n,reason,port.notify);
  return function executeEntryOrder(s:Session,a:TeamActor,n:PlanNode,dt:number):boolean{
   if(n.kind==='tool'){
-    if(n.toolMethod==='pick'){
-      let attempt=pickDeadline.get(a);
-      if(!attempt||attempt.id!==n.id){attempt={id:n.id,elapsed:0,best:Infinity,stalled:0,retried:false};pickDeadline.set(a,attempt);}
-      attempt.elapsed+=dt;
-      if(attempt.elapsed>15){pickDeadline.delete(a);failCurrentOrder(s,a,n,'LOCKPICK INTERRUPTED — RETRY');return true;}
-    }else pickDeadline.delete(a);
     if(n.toolMethod==='mark-location'){
       const field=quoteDeployedFieldUse(a,'chem-light');
       if(a.side!=='blue'||a.health<=0||!Number.isFinite(a.p.x)||!Number.isFinite(a.p.y)||!field.available||(s.intel.information?.markers.length??0)>=MAX_INFORMATION_MARKERS){
@@ -70,38 +65,84 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
        (field&&!field.available)){
       failCurrentOrder(s,a,n,'ENTRY TOOL UNAVAILABLE');return true;
     }
-    // Pick the actual handle from a reachable stance; a position near
-    // the hinge can reach the panel but not the lock. Make a short,
-    // fully collision-checked correction without changing authored nodes.
-    const correction=pickDeadline.get(a);
-    const pendingTarget=method==='pick'&&correction?.target&&
-      Math.hypot(a.p.x-correction.target.x,a.p.y-correction.target.y)>2;
-    if(pendingTarget||!doorReachable(a.p,door)||
-       (method==='pick'&&!lockpickReachable(a.p,door))){
-      const world=sessionWorldGeometry(s);
+    if(method==='pick'){
       let attempt=pickDeadline.get(a);
-      if(method==='pick'&&attempt){
-        if(!attempt.target){
-          attempt.target=lockpickApproach(a.p,door,world,s.doors)??undefined;
-          attempt.best=Infinity;
-        }
-        if(attempt.target){
-          const distance=Math.hypot(a.p.x-attempt.target.x,a.p.y-attempt.target.y);
-          if(distance<attempt.best-.25){attempt.best=distance;attempt.stalled=0;}
-          else attempt.stalled+=dt;
-          if(attempt.stalled>=.85){
-            const alternative=attempt.retried?null:
-              lockpickApproach(a.p,door,world,s.doors,attempt.target);
-            if(!alternative){pickDeadline.delete(a);failCurrentOrder(s,a,n,'INTERACTION APPROACH STALLED');return true;}
-            attempt.target=alternative;attempt.retried=true;attempt.stalled=0;attempt.best=Infinity;
-          }
-        }
+      if(!attempt||attempt.id!==n.id){
+        attempt={id:n.id,elapsed:0,best:Infinity,stalled:0,retried:false};
+        pickDeadline.set(a,attempt);
       }
-      const approachPoint=method==='pick'?attempt?.target:
-        doorApproach(a.p,door,world,[],0,s.doors);
+      const release=()=>{
+        if(a.physicalContact?.intent==='tool'&&a.physicalContact.releasedAt===null)
+          a.physicalContact=releasePhysicalContact(a.physicalContact,s.seconds);
+      };
+      const fail=(reason:string)=>{
+        release();pickDeadline.delete(a);failCurrentOrder(s,a,n,reason);return true;
+      };
+      attempt.elapsed+=dt;
+      if(attempt.elapsed>15)return fail('LOCKPICK INTERRUPTED · RETRY');
+      // Only report changed lock state once the operator reaches the door.
+      const verdict=doorReachable(a.p,door)?entryToolVerdict(door,method,a.p):null;
+      if(verdict&&!verdict.allowed)return fail('PICK LOCK BLOCKED · '+verdict.reason);
+      if(s.seconds-a.lastHitAt<.35){release();a.actionTimer=0;a.velocity=0;return true;}
+      const stage=(exclude?:Pt)=>{
+        attempt.target=lockpickApproach(a.p,door,sessionWorldGeometry(s),s.doors,
+          exclude,p=>lockpickStanceClear(s,a,door,p));
+        attempt.stalled=0;attempt.best=Infinity;
+        return !!attempt.target;
+      };
+      const retry=()=>{
+        if(attempt.retried)return false;
+        attempt.retried=true;
+        return stage(attempt.target??a.p);
+      };
+      const distanceTo=(p:Pt)=>Math.hypot(a.p.x-p.x,a.p.y-p.y);
+      if((attempt.target&&distanceTo(attempt.target)>=STANDARD_MOTOR_ARRIVAL)||
+         !verdict||!lockpickReachable(a.p,door)||(!attempt.target&&!lockpickStanceClear(s,a,door,a.p)&&
+           a.physicalContact?.intent!=='tool')){
+        release();a.actionTimer=0;
+        if(!attempt.target&&!stage())return fail('PICK LOCK CANNOT REACH HANDLE');
+        const target=attempt.target!;
+        const distance=distanceTo(target);
+        if(distance<attempt.best-.25){attempt.best=distance;attempt.stalled=0;}
+        else attempt.stalled+=dt;
+        if(attempt.stalled>=.85||!entryCorrectionEligible(a,a.p,target)){
+          if(!retry())return fail('PICK LOCK APPROACH BLOCKED');
+          return true;
+        }
+        clearCurrentOrderIssue(a);approach(a,target,dt,s,.60);return true;
+      }
+      clearCurrentOrderIssue(a);a.velocity=0;
+      rotate(a,lockpickContactHeading(a.p,door),dt,s,'physical');
+      // Don't set the primary down until a real handle fit exists.
+      const contact=lockpickContactCandidate(s,a,door,a.physicalContact);
+      if(!contact){
+        release();a.actionTimer=0;
+        if(a.reload>0||a.secondaryReload||a.treatmentActive)return true;
+        attempt.stalled+=dt;
+        if(attempt.stalled>=.85&&!retry())return fail('PICK LOCK CANNOT REACH HANDLE');
+        return true;
+      }
+      attempt.stalled=0;
+      if(!prepareHandsFree(a,dt,s))return true;
+      a.physicalContact=contact;
+      if(a.actionTimer===0){a.lastDoorAt=s.seconds;a.lastDoorId=door.id;a.lastDoorMethod='open';}
+      // Fixed-tick contact settling precedes work; no render-only clock.
+      if(s.seconds-contact.startedAt<.24)return true;
+      a.actionTimer+=dt;
+      if(a.actionTimer<verdict.seconds)return true;
+      door.locked=false; // OPEN remains a separate order.
+      release();pickDeadline.delete(a);
+      if(a.side==='blue'&&s.intel)rememberDoorObservation(s.intel,door,s.seconds);
+      s.objectRevision++;
+      hear(s,doorCenter(door),verdict.noise,method);
+      const label=door.id+' PICK · UNLOCKED';
+      notify(s,label);battleEvent(s,'door',a,doorCenter(door),label);pop(a);
+      return true;
+    }
+    if(!doorReachable(a.p,door)){
+      const approachPoint=doorApproach(a.p,door,sessionWorldGeometry(s),[],0,s.doors);
       if(approachPoint&&entryCorrectionEligible(a,a.p,approachPoint)){
-        clearCurrentOrderIssue(a);
-        approach(a,approachPoint,dt,s,.60);
+        clearCurrentOrderIssue(a);approach(a,approachPoint,dt,s,.60);
       }else failCurrentOrder(s,a,n,'ENTRY TOOL CANNOT REACH');
       return true;
     }
@@ -116,33 +157,11 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
     // Tool retrieval from a backpack or inaccessible overflow is slower
     // than a belt mount. Wedge removal still uses the required tool.
     const access=field?field.accessSeconds:
-      method==='pick'||method==='unwedge'||method==='activate-charge'?0:deployedEquipmentAccess(a,'utility');
+      method==='unwedge'||method==='activate-charge'?0:deployedEquipmentAccess(a,'utility');
     if((a.unifiedCarry||method==='inspect')&&!Number.isFinite(access)){failCurrentOrder(s,a,n,'ENTRY TOOL STORAGE UNAVAILABLE');return true;}
     // A hit interrupts fine hand manipulation without consuming a tool.
-    if((method==='pick'||method==='prepare-charge'||method==='activate-charge'||method==='inspect')&&s.seconds-a.lastHitAt<.35){
-      if(method==='pick'&&a.physicalContact?.intent==='tool'&&a.physicalContact.releasedAt===null)
-        a.physicalContact=releasePhysicalContact(a.physicalContact,s.seconds);
+    if((method==='prepare-charge'||method==='activate-charge'||method==='inspect')&&s.seconds-a.lastHitAt<.35){
       a.actionTimer=0;return true;
-    }
-    if(method==='pick'){
-      const contact=lockpickContactCandidate(s,a,door,a.physicalContact);
-      if(!contact){
-        a.actionTimer=0;
-        const attempt=pickDeadline.get(a)!;
-        attempt.stalled+=dt;
-        if(attempt.stalled>=.85){
-          const alternative=attempt.retried?null:
-            lockpickApproach(a.p,door,sessionWorldGeometry(s),s.doors,attempt.target??a.p);
-          if(!alternative){pickDeadline.delete(a);failCurrentOrder(s,a,n,'INTERACTION CONTACT UNAVAILABLE');return true;}
-          attempt.target=alternative;attempt.retried=true;attempt.stalled=0;attempt.best=Infinity;
-        }
-        return true;
-      }
-      pickDeadline.get(a)!.stalled=0;
-      a.physicalContact=contact;
-      // Acquisition is simulation time too. Work begins only after the
-      // support contact has settled, independently of render cadence.
-      if(s.seconds-contact.startedAt<.24)return true;
     }
     a.actionTimer+=dt;
     if(a.actionTimer<verdict.seconds+(Number.isFinite(access)?access:0))return true;
@@ -172,11 +191,7 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
       recovered=restoreDeployedWedge(a);
       door.wedgeOwnerId=undefined;
     }
-    else if(method==='pick'){
-      // Picking releases only the mechanical lock. OPEN is a separate
-      // deliberate action; never animate the leaf or bypass its sweep.
-      door.locked=false;pickDeadline.delete(a);
-    }else{
+    else{
       door.latchIntegrity=Math.max(-1,(door.latchIntegrity??1)-verdict.damage);
       if((door.latchIntegrity??0)<=0){
         markDoorLatchFailed(door);door.openedAt=s.seconds;
@@ -185,7 +200,7 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
     if(a.side==='blue'&&s.intel)rememberDoorObservation(s.intel,door,s.seconds);
     s.objectRevision++;
     if(verdict.noise>0)hear(s,doorCenter(door),verdict.noise,method);
-    const label=method==='prepare-charge'?'UTILITY PREPARED':method==='activate-charge'?'UTILITY COMPLETE':method.toUpperCase()+(method==='pick'?' · UNLOCKED':
+    const label=method==='prepare-charge'?'UTILITY PREPARED':method==='activate-charge'?'UTILITY COMPLETE':method.toUpperCase()+(
       door.open?' · FORCED OPEN':
       method==='wedge'?' · SECURED':method==='unwedge'?(recovered?' · RECOVERED':' · REMOVED / NO CARRY SPACE'):
       ' · LATCH DAMAGED');

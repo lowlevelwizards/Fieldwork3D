@@ -188,13 +188,15 @@ export function lockpickReachable(p:Pt,d:Door):boolean{
  * Never move an actor instantly or cross the closed panel.
  */
 export function lockpickApproach(from:Pt,d:Door,world?:SessionWorldGeometry,
- allDoors:Door[]=[d],exclude?:Pt):Pt|null{
+ allDoors:Door[]=[d],exclude?:Pt,stanceClear?:(p:Pt)=>boolean):Pt|null{
   const handle=handlePoint(d),center=doorCenter(d);
   const length=dist(d.a,d.b)||1;
   const t={x:(d.b.x-d.a.x)/length,y:(d.b.y-d.a.y)/length};
   const normal={x:-t.y,y:t.x};
   const side=Math.sign((from.x-center.x)*normal.x+
     (from.y-center.y)*normal.y)||1;
+  const onChosenSide=(p:Pt)=>
+    ((p.x-center.x)*normal.x+(p.y-center.y)*normal.y)*side>=-.001;
   const positions:Pt[]=[];
   for(const depth of [18,21,25,29])
     for(const along of [0,-6,6,-12,12])
@@ -202,9 +204,10 @@ export function lockpickApproach(from:Pt,d:Door,world?:SessionWorldGeometry,
         y:handle.y+normal.y*depth*side+t.y*along});
   const reachable=positions.flatMap((point,index)=>{
     if(exclude&&dist(point,exclude)<4||!lockpickReachable(point,d)||
-       !bodyClear(point,allDoors,OPERATOR_RADIUS,world))return [];
+       !bodyClear(point,allDoors,OPERATOR_RADIUS,world)||
+       stanceClear&&!stanceClear(point))return [];
     const waypoints=route(from,point,p=>bodyClear(p,allDoors,OPERATOR_RADIUS,world));
-    if(!waypoints.length||
+    if(!waypoints.length||!waypoints.every(onChosenSide)||
        !sweptDoorStagingRoute(from,waypoints,allDoors,world))return [];
     let previous=from,travel=0;
     for(const waypoint of waypoints){

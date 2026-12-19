@@ -136,9 +136,11 @@ export function failCurrentOrder(s:Session,a:TeamActor,n:PlanNode,reason:string,
   a.lastFailedOrder={id:n.id,kind:n.kind,reason,at:s.seconds};
   const text=a.name+' '+reason+' · ORDER CANCELLED';
   notify(s,text);
-  if(a.side==='blue'&&n.kind==='door'&&reason==='DOOR LOCKED'){
+  const noticeReason=n.kind==='door'&&reason==='DOOR LOCKED'?'door-open-locked':
+    n.kind==='tool'&&n.toolMethod==='pick'?'pick-lock-failed':null;
+  if(a.side==='blue'&&noticeReason){
     s.executionEvents.push({id:s.nextExecutionId++,t:s.seconds,actor:a.id,p:{...a.p},
-      orderId:n.id,kind:'blocked',reason:'door-open-locked',text});
+      orderId:n.id,kind:'blocked',reason:noticeReason,text});
     if(s.executionEvents.length>240)s.executionEvents.shift();
   }
   a.velocity=0;
