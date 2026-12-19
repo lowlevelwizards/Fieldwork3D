@@ -1,78 +1,125 @@
-/** D2-R5B: intentionally chunky shemagh with continuous rear winding.
- * Heavy shoulder drape, three large face crossover tiers, and genuinely
- * closed rear crown. Only prebuilt mutually exclusive wearing modes.
- */
+/** Three deliberately different silhouettes, with no voxel tiers. Canonical
+ * -Z forward; dimensions follow the existing square head and neck. */
 import * as THREE from 'three';
-import {clothExterior,type ClothCuboid} from './operator-d2-fitted-cloth.ts';
+
 export type D2ShemaghMode='draped'|'face-wrap'|'head-wrap';
-const add=(p:ClothCuboid[],name:string,x:number,y:number,z:number,w:number,h:number,d:number)=>{
- p.push({name,x,y,z,width:w,height:h,depth:d});
-};
-function collarAndBib(p:ClothCuboid[]){
- // One continuous substantial neck/shoulder scarf, not stacked tiny plates.
- add(p,'scarf-collar-front',0,-1.28,-4.02,8.53,2.66,.78);
- add(p,'scarf-collar-back',0,-1.31,3.85,8.51,2.72,.76);
- for(const side of [-1,1])
-  add(p,'scarf-collar-side',side*4.15,-1.28,-.10,.78,2.77,8.05);
- add(p,'heavy-upper-fold',-.20,-.55,-4.30,8.48,.96,.62);
- add(p,'lower-shoulder-fold',.44,-2.29,-4.24,8.24,.90,.62);
- // Larger voxel steps: four bold masses instead of five fine bib strips.
- const bands=[
-  [-2.30,-3.52,8.56],[-3.40,-4.66,6.90],
-  [-4.54,-5.84,4.90],[-5.72,-7.04,2.48]
- ] as const;
- for(const [i,[upper,lower,width]] of bands.entries())
-  add(p,'broad-triangular-chest-bib-'+i,0,(upper+lower)/2,
-   -4.22-.06*i,width,upper-lower,.72);
- add(p,'right-shoulder-drape',4.03,-3.16,-3.95,1.85,2.67,1.18);
- add(p,'right-hanging-scarf-tail',3.73,-5.30,-4.24,1.46,3.03,.88);
- add(p,'right-tail-point',3.73,-7.06,-4.26,1.02,.93,.72);
- add(p,'left-tucked-shoulder',-3.89,-2.99,-3.92,1.28,1.54,.81);
-}
-function joinedFaceWrap(p:ClothCuboid[]){
- // Three thick diagonal wraps deliberately read as folds rather than the
- // smaller five-strip mask from R4. No front shell between brow and eyes.
- const rows=[
-  [-.50,.79,8.52,-.10],[.66,2.02,7.99,-.13],
-  [1.88,3.23,6.92,.31]
- ] as const;
- for(const [i,[low,high,width,x]] of rows.entries())
-  add(p,'diagonal-face-wrap-'+i,x,(low+high)/2,
-   -4.28-.09*i,width,high-low,.62);
- add(p,'raised-nose-overlap',.48,2.89,-4.50,4.32,.63,.48);
- for(const side of [-1,1])
-  add(p,'wraparound-cheek-side',side*4.16,1.33,.02,
-   .67,4.09,8.24);
- add(p,'wraparound-rear',0,1.33,4.08,8.52,4.00,.73);
- add(p,'left-tucked-face-fold',-3.83,2.32,-4.24,1.20,1.35,.56);
-}
-function crownWindings(p:ClothCuboid[]){
- // Coarse forehead layers and positive rear overlap: the previous crown
- // band's upper edge stopped below the top cap, exposing a thin skull slit.
- add(p,'draped-crown-top',0,7.23,0,8.88,.82,8.90);
- add(p,'first-crown-winding',-.24,6.55,-4.32,8.87,1.20,.66);
- add(p,'second-crown-winding',.29,5.61,-4.49,8.76,1.10,.62);
- add(p,'wrapped-brow-ridge',-.15,4.99,-4.63,8.54,.72,.55);
- for(const side of [-1,1]){
-  add(p,'crown-side-turn',side*4.28,5.73,.07,.76,3.34,8.77);
-  add(p,'crown-rear-band',side*2.10,5.93,4.28,4.59,3.03,.83);
- }
- // Rear panel joins cheek wraps, side turns, and crown bands without an
- // interrupted centerline. A broad panel is retained for genuine coverage.
- add(p,'continuous-rear-closure',0,3.91,4.22,8.64,3.18,.88);
- for(const side of [-1,1])
-  add(p,'rear-side-closure',side*4.23,3.78,1.69,.75,2.46,6.16);
- add(p,'rear-wrap-knot',-3.51,4.73,4.51,1.69,1.58,1.23);
- add(p,'long-rear-head-wrap-tail',-3.57,1.75,4.48,1.55,5.35,.96);
- add(p,'short-rear-head-wrap-tail',-2.50,3.30,4.48,1.22,2.34,.79);
-}
-export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):THREE.Group{
+type Point=readonly [number,number,number];
+type Ring=readonly [Point,Point,Point,Point];
+const rim=(left:number,right:number,front:number,back:number,
+ frontLeft:number,frontRight=frontLeft,rearLeft=frontLeft,rearRight=frontRight):Ring=>
+ [[left,frontLeft,front],[right,frontRight,front],
+  [right,rearRight,back],[left,rearLeft,back]];
+
+export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,compactChest=false):THREE.Group{
  const root=new THREE.Group();root.name='d2-wrap-'+mode;
  root.userData.d2WrapMode=mode;
- const parts:ClothCuboid[]=[];
- collarAndBib(parts);
- if(mode!=='draped')joinedFaceWrap(parts);
- if(mode==='head-wrap')crownWindings(parts);
- root.add(clothExterior('layered-shemagh-'+mode,parts,material));
+ const positions:number[]=[];
+ let shoulderFoldStart=0;
+ const panel=(...p:Point[])=>{
+  for(let i=1;i+1<p.length;i++)positions.push(...p[0],...p[i],...p[i+1]);
+ };
+ const bridge=(lower:Ring,upper:Ring,start=0)=>{
+  for(let i=start;i<4;i++){
+   const j=(i+1)%4;
+   panel(lower[j],lower[i],upper[i],upper[j]);
+  }
+ };
+ const pointedFold=(topLeft:Point,topRight:Point,bottomLeft:Point,bottomRight:Point,point:Point)=>{
+  panel(topLeft,topRight,bottomRight,point,bottomLeft);
+  const inset=([x,y,z]:Point):Point=>[x*.96,y+.21,z+.29];
+  const hem=[topLeft,bottomLeft,point,bottomRight,topRight];
+  for(let i=0;i<hem.length-1;i++){
+   const a=hem[i],b=hem[i+1];
+   panel(a,b,inset(b),inset(a));
+  }
+ };
+ if(mode==='draped'){
+  // Two folds of the same scarf. A squared collar seats into its
+  // lower fold, which spreads sideways over both shoulders.
+  const inner=rim(-1.76,1.76,-1.90,1.78,-1.19);
+  const collar=rim(-4.46,4.46,-5.35,3.96,-1.01);
+  const lip=rim(-4.46,4.46,-5.35,3.96,-3.01);
+  const tuck=rim(-4.31,4.31,-5.26,3.80,-2.08,-2.08,-2.55,-2.55);
+  bridge(collar,inner);bridge(lip,collar);bridge(tuck,lip);
+  shoulderFoldStart=positions.length/3;
+
+  const drape=(x:number,y:number):Point=>[x,y,-7.44+(y+3.89)*.49];
+  // The shoulder fold and front bib share this exact edge.
+  const frontHalf=compactChest?4.45:5.45;
+  const topLeft=drape(-frontHalf,-3.34),topRight=drape(frontHalf,-3.34);
+  const shoulders:Ring=[topLeft,topRight,[5.42,-3.24,4.19],[-5.42,-3.24,4.19]];
+  const backEdge=rim(-5.22,5.22,-7.15,4.00,-3.54);
+  bridge(shoulders,tuck);bridge(backEdge,shoulders,1);
+
+  const hemHalf=compactChest?2.65:3.45,hemY=compactChest?-5.65:-6.31;
+  const bottomLeft=drape(-hemHalf,hemY),bottomRight=drape(hemHalf,hemY);
+  const point=drape(0,compactChest?-7.30:-8.72);
+  pointedFold(topLeft,topRight,bottomLeft,bottomRight,point);
+ }else{
+  // One shallow fold down the center and one flat plane per cheek.
+  // Keep the nose point low and leave the torso-bound drape alone.
+  const sidePlane=(ring:Ring,halfAt:(y:number)=>number):Ring=>{
+   const onPlane=([x,y,z]:Point):Point=>[Math.sign(x)*halfAt(y),y,z];
+   return [onPlane(ring[0]),onPlane(ring[1]),onPlane(ring[2]),onPlane(ring[3])];
+  };
+  const cheekHalf=(y:number)=>mode==='head-wrap'?4.72+(y-1.73)*.026:4.42;
+  const edge=sidePlane(rim(-1,1,-4.82,4.32,1.73,1.73,.72,.72),cheekHalf);
+  const tucked=sidePlane(rim(-1,1,-5.86,4.04,-3.70,-3.70,-3.48,-3.48),cheekHalf);
+  const peakY=2.25,depth=.53;
+  const pitch=(edge[0][2]-tucked[0][2])/(edge[0][1]-tucked[0][1]);
+  const peak:Point=[0,peakY,edge[0][2]+(peakY-edge[0][1])*pitch-depth];
+  const foot:Point=[0,tucked[0][1],tucked[0][2]-depth];
+  const upper=[edge[0],peak,...edge.slice(1)];
+  const lower=[tucked[0],foot,...tucked.slice(1)];
+  const lining=([x,y,z]:Point):Point=>[x*.95,y-.12,z*.91];
+  for(let i=0;i<upper.length;i++){
+   const j=(i+1)%upper.length;
+   panel(lower[j],lower[i],upper[i],upper[j]);
+   panel(upper[j],upper[i],lining(upper[i]),lining(upper[j]));
+  }
+  if(mode==='head-wrap'){
+   // Trim the crown side to side without pulling it back off the forehead.
+   const half=4.26,back=edge[2][2],front=back-8.84;
+   const roofY=7.64,templeY=3.72;
+   // Keep each crown side on a single plane all the way to the mask.
+   const crownHalf=(y:number)=>half-.20*(y-templeY)/(roofY-templeY);
+   const temples=sidePlane(rim(-1,1,front,back,templeY,templeY,4.47,4.47),crownHalf);
+   const roof=sidePlane(rim(-1,1,front+.17,back-.17,roofY),crownHalf);
+   // Tuck the side hem just under the mask edge, preserving the eye opening.
+   const nape=sidePlane(rim(-1,1,front,back,.37),crownHalf);
+   const join=(sign:number,a:Point,b:Point):Point=>{
+    const y=a[1]+(b[1]-a[1])*.43-.35;
+    return [sign*crownHalf(y),y,a[2]+(b[2]-a[2])*.43];
+   };
+   const left=join(-1,edge[0],edge[3]),right=join(1,edge[1],edge[2]);
+   panel(temples[1],temples[2],nape[2],right);
+   panel(temples[3],temples[0],left,nape[3]);
+   panel(nape[3],nape[2],temples[2],temples[3]);
+   panel(temples[1],right,lining(right),lining(temples[1]));
+   panel(left,temples[0],lining(temples[0]),lining(left));
+   bridge(temples,roof,1);
+   panel(...[...roof].reverse());
+   const browZ=front+.17*(5.33-templeY)/(roofY-templeY);
+   const opening:readonly Point[]=[
+    temples[0],[-2.42,5.33,browZ],[2.42,5.33,browZ],temples[1],
+   ];
+   const browTop=([x]:Point):Point=>[x*roof[1][0]/half,roof[1][1],roof[1][2]];
+   for(let i=0;i<opening.length-1;i++){
+    const a=opening[i],b=opening[i+1];
+    panel(b,a,browTop(a),browTop(b));
+    panel(a,b,lining(b),lining(a));
+   }
+  }
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geometry.computeVertexNormals();
+ geometry.computeBoundingBox();
+ geometry.computeBoundingSphere();
+ const mesh=new THREE.Mesh(geometry,material);
+ mesh.name='shemagh-profile-'+mode;mesh.castShadow=true;mesh.receiveShadow=true;
+ mesh.userData.d2ClothExterior=true;
+ if(mode==='draped')mesh.userData.shoulderFoldStart=shoulderFoldStart;
+ root.add(mesh);
  return root;
 }
