@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {shemaghWeaveTexture} from '../src/operator-d2-shemagh-v2.ts';
+import {createD2ShemaghMode,shemaghWeaveTexture} from '../src/operator-d2-shemagh-v2.ts';
 import {createD2FabricWrap} from '../src/operator-d2-fabric-wraps.ts';
 import {createOperatorRig} from '../src/breach-operator-rig.ts';
 import {updateOperatorAppearance} from '../src/breach-operator-appearance.ts';
@@ -182,8 +182,14 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
   const y=-8.72+Math.abs(x)*.70+.36;
   const intersection=new THREE.Raycaster(new THREE.Vector3(x,y,-20),new THREE.Vector3(0,0,1))
    .intersectObject(bib)[0];
-  assert.ok(intersection?.uv?.y>.61,'lower edges stay in the woven band chart');
+  assert.ok(intersection?.uv?.y>=37/64,'lower edges stay in the woven band chart');
  }
  const {data,width}=shemaghWeaveTexture().image;
- assert.equal(data[(81*width+64)*4],181,'striped hem is baked into the cloth texture');
+ assert.equal(width,64,'border and field share one deliberately coarse atlas');
+ for(const center of [16,48])assert.equal(data[(39*width+center)*4],200,'sparse square stitch above the hem');
+ const uvAt=(mesh,x)=>new THREE.Raycaster(new THREE.Vector3(x,-4.75,-20),new THREE.Vector3(0,0,1))
+  .intersectObject(mesh)[0].uv.x;
+ const compact=createD2ShemaghMode('draped',cloth,true).children[0];
+ assert.ok(Math.abs((uvAt(bib,1)-uvAt(bib,0))-(uvAt(compact,1)-uvAt(compact,0)))<1e-6,
+  'compact drape keeps the same physical pixel pitch as the full-size drape');
 });

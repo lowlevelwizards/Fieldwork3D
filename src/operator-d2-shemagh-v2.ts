@@ -6,6 +6,13 @@ export type D2ShemaghMode='draped'|'face-wrap'|'head-wrap';
 type Point=readonly [number,number,number];
 type UV=readonly [number,number];
 type Ring=readonly [Point,Point,Point,Point];
+// One coarse texel pitch for the body, crown and sewn border.
+const WEAVE_SIZE=64,WEAVE_PITCH=1.8,DRAPE_SLOPE=.49;
+const drapePitch=WEAVE_PITCH*Math.hypot(1,DRAPE_SLOPE);
+function bibChart(compact:boolean){
+ return {center:compact?48:16,origin:37,topY:-3.34,pointY:compact?-7.30:-8.72,
+  hemY:compact?-5.65:-6.31,hemHalf:compact?2.65:3.45,frontHalf:compact?4.32:4.95};
+}
 const rim=(left:number,right:number,front:number,back:number,
  frontLeft:number,frontRight=frontLeft,rearLeft=frontLeft,rearRight=frontRight):Ring=>
  [[left,frontLeft,front],[right,frontRight,front],
@@ -18,7 +25,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  let shoulderFoldStart=0;
  // With the seam at the nape, adjacent panels share the same cloth phase.
  // Unwrap each panel around its first vertex; RepeatWrapping joins the nape.
- const wrapped=([x,y,z]:Point):UV=>[.5+Math.atan2(x,-z)/(2*Math.PI),(34+y*3)/128];
+ const wrapped=([x,y,z]:Point):UV=>[.5+Math.atan2(x,-z)/(2*Math.PI),(17+y*WEAVE_PITCH)/WEAVE_SIZE];
  const panel=(points:readonly Point[],map:(p:Point)=>UV=wrapped)=>{
   const [a]=points, seam=map(a)[0];
   for(let i=1;i+1<points.length;i++)for(const point of [a,points[i],points[i+1]]){
@@ -53,22 +60,20 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
   bridge(collar,inner);bridge(lip,collar);bridge(tuck,lip);
   shoulderFoldStart=positions.length/3;
 
-  const drape=(x:number,y:number):Point=>[x,y,-7.44+(y+3.89)*.49];
+  const {center,origin,topY,pointY,hemY,hemHalf,frontHalf}=bibChart(compactChest);
+  const drape=(x:number,y:number):Point=>[x,y,-7.44+(y+3.89)*DRAPE_SLOPE];
   // The shoulder fold and front bib share this exact edge.
-  const frontHalf=compactChest?4.32:4.95;
-  const topLeft=drape(-frontHalf,-3.34),topRight=drape(frontHalf,-3.34);
+  const topLeft=drape(-frontHalf,topY),topRight=drape(frontHalf,topY);
   const shoulders:Ring=[topLeft,topRight,[4.76,-3.24,4.19],[-4.76,-3.24,4.19]];
   const backEdge=rim(-4.62,4.62,-7.15,4.00,-3.54);
-  const hemHalf=compactChest?2.65:3.45,hemY=compactChest?-5.65:-6.31;
   const bottomLeft=drape(-hemHalf,hemY),bottomRight=drape(hemHalf,hemY);
-  const point=drape(0,compactChest?-7.30:-8.72);
-  // Unfold the shoulder into the same chart as the bib. The stepped
-  // band in this chart follows the pointed hem, not the camera axes.
-  const bibMap=(p:Point):UV=>{
-   if(p===point)return [64/128,79/128];
-   if(p===bottomLeft||p===bottomRight)return [(64+Math.sign(p[0])*20)/128,92/128];
-   if(p===topLeft||p===topRight)return [(64+Math.sign(p[0])*26)/128,110/128];
-   return [(64+p[0]*5)/128,118/128];
+  const point=drape(0,pointY);
+  // Unfold the two planes at their common edge. Both bib sizes keep the
+  // same texels per model unit; the compact bib shows less of the pattern.
+  const bibMap=([x,y,z]:Point):UV=>{
+   const along=y>topY?(topY-pointY)*drapePitch+
+    Math.hypot(y-topY,z-topLeft[2])*WEAVE_PITCH:(y-pointY)*drapePitch;
+   return [(center+x*WEAVE_PITCH)/WEAVE_SIZE,(origin+along)/WEAVE_SIZE];
   };
   bridge(shoulders,tuck,0,bibMap);bridge(backEdge,shoulders,1);
   pointedFold(topLeft,topRight,bottomLeft,bottomRight,point,bibMap);
@@ -115,7 +120,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
    panel([temples[1],right,lining(right),lining(temples[1])]);
    panel([left,temples[0],lining(temples[0]),lining(left)]);
    bridge(temples,roof,1);
-   panel([...roof].reverse(),([x,,z])=>[(64+x*4)/128,(32+z*4)/128]);
+   panel([...roof].reverse(),([x,,z])=>[(32+x*WEAVE_PITCH)/WEAVE_SIZE,(17+z*WEAVE_PITCH)/WEAVE_SIZE]);
    const browZ=front+.17*(5.33-templeY)/(roofY-templeY);
    const opening:readonly Point[]=[
     temples[0],[-2.42,5.33,browZ],[2.42,5.33,browZ],temples[1],
@@ -142,29 +147,29 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  return root;
 }
 
-// An original, compact pixel interpretation: knotted net in the field,
- // stepped leaf stitches and a narrow stripe at the sewn edge of the bib.
- // One neutral atlas preserves dye colors and costs no geometry/draw calls.
+// A knotted diamond repeat and a simple, blocky woven stripe. Both motifs
+// use the same square texels; no stipple or finer thread layer at the edge.
 let weaveMap:THREE.DataTexture|undefined;
 export function shemaghWeaveTexture():THREE.DataTexture{
  if(weaveMap)return weaveMap;
- const size=128,bytes=new Uint8Array(size*size*4);
+ const size=WEAVE_SIZE,bytes=new Uint8Array(size*size*4);
+ const charts=[bibChart(false),bibChart(true)];
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  const dx=x%16,dy=y%12;
-  const d=Math.min(dx,16-dx);
-  const line=Math.abs(d-Math.round(Math.min(dy,12-dy)*4/3))<=.5;
-  const knot=(d<=1&&(dy<=1||dy>=11))|| (d>=7&&Math.abs(dy-6)<=1);
-  let tone=knot?192:line?226:255;
-  if(y<65)tone=knot?209:line?237:255; // quieter around the face and crown
-  if(y>=75){
-   const off=Math.abs(x+.5-64);
-   // Inward distance from the two lower segments of the sewn edge.
-   const hem=Math.max(79+off*13/20,92+(off-20)*3);
-   const edge=Math.floor(y+.5-hem);
-   const stitch=(x+Math.floor(y/2))%6;
-   if(edge<2)tone=214;
-   else if(edge===2||edge===7)tone=181;
-   else if(edge<7)tone=(edge===4&&stitch<4||edge!==4&&stitch===2)?192:248;
+  const dx=x%8,dy=y%6,d=Math.min(dx,8-dx);
+  const line=d===Math.round(Math.min(dy,6-dy)*4/3);
+  const knot=(d===0&&dy===0)||(d===4&&dy===3);
+  let tone=y<34?(knot?205:line?233:255):(knot?196:line?225:255);
+  if(y>=35){
+   const {center,origin,topY,pointY,hemY,hemHalf,frontHalf}=charts[x<32?0:1];
+   const off=Math.abs(x+.5-center)/WEAVE_PITCH;
+   const hem=off<hemHalf?pointY+(hemY-pointY)*off/hemHalf:
+    hemY+(topY-hemY)*(off-hemHalf)/(frontHalf-hemHalf);
+   const edge=Math.floor(y+.5-(origin+(hem-pointY)*drapePitch));
+   if(off<=frontHalf+1){
+    if(edge<=0)tone=202;
+    else if(edge===1)tone=182;
+    else if(edge===2)tone=x%4<2?200:249;
+   }
   }
   bytes.set([tone,tone,tone,255],(y*size+x)*4);
  }
