@@ -23,11 +23,13 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
   'one chest panel, one raised collar, and tucked edges');
  assert.ok(hit(draped,0,-8,-20)?.z< -9,'center point projects over the chest');
  assert.equal(hit(draped,0,1,-20),undefined,'draped mode leaves the face uncovered');
- assert.ok(hit(draped,0,-.55,-20),'standing collar rises below the jaw');
- assert.ok(hit(draped,5.10,10,0,0,-1,0)?.y< -3.0,'lower fold spreads over the shoulder');
+ assert.ok(hit(draped,0,-1.1,-20),'collar remains below the jaw');
+ assert.ok(hit(draped,5.10,10,0,0,-1,0)?.y< -2.65,'lower fold spreads over the shoulder');
  for(const sign of [-1,1]){
   assert.ok(hit(draped,sign*2,-6,-20),'the main drape is centered');
   assert.ok(hit(draped,sign*3.7,-2.1,-20),'the collar has squared sides');
+  assert.ok(hit(draped,sign*4.2,-1.15,-20)?.z< -5.2,'the collar is not pinched at the top');
+  assert.ok(hit(draped,sign*4.2,-2.98,-20)?.z< -5.2,'the collar meets the lower fold');
   assert.equal(hit(draped,sign*2,-8,-20),undefined,'hem tapers toward one center point');
  }
  assert.ok(hit(face,0,2.75,-20)?.z< -4.5,'high crossover covers the nose');

@@ -24,16 +24,16 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   }
  };
  if(mode==='draped'){
-  // Two folds of the same scarf. A short standing collar ends in a
-  // tucked lip, and the lower fold spreads sideways over both shoulders.
-  const inner=rim(-1.76,1.76,-1.90,1.78,-.52);
-  const collar=rim(-3.77,3.77,-4.06,3.46,-.32);
-  const lip=rim(-4.42,4.42,-5.02,3.97,-2.38);
-  const tuck=rim(-4.20,4.20,-4.83,3.73,-2.57);
+  // Two folds of the same scarf. A squared collar seats into its
+  // lower fold, which spreads sideways over both shoulders.
+  const inner=rim(-1.76,1.76,-1.90,1.78,-1.19);
+  const collar=rim(-4.46,4.46,-5.35,3.96,-1.01);
+  const lip=rim(-4.46,4.46,-5.35,3.96,-3.01);
+  const tuck=rim(-4.31,4.31,-5.26,3.80,-2.08,-2.08,-2.55,-2.55);
   bridge(collar,inner);bridge(lip,collar);bridge(tuck,lip);
 
   const drape=(x:number,y:number):Point=>[x,y,-7.44+(y+3.89)*.49];
-  const topLeft=drape(-5.45,-3.10),topRight=drape(5.45,-3.10);
+  const topLeft=drape(-5.45,-2.70),topRight=drape(5.45,-2.70);
   const shoulders:Ring=[topLeft,topRight,[5.42,-3.24,4.19],[-5.42,-3.24,4.19]];
   const backEdge=rim(-5.22,5.22,-7.15,4.00,-3.54);
   bridge(shoulders,tuck);bridge(backEdge,shoulders,1);
