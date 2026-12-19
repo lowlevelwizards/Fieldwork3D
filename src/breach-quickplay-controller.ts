@@ -1,5 +1,5 @@
 /** Stage 10a: Quick Play worker, progress, cancellation and staged loading.
- * Session creation, rendering, camera and campaign routing remain delegated.
+ * The progress overlay and render hooks also serve campaign startup.
  */
 import type {BreachBootConfig} from './breach-boot-config.ts';
 import type {CampaignMode} from './breach-app-mode.ts';
@@ -106,6 +106,7 @@ let quickPlayReject:((reason:Error)=>void)|null=null;
 let quickPlayClockTimer:ReturnType<typeof setInterval>|null=null;
 let quickPlayStarted=0,quickPlayLastUpdate=0,quickPlayPercent=0;
 const quickPlayPanel=el<HTMLElement>('quickPlayProgress');
+const loadHeading=el<HTMLElement>('missionLoadHeading');
 const quickPlayBar=el<HTMLProgressElement>('quickPlayBar');
 const quickPlayPercentText=el<HTMLOutputElement>('quickPlayPercent');
 const quickPlayRecipeText=el<HTMLElement>('quickPlayRecipe');
@@ -130,6 +131,7 @@ function quickPlayCheckpoint(value:number,stageName:string,detail:string){
    'Rendering first 3D frame':'Rendering the scene',
    'Revealing tactical scene':'Opening the mission',
    'TACTICAL SANDBOX READY':'Mission ready',
+   'CAMPAIGN MISSION READY':'Mission ready',
    'TACTICAL SANDBOX FAILED':'Mission could not load'
   };
   quickPlayStageText.textContent=friendlyStage[stageName]??stageName;
@@ -149,6 +151,21 @@ function finishQuickPlayClock(){
 }
 const allowQuickPlayPaint=()=>new Promise<void>(resolve=>
   requestAnimationFrame(()=>setTimeout(resolve,0)));
+function showStartup(kind:'quick'|'campaign',recipe:string,cancellable:boolean){
+  quickPlayPercent=0;
+  loadHeading.textContent=kind==='campaign'?'PREPARING CAMPAIGN MISSION':'PREPARING TACTICAL SANDBOX';
+  quickPlayPanel.setAttribute('aria-label',kind==='campaign'?'Campaign mission startup':'Tactical sandbox startup');
+  quickPlayBar.setAttribute('aria-label',kind==='campaign'?'Campaign mission load checkpoints':'Quick Play load checkpoints');
+  quickPlayRecipeText.setAttribute('aria-label',kind==='campaign'?'Selected campaign assignment':'Selected mission setup');
+  quickPlayRecipeText.textContent=recipe;
+  quickPlayCancelButton.hidden=!cancellable;
+  quickPlayCancelButton.textContent='CANCEL';
+  quickPlayStarted=performance.now();quickPlayLastUpdate=quickPlayStarted;
+  quickPlayPanel.dataset.state='running';quickPlayPanel.hidden=false;
+  quickPlayClockTick();
+  finishQuickPlayClock();quickPlayClockTimer=setInterval(quickPlayClockTick,1000);
+}
+
 quickPlayCancelButton.addEventListener('click',()=>{
   if(quickPlayPanel.dataset.state==='error'){
     quickPlayPanel.hidden=true;
@@ -190,21 +207,16 @@ async function launchQuickPlay(settings:QuickPlaySettings=configurator.getSettin
   // Never mix samples from different mission startup attempts.
   postReadyRuntimeCapture=null;liveExecutionCapture=null;
   liveExecutionStarted=false;coldRuntimeEvidence=null;
-  quickPlayBusy=true;config.onRuntimeActivityChange?.();quickPlayPercent=0;
-  quickPlayPanel.hidden=false;quickPlayPanel.dataset.state='running';
+  quickPlayBusy=true;config.onRuntimeActivityChange?.();
   // Describe only player-selected setup, never unscouted threats or generated rooms.
   const chosenIncident=settings.incident==='random'?'Random incident':
    (settings.incident.replaceAll('-',' '));
-  quickPlayRecipeText.textContent=chosenIncident+' · '+
+  showStartup('quick',chosenIncident+' · '+
    (settings.mission==='random'?'Random objective':settings.mission)+
    ' · '+(settings.size==='random'?'Random size':settings.size)+
-   ' · '+(settings.seed===null?'Fresh seed':'Seed '+settings.seed);
-  quickPlayCancelButton.hidden=false;quickPlayCancelButton.textContent='CANCEL';
-  quickPlayStarted=performance.now();quickPlayLastUpdate=quickPlayStarted;
+   ' · '+(settings.seed===null?'Fresh seed':'Seed '+settings.seed),true);
   quickPlayCheckpoint(0,'Starting tactical sandbox',
     'Preparing '+scale+' site · seed '+seed);
-  quickPlayClockTick();
-  finishQuickPlayClock();quickPlayClockTimer=setInterval(quickPlayClockTick,1000);
   try{
     await allowQuickPlayPaint();
     if(id!==quickPlayRun)return;
@@ -443,6 +455,50 @@ async function launchQuickPlay(settings:QuickPlaySettings=configurator.getSettin
     console.error('[Quick Play startup]',error);
   }
 }
+ /** Campaign keeps its authoritative reset/briefing; it does not use the
+  * Quick Play worker or change the committed assignment. */
+ async function loadCampaign(start:{
+   title:string;prepare:()=>boolean;enter:()=>void;onError:(error:unknown)=>void;
+ }):Promise<void>{
+   if(quickPlayBusy)return;
+   ++quickPlayRun; // Do not let a queued Quick Play reveal close this overlay.
+   quickPlayBusy=true;config.onRuntimeActivityChange?.();
+   postReadyRuntimeCapture=null;liveExecutionCapture=null;
+   liveExecutionStarted=false;coldRuntimeEvidence=null;
+   try{
+     showStartup('campaign',start.title,false);
+     quickPlayCheckpoint(8,'Preparing the mission','Creating the site and staging your squad');
+     await allowQuickPlayPaint();
+     if(!start.prepare())return;
+     let stage=config.getViewMode()==='plan2d'?null:config.getStage();
+     quickPlayCheckpoint(48,stage?'Building 3D environment':'Preparing the tactical map',
+       'Preparing the site for the tactical view');
+     await allowQuickPlayPaint();
+     try{stage?.applySite(config.getSession().site??null);}
+     catch(error){if(!config.onSceneFailure)throw error;config.onSceneFailure(error);stage=null;}
+     const squad=stage?team(config.getSession()):[];
+     for(let i=0;i<squad.length&&stage;i++){
+       quickPlayCheckpoint(66+Math.floor(20*i/squad.length),'Preparing operator models',
+         'Operator '+(i+1)+' of '+squad.length);
+       await allowQuickPlayPaint();
+       try{stage.prepareOperatorModel(squad[i]);}
+       catch(error){if(!config.onSceneFailure)throw error;config.onSceneFailure(error);stage=null;}
+     }
+     quickPlayCheckpoint(90,'Rendering the scene','Preparing the first tactical view');
+     await allowQuickPlayPaint();
+     config.layout();config.refreshHud();config.renderFirstFrame();
+     quickPlayCheckpoint(100,'CAMPAIGN MISSION READY','Opening the briefing');
+     start.enter();
+   }catch(error){
+     // Release the mask before showing the campaign's existing recovery notice.
+     quickPlayPanel.hidden=true;
+     start.onError(error);
+   }finally{
+     finishQuickPlayClock();
+     quickPlayPanel.hidden=true;
+     quickPlayBusy=false;config.onRuntimeActivityChange?.();
+   }
+ }
  function restoreFavorite(saved:FavoriteMission):void{
    if(config.getMode()==='mission'){
      config.showHelp('FAVORITES PLAY AS QUICK PLAY PRACTICE',3400);return;
@@ -456,7 +512,7 @@ async function launchQuickPlay(settings:QuickPlaySettings=configurator.getSettin
  }
  return {
    restoreFavorite,recordRuntimeFrame,
-   launch:launchQuickPlay,
+   launch:launchQuickPlay,loadCampaign,
    customize:()=>{if(!quickPlayBusy)configurator.open();},
    get configuring(){return configurator.isOpen;},
    get busy(){return quickPlayBusy;},

@@ -82,6 +82,9 @@ export type CampaignFlowHooks={
  handoverAnchor?:HTMLElement;
  refreshHud:()=>void;captureTerminalHandover:(session:Session)=>void;randomSeed:()=>number;
  resetContract:(job:CampaignState['contracts'][number])=>void;
+ missionLoading:()=>boolean;
+ loadCampaignMission:(start:{title:string;prepare:()=>boolean;enter:()=>void;
+   onError:(error:unknown)=>void})=>Promise<void>;
  launchQuickPlay:()=>void|Promise<void>;
  launchTraining:()=>void;
  openReplayLibrary:()=>void;openMenuStudio:()=>void;
@@ -519,7 +522,7 @@ const campaignScreen=new CampaignScreen({
  openMenuStudio:()=>config.openMenuStudio(),
  chooseContract:(id,openingReadiness)=>{
   const previous=model.campaign;
-  if(!previous)return;
+  if(!previous||config.missionLoading())return;
   if(!campaignSquadPresent(previous)){
    void showFieldworkNotice('Squad incomplete','Assign fit or restricted-duty personnel, or remove unavailable members before accepting an assignment.');return;
   }
@@ -695,42 +698,59 @@ function showCampaignHome(){
  model.mode='home';campaignScreen.home(model.campaign,config.getCampaignSlot());
 }
 function deployCampaignContract(){
- if(!model.campaign?.activeContractId)return;
- if(!campaignSquadPresent(model.campaign)){
+ const career=model.campaign;
+ if(!career?.activeContractId||config.missionLoading())return;
+ const originMode=model.mode;
+ if(!campaignSquadPresent(career)){
   void showFieldworkNotice('Squad incomplete',
    'Unavailable personnel cannot deploy. Assign fit or medically cleared restricted-duty personnel, or reduce the deployment team.');
   showCampaignHome();return;
  }
  if(config.carryMode==='unified'){
-  const failure=campaignCarryPreflight(model.campaign);
+  const failure=campaignCarryPreflight(career);
   if(failure){void showFieldworkNotice('Equipment cannot fit',failure);showCampaignHome();return;}
  }
  preGoPrep.close();
- const job=model.campaign.contracts.find(k=>k.id===model.campaign!.activeContractId);
+ const job=career.contracts.find(k=>k.id===career.activeContractId);
  if(!job)return;
- model.mode='mission';
- const deployment=campaignDeploymentSettings(model.campaign,job);
- model.intel=deployment.intel;
- model.scale=deployment.scale;
- config.siteSize.textContent='MAP SIZE · '+model.scale.toUpperCase();
- try{config.resetContract(job);}catch(error){
-  console.error('[Campaign] Unable to create deployment',error);
-  void showFieldworkNotice('Deployment unavailable','Unable to establish safe staging for this assignment. The committed assignment is retained; no operation has been recorded.');
-  showCampaignHome();return;
- }
- if(job.recoveryOperatorId&&
-    !installMissingPersonRecovery(config.getSession(),job.recoveryOperatorId,
-     model.campaign.operators.find(o=>o.id===job.recoveryOperatorId)?.appearanceSeed)){
-  void showFieldworkNotice('Recovery mission unavailable',
-   'Unable to establish a transportable casualty at this site.');
-  showCampaignHome();return;
- }
- setObjectiveIntelLevel(config.getSession(),contractObjectiveIntel(job));
- // Capture AFTER reset: the reset pathway invalidates prior mission state.
- deployedIncident=deployedDispatchIncident(model.campaign,job.id);
- campaignScreen.hide();
- preGoPrep.setAvailable(true);
- config.showBriefing();
+ let recoveryUnavailable=false;
+ campaignScreen.root.inert=true;
+ void config.loadCampaignMission({
+  title:job.title,
+  prepare:()=>{
+   // Nothing should replace a different career if navigation won the first paint.
+   if(model.campaign!==career||model.mode!==originMode)return false;
+   model.mode='mission';
+   const deployment=campaignDeploymentSettings(career,job);
+   model.intel=deployment.intel;
+   model.scale=deployment.scale;
+   config.siteSize.textContent='MAP SIZE · '+model.scale.toUpperCase();
+   config.resetContract(job);
+   if(job.recoveryOperatorId&&
+      !installMissingPersonRecovery(config.getSession(),job.recoveryOperatorId,
+       career.operators.find(o=>o.id===job.recoveryOperatorId)?.appearanceSeed)){
+    recoveryUnavailable=true;
+    throw new Error('Missing person recovery staging failed');
+   }
+   setObjectiveIntelLevel(config.getSession(),contractObjectiveIntel(job));
+   // Capture AFTER reset: the reset pathway invalidates prior mission state.
+   deployedIncident=deployedDispatchIncident(model.campaign,job.id);
+   return true;
+  },
+  enter:()=>{
+   campaignScreen.hide();
+   preGoPrep.setAvailable(true);
+   config.showBriefing();
+  },
+  onError:error=>{
+   console.error('[Campaign] Unable to create deployment',error);
+   campaignScreen.root.inert=false;
+   showCampaignHome();
+   void showFieldworkNotice(recoveryUnavailable?'Recovery mission unavailable':'Deployment unavailable',
+    recoveryUnavailable?'Unable to establish a transportable casualty at this site.':
+     'Unable to establish safe staging for this assignment. The committed assignment is retained; no operation has been recorded.');
+  }
+ }).finally(()=>{campaignScreen.root.inert=false;});
 }
 function returnAfterCampaignMission(){
  if(model.mode==='mission'&&(config.getSession().phase==='won'||config.getSession().phase==='lost')){
@@ -741,6 +761,7 @@ function returnAfterCampaignMission(){
  return false;
 }
 backButton.addEventListener('click',()=>{
+ if(config.missionLoading())return;
  if(model.mode==='mission'&&config.getSession().phase==='running')return;
  if(returnAfterCampaignMission())return;
  if(model.campaign)showCampaignHome();
