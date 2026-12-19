@@ -52,7 +52,7 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   const bottomLeft=drape(-3.45,-6.31),bottomRight=drape(3.45,-6.31);
   const point=drape(0,-8.72);
   pointedFold(topLeft,topRight,bottomLeft,bottomRight,point);
- }else if(mode==='face-wrap'){
+ }else{
   // One shallow fold down the center and one flat plane per cheek.
   // Keep the nose point low and leave the torso-bound drape alone.
   const edge=rim(-4.42,4.42,-4.82,4.32,1.73,1.73,.72,.72);
@@ -69,45 +69,17 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
    panel(lower[j],lower[i],upper[i],upper[j]);
    panel(upper[j],upper[i],lining(upper[i]),lining(upper[j]));
   }
- }else{
-  // Square, flat cloth crown: no crown taper or bevels. Keep the
-  // lower face and open eye strip part of the same head wrap.
-  const half=4.72;
-  const cuff=rim(-half,half,-half,half,4.47);
-  const rear=half;
-  const upper:readonly Point[]=[
-   [-half,2.42,-3.80],[-2.80,3.16,-4.95],
-   [2.74,3.16,-4.95],[half,2.42,-3.72],cuff[2],cuff[3]];
-  const hem:readonly Point[]=[
-   [-half,-1.05,-3.80],[-2.80,-.79,-4.95],
-   [2.74,-.79,-4.95],[half,-.85,-3.72],
-   [half,-.45,rear],[-half,-.86,rear]];
-  const tucked=(p:Point):Point=>[p[0]*.86,p[1]-.10,p[2]*.83];
-  for(let i=0;i<upper.length;i++){
-   const j=(i+1)%upper.length;
-   panel(upper[i],upper[j],hem[j],hem[i]);
-   panel(hem[i],hem[j],tucked(hem[j]),tucked(hem[i]));
-   if(i<3)panel(upper[j],upper[i],tucked(upper[i]),tucked(upper[j]));
+  if(mode==='head-wrap'){
+   // Use the exact lower-face wrap in both modes. The square crown
+   // joins the same cheek and nape planes, leaving the front open at eye level.
+   const half=edge[1][0],back=edge[2][2],front=back-2*half;
+   const brow=rim(-half,half,front,back,4.47);
+   const roof=rim(-half,half,front,back,7.64);
+   bridge(edge,brow,1);
+   bridge(brow,roof);
+   panel(...[...roof].reverse());
+   panel(brow[0],brow[1],lining(brow[1]),lining(brow[0]));
   }
-  // The eye slit is open at the front. The cloth joins around the
-  // temples and nape, instead of looking like a hat over a separate mask.
-  const roof=rim(-half,half,-half,half,7.64);
-  bridge(cuff,roof);
-  panel(...[...roof].reverse());
-  panel(upper[3],cuff[1],cuff[2]);
-  panel(cuff[3],cuff[0],upper[0]);
-  const innerFront=(p:Point):Point=>[p[0]*.90,p[1]+.20,p[2]*.90];
-  panel(cuff[0],cuff[1],innerFront(cuff[1]),innerFront(cuff[0]));
-  // One wedge folded over its own back edge, with front and back faces.
-  const a:Point=[-4.82,6.09,1.90],b:Point=[-4.46,5.62,4.96];
-  const c:Point=[-5.69,-1.24,5.37],d:Point=[-6.11,-.77,2.46];
-  panel(a,d,c,b);
-  const inside=(p:Point):Point=>[p[0]+.32,p[1],p[2]-.22];
-  panel(inside(b),inside(c),inside(d),inside(a));
-  panel(a,b,inside(b),inside(a));
-  panel(d,inside(d),inside(c),c);
-  panel(a,inside(a),inside(d),d);
-  panel(b,c,inside(c),inside(b));
  }
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));

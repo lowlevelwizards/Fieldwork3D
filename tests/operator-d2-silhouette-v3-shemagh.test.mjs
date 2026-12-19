@@ -46,7 +46,11 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  assert.equal(hit(face,3,-4.5,-20),undefined,'only the front panel drops past the jaw');
  assert.equal(hit(face,0,6,-20),undefined,'no crown on face wrap');
  assert.ok(hit(head,0,5,-20),'head wrap covers the brow');
- for(const x of [-4.6,4.6])for(const z of [-4.6,4.6])
+ const faceVertices=face.children[0].geometry.getAttribute('position').array;
+ const headVertices=head.children[0].geometry.getAttribute('position').array;
+ assert.deepEqual(headVertices.slice(0,faceVertices.length),faceVertices,
+  'the full head wrap starts with the exact same lower-face mesh');
+ for(const x of [-4.3,4.3])for(const z of [-4.4,4.2])
   assert.ok(Math.abs((hit(head,x,12,z,0,-1,0)?.y??0)-7.64)<1e-5,
    'the square top retains its full height at all four corners');
  for(const x of [-2.2,0,2.2]){
@@ -59,11 +63,11 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
  for(let y=0;y<7.25;y+=.25)
   assert.ok(hit(head,0,y,20,0,0,-1)?.z>4,'continuous crown and nape, Y='+y);
  assert.ok(hit(head,0,1,-20)?.z< -4.5,'head wrap keeps the lower face covered');
- assert.ok(hit(head,0,2.75,-20)?.z< -4.5,'head wrap covers the nose under the eye slit');
- assert.equal(hit(head,0,-5,-20),undefined,'head wrap retains a different silhouette from the front drape');
+ assert.ok(hit(head,0,2.13,-20)?.z< -4.9,'head wrap keeps the same centered nose fold');
+ assert.equal(hit(head,0,-5,-20),undefined,'the shared drape is mounted to the torso');
  const bounds=new THREE.Box3().setFromObject(head);
- assert.ok(bounds.max.y>7.45&&bounds.max.y<7.70&&bounds.min.x< -6&&bounds.max.z>5,
-  'low crown and off-side rear fold break the balaclava profile');
+ assert.ok(bounds.max.y>7.45&&bounds.max.y<7.70&&Math.abs(bounds.min.x+4.42)<1e-5&&bounds.max.z<4.33,
+  'square crown stays the same width as the cheeks with no extra tail');
 });
 test('visible drape and wraps are flat panels, not triangulated shading facets',()=>{
  const [draped,face,head]=createD2FabricWrap('shemagh',cloth).children;
@@ -107,7 +111,8 @@ test('chest drape stays with the torso through a head turn and mode changes',()=
   assert.ok(drape.visible);
   assert.ok(drape.getWorldPosition(new THREE.Vector3()).distanceTo(initial)<1e-6);
   apply('head-wrap');
-  assert.equal(drape.visible,false);
+  assert.ok(drape.visible,'the full wrap uses the same shoulder and chest fold');
+  assert.equal(drape.geometry.drawRange.start,shoulderFoldStart);
   apply('head-wrap','ach');
   assert.ok(drape.visible,'helmet fallback uses the complete lower face wrap');
   const wrap=layers.facewear.shemagh.children.find(o=>o.userData.modelAxes);

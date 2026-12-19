@@ -504,10 +504,10 @@ export function updateWardrobeHeadLayers(layers:WardrobeHeadLayers,
    state.visible=state.userData.d2WrapMode===desired;
   if(id==='shemagh'&&layers.shemaghChest){
    const drape=layers.shemaghChest;
-   drape.visible=assembly.facewear===id&&(desired==='draped'||desired==='face-wrap');
-   // In face-wrap mode the lifted cloth replaces the standing collar.
+   drape.visible=assembly.facewear===id;
+   // In either raised mode the lifted cloth replaces the standing collar.
    // Keep the same torso-bound shoulder fold and chest point.
-   const start=desired==='face-wrap'?drape.userData.shoulderFoldStart:0;
+   const start=desired==='draped'?0:drape.userData.shoulderFoldStart;
    if(drape.geometry.drawRange.start!==start)
     drape.geometry.setDrawRange(start,drape.geometry.getAttribute('position').count-start);
   }
