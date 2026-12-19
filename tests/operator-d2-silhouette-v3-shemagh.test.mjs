@@ -19,6 +19,8 @@ test('shemagh has one low-poly mesh in each of three distinct silhouettes',()=>{
   assert.ok(mode.children[0].geometry.getAttribute('position').count/3<=64,
    'broad cloth panels, no dense stepped tessellation');
  }
+ assert.ok(draped.children[0].geometry.getAttribute('position').count/3<=26,
+  'one chest panel, one collar fold, and tucked edges');
  assert.ok(hit(draped,-2.7,-7,-20)?.z< -7,'the outboard corner projects over the chest');
  assert.equal(hit(draped,0,1,-20),undefined,'draped mode leaves the face uncovered');
  assert.equal(hit(draped,2.6,-6,-20),undefined,'opposite chest remains open');
@@ -44,7 +46,7 @@ test('visible drape and wraps are flat panels, not triangulated shading facets',
  const normal=(mode,x,y)=>new THREE.Raycaster(
   new THREE.Vector3(x,y,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mode)[0]?.face.normal;
- for(const [mode,p,q] of [[draped,[-3,-5],[-2.5,-6]],[face,[0,-.25],[2,-.25]],[head,[-2,5],[2,6]]]){
+ for(const [mode,p,q] of [[draped,[-4.2,-6.5],[-.9,-5]],[face,[0,-.25],[2,-.25]],[head,[-2,5],[2,6]]]){
   const a=normal(mode,...p),b=normal(mode,...q);
   assert.ok(a&&b&&a.z<-.8&&a.dot(b)>1-1e-6,'one plane across the visible face');
  }

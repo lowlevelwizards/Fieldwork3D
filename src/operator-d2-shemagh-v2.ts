@@ -24,25 +24,28 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material):
   }
  };
  if(mode==='draped'){
-  // Close collar on three sides; the fourth edge opens into a single
-  // broad sheet carried by the left shoulder, not a symmetrical bib.
-  const collar=rim(-2.90,2.88,-3.90,3.02,-1.18);
+  // One shoulder fold and one uninterrupted planar face. The short,
+  // offset silhouette does the work, not a series of shaded creases.
+  const collar=rim(-2.86,2.83,-3.92,3.02,-1.23);
   const neck=rim(-1.65,1.65,-1.70,1.70,-1.44);
-  const base=rim(-4.25,3.27,-4.42,3.86,-3.25,-2.95,-3.30,-3.15);
+  const base=rim(-4.12,3.12,-4.24,3.70,-3.12,-2.81,-3.30,-3.15);
   bridge(base,collar,1);bridge(collar,neck);
-  const fall=(x:number,y:number):Point=>[x,y,-7.70+(y+4)*.41];
-  const tip=fall(-2.65,-7.94),outer=fall(-5.38,-6.14);
-  const shoulder=fall(-5.75,-3.54),inner=fall(.96,-3.74);
-  const end=fall(-1.72,-7.84);
-  panel(shoulder,inner,end,tip,outer);
-  panel(collar[0],collar[1],inner,shoulder);
-  panel(collar[1],base[1],inner);
-  panel(base[0],collar[0],shoulder);
-  // Return the outline under itself so the corner still reads from the side.
-  const tucked=(p:Point):Point=>[p[0]*.97,p[1]+.22,p[2]+.42];
-  const hem=[shoulder,outer,tip,end,inner];
-  for(let i=0;i<hem.length-1;i++)
-   panel(hem[i],hem[i+1],tucked(hem[i+1]),tucked(hem[i]));
+
+  const cloth=(x:number,y:number):Point=>[x,y,-7.40+(y+3.35)*.44];
+  const topLeft=cloth(-5.54,-3.35),topRight=cloth(1.24,-3.35);
+  const bottomLeft=cloth(-4.55,-7.51),bottomRight=cloth(-.72,-8.14);
+  panel(topLeft,topRight,bottomRight,bottomLeft);
+  panel(collar[0],collar[1],topRight,topLeft);
+
+  // The small return tucks away from the camera underneath the sheet.
+  const inset=([x,y,z]:Point):Point=>[x*.96,y+.23,z+.27];
+  const edge=[topLeft,bottomLeft,bottomRight,topRight];
+  for(let i=0;i<edge.length-1;i++){
+   const a=edge[i],b=edge[i+1];
+   panel(a,b,inset(b),inset(a));
+  }
+  panel(topLeft,base[0],collar[0]);
+  panel(collar[1],base[1],topRight);
  }else{
   const full=mode==='head-wrap';
   const cuff=rim(-4.56,4.33,-4.56,4.52,4.62,4.62,3.94,3.30);
