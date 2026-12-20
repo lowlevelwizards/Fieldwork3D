@@ -197,15 +197,16 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
  const {data,width}=shemaghWeaveTexture().image;
  assert.equal(width,64,'restore the coarse diamond weave atlas');
  const sample=(x,y)=>data[(y*width+x)*4];
- const stitches=(row,offset=0)=>Array.from({length:16},(_,i)=>sample(i+offset,row));
- const base=SHEMAGH_PALETTE.olive.cloth>>16;
- assert.notEqual(sample(8,0),base,'the diamond has an actual woven line');
- assert.equal(sample(0,0),base,'the diamond has an open field');
- assert.deepEqual(stitches(56),stitches(15,3),'the upper fold uses the same weave with an offset');
- for(let row=32;row<54;row++){
-  assert.deepEqual(stitches(row),stitches(row%8),'the drape continues the same web without a border');
-  assert.deepEqual(stitches(row,16),stitches(row),'the web repeats across the drape');
+ const clothValue=SHEMAGH_PALETTE.olive.cloth>>16;
+ assert.equal(sample(2,0),clothValue,'the weave has open cloth');
+ assert.ok(sample(0,0)<sample(1,1)&&sample(1,1)<clothValue,'knots stand out from finer connecting threads');
+ for(let row=0;row<28;row++)for(let x=0;x<8;x++){
+  assert.equal(sample(x,row),sample(x+8,row),'the original repeat is eight texels wide');
+  assert.equal(sample(x,row),sample(x,row+6),'the original repeat is six texels tall');
  }
+ assert.notEqual(sample(16,37),sample(16,43),'the pointed binding has a separate tone');
+ assert.notDeepEqual(Array.from({length:8},(_,x)=>sample(x,54)),Array.from({length:8},(_,x)=>sample(x,0)),
+  'the upper course is cut on the bias');
  const uvAt=(mesh,x)=>new THREE.Raycaster(new THREE.Vector3(x,-4.75,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mesh)[0].uv.x;
  const compact=createD2ShemaghMode('draped',cloth,true).children[0];
@@ -231,13 +232,14 @@ test('authored yarn colors share one coarse texture shape, including inverted co
   const atlas=shemaghWeaveTexture(id);
   assert.equal(atlas,shemaghWeaveTexture(id),'shared per dye');
   if(id==='winter-white')continue; // Legacy keeps the previous lit-color ramp exactly.
-  const yarn=[16,8,0].reduce((hex,shift)=>{
+  const mix=amount=>[16,8,0].reduce((hex,shift)=>{
    const start=(base>>shift)&255,end=(thread>>shift)&255;
-   return hex|(Math.round(start+(end-start)*.56)<<shift);
+   return hex|(Math.round(start+(end-start)*amount)<<shift);
   },0);
-  assert.equal(rgb(atlas,2,0),base,'the openings use the cloth color');
-  assert.equal(rgb(atlas,8,0),yarn,'the web has one consistent yarn shade');
-  assert.equal(rgb(atlas,8,40),yarn,'the same yarn continues on the drape');
+  assert.equal(rgb(atlas,2,0),base,'the openings use the existing cloth color');
+  assert.equal(rgb(atlas,0,0),mix(50/128),'knots use the existing yarn color');
+  assert.equal(rgb(atlas,1,1),mix(22/128),'fine threads use the lighter weave tone');
+  assert.equal(rgb(atlas,16,37),mix(44/128),'the original quiet binding follows the tip');
  }
  assert.ok(SHEMAGH_PALETTE.brown.cloth<SHEMAGH_PALETTE.brown.thread);
  assert.ok(SHEMAGH_PALETTE.black.cloth<SHEMAGH_PALETTE.black.thread);
@@ -257,5 +259,5 @@ test('shemagh swatch shows the open weave using actual atlas pixels',()=>{
   const source=((27-row)*texture.width+8)*4,length=canvas.width*4;
   assert.deepEqual(pixels.slice(row*length,(row+1)*length),new Uint8ClampedArray(texture.data.slice(source,source+length)));
  }
- assert.equal(new Set(Array.from({length:pixels.length/4},(_,i)=>pixels[i*4])).size,2);
+ assert.equal(new Set(Array.from({length:pixels.length/4},(_,i)=>pixels[i*4])).size,3);
 });

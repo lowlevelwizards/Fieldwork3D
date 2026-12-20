@@ -168,14 +168,26 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  return root;
 }
 
-// The original broad, stepped diamond web, with the same weave on
-// the drape and collar. Shift the upper fold instead of adding trim.
-function clothInk(x:number,y:number){
- const upper=y>=FOLD_ROW;
- const dx=(x+(upper?3:0))%16;
- const dy=(y-(upper?UPPER_PHASE[1]:0))%8;
- const diamond=Math.min(dx,16-dx)+2*Math.min(dy,8-dy);
- return diamond>=7&&diamond<=9?.56:0;
+// The early 64px weave: small pixel knots, a finer connecting web,
+// and a quiet binding that follows the pointed edge.
+const bibCharts=[bibChart(false),bibChart(true)];
+function wovenTone(x:number,y:number){
+ const upper=y>=FOLD_ROW,row=y-FOLD_ROW;
+ const dx=(upper?x+4+row:x)%8,dy=(upper?row+2:y)%6,d=Math.min(dx,8-dx);
+ if(y>=35&&!upper){
+  const {center,origin,topY,pointY,hemY,hemHalf,frontHalf}=bibCharts[x<32?0:1];
+  const off=Math.abs(x+.5-center)/WEAVE_PITCH;
+  const hem=off<hemHalf?pointY+(hemY-pointY)*off/hemHalf:
+   hemY+(topY-hemY)*(off-hemHalf)/(frontHalf-hemHalf);
+  const edge=Math.floor(y+.5-(origin+(hem-pointY)*drapePitch));
+  if(off<=frontHalf+1){
+   if(edge<=1)return 211;
+   if(edge===2)return 235;
+  }
+ }
+ const knot=(d===0&&dy===0)||(d===4&&dy===3);
+ const line=d===Math.round(Math.min(dy,6-dy)*4/3);
+ return y<34||upper?(knot?205:line?233:255):(knot?196:line?225:255);
 }
 // One cached atlas per used dye, shared by all rigs and both UI pickers.
 const weaveMaps=new Map<ShemaghColor,THREE.DataTexture>();
@@ -194,32 +206,12 @@ export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):TH
   return Math.round(base+(yarn-base)*amount);
  };
  const size=WEAVE_SIZE,bytes=new Uint8Array(size*size*4);
- const charts=legacyRamp?[bibChart(false),bibChart(true)]:[];
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  let rgba:number[];
-  if(legacyRamp){
-   const upper=y>=FOLD_ROW,row=y-FOLD_ROW;
-   const oldX=(upper?x+4+row:x)%8,oldY=(upper?row+2:y)%6,d=Math.min(oldX,8-oldX);
-   const oldKnot=(d===0&&oldY===0)||(d===4&&oldY===3);
-   const oldLine=d===Math.round(Math.min(oldY,6-oldY)*4/3);
-   let previousTone=y<34||upper?(oldKnot?205:oldLine?233:255):(oldKnot?196:oldLine?225:255);
-   if(y>=35&&!upper){
-    const {center,origin,topY,pointY,hemY,hemHalf,frontHalf}=charts[x<32?0:1];
-    const off=Math.abs(x+.5-center)/WEAVE_PITCH;
-    const hem=off<hemHalf?pointY+(hemY-pointY)*off/hemHalf:
-     hemY+(topY-hemY)*(off-hemHalf)/(frontHalf-hemHalf);
-    const edge=Math.floor(y+.5-(origin+(hem-pointY)*drapePitch));
-    if(off<=frontHalf+1){
-     if(edge<=1)previousTone=211;
-     else if(edge===2)previousTone=235;
-    }
-   }
-   rgba=legacyRamp.get(previousTone)!;
-  }else{
-   const ink=clothInk(x,y);
-   rgba=[channel(16,ink),channel(8,ink),channel(0,ink),255];
-  }
-  bytes.set(rgba,(y*size+x)*4);
+  const tone=wovenTone(x,y);
+  // Keep the subtle contrast of the original while using each current
+  // cloth/yarn pairing rather than a neutral multiplier on the fabric.
+  const ink=(255-tone)/128;
+  bytes.set(legacyRamp?.get(tone)??[channel(16,ink),channel(8,ink),channel(0,ink),255],(y*size+x)*4);
  }
  const texture=new THREE.DataTexture(bytes,size,size);
  texture.name='Shemagh pixel weave: '+color;
