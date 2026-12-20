@@ -168,48 +168,21 @@ export function createD2ShemaghMode(mode:D2ShemaghMode,material:THREE.Material,c
  return root;
 }
 
-// The current atlas uses two texels per UV-grid unit, giving the fine
-// threads room to read without flattening the knots into the same weight.
-const WEAVE_DETAIL=2;
-const WING_ROW=[
- '...##.....##...',
- '..####...####..',
- '....#######....',
- '......###......',
- '.......#.......',
-] as const;
-
-function clothInk(x:number,y:number,bold:boolean){
- const dark=bold?1:.94;
- // The two bib islands are cuts from cloth folded on the bias, not a
- // full-atlas trim. A single intact border crosses each bib diagonally.
- if(y>=68&&y<108){
-  const center=x<64?32:96;
-  const across=x-center;
-  const fromBand=y-87-Math.floor(across*.75);
-  if(Math.abs(across)<=22&&fromBand>=-8&&fromBand<=9){
-   if((fromBand>=-1&&fromBand<=1)||fromBand===-4||fromBand===4)return dark;
-   return WING_ROW[9-fromBand]?.[(across+37)%15]==='#'?dark:0;
-  }
- }
- const folded=y>=FOLD_ROW*WEAVE_DETAIL;
- const v=(y-(folded?UPPER_PHASE[1]*WEAVE_DETAIL:0))%16;
- // Thirteen shorter courses round the cloth, with the final course
- // shortened to close cleanly at the nape. Keep the rectangular knots
- // stronger than the open web even on the small model.
- const col=(x+(folded?7:0))%128;
- const u=col>=120?Math.floor((col-120)*10/8):col%10;
- const cross=Math.floor(v*10/16);
- if((v<=1&&(u<=1||u===9))||(v>=8&&v<=9&&u>=4&&u<=6))return dark;
- if(u===cross||((u+cross)%10===0))return bold?.60:.56;
- return 0;
+// The original broad, stepped diamond web, with the same weave on
+// the drape and collar. Shift the upper fold instead of adding trim.
+function clothInk(x:number,y:number){
+ const upper=y>=FOLD_ROW;
+ const dx=(x+(upper?3:0))%16;
+ const dy=(y-(upper?UPPER_PHASE[1]:0))%8;
+ const diamond=Math.min(dx,16-dx)+2*Math.min(dy,8-dy);
+ return diamond>=7&&diamond<=9?.56:0;
 }
 // One cached atlas per used dye, shared by all rigs and both UI pickers.
 const weaveMaps=new Map<ShemaghColor,THREE.DataTexture>();
 export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):THREE.DataTexture{
  const cached=weaveMaps.get(color);
  if(cached)return cached;
- const {cloth,thread,boldBorder}=SHEMAGH_PALETTE[color];
+ const {cloth,thread}=SHEMAGH_PALETTE[color];
  // Bake the exact previous material × grayscale texture for saved Winter White.
  const legacyRamp=color==='winter-white'?new Map([196,205,211,225,233,235,255].map(tone=>{
   const factor=new THREE.Color().setRGB(tone/255,tone/255,tone/255,THREE.SRGBColorSpace);
@@ -220,7 +193,7 @@ export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):TH
   const base=(cloth>>shift)&255,yarn=(thread>>shift)&255;
   return Math.round(base+(yarn-base)*amount);
  };
- const size=WEAVE_SIZE*(legacyRamp?1:WEAVE_DETAIL),bytes=new Uint8Array(size*size*4);
+ const size=WEAVE_SIZE,bytes=new Uint8Array(size*size*4);
  const charts=legacyRamp?[bibChart(false),bibChart(true)]:[];
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   let rgba:number[];
@@ -243,7 +216,7 @@ export function shemaghWeaveTexture(color:ShemaghColor=SHEMAGH_DEFAULT_COLOR):TH
    }
    rgba=legacyRamp.get(previousTone)!;
   }else{
-   const ink=clothInk(x,y,!!boldBorder);
+   const ink=clothInk(x,y);
    rgba=[channel(16,ink),channel(8,ink),channel(0,ink),255];
   }
   bytes.set(rgba,(y*size+x)*4);

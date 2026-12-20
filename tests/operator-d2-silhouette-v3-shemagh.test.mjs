@@ -195,24 +195,17 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
   assert.ok(intersection?.uv?.y>=37/64,'lower edges stay in the woven band chart');
  }
  const {data,width}=shemaghWeaveTexture().image;
- assert.equal(width,128,'fine threads have room to resolve on the existing UV grid');
+ assert.equal(width,64,'restore the coarse diamond weave atlas');
  const sample=(x,y)=>data[(y*width+x)*4];
- const stitches=(row,offset=0)=>Array.from({length:20},(_,i)=>sample(i+offset,row));
- assert.notDeepEqual(stitches(112),stitches(30),'the course shifts visibly');
- assert.deepEqual(stitches(112),stitches(30,7),'same weave and scale, not a second pattern');
- const base=SHEMAGH_PALETTE.olive.cloth>>16,band=sample(32,87);
- assert.notEqual(band,base);
- const stripeAt=(x,center)=>87+Math.floor((x-center)*.75);
- for(const center of [32,96]){
-  for(let x=center-16;x<=center+16;x++){
-   const row=stripeAt(x,center);
-   for(const offset of [-4,-1,0,1,4])assert.equal(sample(x,row+offset),band,'continuous band with two pinstripes');
-   for(const offset of [-3,-2,2,3])assert.equal(sample(x,row+offset),base,'visible cloth separates the pinstripes');
-  }
-  assert.notEqual(sample(center+12,87),band,'the bib has no level horizontal band');
+ const stitches=(row,offset=0)=>Array.from({length:16},(_,i)=>sample(i+offset,row));
+ const base=SHEMAGH_PALETTE.olive.cloth>>16;
+ assert.notEqual(sample(8,0),base,'the diamond has an actual woven line');
+ assert.equal(sample(0,0),base,'the diamond has an open field');
+ assert.deepEqual(stitches(56),stitches(15,3),'the upper fold uses the same weave with an offset');
+ for(let row=32;row<54;row++){
+  assert.deepEqual(stitches(row),stitches(row%8),'the drape continues the same web without a border');
+  assert.deepEqual(stitches(row,16),stitches(row),'the web repeats across the drape');
  }
- assert.equal(sample(29,stripeAt(29,32)+9),band,'the top of a wing sits beside the bias band');
- assert.notEqual(sample(64,87),band,'the border does not cross the atlas gutter');
  const uvAt=(mesh,x)=>new THREE.Raycaster(new THREE.Vector3(x,-4.75,-20),new THREE.Vector3(0,0,1))
   .intersectObject(mesh)[0].uv.x;
  const compact=createD2ShemaghMode('draped',cloth,true).children[0];
@@ -238,16 +231,13 @@ test('authored yarn colors share one coarse texture shape, including inverted co
   const atlas=shemaghWeaveTexture(id);
   assert.equal(atlas,shemaghWeaveTexture(id),'shared per dye');
   if(id==='winter-white')continue; // Legacy keeps the previous lit-color ramp exactly.
-  assert.equal(rgb(atlas,2,0),base);
-  const mix=amount=>[16,8,0].reduce((hex,shift)=>{
+  const yarn=[16,8,0].reduce((hex,shift)=>{
    const start=(base>>shift)&255,end=(thread>>shift)&255;
-   return hex|(Math.round(start+(end-start)*amount)<<shift);
+   return hex|(Math.round(start+(end-start)*.56)<<shift);
   },0);
-  const yarn=mix(id==='red-white'?1:.94);
-  assert.equal(rgb(atlas,0,0),yarn,'one clearly defined yarn value');
-  assert.equal(rgb(atlas,6,0),base,'the open parts have no half-tone pixels');
-  assert.equal(rgb(atlas,32,87),yarn,'binding uses the denser yarn');
-  assert.equal(rgb(atlas,2,4),mix(id==='red-white'?.60:.56),'the connecting web is finer than the knots');
+  assert.equal(rgb(atlas,2,0),base,'the openings use the cloth color');
+  assert.equal(rgb(atlas,8,0),yarn,'the web has one consistent yarn shade');
+  assert.equal(rgb(atlas,8,40),yarn,'the same yarn continues on the drape');
  }
  assert.ok(SHEMAGH_PALETTE.brown.cloth<SHEMAGH_PALETTE.brown.thread);
  assert.ok(SHEMAGH_PALETTE.black.cloth<SHEMAGH_PALETTE.black.thread);
@@ -261,11 +251,11 @@ test('shemagh swatch shows the open weave using actual atlas pixels',()=>{
   putImageData:sample=>{pixels=sample.data;}
  })};
  createShemaghSwatch({createElement:()=>canvas},'off-white','swatch');
- assert.equal(canvas.width,48);
+ assert.equal(canvas.width,24);
  const texture=shemaghWeaveTexture('off-white').image;
  for(let row=0;row<canvas.height;row++){
-  const source=((55-row)*texture.width+16)*4,length=canvas.width*4;
+  const source=((27-row)*texture.width+8)*4,length=canvas.width*4;
   assert.deepEqual(pixels.slice(row*length,(row+1)*length),new Uint8ClampedArray(texture.data.slice(source,source+length)));
  }
- assert.equal(new Set(Array.from({length:pixels.length/4},(_,i)=>pixels[i*4])).size,3);
+ assert.equal(new Set(Array.from({length:pixels.length/4},(_,i)=>pixels[i*4])).size,2);
 });
