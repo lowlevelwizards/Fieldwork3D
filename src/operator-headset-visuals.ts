@@ -22,7 +22,7 @@ function cup(root:T.Group,name:string,material:T.Material,at:Point,depth:number,
  geo.translate(0,0,-depth/2);geo.rotateY(Math.PI/2);
  const mesh=new T.Mesh(geo,material);mesh.name=name;mesh.position.set(...at);root.add(mesh);
 }
-// Broad, flat forms in a deliberately exaggerated game scale.
+// Preserve the large, flat shapes. Add geometry only where it explains the item.
 const hook:readonly Point[]=[
  [0,1.50,-1.21],[0,1.50,.75],[0,.95,1.26],[0,-1.28,1.26],
  [0,-1.28,-.07],[0,.58,-.07],[0,.58,-1.21]
@@ -37,7 +37,7 @@ const slab:readonly Point[]=[
 function crownBand(root:T.Group,material:T.Material,z:number,depth:number){
  // One solid ribbon; its sides taper into the hinges without stacked blocks.
  const outline=[
-  [-4.97,5.76],[-4.70,6.95],[-3.70,8.34],[3.70,8.34],[4.70,6.95],[4.97,5.76],
+  [-4.97,5.76],[-4.70,6.95],[-3.68,8.12],[3.68,8.12],[4.70,6.95],[4.97,5.76],
   [4.24,5.76],[3.97,6.60],[3.25,7.50],[-3.25,7.50],[-3.97,6.60],[-4.24,5.76]
  ];
  const geo=new T.ExtrudeGeometry(new T.Shape(outline.map(([x,y])=>new T.Vector2(x,y))),
@@ -47,26 +47,31 @@ function crownBand(root:T.Group,material:T.Material,z:number,depth:number){
 }
 export function createHeadsetArt(id:HeadsetId){
  const art=new T.Group();art.name='headset-art-'+id;
- const dark=mat(0x25292a);
+ const dark=mat(0x25292a),rubber=mat(0x373d3c);
  const shell=id==='radio-hook'?dark:mat(HEADSET_COLORS.black.hex);
  const headband=new T.Group(),mounts=new T.Group();
  headband.name='headset-crown-band';mounts.name='headset-yokes';
  if(id==='radio-hook'){
-  cup(art,'ear-receiver',dark,[-4.36,3.40,.47],1.19,hook);
+  cup(art,'ear-hook',rubber,[-4.30,3.49,.45],.70,
+   hook.map(([,y,z])=>[0,y*.90,z*.90]));
+  box(art,'ear-receiver',dark,[-4.44,2.87,1.04],[.96,1.16,1.06]);
+  bar(art,'radio-lead',dark,[-4.38,2.37,1.23],[-4.12,1.53,1.59],.34,.36);
  }else{
   const active=id==='active-comms',profile=active?slab:drum;
   for(const side of [-1,1]){
-   // The soft inner pad meets the head but doesn't outline the main shell.
-   cup(art,'ear-cushion',dark,[side*4.14,2.73,.23],.78,
-    profile.map(([,y,z])=>[0,y*.92,z*.92]));
-   cup(art,'ear-shell',shell,[side*5.10,2.73,.23],1.54,profile);
-   bar(mounts,'short-yoke',dark,[side*5.13,4.40,.40],[side*4.58,5.96,.40],
-    active?.91:1.01,active?1.35:1.92);
+   // Show the soft pad as a single dark layer, not a decorative outline.
+   cup(art,'ear-cushion',dark,[side*4.28,2.73,.23],.83,profile);
+   cup(art,'ear-shell',shell,[side*(active?4.97:4.92),2.73,.23],active?1.26:1.16,
+    profile.map(([,y,z])=>[0,y*.93,z*.94]));
+   bar(mounts,'short-yoke',rubber,[side*5.08,4.31,active?.54:.24],[side*4.57,5.97,.38],
+    active?.67:.76,active?.94:1.32);
   }
-  crownBand(headband,dark,.40,active?1.35:1.92);
+  crownBand(headband,dark,.40,active?1.13:1.64);
   if(active){
-   // Single blunt mic instead of a stick plus a separate capsule.
-   bar(art,'boom-capsule',dark,[-5.84,2.88,-.78],[-5.47,2.01,-3.54],.83,1.02);
+   // The stepped pivot and blunt mic distinguish comms from hearing protection.
+   box(art,'boom-pivot',rubber,[-5.61,2.89,-.91],[.41,.90,.93]);
+   bar(art,'boom-stem',dark,[-5.70,2.69,-1.06],[-5.44,2.06,-3.41],.43,.52);
+   box(art,'boom-capsule',rubber,[-5.38,2.03,-3.53],[.75,.68,.89]);
   }
   art.add(headband,mounts);
  }
@@ -87,9 +92,9 @@ export function fitHeadsetArt(model:ReturnType<typeof createHeadsetArt>,id:Heads
    const s=side==='left'?-1:1,frame=arcFrontAccessoryFrame(head,side);
    const anchor=frame.position.clone();
    if(!covered)anchor.x-=s*.08;
-   const bracket=box(group,'rail-shoe',dark,anchor.toArray(),[1.52,.94,.80]);
+   const bracket=box(group,'rail-shoe',dark,anchor.toArray(),[1.36,.86,.66]);
    bracket.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(frame.right,frame.up,frame.normal));
-   bar(group,'rail-drop-arm',dark,anchor.toArray(),[s*5.48,4.29,.56],.91,1.07);
+   bar(group,'rail-drop-arm',dark,anchor.toArray(),[s*5.39,4.08,.57],.67,.85);
   }
   model.art.add(group);model.rail.set(railKey,group);
  }
