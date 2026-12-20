@@ -210,7 +210,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
        !!placement?.encountered&&placement.encountered!=='clear')&&p.velocity<.5&&p.reload<=0&&!p.aiming&&
        !p.heldRecoveryPitch&&(p.aimBlend??0)<.20&&!p.handlingDecision?.correction;
      const bearing=p.attentionHeading??p.shotHeading??p.heading;
-     const desired=p.handlingDecision?.desired.handling;
+     const desired=p.handlingDecision?.desired?.handling;
      const courtesy=placement?.blocker==='friendly';
      const held=bridge.stationary;
      // Commit only to an already fitted carry. New orders, real movement,
