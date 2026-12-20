@@ -56,6 +56,12 @@ export function beginOperatorAnimationFrame(
  return {scratch,discontinuity,dt:clamp(discontinuity?0:dt,0,.08)};
 }
 
+/** Carry continuity is sampled on a presentation clock. Leaving planning
+ * must not wind it backward to the unadvanced simulation timestamp. */
+export function nextOperatorVisualTime(previous:number,simulation:number,dt:number,reset:boolean){
+ return reset?simulation:Math.max(simulation,previous+Math.max(0,dt));
+}
+
 /** Applied before procedural idle sway/aim offsets; never read the final
  * Euler angles as the next frame's baseline. Deterministic replay resets.
  */

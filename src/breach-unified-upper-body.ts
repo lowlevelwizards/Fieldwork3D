@@ -411,16 +411,22 @@ export function stabilizeHeldElbow(shoulder:THREE.Vector3,target:LimbSolution,
    (!carryCorridor||(carryCorridor==='compact'?compactElbowViolation:carryElbowViolation)(shoulder,candidate.joint,side)<.001)&&
    intrusion(candidate)<=maxIntrusion&&hardDepth(candidate)<=maxHardDepth&&
    (!intersectsTorso(candidate.joint,.25)||intersectsTorso(target.joint,.25));
- for(const advance of [weight,weight+(1-weight)*.18,weight+(1-weight)*.36,
-   weight+(1-weight)*.54,weight+(1-weight)*.72,weight+(1-weight)*.90]){
+ // If the currently shown branch still fits the hand, do not jump to
+ // an alternate elbow across a blocked arc. Expanded searches below are
+ // only for a genuinely obstructed outgoing arm.
+ const canHold=carryCorridor==='compact'&&clear(from);
+ const advances=canHold?[weight]:[weight,weight+(1-weight)*.18,weight+(1-weight)*.36,
+   weight+(1-weight)*.54,weight+(1-weight)*.72,weight+(1-weight)*.90];
+ for(const advance of advances){
    const turn=angle*advance;
    for(const sideOfArc of [direction,-direction]){
      const guide=from.bendPlane.clone().applyAxisAngle(axis,turn*sideOfArc);
      const candidate=solveTwoBone(shoulder,target.effector,10,10,guide,ARM_LIMITS);
-     if(clear(candidate))return candidate;
+     if(clear(candidate)&&(!canHold||candidate.bendPlane.angleTo(target.bendPlane)<angle))
+       return candidate;
    }
  }
- return target;
+ return canHold?from:target;
 }
 
 /** Smooth a bend direction ON the 10+10 arm's shoulder-to-wrist circle.
@@ -531,7 +537,9 @@ export function solveCarryFrame(fit:WeaponFit,shoulders:[THREE.Vector3,THREE.Vec
   }
   const wrist=i===0?fit.support:fit.primary;
   const initial=solveTwoBone(shoulder,wrist,10,10,pole,ARM_LIMITS);
-  if(!intersectsTorso(initial.joint,.1))return initial;
+  // A compressed elbow can bend backward without intersecting the torso.
+  // Use the compact anatomical corridor, not torso overlap alone.
+  if(fit.handling!=='short'&&!intersectsTorso(initial.joint,.1))return initial;
   return constrainCarryElbow(shoulder,wrist,initial,side,armorFront,i===1,true,true);
  };
  const arms:[LimbSolution,LimbSolution]=[arm(0),arm(1)];

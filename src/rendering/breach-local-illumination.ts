@@ -271,6 +271,12 @@ const receiverShade=(world:string,lit:boolean)=>`
    float fwWarm=(fwLocalSample.a-.5)*fwLocalLevel;
    vec3 fwTint=vec3(1.0+fwWarm*.20,1.0+fwWarm*.035,1.0-fwWarm*.27);
    outgoingLight=(outgoingLight*fwLocalGain${lit?'+diffuseColor.rgb*fwLocalLevel*(.24+.20*(1.0-smoothstep(0.0,.62,fwLocalLevel)))':''})*fwTint;
+   // Bright visible light washes out this surface, not the entire view.
+   // Work before tone mapping; keep the low-light/IR assist above unchanged.
+   if(fwLocalOptic>.5){
+    float fwOpticWash=smoothstep(.40,.78,fwLocalSample.r);
+    outgoingLight=mix(outgoingLight,vec3(1.35),fwOpticWash*.66);
+   }
   }
  }
 `;

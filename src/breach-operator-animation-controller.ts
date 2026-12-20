@@ -2494,7 +2494,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(clearanceCarryArms&&!retention&&!releaseLeft&&!releaseRight){
       const shoulder=clearanceCarryArms.shoulders[i];
       const solved=stabilizeHeldElbow(shoulder,clearanceCarryArms.arms[i],
-        arm.bend,sign as -1|1,jointContinuityDt,legacyArmorFront,undefined,!pathOwned);
+        arm.bend,sign as -1|1,jointContinuityDt,legacyArmorFront,undefined,
+        fit.handling==='short'?'compact':!pathOwned);
       arm.bend.copy(solved.bendPlane);arm.outOfReach=false;
       r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
       setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);

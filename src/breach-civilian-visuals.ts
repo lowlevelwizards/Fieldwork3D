@@ -224,7 +224,7 @@ function updateSharedCivilianRig(r:UnifiedCivilianRig,c:CivilianActor,now:number
  const localCollapseY=r.root.position.y;
  if(!transportPatient)r.root.position.set(c.p.x,transportHeight+localCollapseY,c.p.y);
  if(down&&poseSolids&&(pose==='down'||transportPatient))
-   placeGroundedBodyOnFloor(r.character,transportPatient);
+   placeGroundedBodyOnFloor(r.character,transportPatient,physical.fallBlend);
  // The operator skeleton owns gait, planted feet, full-body crouching,
  // hands-up compliance and fall. Keep neutral carrying offset render-only.
  // Tactical renderers place armed actor roots from the Session *outside*

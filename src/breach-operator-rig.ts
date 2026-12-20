@@ -188,7 +188,7 @@ export function createOperatorRig(id:string,side:'blue'|'red',
      cloth,trousers,vest,packFabric,gearFabric,headCloth,headArmor
     ])enableBakedGearAO(kitMaterial);
   hip.position.y=LEG_HIP_HEIGHT;
-  block(hip,0,0,0,8,5,12,trousers);
+  const pelvisBody=block(hip,0,0,0,8,5,12,trousers);
   chest.position.y=26;
   const c=CORE_TORSO_CONTACT;
   const baseTorso=block(chest,c.x,c.y,c.z,
@@ -257,6 +257,13 @@ export function createOperatorRig(id:string,side:'blue'|'red',
       bend:new THREE.Vector3(5,-2,sideSign*7),outOfReach:false});
     void sideSign;
   }
+  // Define anatomical support independently of cosmetic accessories.
+  // The floor finalizer reads these marks only for downed presentation.
+  for(const mesh of [pelvisBody,baseTorso,neckMesh,faceMesh,
+    ...feet.flatMap(f=>[f.upper,f.lower,f.ankleLink]),
+    ...arms.flatMap(a=>[a.upper,a.lower,a.hand])])
+   mesh.userData.fieldworkFloorSupport=true;
+  for(const f of feet)f.shoe.userData.fieldworkFloorSupport='branch';
   // R7.11 Studio-only form-shading masks. Mark skeletal anchors instead of
   // guessing Y thresholds: trousers/thighs and sleeves attached to the bone
   // inherit the exclusion, while shins, hands/gloves and boots opt back in.
@@ -345,6 +352,8 @@ export function createOperatorRig(id:string,side:'blue'|'red',
   const visualKit=createOperatorVisualKit(chest,hip,head,pack,baseTorso,feet,arms,
     {cloth,vest,trousers,packFabric,gearFabric,headCloth,headArmor,
       dark:boot,skin,steel},headCanonicalFrame,lazyAccessories);
+  // The tank top replaces the core torso instead of layering over it.
+  visualKit.casualShirts.cuts['tank-top'].torso.userData.fieldworkFloorSupport='branch';
   // Stage 3A reference nodes only: attached after existing geometry is built.
   // They add no triangles, affect no merging, and change no IK/weapon sockets.
   const garmentFitAnchors=createGarmentFitAnchors({chest,hip,arms,legs:feet});

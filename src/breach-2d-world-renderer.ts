@@ -30,7 +30,7 @@ import {fixtureLightingVisuals,fixtureVisualColor,LIGHT_VISUAL_CAP} from './equi
 import {visibleElectricalDevices,electricalDeviceState} from './ui/electrical-presentation.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {visibleLaserMode} from './equipment-laser-device.ts';
-import {laserGameTrace,LASER_GAME_TINT} from './rendering/breach-laser-game-trace.ts';
+import {discloseLaserTrace,laserGameTrace,laserSceneSurfaces,LASER_GAME_TINT} from './rendering/breach-laser-game-trace.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,droppedFlashlightBeam,OPERATOR_LIGHT_TINT} from './equipment-weapon-light-beam.ts';
 import {sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {visibleLightEmitting,infraredLightEmitting,effectiveOperatorLightKind} from './equipment-weapon-light-operations.ts';
@@ -523,13 +523,16 @@ function renderWeaponLights2D(){
  }
  draw.save();draw.fillStyle='rgba(183,240,205,.12)';
  // D: cosmetic only; restricted films have no recorded endpoint evidence.
+ let laserSurfaces:ReturnType<typeof laserSceneSurfaces>|undefined;
  if(!replaying||replayKnowledge.omniscient)for(const a of lasers){
   if(!presentActor(state,a,replaying&&replayKnowledge.omniscient,null))continue;
   const mode=visibleLaserMode(a,opticView);if(!mode)continue;
   const clearance=weaponClearance({x:a.p.x,z:a.p.y,heading:a.heading,weaponYaw:a.weaponYaw,weapon:a.weapon,weaponConfiguration:a.weaponConfiguration,equipment:a.equipment,aim:a.aim,velocity:a.velocity,recoil:a.recoil,posture:a.posture,shoulderOffset:a.aimSideOffset??0},state.doors,state.coverState,world.walls);
-  const trace=laserGameTrace(clearance.muzzle,mode,cached.blockers);
-  if(!replaying&&!liveVisibility(state,trace.end))continue;
-  const tint=LASER_GAME_TINT[mode];draw.save();draw.strokeStyle=tint;draw.fillStyle=tint;draw.globalAlpha=.24;draw.lineWidth=1.3;draw.beginPath();draw.moveTo(trace.start.x,trace.start.y);draw.lineTo(trace.end.x,trace.end.y);draw.stroke();draw.globalAlpha=.86;draw.beginPath();draw.arc(trace.end.x,trace.end.y,1.8,0,Math.PI*2);draw.fill();draw.restore();
+  laserSurfaces??=laserSceneSurfaces(world.walls,state.doors,windowCoveringSightSegments(state));
+  const cue=laserGameTrace(clearance.muzzle,laserSurfaces,world.bounds,world.someCoverAlongRay);
+  const trace=replaying?cue:discloseLaserTrace(cue,p=>liveVisibility(state,p));
+  if(!trace)continue;
+  const tint=LASER_GAME_TINT[mode];draw.save();draw.strokeStyle=tint;draw.fillStyle=tint;draw.globalAlpha=.24;draw.lineWidth=1.3;draw.beginPath();draw.moveTo(trace.start.x,trace.start.y);draw.lineTo(trace.end.x,trace.end.y);draw.stroke();if(trace.hit){draw.globalAlpha=.86;draw.beginPath();draw.arc(trace.end.x,trace.end.y,1.8,0,Math.PI*2);draw.fill();}draw.restore();
  }
  // Personal footage has no unrecorded world-item disclosure channel.
  if(!(replaying&&replayKnowledge.observerId))for(const a of drops){
