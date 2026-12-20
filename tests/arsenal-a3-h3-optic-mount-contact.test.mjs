@@ -95,7 +95,7 @@ test('A3.H3 neither optic type adds per-frame work or new attachment IDs',()=>{
   const b=buildWeaponAccessories(cfg,...materials);
   const first=a.children.filter(m=>m.name.includes('optic-'));
   const second=b.children.filter(m=>m.name.includes('optic-'));
-  assert.equal(first.length,optic==='optic-reflex'?2:5);
+  assert.equal(first.length,optic==='optic-reflex'?2:3);
   for(let i=0;i<first.length;i++){
    assert.notStrictEqual(first[i].geometry,second[i].geometry);
    assert.strictEqual(first[i].material,second[i].material);

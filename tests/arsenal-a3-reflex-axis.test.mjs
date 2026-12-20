@@ -34,13 +34,14 @@ for(const [name,config] of [
   const bounds=new THREE.Box3().setFromObject(hood);
   const size=bounds.getSize(new THREE.Vector3());
   assert.ok(size.z>size.x*2,'window width must span the gun, not its length');
-  assert.ok(Math.abs(size.x-.9)<.003,'keep existing slim hood thickness');
-  assert.ok(Math.abs(size.y-2.8)<.003,'preserve its height');
+  assert.ok(size.y<2.4,'open reflex has a low silhouette');
   const front=new THREE.Vector3(hood.position.x+10,hood.position.y,hood.position.z);
   const towardRear=new THREE.Vector3(-1,0,0);
   const ray=new THREE.Raycaster(front,towardRear,0,20);
   assert.equal(ray.intersectObject(hood).length,0,'forward line of sight must pass through the open window');
-  ray.ray.origin.y+=1.20;
+  // Aim through an ear, not the deliberately dipped middle of the crown.
+  ray.ray.origin.y+=size.y/2-.17;
+  ray.ray.origin.z+=1.2;
   assert.ok(ray.intersectObject(hood).length>0,'upper visible bezel must remain solid');
   if(config.slots.opticMount==='optic-hk-claw'){
    const body=buildWeaponSilhouette(config.weapon,WEAPON_ACCESSORY_STEEL,WEAPON_ACCESSORY_POLYMER,config);

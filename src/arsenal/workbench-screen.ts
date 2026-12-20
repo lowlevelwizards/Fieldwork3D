@@ -1,6 +1,7 @@
 /** Arsenal 2.0 Stage 5 — unified, reversible part editing.
  * Standalone inspection/draft context. No Campaign or Quick Play writes.
  */
+import {opticAppearanceChoices} from '../weapons/geometry/optic-appearance.ts';
 import {ARSENAL_CATEGORIES,arsenalPart,arsenalPartsForSlot,
  type ArsenalCategory,type ArsenalSlot,type ArsenalReference}
  from './catalog.ts';
@@ -13,7 +14,7 @@ import {type ArsenalSavedBuild,loadArsenalBuildLibrary,persistArsenalBuildLibrar
 import {proposeArsenalPartChange,arsenalReferenceIdentity,
  type ArsenalEditProposal} from './compatibility.ts';
 import {createArsenalDraft,commitArsenalProposal,undoArsenalDraft,redoArsenalDraft,
- arsenalDraftDirty,editArsenalMountPosition,editArsenalStockPosition} from './editor-state.ts';
+ arsenalDraftDirty,editArsenalMountPosition,editArsenalStockPosition,editArsenalOpticAppearance} from './editor-state.ts';
 import {mountPickerState,nearestMountChoice}
  from './mount-picker-model.ts';
 import type {MountableSlot} from '../weapons/geometry/weapon-mount-selections.ts';
@@ -165,6 +166,18 @@ export function openArsenalWorkbench(
  stockPositionNote.className='arsenal-wb-hint';
  stockPositionNote.textContent='Changes the actual stock geometry, shoulder fit and handling. Undo is available.';
  stockPositionSection.append(stockPositionHeading,stockPositionChoices,stockPositionNote);
+ const opticLooks=document.createElement('section');
+ opticLooks.className='arsenal-wb-stock-position';
+ opticLooks.setAttribute('aria-label','Sight appearance');
+ opticLooks.hidden=true;
+ const opticLooksHeading=document.createElement('strong');
+ opticLooksHeading.textContent='SIGHT APPEARANCE';
+ const opticLooksChoices=document.createElement('div');
+ opticLooksChoices.className='arsenal-wb-stock-position-buttons';
+ const opticLooksNote=document.createElement('p');
+ opticLooksNote.className='arsenal-wb-hint';
+ opticLooksNote.textContent='Changes the model only. Zoom, stats and ownership stay the same.';
+ opticLooks.append(opticLooksHeading,opticLooksChoices,opticLooksNote);
  const mounting=document.createElement('section');mounting.className='arsenal-wb-mounting';
  mounting.setAttribute('aria-label','Accessory mounting position');
  mounting.hidden=true;
@@ -227,7 +240,7 @@ export function openArsenalWorkbench(
   'Edits are a reversible preview. No equipment is purchased or equipped here.';
  const applyQuote=document.createElement('p');applyQuote.className='arsenal-wb-apply-quote';
  applyQuote.setAttribute('role','status');
- panel.append(panelTitle,slotRow,activeLabel,stockPositionSection,mounting,finishSection,optionsHeader,
+ panel.append(panelTitle,slotRow,activeLabel,stockPositionSection,opticLooks,mounting,finishSection,optionsHeader,
   fitExplanation,previewHost,choiceList,pendingHost,applyQuote,hint);
  main.append(stage,nav,panel);
  overlay.append(head,main);
@@ -599,6 +612,26 @@ export function openArsenalWorkbench(
    stockPositionChoices.append(control);
   }
  }
+ function renderOpticLooks(){
+  const choices=activeSlot==='optic'?opticAppearanceChoices(draft.working.accessories.optic):[];
+  opticLooks.hidden=!choices.length;
+  opticLooksChoices.replaceChildren();
+  const selected=draft.working.opticAppearance??choices[0]?.id;
+  for(const option of choices){
+   const control=document.createElement('button');
+   control.type='button';control.className='arsenal-wb-stock-position-button';
+   control.textContent=option.label;
+   control.setAttribute('aria-pressed',String(option.id===selected));
+   control.addEventListener('click',()=>{
+    const next=editArsenalOpticAppearance(draft,option.id);
+    if(next===draft)return;
+    draft=next;previewProposal=null;pending=null;
+    viewer.setRecipe(draft.working);renderSelection();
+    opticLooksChoices.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({preventScroll:true});
+   });
+   opticLooksChoices.append(control);
+  }
+ }
  function renderSelection(){
   fitExplanation.hidden=true;fitExplanation.textContent='';
   syncNavigation();
@@ -627,7 +660,7 @@ export function openArsenalWorkbench(
   showAll.textContent=showIncompatible?'HIDE UNAVAILABLE':'SHOW UNAVAILABLE';
   viewer.setVisibleSlots(activeCategory.slots);
   viewer.setSelectedSlot(activeSlot);
-  renderStockPosition();renderPerformance();renderChoices();renderPreviewProposal();renderPending();renderMounting();
+  renderStockPosition();renderOpticLooks();renderPerformance();renderChoices();renderPreviewProposal();renderPending();renderMounting();
  }
  const loadDialog=document.createElement('dialog');
  loadDialog.className='arsenal-wb-load-dialog';

@@ -56,7 +56,7 @@ export function arsenalReferenceIdentity(recipe:ArsenalRecipeV2):{
   initialWeaponConfiguration(recipe.weapon),ref.legacy.id);
  const accessoriesChanged=ARSENAL_ACCESSORY_SLOTS.some(slot=>
   (recipe.accessories[slot]??(slot==='laser'?'laser-none':undefined))!==factory.slots[slot]);
- const modified=bodyChanged||accessoriesChanged||!!recipe.stockPosition;
+ const modified=bodyChanged||accessoriesChanged||!!recipe.stockPosition||!!recipe.opticAppearance;
  return {name:ref.name+(modified?' · Modified':''),referenceId:ref.id,
   modified,ambiguous:false};
 }
@@ -131,12 +131,15 @@ export function proposeArsenalPartChange(recipe:ArsenalRecipeV2,
  const candidate:WeaponConfiguration={version:1,weapon:recipe.weapon,
   build:{family:(prior.build as WeaponFamilyBuild).family,parts:{...next.parts}},
   slots:{...prior.slots,...next.accessories,stock:'stock-standard'},
+  ...(next.opticAppearance?{opticAppearance:next.opticAppearance}:{}),
   mountSelections:copyMountSelections(next.mountSelections),
   ...(next.stockPosition?{stockPosition:next.stockPosition}:{})};
  const normalized=readWeaponConfiguration(candidate,recipe.weapon);
  if(!normalized.build)return rejected(slot,id,'Unable to resolve the new assembly');
  next.parts={...normalized.build.parts};
  next.mountSelections=copyMountSelections(normalized.mountSelections);
+ if(normalized.opticAppearance)next.opticAppearance=normalized.opticAppearance;
+ else delete next.opticAppearance;
  for(const key of ARSENAL_ACCESSORY_SLOTS)next.accessories[key]=normalized.slots[key];
  if((FAMILY_PART_SLOTS.includes(slot as FamilyPartSlot)?
   next.parts[slot as FamilyPartSlot]:next.accessories[slot as ArsenalAccessorySlot])!==id)
