@@ -169,7 +169,7 @@ export function liveShortStockPose(weapon:WeaponId,
  const sourceConfiguration=source.preset==='ar-m4a1'?
   M4_REFERENCE_CONFIG:AK_REFERENCE_CONFIG;
  const sourceGrip=weaponGrips(source.weapon,sourceConfiguration,'ready');
- const targetGrip=weaponGrips(weapon,valid,valid?'ready':'short');
+ const targetGrip=weaponGrips(weapon,valid,'ready');
  const pose=transferShortStockPose(source,sourceGrip,targetGrip,
   weapon,valid?.build?.family??weapon);
  // The derived compact endpoint is shared with Workbench and runtime.
@@ -515,7 +515,7 @@ function fitWeaponPoseLegacy(input:WeaponPoseInput):WeaponFit{
     const world=(point:THREE.Vector3)=>point.applyQuaternion(q).add(origin);
     // Automatic clearance can slide the support hand inward. An explicit
     // reference pose retains its authored fore-end socket throughout.
-    const compact=!input.configuration||input.shortRoute||input.aimBlend!==undefined?weaponGrips(input.weapon,input.configuration,'short'):data;
+    const compact=input.shortRoute||input.aimBlend!==undefined?weaponGrips(input.weapon,input.configuration,'short'):data;
     const offsets=resolveRuntimeContacts(input.weapon,input.configuration)?.contacts;
     const f=offsets?.firing??[0,0,0],h=offsets?.support??[0,0,0];
     const primary=input.visualCompact?world(local(from.primary)):world(local(from.primary).lerp(
