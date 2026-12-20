@@ -9,7 +9,7 @@ import {resolveAutomaticGearColors} from './operator-gear-color-policy.ts';
 import {ARMOR_VISUAL_TEXTILES,RIG_VISUAL_TEXTILES,
  armorSignature,rigSignature,validArmorSolid,validRigSolid}
  from './operator-rig-authenticity-policy.ts';
-import {solidChoicesFor,type GarmentSolidId} from './operator-garment-color-policy.ts';
+import {resolveClothingMaterial,solidChoicesFor,type GarmentSolidId} from './operator-garment-color-policy.ts';
 import {headwearCamoChoices} from './operator-headwear-camo.ts';
 
 export type OutfitCoordinationProfile='authentic'|'coordinated';
@@ -41,9 +41,7 @@ const candidates=(channel:OutfitCoordinationSuggestion['channel'],
 };
 export function suggestOutfitEquipmentSolids(w:WardrobeOptions,outfit:CamoOutfit,
  profile:OutfitCoordinationProfile):OutfitCoordinationSuggestion[]{
- const automatic=resolveAutomaticGearColors({
-  print:w.fabricCamo?.top??null,solid:w.fabricSolids?.top??null
- });
+ const automatic=resolveAutomaticGearColors(resolveClothingMaterial('top',outfit,w));
  const iconic={armor:armorSignature(outfit.armorStyle).solid,
   gear:rigSignature(outfit.rigStyle).solid,pack:automatic.pack};
  const result:OutfitCoordinationSuggestion[]=[];
@@ -68,7 +66,7 @@ export function coordinateOutfit(w:WardrobeOptions,outfit:CamoOutfit,
   next=setWardrobeFabricSolid(next,channel,recommendation.color,outfit);
  }
  if(request.matchHeadwearPrint&&request.headwear){
-  const print=w.fabricCamo?.top;
+  const {print}=resolveClothingMaterial('top',outfit,w);
   if(print&&headwearCamoChoices(request.headwear).includes(print)&&
     (request.scope==='replace'||!w.headwearCamo))
    next={...next,headwearCamo:print,headwearCamoRoll:

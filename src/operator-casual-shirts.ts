@@ -1,7 +1,4 @@
-/** Four lightweight casual tops share the EXISTING animated torso.
- * No duplicate chest shell, skin cutout, shoulder pads or structural fit changes.
- * Shirt identity comes from tiny collar/placket details and the real arm bones.
- */
+/** Casual tops follow the existing torso and articulated arm bones. */
 import * as THREE from 'three';
 import {garmentBoxUV} from './operator-fabric-camo-materials.ts';
 import {consolidateVisualGroup} from './operator-visual-mesh-merge.ts';
@@ -15,6 +12,7 @@ type Arm={upper:THREE.Mesh;lower:THREE.Mesh};
 type Prototype={torso:THREE.Group;upper:THREE.Group[];lower:THREE.Group[];
  cuffedLower:THREE.Group[];rolledUpper:THREE.Group[]};
 export type CasualShirts={cuts:Record<CasualShirtCut,Prototype>};
+const defaultTankSkin=new THREE.MeshStandardMaterial({color:0xc28c69});
 const group=(parent:THREE.Object3D,name:string)=>{
  const g=new THREE.Group();g.name=name;g.visible=false;parent.add(g);
  g.userData.garmentMetricLength=parent.userData.garmentMetricLength??1;
@@ -33,7 +31,7 @@ function block(g:THREE.Group,mat:THREE.Material,
  * The tiny surface details below never project beyond the original torso.
  */
 export function createCasualShirts(chest:THREE.Group,arms:readonly Arm[],
- cloth:THREE.MeshStandardMaterial,trim:THREE.MeshStandardMaterial):CasualShirts{
+ cloth:THREE.MeshStandardMaterial,trim:THREE.MeshStandardMaterial,skin=defaultTankSkin):CasualShirts{
  const cuts={} as Record<CasualShirtCut,Prototype>;
  for(const cut of CASUAL_SHIRT_CUTS){
   const tee=cut==='t-shirt',button=cut==='button-up-shirt',
@@ -43,7 +41,14 @@ export function createCasualShirts(chest:THREE.Group,arms:readonly Arm[],
   // 5.055-X thin overlays penetrated that face, leaving flickering strips
   // at the neckline. All decorative FRONT faces now sit well clear of
   // X=5; only the actual baseTorso owns the shirt body.
-  if(polo){
+  if(cut==='tank-top'){
+   // A fitted cloth body replaces the visible generic torso. The skin between
+   // the straps is the actual upper chest, not a thin overlay on top of cloth.
+   block(torso,cloth,0,-1.18,0,10,9.64,13.5).name='tank:body';
+   block(torso,skin,0,4.82,0,9.82,2.36,13.32).name='tank:shoulders';
+   for(const s of [-1,1])
+    block(torso,cloth,0,4.97,s*4.25,10.02,2.66,2.37).name=s<0?'tank:left-strap':'tank:right-strap';
+  }else if(polo){
    for(const sign of [-1,1])
     block(torso,cloth,5.35,5.70,sign*1.92,.34,.94,2.55)
      .name='polo:collar-leaf';
@@ -76,8 +81,6 @@ export function createCasualShirts(chest:THREE.Group,arms:readonly Arm[],
     block(torso,trim,5.57,y,0,.24,.46,.45)
      .name='button-up:button';
   }
-  // Tank top: zero added torso geometry. Bare arms plus the original
-  // torso are clearer than fake skin plaques and disconnected straps.
   const upper:THREE.Group[]=[],lower:THREE.Group[]=[],
    cuffedLower:THREE.Group[]=[],rolledUpper:THREE.Group[]=[];
   for(const [i,arm] of arms.entries()){

@@ -104,6 +104,10 @@ export const FABRIC_CAMO_POLICY:Readonly<Record<HeadwearCamoId,FabricCamoPolicy>
 export type CamoOutfit={
  top:string;trousers:string;armorStyle:string;rigStyle:string;packStyle:string
 };
+const gorkaCamo=new Set<HeadwearCamoId>([
+ 'russian-flora','russian-emr','russian-vsr93','ss-leto','berezka','spectre-skwo',
+ 'russian-izlom','urban-kamysh','atacs-fg','atacs-au','multicam'
+]);
 export function fabricCamoCompatible(id:HeadwearCamoId,
  channel:FabricCamoChannel,outfit:CamoOutfit):boolean{
  if(channel==='pack')return packPrintCompatible(outfit.packStyle,id);
@@ -141,16 +145,12 @@ export function fabricCamoCompatible(id:HeadwearCamoId,
      'south-african-s2000','kryptek-typhon','norwegian-m98',
      'french-cce','swiss-taz90','british-desert-dpm','russian-vsr93'].includes(id);
    if(outfit.top==='gorka-jacket')
-    return ['russian-flora','russian-emr','multicam','polish-pantera',
-      'atacs-fg','atacs-au','ss-leto','berezka','spectre-skwo',
-      'russian-izlom','urban-kamysh'].includes(id);
+    return gorkaCamo.has(id);
    return (outfit.top==='bdu-shirt'||outfit.top==='acu-shirt')&&
     uniformCutCamoCompatible(outfit.top,id);
   case 'trousers':
    if(outfit.trousers==='gorka-trousers')
-    return ['russian-flora','russian-emr','multicam','polish-pantera',
-     'ss-leto','atacs-fg','atacs-au','berezka','spectre-skwo',
-     'russian-izlom','urban-kamysh'].includes(id);
+    return gorkaCamo.has(id);
    return (outfit.trousers==='bdu-trousers'||
     outfit.trousers==='acu-trousers')&&
     uniformCutCamoCompatible(outfit.trousers,id);

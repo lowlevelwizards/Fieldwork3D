@@ -165,8 +165,9 @@ test('all casual tops recolor the ONE actual torso, without duplicate jacket she
   assert.equal(torso.material.color.getHex(),garmentSolidHex(selected),
    'visible torso uses selected shirt color');
   assert.equal(r.colors.get(r.clothMaterial).getHex(),garmentSolidHex(selected));
-  assert.ok(torso.visible,top+' torso stays visible');
+  assert.equal(torso.visible,top!=='tank-top',top+' only shows its selected silhouette');
   assert.ok(model.torso.visible,top+' small details active');
+  if(top==='tank-top')continue; // the rest use thin accents on the shared torso
   for(const part of model.torso.children){
    if(!(part instanceof THREE.Mesh))continue;
    const names=(part.geometry.userData.fieldworkLightingPartSpans??[{partId:part.name}]).map(p=>p.partId);
@@ -178,8 +179,19 @@ test('all casual tops recolor the ONE actual torso, without duplicate jacket she
     top+' no false skin plaque over chest');
   }
  }
- assert.equal(r.visualKit.casualShirts.cuts['tank-top'].torso.children.length,0,
-  'tank is only the original torso and uncovered arms');
+ const tank=r.visualKit.casualShirts.cuts['tank-top'].torso;
+ const raisedCloth=[];
+ for(const mesh of tank.children)if(mesh.material===r.clothMaterial){
+  const positions=mesh.geometry.getAttribute('position');
+  for(let i=0;i<positions.count;i++){
+   const point=new THREE.Vector3().fromBufferAttribute(positions,i).applyMatrix4(mesh.matrix);
+   if(point.y>6.05)raisedCloth.push(point.z);
+  }
+ }
+ assert.ok(raisedCloth.some(z=>z< -3)&&raisedCloth.some(z=>z>3)&&
+  raisedCloth.every(z=>Math.abs(z)>3),'two cloth straps leave the middle of the neckline open');
+ assert.ok(partBounds(tank,'tank:shoulders').getSize(new THREE.Vector3()).y>2,
+  'the integrated skin shoulders replace a fake cutout');
  r.dispose();
 });
 /** Preserve names through draw-call merging: one material can merge

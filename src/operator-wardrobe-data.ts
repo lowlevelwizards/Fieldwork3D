@@ -23,7 +23,7 @@ import {isSkinToneId,isHairStyleId,isHairToneId,
 import {wardrobeMount} from './operator-wardrobe-mounts.ts';
 import {validArmorSolid,validRigSolid}
  from './operator-rig-authenticity-policy.ts';
-import {isGarmentColorway} from './operator-upper-colorways.ts';
+import {isGarmentColorway,topColorwayChoices} from './operator-upper-colorways.ts';
 import {isGarmentSolidId,isGloveSolid,FABRIC_SOLID_CHOICES,solidChoicesFor,type GloveSolidId,type GarmentSolidId}
  from './operator-garment-color-policy.ts';
 import {initialWardrobeAccessories,readWardrobeAccessories,
@@ -366,6 +366,13 @@ export function readWardrobe(raw:unknown):WardrobeOptions{
 }
 export const setWardrobeStyle=(wardrobe:WardrobeOptions,slot:WardrobeSlot,id:string)=>
  wardrobeItem(slot,id)?{...wardrobe,styles:{...wardrobe.styles,[slot]:id}}:wardrobe;
+export function setWardrobeTopColorway(w:WardrobeOptions,top:string,id:string):WardrobeOptions{
+ if(!topColorwayChoices(top).some(([key])=>key===id))return w;
+ return {...w,topColorway:id,
+  fabricSolids:{...w.fabricSolids,top:undefined},
+  lastFabricCamo:{...w.lastFabricCamo,top:w.fabricCamo?.top??w.lastFabricCamo?.top},
+  fabricCamo:{...w.fabricCamo,top:undefined}};
+}
 /** Set solid fabric and remove only that channel's active print. Do not
  * erase the prior material selection in any other channel. */
 export function setWardrobeFabricSolid(wardrobe:WardrobeOptions,
@@ -377,7 +384,7 @@ export function setWardrobeFabricSolid(wardrobe:WardrobeOptions,
  if(outfit&&channel==='gear'&&outfit.rigStyle!=='no-rig'&&
   !validRigSolid(outfit.rigStyle,id))return wardrobe;
  return {...wardrobe,
-  topColorway:channel==='top'&&outfit?.top==='button-up-shirt'?'standard':wardrobe.topColorway,
+  topColorway:channel==='top'&&(outfit?.top==='button-up-shirt'||outfit?.top==='gorka-jacket')?'standard':wardrobe.topColorway,
   fabricSolids:{...wardrobe.fabricSolids,[channel]:id},
   lastFabricCamo:{...wardrobe.lastFabricCamo,
    [channel]:wardrobe.fabricCamo?.[channel]??wardrobe.lastFabricCamo?.[channel]},
@@ -393,7 +400,7 @@ export function setWardrobeFabricCamo(wardrobe:WardrobeOptions,
  if(!isHeadwearCamoId(id)||!fabricCamoCompatible(id,channel,outfit))
   return wardrobe;
  return {...wardrobe,
-  topColorway:channel==='top'&&outfit.top==='button-up-shirt'?'standard':wardrobe.topColorway,
+  topColorway:channel==='top'&&(outfit.top==='button-up-shirt'||outfit.top==='gorka-jacket')?'standard':wardrobe.topColorway,
   lastFabricCamo:{...wardrobe.lastFabricCamo,[channel]:id},
   fabricCamo:{...wardrobe.fabricCamo,[channel]:id},
   fabricCamoRoll:{...wardrobe.fabricCamoRoll,

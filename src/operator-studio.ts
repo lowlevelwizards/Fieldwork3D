@@ -94,7 +94,7 @@ import {dispatchPilotAppearanceAllowed,dispatchAppearanceSolids,
  DISPATCH_GLOVE_STYLES} from './dispatch-pilot-appearance.ts';
 import {DISPATCH_STARTER_CHOICES} from './dispatch-starter-choices.ts';
 import {readWardrobe,initialWardrobe,resolvedWardrobe,setWardrobeStyle,
- setWardrobeFabricSolid,setWardrobeFabricCamo,rerollWardrobeFabricCamo,
+ setWardrobeFabricSolid,setWardrobeFabricCamo,rerollWardrobeFabricCamo,setWardrobeTopColorway,
  sleeveStateOptions,trouserHemOptions,
  type WardrobeOptions,type WardrobeSlot} from './operator-wardrobe-data.ts';
 import {fabricCamoChoices,type FabricCamoChannel} from './operator-fabric-camo-policy.ts';
@@ -107,14 +107,14 @@ import {D2_FACE_SOLIDS,D2_FACE_SOLID_COLORS,isD2Facewear,
 import {RIG_VISUAL_TEXTILES,ARMOR_VISUAL_TEXTILES,rigSignature,armorSignature,rigColorAssembly}
  from './operator-rig-authenticity-policy.ts';
 import {GARMENT_SOLID_COLORS,GLOVE_SOLIDS,solidChoicesFor,resolvedCuffSolid,
- resolvedCombatKnitSolid,type GarmentSolidId} from './operator-garment-color-policy.ts';
+ resolvedCombatKnitSolid,resolveClothingMaterial,sleeveCuffChoices,type GarmentSolidId} from './operator-garment-color-policy.ts';
 import {headwearColorChoices,HEADWEAR_SOLID_COLORS} from './operator-headwear-colors.ts';
 import {SKIN_TONES,SKIN_TONE_IDS,HAIR_STYLES,HAIR_STYLE_IDS,
  HAIR_TONES,HAIR_TONE_IDS,seededSkinTone,seededHairStyle,seededHairTone,
  type HairStyleId} from './operator-identity-palette.ts';
 import {headwearCamoChoices,HEADWEAR_CAMO_RECIPES,
  nextHeadwearCamoRoll,type HeadwearCamoId} from './operator-headwear-camo.ts';
-import {topColorwayChoices,resolvedTopColorway,buttonUpFlannelTexture} from './operator-upper-colorways.ts';
+import {topColorwayChoices,buttonUpFlannelTexture} from './operator-upper-colorways.ts';
 import {coordinateOutfit,suggestOutfitEquipmentSolids}
  from './operator-material-coordination.ts';
 import {browseCamos,camoBrowseSection,sortGarmentSolids,sortHeadwearSolids,
@@ -1549,11 +1549,12 @@ function renderMaterials(){
   activeCategory==='rigStyle'?'gear':
   activeCategory==='packStyle'?'pack':null;
  if(channel){
+  const textile=channel==='top'||channel==='trousers'?resolveClothingMaterial(channel,outfit,w):null;
   const choices=fabricCamoChoices(channel,outfit);
   // A saved swatch may belong to a DIFFERENT armor or rig. Preserve it,
   // but display the active cut's iconic color instead of a stale choice.
   const rawPattern=w.fabricCamo?.[channel]??null;
-  const pattern=rawPattern&&
+  const pattern=textile?textile.print:rawPattern&&
    choices.includes(rawPattern)?
     rawPattern:null;
   const eligibleSolids=channel==='gear'?
@@ -1571,14 +1572,13 @@ function renderMaterials(){
    channel==='armor'&&outfit.armorStyle!=='armor-bare'?
     armorSignature(outfit.armorStyle):null;
   const flannelActive=channel==='top'&&outfit.top==='button-up-shirt'&&
-   w.topColorway.startsWith('flannel-');
+   !!textile?.specialty;
   const group=row('FABRIC MATERIAL',
    outfit.top==='button-up-shirt'&&channel==='top'?
     'Choose solid, camouflage or woven plaid flannel. Plaid is available only on button-up shirts.':
     'Select a solid or an approved print. Printed material never changes its original artwork.');
   if(channel==='armor'||channel==='gear'||channel==='pack'){
-   const automatic=resolveAutomaticGearColors({print:w.fabricCamo?.top,
-    solid:w.fabricSolids?.top})[channel];
+   const automatic=resolveAutomaticGearColors(resolveClothingMaterial('top',outfit,w))[channel];
    const hint=document.createElement('small');
    hint.textContent=iconicSignature?
     'ICONIC DEFAULT: '+(iconicSignature.print?
@@ -1600,7 +1600,7 @@ function renderMaterials(){
   }
   const tabs=document.createElement('div');tabs.className='material-tabs';
   const iconic=!!iconicSignature&&!pattern&&!manualSolid;
-  const solidSelected=!pattern&&!iconic&&!flannelActive;
+  const solidSelected=!pattern&&!iconic&&!textile?.specialty;
   if(iconicSignature)
    tabs.append(makeButton('ICONIC DEFAULT',iconic,()=>{
     const now=current();
@@ -1608,8 +1608,14 @@ function renderMaterials(){
      fabricCamo:{...now.fabricCamo,[channel]:undefined},
      fabricSolids:{...now.fabricSolids,[channel]:undefined}});
    }));
+  if(channel==='trousers'&&outfit.trousers==='gorka-trousers')
+   tabs.append(makeButton('ORIGINAL · KHAKI / BROWN',!!textile?.specialty,()=>{
+    const now=current();
+    changeWardrobe({...now,fabricCamo:{...now.fabricCamo,trousers:undefined},
+     fabricSolids:{...now.fabricSolids,trousers:undefined}});
+   }));
   tabs.append(makeButton('SOLID',solidSelected,()=>{
-   const id=manualSolid??iconicSignature?.solid??
+   const id=textile?.solid??manualSolid??iconicSignature?.solid??
     eligibleSolids[0]??'olive-drab';
    changeWardrobe(setWardrobeFabricSolid(current(),channel,id,outfit));
   }));
@@ -1664,20 +1670,20 @@ function renderMaterials(){
    group.append(actions);
   }else{
    addSolidSwatches(group,eligibleSolids,
-    manualSolid??null,id=>
+    (textile?textile.solid:manualSolid)??null,id=>
      changeWardrobe(setWardrobeFabricSolid(current(),channel,id,outfit)));
   }
   // A matching set is explicitly opt-in: one tap copies only a compatible
   // print or solid, never an item or equipment slot.
   if(channel==='top'||channel==='trousers'){
    const source=channel==='top'?'trousers':'top';
-   const sourcePrint=w.fabricCamo?.[source];
-   const sourceSolid=w.fabricSolids?.[source];
+   const sourceTextile=resolveClothingMaterial(source,outfit,w);
+   const sourcePrint=sourceTextile.print,sourceSolid=sourceTextile.solid;
    const canCopyPrint=!!sourcePrint&&choices.includes(sourcePrint)&&
     pattern!==sourcePrint;
    const canCopySolid=!sourcePrint&&!!sourceSolid&&
     solidChoicesFor(channel,outfit).includes(sourceSolid)&&
-    (pattern!==null||w.fabricSolids?.[channel]!==sourceSolid);
+    (pattern!==null||textile?.solid!==sourceSolid);
    if(canCopyPrint||canCopySolid){
     const match=document.createElement('div');match.className='material-row';
     match.append(makeButton('MATCH '+(source==='top'?'TOP':'TROUSER')+
@@ -2172,24 +2178,22 @@ function renderMaterials(){
   if(special.length){
    const section=row(item==='button-up-shirt'?'BUTTON-UP FLANNEL / PLAID':
     'GORKA TWO-TONE / REINFORCEMENTS');
-   addSelect(section,special,resolvedTopColorway(item,w.topColorway),
-    value=>changeWardrobe({...current(),topColorway:value,
-     ...(item==='button-up-shirt'&&value.startsWith('flannel-')?{
-      fabricCamo:{...current().fabricCamo,top:undefined},
-      fabricSolids:{...current().fabricSolids,top:undefined}
-     }:{})}));
+   const textile=resolveClothingMaterial('top',outfit,w);
+   const choices=textile.specialty?special:[['custom','Custom fabric'] as const,...special];
+   addSelect(section,choices,textile.specialty?textile.colorway:'custom',
+    value=>{if(value!=='custom')changeWardrobe(setWardrobeTopColorway(current(),item,value));});
   }
   const editableUpper=['bdu-shirt','acu-shirt','combat-shirt','smock-jacket','gorka-jacket','button-up-shirt'].includes(item);
   if(editableUpper){
-   const autoFold=resolvedCuffSolid({print:w.fabricCamo?.top,
-    solid:w.fabricSolids?.top,override:w.cuffSolid,fallback:'olive-drab'});
+   const autoFold=resolvedCuffSolid({...resolveClothingMaterial('top',outfit,w),
+    override:w.cuffSolid&&sleeveCuffChoices(outfit).includes(w.cuffSolid)?w.cuffSolid:undefined,fallback:'olive-drab'});
    row('ROLLED / CUFF FABRIC',
     (w.cuffSolid?'Advanced override: ':'Automatically matched: ')+
      GARMENT_SOLID_COLORS[autoFold].label);
   }
   if(item==='combat-shirt'){
-   const autoKnit=resolvedCombatKnitSolid({print:w.fabricCamo?.top,
-    solid:w.fabricSolids?.top,override:w.knitSolid,fallback:'khaki'});
+   const autoKnit=resolvedCombatKnitSolid({...resolveClothingMaterial('top',outfit,w),
+    override:w.knitSolid&&solidChoicesFor('top',outfit).includes(w.knitSolid)?w.knitSolid:undefined,fallback:'khaki'});
    row('COMBAT-SHIRT KNIT · TORSO + COLLAR',
     (w.knitSolid?'Advanced override: ':'Automatically matched: ')+
      GARMENT_SOLID_COLORS[autoKnit].label);
