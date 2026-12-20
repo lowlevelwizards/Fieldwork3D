@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {Quaternion} from 'three';
 import assert from 'node:assert/strict';
 import {LabDistanceMotionCache,sampleLabMovementImpulse,sampleLabMomentumChoreography} from '../src/breach-lab-tracks.ts';
 import {createOperatorRig,poseOperator} from '../src/breach-operator-rig.ts';
@@ -106,4 +107,44 @@ test('a turning WATCH recovers ready on clearing either side of a finite wall',(
    }
   }finally{rig.dispose();}
  }
+});
+
+test('live carry recovery at an open door blends the displayed gun and keeps its hands',()=>{
+ const rifle={...base,weapon:'rifle',equipment:initialEquipmentLoadout('rifle'),
+  weaponConfiguration:selectWeaponFamilyPreset(initialWeaponConfiguration('rifle'),'ak-akm')};
+ const rig=createOperatorRig('corner','blue');
+ const wall={a:{x:18,y:-50},b:{x:18,y:7}};
+ const doors=[{id:'door',a:{x:18,y:7},b:{x:18,y:39},open:true,openedAt:0,
+  openFraction:1,hinge:'b',swing:1}];
+ const world={someWallNearPoint:(_p,_r,visit)=>visit(wall),someCoverNearPoint:()=>false};
+ let route,previous;
+ let blended=0,sawReady=false,peak=0;
+ try{
+  for(let i=0;i<=120;i++){
+   // Walk the WATCH bearing out beside the jamb and reverse while the
+   // live director is still accommodating the open leaf. No pose override.
+   const curve=Math.sin(i*Math.PI/120),z=-17+38*curve,heading=.6*curve;
+   const facts={...rifle,x:0,z,heading,weaponYaw:heading,aim:0,velocity:0,recoil:0,
+    posture:'stand',handlingIntent:'look'};
+   const handlingDecision=resolveHandlingDecision(facts,doors,[],[wall],[],
+    {view:'display',previousShortRoute:route});
+   route=handlingDecision.placement.shortRoute;
+   rig.root.position.set(0,0,z);
+   poseOperator(rig,{...facts,handlingDecision,shotHeading:heading,attentionHeading:heading,
+    travelYaw:heading,pelvisYaw:-heading,seconds:1+i/60,stride:0,reload:0,lastDoorAt:-100,
+    turning:heading,poseContactAudit:true,poseSolids:{doors,world}},1/60);
+   const display=rig.root.userData.fieldHandling;
+   const q=rig.weaponBody.getWorldQuaternion(new Quaternion());
+   if(previous)peak=Math.max(peak,q.angleTo(previous)*180/Math.PI);
+   previous=q;
+   if(display.transitionActive&&display.presentationAccommodation)blended++;
+   sawReady||=display.renderedCarry==='ready';
+   const {supportGap,firingGap}=rig.root.userData.fieldworkGripWitness;
+   assert.ok(supportGap!=null&&supportGap<.1,'support grip '+i+' '+supportGap);
+   assert.ok(firingGap!=null&&firingGap<.1,'firing grip '+i+' '+firingGap);
+  }
+  assert.ok(peak<10,'largest displayed turn in one frame: '+peak+'°');
+  assert.ok(blended>3,'alternate fits did not use the live bridge');
+  assert.ok(sawReady,'the operator never recovered ready');
+ }finally{rig.dispose();}
 });
