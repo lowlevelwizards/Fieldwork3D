@@ -61,7 +61,7 @@ test('geometry uses the actual span: nearby jamb stays ready and a small offset 
  assert.equal(nonIntersecting.placement.encountered,undefined);
  const jamb=wall(7,-60,4);
  const old=weaponClearance({...input,weaponYaw:-.5},[],[],[jamb]);
- assert.equal(old.carryOverride,'low');
+ assert.equal(old.carryOverride,'short');
  const adjusted=display({weaponYaw:-.5},[jamb]);
  assert.equal(adjusted.handling,'ready');
  assert.ok(adjusted.placement.shoulderOffset>0);
