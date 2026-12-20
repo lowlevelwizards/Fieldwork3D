@@ -58,3 +58,21 @@ test('knee and wrist items are cosmetic-only choices with explicit thumbnail ide
   assert.equal(editStudioAppearance(kit,w,slot,groupId,'missing',seed),w);
  }
 });
+
+test('woven shemagh swatches save independently and preserve legacy Winter White',()=>{
+ const w=pick(initialWardrobe(),'facewear','shemagh');
+ const dyes=look=>group(look,'face-fabric').choices;
+ assert.equal(dyes(w).find(c=>c.selected).shemaghColor,'olive');
+ assert.equal(dyes(w).length,9);
+ assert.ok(dyes(w).every(c=>c.shemaghColor===c.id));
+ assert.ok(!dyes(w).some(c=>c.id==='winter-white'));
+ const legacy=readWardrobe({...w,d2FaceSolid:'winter-white'});
+ assert.equal(dyes(legacy).find(c=>c.selected).id,'winter-white');
+ const updated=readWardrobe(JSON.parse(JSON.stringify(pick(legacy,'face-fabric','black-red'))));
+ assert.equal(updated.shemaghColor,'black-red');
+ assert.equal(updated.d2FaceSolid,'winter-white');
+ assert.ok(!dyes(updated).some(c=>c.id==='winter-white'));
+ assert.equal(dyes(pick(updated,'facewear','bandana')).find(c=>c.selected).id,'winter-white');
+ assert.equal(dyes(pick(pick(updated,'facewear','gaiter'),'facewear','shemagh')).find(c=>c.selected).id,'black-red');
+ assert.equal(readWardrobe({...w,shemaghColor:'constructor'}).shemaghColor,undefined);
+});

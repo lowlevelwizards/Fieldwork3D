@@ -12,9 +12,10 @@ import {studioHeadwearGroups} from './headwear-model.ts';
 import {studioHeadAccessoryGroups} from './head-accessory-model.ts';
 import {studioAdvancedAppearanceGroups} from './advanced-appearance-model.ts';
 
+import type {ShemaghColor} from '../operator-shemagh-palette.ts';
 export type AppearanceTab='items'|'materials'|'details';
 export type AppearanceChoice=Readonly<{
- id:string;label:string;selected:boolean;hex?:number;camo?:HeadwearCamoId;
+ id:string;label:string;selected:boolean;hex?:number;camo?:HeadwearCamoId;shemaghColor?:ShemaghColor;
  disabled?:boolean;note?:string;toggle?:boolean;
  thumbnail?:Readonly<{slot:'facewear'|'eyewear'|'headset'|'knees'|'wrist';id:string}>;
  change:(wardrobe:WardrobeOptions)=>WardrobeOptions;

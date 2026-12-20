@@ -6,6 +6,7 @@ import {readCamoBrowserPrefs,camoBrowseSection} from '../operator-material-brows
 import {browseStudioPrintChoices,isStudioPrint} from './appearance-browser.ts';
 import type {AppearanceChoice,AppearanceGroup,AppearanceTab} from './appearance-model.ts';
 import {studioHelmetDetailSections} from './appearance-component.ts';
+import {createShemaghSwatch} from './shemagh-swatch.ts';
 import {studioAccessoryEmpty} from './optional-removal.ts';
 type Thumbnail=NonNullable<AppearanceChoice['thumbnail']>|{groupId:string;choiceId:string};
 const visualDetail=(id:string)=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-|band-color$|face-wear$|mask-construction$|goggle-position$|frame-shape$|identity-hair$|sleeves$|hem$|alice-load$|m1956-load$)/.test(id);
@@ -45,7 +46,7 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   const rail=doc.createElement('div');rail.className='fw-studio-appearance-choices';
   const compactToggles=group.tab==='details'&&group.choices.some(c=>c.toggle)&&group.choices.every(c=>c.toggle||c.id.endsWith(':repair'));
   if(compactToggles)rail.dataset.compactToggles='true';
-  if(group.choices.some(c=>c.hex!==undefined))rail.dataset.palette='solid';
+  if(group.choices.some(c=>c.hex!==undefined||c.shemaghColor))rail.dataset.palette='solid';
   const jobs=new Map<HTMLElement,{frame:HTMLElement;target:Thumbnail}>();
   const removal=group.tab==='items'?group.choices.find(c=>studioAccessoryEmpty(group.id,c.id)):undefined;
   const makeChoice=(choice:AppearanceChoice)=>{
@@ -63,6 +64,8 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
     const art=choice.id==='none'?null:markingBitmap(choice.id);
     if(art){const canvas=doc.createElement('canvas');canvas.width=art.width;canvas.height=art.height;canvas.setAttribute('aria-hidden','true');const ctx=canvas.getContext('2d');if(ctx){const image=ctx.createImageData(art.width,art.height);image.data.set(art.pixels);ctx.putImageData(image,0,0);}frame.append(canvas);}
     else frame.textContent=choice.id==='none'?'—':'No preview';b.append(frame);
+   }else if(choice.shemaghColor){
+    b.append(createShemaghSwatch(doc,choice.shemaghColor,'fw-studio-swatch'));
    }else if(choice.hex!==undefined){
     const chip=doc.createElement('span');chip.className='fw-studio-swatch';chip.style.backgroundColor='#'+choice.hex.toString(16).padStart(6,'0');b.append(chip);
    }else if(choice.camo){
