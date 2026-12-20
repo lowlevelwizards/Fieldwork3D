@@ -365,18 +365,8 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
  const tiltResult=(carry:'high'|'low',choice:Candidate,extra:Partial<ClearanceResult>)=>
    result(choice.sample,{carryOverride:carry,carryBlend:choice.amount,carryFrom:source,
      progressiveReady:true,...extra});
- const crossesPerson=person(courtesySource);
- // A close character directly ahead already warrants a readable raised
- // silhouette in passive poses, even just beyond the short tip buffer.
- // Do not infer this from unrelated nearby actors or override active aim.
- const following=cornerFit&&!preserveActive&&input.friendlyAhead&&friends.length>0;
- const blocked={blocked:true,blocker:'friendly' as const,encountered:'friendly' as const};
- if(following){
-   const amount=.62; // ordinary raised endpoint, not the steep extra range
-   const raised=tilt('high',amount);
-   if(clear(raised)&&armsReach(raised))return tiltResult('high',{sample:raised,amount},blocked);
- }
- if(crossesPerson){
+ if(person(courtesySource)){
+   const blocked={blocked:true,blocker:'friendly' as const,encountered:'friendly' as const};
    const high=findTilt('high');
    if(high)return tiltResult('high',high,blocked);
    if(!input.secondaryWeapon)for(const offset of lateral()){
