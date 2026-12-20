@@ -91,9 +91,12 @@ type CarryPath={
  dt:number;
  accommodation?:boolean;
  project?:(fit:WeaponFit)=>WeaponFit;
+ recover?:(fit:WeaponFit)=>WeaponFit|undefined;
+ waypoint?:(from:WeaponFit,to:WeaponFit)=>WeaponFit;
 };
 export function sweepDisplayedCarry(from:WeaponFit,to:WeaponFit,dt:number,urgent:boolean,
- outboard:boolean,valid:CarryPath['valid'],project?:CarryPath['project']):WeaponFit{
+ outboard:boolean,valid:CarryPath['valid'],project?:CarryPath['project'],
+ recover?:CarryPath['recover']):WeaponFit{
  if(!valid(from)){
    // A small frame-to-frame wall overlap can be corrected at the old
    // orientation before blending; a truly blocked pose still clears now.
@@ -107,6 +110,13 @@ export function sweepDisplayedCarry(from:WeaponFit,to:WeaponFit,dt:number,urgent
      const t=step*fraction;if(t<=0)break;
      const candidate=interpolateWeaponCarry(from,to,t,outboard,true);
      if(valid(candidate))return candidate;
+   }
+   // If a moving wall has already overtaken the displayed pose, keep
+   // the contacts intact while escaping. Never cross a blocked arc from
+   // a valid pose, or defer a friendly or hard emergency.
+   if(!urgent&&recover&&step>0){
+     const escape=recover(interpolateWeaponCarry(from,to,step,true,true));
+     if(escape)return escape;
    }
    return to;
  }
@@ -126,7 +136,7 @@ export function sweepDisplayedCarry(from:WeaponFit,to:WeaponFit,dt:number,urgent
    const candidate=interpolateWeaponCarry(from,to,step*i/samples,outboard,true);
    if(valid(candidate)){accepted=candidate;continue;}
    const projected=project?.(candidate);
-   if(!projected||projected.origin.distanceTo(candidate.origin)>.4||!valid(projected))break;
+   if(!projected||projected.origin.distanceTo(accepted.origin)>1.1||!valid(projected))break;
    accepted=projected;
  }
  return accepted;
@@ -183,14 +193,16 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
    const compactTarget=path?fit.handling==='short':!!p.handlingDecision?.placement.visualCompact;
    if(path){
      const from=bridge.lastFit;
-     const urgent=placement?.blocker==='friendly'||!!placement?.blocked||
-       !!placement?.encountered&&placement.encountered!=='clear'&&!bridge.lastGeometry;
+     const urgent=placement?.blocker==='friendly'||!!placement?.blocked;
      const previousCompact=bridge.lastCompact;
      const usePath=!!from&&(historyGeometry||bridge.lastGeometry||bridge.from!==null||
        from.handling!==fit.handling);
      if(from&&usePath){
        const useOutboard=compactTarget||previousCompact||from.handling==='short';
-       const next=sweepDisplayedCarry(from,fit,path.dt,urgent,useOutboard,path.valid,path.project);
+       const changeRoute=contactHandoff&&compactTarget&&previousCompact&&!urgent;
+       const goal=urgent?fit:path.waypoint?.(from,fit)??fit;
+       const next=sweepDisplayedCarry(from,goal,changeRoute?path.dt*.1:path.dt,urgent,
+         useOutboard,path.valid,path.project,path.recover);
        active=next!==fit;
        compact=useOutboard&&active;
        if(active)bends=[r.arms[0].bend.clone(),r.arms[1].bend.clone()];
