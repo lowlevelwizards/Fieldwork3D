@@ -281,14 +281,12 @@ export class ReplayMotionRecorder{
            (dx*Math.cos(track.travelYaw)+dy*Math.sin(track.travelYaw))/remaining>.97)
           remainingTravel=Math.max(0,remaining-5);
       }
-      // The evacuation voice order stops the motor and uses the normal
-      // committed turn to face the civilian. Let the same stationary
-      // contact planner follow that pivot before MOVE/WATCH takes over,
-      // rather than starting the next stride from the old support frame.
-      const evacuationTurn=nextOrder?.kind==='interact'&&nextOrder.interaction==='evacuate-civilian';
+      // Use the actual stationary pivot for every interaction. A keyway
+      // or person can own heading before WATCH resumes on the next tick.
       const stationaryTurn=!!world&&actuallyMoving<1&&!actor.traversal&&
         !actor.traversalPending&&!actor.squeeze&&!actor.fireRetreatTarget&&
-        (nextOrder?.kind==='look'||evacuationTurn||(!nextOrder||nextOrder.kind==='wait')&&
+        (!!actor.pivotEpisode||nextOrder?.kind==='look'||nextOrder?.kind==='interact'||
+         nextOrder?.kind==='tool'||(!nextOrder||nextOrder.kind==='wait')&&
           playerAimInstruction(actor.aimInstruction));
       const input:FootstepInput={time,position,rootYaw,watchTravel,remainingTravel,travelCorner,
         startTransferAllowed:nextOrder?.kind==='move'&&!actor.traversal&&!actor.traversalPending&&
