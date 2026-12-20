@@ -646,6 +646,10 @@ export function createTacticalPaletteController(config:{
     doorKickable:!!door&&door.kind!=='sliding'&&door.kind!=='shutter',
     doorPartial:!!knownDoor&&(knownDoor.openFraction??(knownDoor.open?1:0))>.08&&
       (knownDoor.openFraction??(knownDoor.open?1:0))<.98,
+    doorPeek:!!knownDoor&&!knownDoor.locked&&knownDoor.kind!=='shutter'&&knownDoor.kind!=='sliding'&&knownDoor.operatingMode!=='automatic',
+    doorGlass:knownDoor&&knownDoor.operatingMode!=='automatic'&&
+      (knownDoor.style==='glazed'||knownDoor.style==='french')&&(!knownDoor.glassShattered||knownDoor.locked)?
+      knownDoor.glassShattered?'broken':'intact':undefined,
     doorWedged:!!knownDoor?.wedged,
     wedgesRemaining:availableWedgeOrders(a),chargesRemaining:availableChargeOrders(a),
     availableTools:knownDoor?[...equippedEntryMethods(a.equipment),...(knownDoor.chargePrepared?['activate-charge' as const]:[])]

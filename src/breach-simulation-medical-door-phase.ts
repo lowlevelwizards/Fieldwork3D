@@ -157,7 +157,7 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
     // An operator just inside the initial sweep may yield a small REAL
     // step before the leaf advances. This is not an actor-collision bypass:
     // static geometry, other leaves and opposing bodies must all remain solid.
-    const normalYield=door.open&&(door.openFraction??0)<.96&&
+    const normalYield=door.open&&(door.openFraction??0)<Math.min(.96,door.pushTarget??1)&&
        (door.pushTarget??1)<=1.01;
     const forcedYield=door.open&&(door.pushTarget??1)>1.01&&
        (door.openFraction??0)<Math.min(PUSHED_OPEN_LIMIT,door.pushTarget??1);

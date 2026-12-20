@@ -9,7 +9,9 @@ import {sessionWorldGeometry,type SessionWorldGeometry} from './breach-world-con
  * Preserve evaluation order, reaction latency and seeded random behavior.
  */
 import type {Session,TeamActor} from './breach-game.ts';
-import {type Pt,OPERATOR_RADIUS,doorCenter} from './breach-core.ts';
+import {roomContainsPoint} from './worldgen/room-footprint.ts';
+import {windowCoveringsBlockSight} from './breach-window-covering-optics.ts';
+import {doorBlocksSightRay,type Pt,OPERATOR_RADIUS,doorCenter} from './breach-core.ts';
 import {targetAngle,angleDifference,length} from './breach-plan.ts';
 import {rotate} from './breach-order-lifecycle.ts';
 import type {BattleEvent} from './breach-combat.ts';
@@ -130,6 +132,23 @@ function firingPosition(a:TeamActor,target:TeamActor,s:Session):Pt|null{
    else pendingInvestigation.delete(a);
    return result;
  }
+// Only sampled when choosing a watch or arriving at a routine stop.
+function exteriorWatch(s:Session,p:Pt,world:SessionWorldGeometry):Pt|null{
+ if(!s.site||!s.windows.length||s.site.rooms.some(room=>roomContainsPoint(room,p)))return null;
+ let best:Pt|null=null,range=130;
+ for(const w of s.windows){
+   const distance=d(p,w);
+   if(w.interior||w.treatment==='boarded'||distance>=range||distance<1||
+      (w.sillHeight??14)>=32||(w.headHeight??42)<=32)continue;
+   const beyond={x:w.x+(w.x-p.x)*6/distance,y:w.y+(w.y-p.y)*6/distance};
+   const ray={a:p,b:beyond};
+   if(!s.site.rooms.some(room=>roomContainsPoint(room,beyond))||
+      world.staticWallBlocksRay(ray)||doorBlocksSightRay(s.doors,ray)||
+      windowCoveringsBlockSight(s,p,beyond,32))continue;
+   best=beyond;range=distance;
+ }
+ return best;
+}
 function enemyDecisions(s:Session,a:TeamActor,dt:number){
  const world=sessionWorldGeometry(s);
   updateNpcAmbientLight(s,a);
@@ -162,7 +181,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     const quietOccupant=s.site?.encounter?.careerBand!==undefined&&a.encounterRole==='occupant'&&
       !a.contacted&&!a.contact&&a.alert==='idle'&&
       (a.encounterActivity==='idle'||a.encounterActivity==='inspecting');
-    a.watch=(a.encounterActivity==='inspecting'?
+    a.watch=exteriorWatch(s,a.p,world)??(a.encounterActivity==='inspecting'?
       localFixtureObservation(a.p,world.cover,s.site?.rooms??[]):null)??
       (quietOccupant?localFixtureObservation(a.p,world.cover,s.site?.rooms??[])??watchPoint(a.p,s.doors,world):
         watchPoint(a.p,s.doors,world));
@@ -378,7 +397,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       // Stay near the assigned person/area, watching the heard approach.
       a.alert='cover';a.nav=[];a.defense=null;a.retreatPoint=null;
       a.defenseUntil=s.seconds+3;
-    }else if(noiseDisposition==='alarm'&&a.personality!=='aggressor'&&
+    }else if(!needsCover&&noiseDisposition==='alarm'&&a.personality!=='aggressor'&&
        a.encounterRole!=='investigator'&&a.encounterRole!=='target'&&
        (a.personality==='guard'||a.encounterRole==='sentry'||
         a.encounterRole==='lookout'||a.encounterReadiness==='prepared')){
@@ -508,7 +527,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     if(s.seconds<(a.routinePauseUntil??0)){
       noteNpcActivity(s,a,(a.routineFailures??0)>0?'retry-wait':'dwell');
       a.velocity=0;
-      if(a.encounterActivity==='inspecting'&&a.watch)
+      if(a.watch)
         rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');
       return;
     }
@@ -519,19 +538,19 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       // An existing patrol may acquire one additional routine stop in a
       // connected area. This is ambient activity, never contact pursuit.
       // Only a physical route permits adoption, and the normal motor owns travel.
-      if(a.encounterRole==='patrol'&&!a.routineExtensionAttempted&&
+      if((a.encounterRole==='patrol'||a.encounterRole==='investigator')&&!a.routineExtensionAttempted&&
          a.encounterRoutine.length<4&&a.npcIdentity?.competence!=='untrained'){
         if(!electiveAiWork(s,a,'routine-extension')){noteNpcActivity(s,a,'scheduler-wait');a.velocity=0;return;}
         a.routineExtensionAttempted=true;
         const candidates=connectedAreaCenters(aiSiteIndex(world,s.doors),a.p)
           .filter(p=>world.passable(p)&&a.encounterRoutine!.every(q=>d(p,q)>35));
-        const candidate=candidates[0];
-        if(candidate&&cachedEnemyRoute(s,a.p,candidate).length)
+        const candidate=candidates.slice(0,2).find(p=>cachedEnemyRoute(s,a.p,p).length);
+        if(candidate)
           a.encounterRoutine.push(candidate);
       }
       // A settled occupant may quietly close a nearby hinged leaf after a
       // real journey. Other travelers retain priority over the doorway.
-      if(visit%3===1){
+      if(visit%2===1){
         const inUse=s.operators.filter(other=>other!==a&&other.health>0&&
           (other.velocity>5||other.nav.length>0)).map(other=>other.p);
         const door=s.doors.find(candidate=>
@@ -547,7 +566,9 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
             a.name+' CLOSED '+door.id+' AFTER ROUTINE');
         }
       }
-      if(a.encounterActivity==='inspecting'){
+      const windowWatch=exteriorWatch(s,a.p,world);
+      if(windowWatch)a.watch=windowWatch;
+      else if(a.encounterActivity==='inspecting'){
         const fixture=localFixtureObservation(a.p,world.cover,s.site?.rooms??[]);
         if(fixture)a.watch=fixture;
         else if(s.site?.encounter?.careerBand!==undefined&&a.encounterRole==='occupant')a.watch=null;

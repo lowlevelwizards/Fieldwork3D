@@ -21,7 +21,7 @@ export type PlanNode={
   objectId?:string;pushDirection?:Pt;interaction?:'push'|'open-window'|'close-window'|'break-window'|
     'secure-civilian'|'follow-civilian'|'stop-following-civilian'|'evacuate-civilian'|'approach-civilian'|'down-civilian'|'reassure-civilian'|'unrestrain-civilian'|'restrain-civilian'|'release-civilian'|'release-capture-target'|'challenge-suspect'|'push-suspect'|'restrain-suspect'|'search-suspect'|'retrieve-flashlight'|'secure-firearm'|'escort-suspect'|'approach-suspect'|'stop-escorting-suspect'|
     'place-primary'|'shield-control'|'power-on'|'power-off'|'open-covering'|'close-covering'|'half-covering'|'tilt-covering'|'untilt-covering'|'lock-covering'|'unlock-covering';
-  method?:DoorMethod;duration?:number;syncCode?:string;holdOnContact?:boolean;
+  method?:DoorMethod;openStyle?:'peek'|'glass';duration?:number;syncCode?:string;holdOnContact?:boolean;
   postureState?:'stand'|'crouch';paceState?:'walk'|'run';
   moveMode?:MoveMode;pivot?:Pt;pieSide?:PieSide;pieDegrees?:number;arc?:Pt[];
   aimMode?:AimMode;aimPoint?:Pt;lookDistance?:number;aimLabel?:'look'|'watch'|'strafe'|'pie';

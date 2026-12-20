@@ -12,7 +12,8 @@ import {advanceSmokeRegions,smokeObscures,type SmokeRegion} from './breach-utili
 import {deployedCarryLocation,unifiedPrimaryReloadIndex,exchangeUnifiedPrimaryMagazine,consumeUnifiedShells,unifiedShellAccess,unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {operatingLeaves} from './breach-door-operating-modes.ts';
 import {hardCoveringBlocksPaneContact} from './breach-window-covering-physical.ts';
-import {coveringActionSeconds} from './breach-window-covering-interaction.ts';
+import {PEEK_FRACTION} from './breach-door-actions.ts';
+import {coveringVisible,coveringActionSeconds} from './breach-window-covering-interaction.ts';
 import {plannedControl} from './breach-tactical-control-commands.ts';
 import {coveringActorAvailable,coveringContactStandpoint,desiredCovering,sameCovering,type CoveringAction} from './breach-window-covering-interaction.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
@@ -795,7 +796,7 @@ export function planWindowCovering(s:Session,id:string,windowId:string,action:Co
  const index=afterNodeId===undefined?-1:a.plan.findIndex(n=>n.id===afterNodeId);
  if(afterNodeId!==undefined&&index<0)return false;
  const at=index>=0?a.plan[index].p:finalPoint(a),c=normalizeWindowCovering(w);
- if(!c||!liveVisibility(s,{x:w.x,y:w.y}))return false;
+ if(!c||!coveringVisible(w,c,at,p=>liveVisibility(s,p)))return false;
  const stance=coveringContactStandpoint(s,a,w,c,at,plannedControl(s,id,afterNodeId).posture==='crouch');
  if(!stance)return false;
  const next=desiredCovering(c,action);if(!next||sameCovering(c,next))return false;
@@ -1054,6 +1055,12 @@ export function planMove(s:Session,id:string,p:Pt,strafe=false){
   if(target.adjusted)notify(s,'POSITION ADJUSTED TO WALKABLE GROUND');
   return addNode(s,id,'move',target.point,extra);
 }
+// A manual hinged gap permits body pressure or a direct throw. Keep
+// the original travel threshold for sliding and lifting mechanisms.
+function knownDoorGap(s:Session,door:Door){
+  const amount=s.intel.doorMemory.get(door.id)??0;
+  return door.kind==='shutter'||door.kind==='sliding'?amount>=.72:amount>.08;
+}
 /** A finger-drawn path is one undoable gesture, while BACK removes one node.
  * An obstructed drag ends at its last known safe point, never across the
  * obstacle and never by exposing geometry still hidden from the player. */
@@ -1207,7 +1214,7 @@ export function planMoveStroke(s:Session,id:string,points:Pt[],
     for(let i=1;i<points.length;i++)
       for(const door of s.doors){
         if(!doorKnown(s.intel,door.id)||
-           (s.intel.doorMemory.get(door.id)??0)>=.72||
+           knownDoorGap(s,door)||
            opened.has(door.id)||
            !segmentsCross({a:points[i-1],b:points[i]},door)&&
            pointToSegment(doorCenter(door),
@@ -1274,19 +1281,19 @@ export function backOne(s:Session,id:string){
 /** Move a pivot or adjust the arc sweep, retaining one undoable order. */
 
 /** Context-aware door action at a selected planned position. */
-export function doorAtNode(s:Session,id:string,doorId:string,method:DoorMethod,nodeId?:number){
+export function doorAtNode(s:Session,id:string,doorId:string,method:DoorMethod,nodeId?:number,openStyle?:PlanNode['openStyle']){
   const a=party(s,id),door=s.doors.find(d=>d.id===doorId);
   if(!a||!door||!canEdit(s)||!doorKnown(s.intel,doorId))return false;
   if(nodeId===undefined){
-    if(!doorReachable(finalPoint(a),door))return planDoor(s,id,doorId,method);
-    return addNode(s,id,'door',finalPoint(a),{doorId,method});
+    if(!doorReachable(finalPoint(a),door))return planDoor(s,id,doorId,method,openStyle);
+    return addNode(s,id,'door',finalPoint(a),{doorId,method,...(openStyle?{openStyle}:{})});
   }
   const index=a.plan.findIndex(n=>n.id===nodeId);
   if(index<0||!doorReachable(a.plan[index].p,door))return false;
   const position=clone(a.plan[index].p);
   return edit(s,a,()=>{
     a.plan.splice(index+1,0,{id:s.nextId++,kind:'door',
-      p:position,doorId,method});
+      p:position,doorId,method,...(openStyle?{openStyle}:{})});
   });
 }
 
@@ -1373,11 +1380,11 @@ export function planEntryTool(s:Session,id:string,doorId:string,
  if(!position)return false;
  return addNode(s,id,'tool',position,{doorId,toolMethod:method});
 }
-export function planDoor(s:Session,id:string,doorId:string,method:DoorMethod){
+export function planDoor(s:Session,id:string,doorId:string,method:DoorMethod,openStyle?:PlanNode['openStyle']){
   const a=party(s,id),door=s.doors.find(d=>d.id===doorId);
   if(!a||!door||!canEdit(s)||!doorKnown(s.intel,doorId))return false;
   const position=knownDoorApproach(s,finalPoint(a),door);
-  return !!position&&addNode(s,id,'door',position,{doorId,method});
+  return !!position&&addNode(s,id,'door',position,{doorId,method,...(openStyle?{openStyle}:{})});
 }
 /** Plan an actual reserved stack position on the same approach side.
  * Four positions are spaced along the door frame, with a second rank.
@@ -1853,8 +1860,20 @@ export function advanceReload(s:Session,a:TeamActor,dt:number){
 }
 /** A tap near a jamb is aiming intent, not a demand for subpixel precision.
  * Snap only to a small, genuinely walkable/throw-reachable nearby patch. */
+function throwDoorPlan(nodes:PlanNode[]){
+  const full:string[]=[],peek=new Set<string>();
+  for(const n of nodes)if(n.kind==='door'&&n.doorId){
+    if(n.openStyle==='peek')peek.add(n.doorId);
+    else if(n.method==='open'||n.method==='kick')full.push(n.doorId);
+  }
+  return {full,peek};
+}
+function projectPeeks(doors:Door[],plan:ReturnType<typeof throwDoorPlan>){
+  return plan.peek.size?doors.map(d=>plan.peek.has(d.id)?
+    {...d,open:true,openFraction:PEEK_FRACTION}:d):doors;
+}
 function snapFlashTarget(s:Session,from:Pt,target:Pt,doors:Door[],
-  opened:string[]):Pt|null{
+  opened:ReturnType<typeof throwDoorPlan>):Pt|null{
   const choices:Pt[]=[target];
   for(const r of [5,9,13,17])
     for(let i=0;i<12;i++){
@@ -1866,8 +1885,9 @@ function snapFlashTarget(s:Session,from:Pt,target:Pt,doors:Door[],
   // remains authoritative in the timed utility order handler.
   const world=sessionWorldGeometry(s);
   const known=knownThrowGeometry(s,doors);
+  const projected=projectPeeks(known.doors,opened);
   return choices.find(p=>intelPassable(p,s.intel,3.5,world)&&
-    validateThrow(from,p,known.doors,opened,{walls:known.walls}).valid)??null;
+    validateThrow(from,p,projected,opened.full,{walls:known.walls}).valid)??null;
 }
 function knownThrowGeometry(s:Session,doors:Door[]){
   const world=sessionWorldGeometry(s);
@@ -1887,14 +1907,13 @@ export function planThrowable(s:Session,id:string,target:Pt,item:ThrowableItem):
   if(!a||!canEdit(s))return false;
   if(availableThrowableOrders(item,s.flashRemaining,team(s),id)<=0)return false;
   const start=finalPoint(a);
-  const plannedOpen=a.plan.filter(n=>n.kind==='door'&&(n.method==='open'||n.method==='kick'))
-    .map(n=>n.doorId??'');
+  const plannedOpen=throwDoorPlan(a.plan);
   const landing=snapFlashTarget(s,start,target,s.doors,plannedOpen);
   if(!landing)return false;
   return addNode(s,id,'flash',start,{aimPoint:clone(landing),...(item==='flashbang'?{}:{utilityItem:item})});
 }
 /** Door-context FLASH: one undoable sequence. OPEN is inserted ahead of
- * the throw; never auto-enters. Target validation treats only this door
+ * the throw for a closed door. Preserve a peek without auto-entry. Target validation treats only this door
  * and previously planned opened doors as passable. */
 export function planDoorFlash(s:Session,id:string,doorId:string,target:Pt,
   afterNodeId?:number):boolean{
@@ -1910,12 +1929,12 @@ export function planDoorFlash(s:Session,id:string,doorId:string,target:Pt,
   if(!approached||!intelPassable(approached,s.intel,SQUEEZE_RADIUS)||
      !routeWithSqueezeIntel(s.intel,start,approached).length)return false;
   const before=a.plan.slice(0,index);
-  const opened=before.filter(n=>n.kind==='door'&&(n.method==='open'||n.method==='kick'))
-    .map(n=>n.doorId??'');
-  const needsOpen=!opened.includes(doorId)&&
-    (s.intel.doorMemory.get(doorId)??0)<.72;
+  const opened=throwDoorPlan(before);
+  const needsOpen=!opened.full.includes(doorId)&&
+    !knownDoorGap(s,door)&&
+    !opened.peek.has(doorId);
   const landing=snapFlashTarget(s,approached,target,s.doors,
-    needsOpen?[...opened,doorId]:opened);
+    needsOpen?{...opened,full:[...opened.full,doorId]}:opened);
   if(!landing)return false;
   return edit(s,a,()=>{
     const added:PlanNode[]=[];
@@ -1932,8 +1951,7 @@ export function moveFlashTarget(s:Session,id:string,nodeId:number,p:Pt){
   const candidate=a.plan.find(n=>n.id===nodeId&&n.kind==='flash');
   if(!candidate)return false;
   const index=a.plan.indexOf(candidate);
-  const opened=a.plan.slice(0,index).filter(n=>n.kind==='door'&&
-    (n.method==='open'||n.method==='kick')).map(n=>n.doorId??'');
+  const opened=throwDoorPlan(a.plan.slice(0,index));
   const landing=snapFlashTarget(s,candidate.p,p,s.doors,opened);
   if(!landing)return false;
   return edit(s,a,()=>{candidate.aimPoint=clone(landing);});
@@ -1941,19 +1959,17 @@ export function moveFlashTarget(s:Session,id:string,nodeId:number,p:Pt){
 export function flashTrajectory(s:Session,a:TeamActor,node:PlanNode):ThrowPath|null{
   if(node.kind!=='flash'||!node.aimPoint)return null;
   const index=a.plan.findIndex(n=>n.id===node.id);
-  const open=a.plan.slice(0,index).filter(n=>n.kind==='door'&&
-    (n.method==='open'||n.method==='kick')).map(n=>n.doorId??'');
-  return validateThrow(node.p,node.aimPoint,s.doors,open,sessionWorldGeometry(s));
+  const open=throwDoorPlan(a.plan.slice(0,index));
+  return validateThrow(node.p,node.aimPoint,projectPeeks(s.doors,open),open.full,sessionWorldGeometry(s));
 }
 /** The overlay must describe the authored order, not disclose unknown
  * geometry. Never use this projection to execute or settle a utility. */
 export function plannedFlashTrajectory(s:Session,a:TeamActor,node:PlanNode):ThrowPath|null{
   if(node.kind!=='flash'||!node.aimPoint)return null;
   const index=a.plan.findIndex(n=>n.id===node.id);
-  const opened=a.plan.slice(0,Math.max(0,index)).filter(n=>n.kind==='door'&&
-    (n.method==='open'||n.method==='kick')).map(n=>n.doorId??'');
+  const opened=throwDoorPlan(a.plan.slice(0,Math.max(0,index)));
   const known=knownThrowGeometry(s,s.doors);
-  return validateThrow(node.p,node.aimPoint,known.doors,opened,{walls:known.walls});
+  return validateThrow(node.p,node.aimPoint,projectPeeks(known.doors,opened),opened.full,{walls:known.walls});
 }
 function battleEvent(s:Session,kind:BattleEvent['kind'],a:TeamActor|null,p:Pt,text:string,
   meta?:BattleEvent['meta']){

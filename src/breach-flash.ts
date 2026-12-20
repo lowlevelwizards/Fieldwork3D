@@ -22,6 +22,18 @@ const blocked=(from:Pt,to:Pt,doors:Door[],
  return (world?.walls??WALLS).some(w=>segmentsCross(seg,w))||
    doorBlocksRay(doors,seg);
 };
+// At a narrow opening the release must have a clear direct ray. A
+// corner pivot or a reflection must not bypass either jamb.
+function crossesGap(from:Pt,to:Pt,doors:Door[]){
+ return doors.some(d=>{
+   const f=d.openFraction??(d.open?1:0);
+   if(f<=0||f>=.4||d.kind==='shutter'||d.kind==='sliding')return false;
+   const side=(p:Pt)=>(d.b.x-d.a.x)*(p.y-d.a.y)-(d.b.y-d.a.y)*(p.x-d.a.x);
+   return side(from)*side(to)<=0&&
+     (segmentsCross({a:from,b:to},d)||dist(from,d.a)<.01||dist(from,d.b)<.01||
+       dist(to,d.a)<.01||dist(to,d.b)<.01);
+ });
+}
 const reachableCorner=(from:Pt,to:Pt,corner:Pt,doors:Door[],
  world?:Pick<SessionWorldGeometry,'walls'>):boolean=>{
  if(dist(from,corner)>29||dist(from,corner)<4||dist(to,corner)<15)
@@ -31,7 +43,8 @@ const reachableCorner=(from:Pt,to:Pt,corner:Pt,doors:Door[],
  // The arm reaches the actual same-side corner, and the grenade starts
  // beyond the edge on a physically clear outward ray. There is no curved
  // airborne path or third-segment auto-navigation through a door.
- return !blocked(from,near,doors,world)&&!blocked(out,to,doors,world);
+ return !crossesGap(from,corner,doors)&&!crossesGap(corner,to,doors)&&
+   !blocked(from,near,doors,world)&&!blocked(out,to,doors,world);
 };
 const wallBank=(from:Pt,to:Pt,wall:Segment,doors:Door[],
  world?:Pick<SessionWorldGeometry,'walls'>):ThrowPath|null=>{
@@ -55,7 +68,7 @@ const wallBank=(from:Pt,to:Pt,wall:Segment,doors:Door[],
  if(along<=.08||along>=.92)return null;
  const incoming=unit(from,hit),outgoing=unit(hit,to);
  const approach=move(hit,incoming,-2.1),exit=move(hit,outgoing,2.1);
- if(blocked(from,approach,doors,world)||blocked(exit,to,doors,world))
+ if(crossesGap(from,hit,doors)||crossesGap(hit,to,doors)||blocked(from,approach,doors,world)||blocked(exit,to,doors,world))
    return null;
  if(dist(from,hit)+dist(hit,to)>260)return null;
  return {points:[from,hit,to],via:hit,mode:'bank',valid:true};
@@ -70,6 +83,8 @@ export function validateThrow(from:Pt,to:Pt,doors:Door[],
    openFraction:plannedOpen.includes(door.id)?1:door.openFraction}));
  if(!blocked(from,to,available,world))
    return {points:[from,to],mode:'direct',valid:true};
+ if(crossesGap(from,to,available))return {points:[from,to],mode:'direct',valid:false,
+   reason:'NARROW GAP · AIM STRAIGHT THROUGH'};
  // A pivot is a REAL doorframe or wall endpoint within hand reach;
  // never the center of a doorway that the grenade magically visits.
  let hook:ThrowPath|null=null,score=Infinity;

@@ -69,13 +69,18 @@ export function coveringContactStandpoint(s:Session,a:TeamActor,w:WindowState,c:
  }
  return best;
 }
+export function coveringVisible(w:WindowState,c:WindowCovering,from:Pt,visible:(p:Pt)=>boolean){
+ if(visible({x:w.x,y:w.y}))return true;
+ const {p,normal}=coveringContactPoint(w,c,from);
+ return (from.x-w.x)*normal.x+(from.y-w.y)*normal.y>=9&&visible(p);
+}
 export function nearestCoveringInteraction(s:Session,from:Pt,visible:(p:Pt)=>boolean,crouched=false,actor?:TeamActor,windowId?:string){
  let best:{window:WindowState;covering:WindowCovering;actions:CoveringAction[]}|undefined,bestDistance=Infinity;
  for(const w of s.windows){
   if(windowId!==undefined&&w.id!==windowId)continue;
   if(Math.abs(w.x-from.x)>w.width/2+58||Math.abs(w.y-from.y)>w.width/2+58)continue;
   const c=normalizeWindowCovering(w);if(!c||!(actor?coveringContactStandpoint(s,actor,w,c,from,crouched):coveringContactClear(s,w,c,from,crouched)))continue;
-  if(!visible({x:w.x,y:w.y}))continue;
+  if(!coveringVisible(w,c,from,visible))continue;
   const actions=COVERING_ACTIONS.filter(action=>{const next=desiredCovering(c,action);return !!next&&!sameCovering(c,next);});
   if(!actions.length)continue;
   const p=coveringContactPoint(w,c,from,crouched).p,d=Math.hypot(p.x-from.x,p.y-from.y);

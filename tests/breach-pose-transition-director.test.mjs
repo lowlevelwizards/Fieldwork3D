@@ -104,3 +104,16 @@ test('a committed shot clears the live carry-to-aim bridge without disabling ord
  assert.equal(sampleHandlingTransition(r,pose(4.12,{aiming:true}),'ads').active,undefined);
  assert.equal(sampleHandlingTransition(r,pose(4.2),'low').active?.from,'ads');
 });
+
+test('valid field carry ignores one-frame route flips but follows a sustained change and releases for danger',()=>{
+ const r=rig(),old=fit(0),goal={...fit(4),handling:'short'};
+ const path={dt:1/60,accommodation:true,valid:()=>true};
+ const sample=(t,route,extra={})=>sampleCarryTransition(r,pose(t,{poseSolids:[],shortRoute:route,...extra}),
+   route==='over'?goal:old,true,path);
+ sample(0,'under');
+ for(let i=1;i<=8;i++)assert.equal(sample(i/60,i%2?'over':'under').fit.origin.x,0);
+ assert.equal(sample(.15,'over').fit.origin.x,0);
+ assert.ok(sample(.24,'over').fit.origin.x>0);
+ const urgent=sample(.25,'under',{handlingDecision:{placement:{blocker:'friendly'}}});
+ assert.equal(urgent.fit.origin.x,0);
+});

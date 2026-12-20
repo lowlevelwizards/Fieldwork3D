@@ -10,7 +10,7 @@ import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
 import {insideSiteFootprint,accessibleExteriorWall} from './breach-site-footprint.ts';
 import {groundKnowledgeAt,groundFogLevel} from './breach-ground-knowledge.ts';
 export type IntelMode='true-blind'|'exterior-known'|'floor-plan'|'full-view';
-export type DoorToolObservation=Pick<Door,'open'|'openFraction'|'locked'|'jammed'|'wedged'|'latchBroken'|'lockSide'|'chargePrepared'>;
+export type DoorToolObservation=Pick<Door,'open'|'openFraction'|'locked'|'jammed'|'wedged'|'latchBroken'|'lockSide'|'chargePrepared'|'glassShattered'>;
 export type IntelState={
  mode:IntelMode;
  walls:Set<number>;doors:Set<string>;cover:Set<number>;
@@ -140,7 +140,7 @@ export function rememberDoorObservation(intel:IntelState,door:Door,at?:number){
  intel.doors.add(door.id);
  intel.doorMemory.set(door.id,door.openFraction??(door.open?1:0));
  const memory=intel.doorToolMemory??=new Map();
- const next={open:door.open,openFraction:door.openFraction,locked:door.locked,jammed:door.jammed,wedged:door.wedged,latchBroken:door.latchBroken,lockSide:door.lockSide,chargePrepared:door.chargePrepared};
+ const next={glassShattered:door.glassShattered,open:door.open,openFraction:door.openFraction,locked:door.locked,jammed:door.jammed,wedged:door.wedged,latchBroken:door.latchBroken,lockSide:door.lockSide,chargePrepared:door.chargePrepared};
  memory.set(door.id,next);
  if(door.latchBroken)(intel.brokenDoorMemory??=new Set()).add(door.id);
 }
@@ -149,7 +149,7 @@ export function knownEntryDoor(intel:IntelState,door:Door,visible:boolean):Door{
  if(visible||intel.mode==='full-view')return door;
  const remembered=intel.doorToolMemory?.get(door.id);
  const fraction=intel.doorMemory.get(door.id)??0;
- return {...door,open:fraction>=.98,openFraction:fraction,locked:false,jammed:false,wedged:false,latchBroken:brokenDoorKnown(intel,door),lockSide:undefined,chargePrepared:false,...remembered};
+ return {...door,glassShattered:false,open:fraction>=.98,openFraction:fraction,locked:false,jammed:false,wedged:false,latchBroken:brokenDoorKnown(intel,door),lockSide:undefined,chargePrepared:false,...remembered};
 }
 export function rememberBrokenDoor(intel:IntelState,door:Door){
  if(door.latchBroken){intel.doors.add(door.id);(intel.brokenDoorMemory??=new Set()).add(door.id);}

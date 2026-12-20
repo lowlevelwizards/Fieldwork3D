@@ -321,7 +321,7 @@ export function handleMotorDoor(
       return {paused:false,closed:false};
     }
     a.velocity=0;a.actionTimer+=dt;
-    if(a.actionTimer>=.36&&!doorAhead.open){
+    if(a.actionTimer>=.36&&(!doorAhead.open||(doorAhead.pushTarget??1)<.72)){
       for(const leaf of assembly){
         releasePrivacyLockOnOpen(leaf,a.p);
         leaf.open=true;leaf.openedAt=s.seconds;
