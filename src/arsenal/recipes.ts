@@ -3,6 +3,7 @@
  * Only authored family builds are migrated; class-only legacy weapons remain untouched.
  */
 import type {WeaponId} from '../breach-combat.ts';
+import {readOpticAppearance,type OpticAppearance} from '../weapons/geometry/optic-appearance.ts';
 import {normalizedStockPosition} from '../weapon-stock-position.ts';
 import {FAMILY_PART_SLOTS,FAMILY_PARTS,validFamilyBuild,matchingFamilyPreset,
  type WeaponFamilyBuild,type FamilyPartSlot} from '../equipment-weapon-families.ts';
@@ -27,6 +28,7 @@ export interface ArsenalRecipeV2{
  sourcePresetId?:string;
  /** Positions are free user choices, not equipment items or ownership. */
  mountSelections?:MountSelections;
+ opticAppearance?:OpticAppearance;
  /** Missing means fully deployed; never fold factory weapons implicitly. */
  stockPosition?:'folded'|'collapsed';
 }
@@ -37,7 +39,7 @@ export function arsenalRecipeVisualKey(recipe:ArsenalRecipeV2):string{
  return JSON.stringify([recipe.version,recipe.platformId,recipe.weapon,
   FAMILY_PART_SLOTS.map(slot=>recipe.parts[slot]),
   ARSENAL_ACCESSORY_SLOTS.map(slot=>recipe.accessories[slot]??(slot==='laser'?'laser-none':undefined)),
-  recipe.stockPosition??'deployed',
+  recipe.stockPosition??'deployed',recipe.opticAppearance??null,
   MOUNTABLE_SLOTS.map(slot=>{
    const m=recipe.mountSelections?.[slot];
    return m?[m.attachmentId,m.ownerPartId,m.surfaceId,m.face,m.standard,m.position]:null;
@@ -59,6 +61,7 @@ export function arsenalRecipeFromLegacy(config:WeaponConfiguration):ArsenalRecip
  const recipe:ArsenalRecipeV2={version:2,platformId,weapon:config.weapon,
   parts:{...build.parts},accessories,
   ...(config.mountSelections?{mountSelections:copyMountSelections(config.mountSelections)}:{}),
+  ...(config.opticAppearance?{opticAppearance:config.opticAppearance}:{}),
   ...(config.stockPosition?{stockPosition:config.stockPosition}:{})};
  const exact=matchingFamilyPreset(build);
  if(exact)recipe.sourcePresetId=exact.id;
@@ -70,6 +73,7 @@ function legacyCandidate(recipe:ArsenalRecipeV2):WeaponConfiguration{
  const build:WeaponFamilyBuild={family:receiver.family,parts:{...recipe.parts}};
  return {version:1,weapon:recipe.weapon,build,
   slots:{...base.slots,...recipe.accessories,stock:'stock-standard'},
+  ...(recipe.opticAppearance?{opticAppearance:recipe.opticAppearance}:{}),
   ...(recipe.mountSelections?{mountSelections:copyMountSelections(recipe.mountSelections)}:{}),
   ...(recipe.stockPosition?{stockPosition:recipe.stockPosition}:{})};
 }
@@ -145,12 +149,15 @@ export function readArsenalRecipe(raw:unknown):ArsenalRecipeV2|undefined{
  const positions=readMountSelections(obj.mountSelections,
   {...initialWeaponConfiguration(recipe.weapon).slots,...accessories});
  if(positions)recipe.mountSelections=positions;
+ const appearance=readOpticAppearance(accessories.optic,obj.opticAppearance);
+ if(appearance)recipe.opticAppearance=appearance;
  return arsenalRecipeIssues(recipe).length?undefined:recipe;
 }
 export function sameArsenalRecipe(a:ArsenalRecipeV2,b:ArsenalRecipeV2):boolean{
  if(a.platformId!==b.platformId||a.weapon!==b.weapon||
   (a.stockPosition??'deployed')!==(b.stockPosition??'deployed')||
   a.sourcePresetId!==b.sourcePresetId||
+  a.opticAppearance!==b.opticAppearance||
   !sameMountSelections(a.mountSelections,b.mountSelections))return false;
  for(const slot of FAMILY_PART_SLOTS)if(a.parts[slot]!==b.parts[slot])return false;
  for(const slot of ARSENAL_ACCESSORY_SLOTS)

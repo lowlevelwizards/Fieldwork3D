@@ -9,9 +9,10 @@ import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {retentionSocketsForConfiguration} from './breach-weapon-geometry.ts';
 import {readSlingKind} from './breach-weapon-retention.ts';
 import {resolveWeaponAssembly} from './equipment-weapon-assemblies.ts';
-import {accessoryBox,accessoryTube,accessoryFrame,accessoryProfile,accessoryMergedBoxes}
+import {accessoryBox,accessoryTube,accessoryProfile,accessoryMergedBoxes}
  from './weapons/geometry/accessory-primitives.ts';
 import {AR_VISUAL_AXIS_Y} from './weapons/geometry/ar-barrel-profiles.ts';
+import {addStandardOpticArt} from './weapons/geometry/optic-appearance-mesh.ts';
 import {opticVisualSeat} from './weapons/geometry/optic-visual-seating.ts';
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
 export function buildWeaponAccessories(raw:WeaponConfiguration,
@@ -28,28 +29,9 @@ export function buildWeaponAccessories(raw:WeaponConfiguration,
  const seat=opticVisualSeat(raw,optic.mountX);
  const opticX=seat.x,baseY=seat.supportY;
  const opticZ=seat.z??0;
- if(seat.mount!=='unresolved'&&optic.id==='optic-reflex'){
-  // A3: an actual open hood, not a solid sight tower. The sight origin is
-  // still the immutable equipment resolver's mountX/sightHeight.
-  accessoryBox(g,'weapon-accessory-optic-reflex-base',
-   opticX,baseY+.55,0,4,1.1,3,metal);
-  accessoryFrame(g,'weapon-accessory-optic-reflex-hood',
-   opticX,baseY+2.10,0,3.5,2.8,.90,.57,polymer);
- }else if(seat.mount!=='unresolved'&&optic.id==='optic-magnified'){
-  // A3: one faceted tube, modest stepped objective/ocular, one grouped
-  // hardware mesh and a single recognisable adjustment cap.
-  accessoryTube(g,'weapon-accessory-optic-magnified-body',
-   opticX,baseY+2.125,0,7.0,1.11,1.11,polymer);
-  accessoryTube(g,'weapon-accessory-optic-magnified-objective',
-   opticX+2.95,baseY+2.125,0,1.55,1.12,1.63,metal);
-  accessoryTube(g,'weapon-accessory-optic-magnified-ocular',
-   opticX-3.20,baseY+2.125,0,.95,1.24,1.34,metal);
-  accessoryMergedBoxes(g,'weapon-accessory-optic-magnified-mounts',[
-   [opticX-1.65,baseY+.825,0,.95,1.65,1.60],
-   [opticX+1.45,baseY+.825,0,.95,1.65,1.60]
-  ],metal);
-  accessoryBox(g,'weapon-accessory-optic-magnified-turret',
-   opticX-.42,baseY+3.515,0,1.15,.75,1.38,metal,false);
+ if(seat.mount!=='unresolved'&&(optic.id==='optic-reflex'||optic.id==='optic-magnified')){
+  const look=assembly.configuration.opticAppearance??(optic.id==='optic-reflex'?'reflex':'compact-scope');
+  addStandardOpticArt(g,look,opticX,baseY,opticZ,metal,polymer);
  }else if(seat.mount!=='unresolved'&&
   (optic.id==='optic-kashtan-ak'||optic.id==='optic-kashtan-p')){
   const direct=optic.id==='optic-kashtan-ak';

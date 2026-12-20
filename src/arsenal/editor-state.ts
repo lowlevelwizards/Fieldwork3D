@@ -1,5 +1,7 @@
 /** Arsenal V2: immutable draft and bounded, transaction-level undo/redo. */
 import {copyArsenalRecipe,sameArsenalRecipe,type ArsenalRecipeV2} from './recipes.ts';
+import {opticAppearanceChoices,readOpticAppearance,type OpticAppearance}
+ from '../weapons/geometry/optic-appearance.ts';
 import {alternateStockPosition,type WeaponStockPosition}
  from '../weapon-stock-position.ts';
 import {proposeArsenalPartChange,type ArsenalEditProposal} from './compatibility.ts';
@@ -88,5 +90,19 @@ export function editArsenalStockPosition(draft:ArsenalDraft,
  return commitArsenalProposal(draft,{
   valid:true,requestedSlot:'stock',requestedPartId:next.parts.stock,
   changes:[],requiresConfirmation:false,reasons:[],nextRecipe:next
+ });
+}
+
+/** Housing changes are reversible cosmetics, not transactions for equipment. */
+export function editArsenalOpticAppearance(draft:ArsenalDraft,requested:OpticAppearance):ArsenalDraft{
+ const id=draft.working.accessories.optic;
+ if(!opticAppearanceChoices(id).some(option=>option.id===requested))return draft;
+ const next=copyArsenalRecipe(draft.working);
+ const appearance=readOpticAppearance(id,requested);
+ if(appearance)next.opticAppearance=appearance;
+ else delete next.opticAppearance;
+ return commitArsenalProposal(draft,{
+  valid:true,requestedSlot:'optic',requestedPartId:id,changes:[],
+  requiresConfirmation:false,reasons:[],nextRecipe:next
  });
 }

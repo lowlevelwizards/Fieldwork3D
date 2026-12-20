@@ -8,9 +8,12 @@ import * as THREE from 'three';
 import {normalizeGlockCustomization,
  glockHasAccessoryRail,glockHasOpticMount,
  type GlockCustomization} from './glock-customization.ts';
+import {accessoryFrame} from './accessory-primitives.ts';
 import {addOutline,addCuboid,type Outline} from './profile-primitives.ts';
 import {HK_BLACK_METAL,HK_DARK_POLYMER,AR_MUTED_FDE,FAL_VENT_SHADOW,
  GLOCK_COYOTE_SLIDE,GLOCK_PORT_SHADOW} from './weapon-visual-palette.ts';
+
+const GLOCK_OPTIC_GLASS=new THREE.MeshStandardMaterial({color:0x52767a,roughness:.48});
 
 export const GLOCK_APPEARANCE_REFERENCES=[
  {id:'glock-g19-gen3',name:'Glock 19 · Gen 3',description:'Balanced compact · reference master'},
@@ -245,12 +248,11 @@ export function buildGlockAppearance(id:GlockAppearanceId,
  // sockets draw models; no free-floating labels or pretend optic housing.
  // Material reuse and a maximum of 5 chunky cuboids maintain art economy.
  if(customization.optic==='micro'&&glockHasOpticMount(id)){
-  const optic=box('barrel',SLIDE_REAR+3.6,SLIDE_TOP+.58,0,
-   2.10,.93,1.68,steel);
-  optic.name='glock-installed-micro-optic';
+  const optic=accessoryFrame(root,'glock-installed-micro-optic',
+   SLIDE_REAR+4.14,SLIDE_TOP+.73,0,1.77,1.07,.52,.18,steel);
   optic.userData.glockInstalledOptic='micro';
-  const glass=box('barrel',SLIDE_REAR+4.66,SLIDE_TOP+.68,0,
-   .045,.48,1.12,GLOCK_PORT_SHADOW);
+  const glass=box('barrel',SLIDE_REAR+4.27,SLIDE_TOP+.73,0,
+   .045,.63,1.31,GLOCK_OPTIC_GLASS);
   glass.name='glock-optic-window';
   const base=box('barrel',SLIDE_REAR+3.6,SLIDE_TOP+.11,0,
    2.34,.24,1.96,polymer);

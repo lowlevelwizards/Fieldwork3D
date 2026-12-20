@@ -17,6 +17,7 @@ import {R870_P07} from './weapons/geometry/r870-art-contract.ts';
 import {r870Barrel,r870Tube} from './weapons/geometry/r870-front-p14.ts';
 import {r870RearPair,R870_REAR_PARTS} from './weapons/geometry/r870-rear-p12.ts';
 import {EQUIPMENT_CATALOG} from './equipment-catalog.ts';
+import {readOpticAppearance,type OpticAppearance} from './weapons/geometry/optic-appearance.ts';
 import {opticProfile} from './weapons/geometry/optic-profiles.ts';
 import {resolveMountedAccessoryLayout} from './weapons/geometry/mounted-accessory-layout.ts';
 import {physicalWeaponMountSlots} from './weapons/geometry/weapon-physical-mount-slots.ts';
@@ -37,6 +38,8 @@ export type WeaponConfiguration={
  build?:WeaponFamilyBuild;
  /** Optional stable physical intent; absent on all pre-M2.6 saves. */
  mountSelections?:MountSelections;
+ /** Cosmetic only; existing attachment IDs still own gameplay and inventory. */
+ opticAppearance?:OpticAppearance;
  /** Absent means deployed for every pre-H2 save. */
  stockPosition?:'folded'|'collapsed';
 };
@@ -270,6 +273,8 @@ export function readWeaponConfiguration(raw:unknown,weapon:WeaponId):WeaponConfi
  const positions=readMountSelections(
   (raw as {mountSelections?:unknown}).mountSelections,result.slots);
  if(positions)result.mountSelections=positions;
+ const appearance=readOpticAppearance(result.slots.optic,(raw as {opticAppearance?:unknown}).opticAppearance);
+ if(appearance)result.opticAppearance=appearance;
  if(result.build){
   const state=normalizedStockPosition(result.build.parts.stock,
    (raw as {stockPosition?:unknown}).stockPosition);
@@ -330,6 +335,7 @@ export function sameWeaponConfiguration(a?:WeaponConfiguration,b?:WeaponConfigur
  for(const slot of WEAPON_ATTACHMENT_SLOTS)
   if((a.slots[slot]??DEFAULT_IDS[slot])!==(b.slots[slot]??DEFAULT_IDS[slot]))return false;
  if(!sameMountSelections(a.mountSelections,b.mountSelections))return false;
+ if(a.opticAppearance!==b.opticAppearance)return false;
  if((a.stockPosition??'deployed')!==(b.stockPosition??'deployed'))return false;
  if(a.build?.family!==b.build?.family)return false;
  for(const slot of FAMILY_PART_SLOTS)
