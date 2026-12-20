@@ -60,6 +60,21 @@ const publishedAtOpen=getRuntimePoseLibrary();let published=publishedAtOpen;
 let runtimeDraft:RuntimePoseLibrary=newRuntimePoseLibrary();
 try{runtimeDraft=parseRuntimePoseLibrary(localStorage.getItem(DRAFT_POSE_STORAGE)??JSON.stringify(published));}catch{runtimeDraft=parseRuntimePoseLibrary(JSON.stringify(published));}
 const currentSlot=()=>poseSlot.value as Handling;
+const carryStops=[
+ {slot:'low',label:'Fully down',steep:true},
+ {slot:'low',label:'Low ready'},
+ {slot:'ready',label:'Ready'},
+ {slot:'point',label:'Point shoot'},
+ {slot:'ads',label:'ADS'},
+ {slot:'high',label:'High ready'},
+ {slot:'high',label:'High-high ready',steep:true},
+] as const;
+const carrySlider=get<HTMLInputElement>('wbCarrySlider');
+const carryValue=get<HTMLOutputElement>('wbCarryValue');
+const carryExit=get<HTMLButtonElement>('wbCarryExit');
+const carryFit=get<HTMLOutputElement>('wbCarryFit');
+let carryKeys:WorkbenchPose[]|null=null;
+
 let workspace='pose';
 function openWorkspace(next:string){
  if(next===workspace)return;
@@ -545,6 +560,7 @@ function getArray(pose:WorkbenchPose,key:Selection):Vec3{
   pose.weaponRotation:pose.targets[key];
 }
 function endPreview(keepMotion=false){
+ clearCarrySweep();
  if(motionFilm&&!keepMotion){motionFilm=null;motionPaused=false;installRuntimePoseLibrary(published);rig.root.position.set(0,0,0);poseOperator(rig,workbenchInput,0);get<HTMLButtonElement>('wbMotionPlay').textContent='PLAY';syncMotionControls();}
  stopTimeline();
  animate=false;progress=1;previewSlider.value='100';
@@ -634,16 +650,68 @@ const setReport=(report:WorkbenchReport)=>{
    '\nSupport hand gap '+fmt(report.support.gripGap)+' · Firing hand gap '+fmt(report.firing.gripGap)+
    (report.maxReachError>.3?'\nMove shoulder or grip closer; arms cannot stretch.':'');
 };
+function clearCarrySweep(){
+ carryKeys=null;
+ carryExit.hidden=true;
+ carryValue.textContent='';carryFit.textContent='';
+ carrySlider.removeAttribute('aria-valuetext');
+}
+function captureCarrySweep():WorkbenchPose[]{
+ const temp=createOperatorRig('rook','blue');
+ try{
+  return withRuntimePosePreview(published,()=>carryStops.map(stop=>{
+   // The extreme stops sample the existing progressive carry path, not a
+   // separate pitch-only animation. The ordinary stops are exact lab poses.
+   const steep='steep' in stop;
+   poseOperator(temp,{...workbenchInput,handlingOverride:stop.slot,
+    aiming:stop.slot==='ads',aimBlend:stop.slot==='ads'?1:stop.slot==='point'?.5:0,
+    progressiveReady:steep,clearanceFrom:steep?'ready':undefined,
+    clearanceBlend:steep?1:undefined},0);
+   return captureWorkbenchPose(temp,edited.weapon,edited.preset,activeConfiguration);
+  }));
+ }finally{temp.dispose();}
+}
+function sampleCarrySweep():WorkbenchPose|null{
+ if(!carryKeys)return null;
+ const position=Number(carrySlider.value);
+ const index=Math.min(carryStops.length-2,Math.floor(position));
+ return interpolateWorkbenchContactPose(carryKeys[index],carryKeys[index+1],position-index,activeConfiguration);
+}
+function showCarrySweep(){
+ if(!carryKeys){
+  endPreview();
+  carryKeys=captureCarrySweep();
+  carryExit.hidden=false;
+  refreshReference();
+  resize();
+ }
+ const position=Number(carrySlider.value);
+ const index=Math.floor(position);
+ const phase=position-index;
+ const label=phase===0?carryStops[index].label:
+  carryStops[index].label+' → '+carryStops[index+1].label+' · '+Math.round(phase*100)+'%';
+ carryValue.textContent=label;
+ carrySlider.setAttribute('aria-valuetext',label);
+ applyAndRenderTargets();
+}
+carrySlider.addEventListener('input',()=>guarded(showCarrySweep));
+carryStops.forEach((stop,index)=>{
+ const button=document.createElement('button');
+ button.type='button';button.textContent=stop.label;
+ button.addEventListener('click',()=>guarded(()=>{carrySlider.value=String(index);showCarrySweep();}));
+ get<HTMLElement>('wbCarryMarks').append(button);
+});
+carryExit.addEventListener('click',()=>{endPreview();applyAndRenderTargets();});
 function applyAndRenderTargets(){
  requestRender();
  syncGripOffsets();
  if(motionFilm){try{refreshRuntimeAudition();motionPeak=0;motionPrior=null;motionBefore=null;auditionMotion(0);}catch(error){notify(error instanceof Error?error.message:String(error));}return;}
  if(showingBody){bodyPreviewToggle.checked=false;showingBody=false;poseOperator(rig,workbenchInput,0);}
- const shown=timelinePreview&&timeline?
+ const shown=sampleCarrySweep()??(timelinePreview&&timeline?
   timelineBaseline.checked?baseline:isolateWorkbenchPose(baseline,sampleWorkbenchChoreography(timeline,timelineClock),timelineIsolation.value as WorkbenchIsolation):
   progress>=.999?edited:
-  transitionLock.checked?interpolateWorkbenchContactPose(transitionSource??baseline,edited,progress,activeConfiguration):interpolateWorkbenchPose(transitionSource??baseline,edited,progress);
- let palms:readonly [Vec3,Vec3]|undefined;try{palms=readPalmAngles();}catch{/* retain valid default while user types */}
+  transitionLock.checked?interpolateWorkbenchContactPose(transitionSource??baseline,edited,progress,activeConfiguration):interpolateWorkbenchPose(transitionSource??baseline,edited,progress));
+ let palms:readonly [Vec3,Vec3]|undefined;try{if(!carryKeys)palms=readPalmAngles();}catch{/* retain valid default while user types */}
  const report=applyWorkbenchPose(rig,shown,activeConfiguration,palms);
  rig.root.updateMatrixWorld(true);
  for(const name of markers){
@@ -666,6 +734,7 @@ function applyAndRenderTargets(){
   attr.needsUpdate=true;
  }
  setReport(report);
+ if(carryKeys)carryFit.textContent='Hand gap '+report.maxContactGap.toFixed(2)+' · reach '+report.maxReachError.toFixed(2);
  get<HTMLOutputElement>('wbTransitionReport').textContent='Hand gap '+report.maxContactGap.toFixed(2)+' · reach error '+report.maxReachError.toFixed(2);
 }
 const raycaster=new THREE.Raycaster();
@@ -950,6 +1019,7 @@ transitionFrom.addEventListener('change',()=>{endPreview();transitionSource=tran
 transitionLock.addEventListener('change',applyAndRenderTargets);
 testCompare.addEventListener('change',()=>{refreshReference();resize();if(motionFilm)auditionMotion(0);});
 previewSlider.addEventListener('input',()=>{
+ if(carryKeys)endPreview();
  stopTimeline();
  animate=false;progress=Number(previewSlider.value)/100;
  previewValue.textContent=previewSlider.value+'%';
@@ -957,6 +1027,7 @@ previewSlider.addEventListener('input',()=>{
  applyAndRenderTargets();
 });
 get<HTMLButtonElement>('wbAnimate').addEventListener('click',()=>{
+ if(carryKeys)endPreview();
  animate=!animate;
  if(animate)animationTime=Math.acos(1-2*progress)/1.75;
  get<HTMLButtonElement>('wbAnimate').textContent=animate?
@@ -1001,7 +1072,7 @@ get<HTMLButtonElement>('wbExportRuntime').addEventListener('click',()=>guarded((
 get<HTMLButtonElement>('wbImportRuntime').addEventListener('click',()=>guarded(()=>{endPreview();runtimeDraft=parseRuntimePoseLibrary(jsonField.value);saveRuntimeDraft();editedSlots.clear();editSettings.clear();restorePreset(edited.preset);notify('V3 draft imported, not published.');}));
 function refreshRuntimeAudition(){const preview=parseRuntimePoseLibrary(JSON.stringify(runtimeDraft));const key=poseScopeKey('weapon',edited.preset);for(const slot of ['ready','ads'] as const){const local=editedSlots.get(edited.preset+':'+slot);if(local){preview.poses[key]??={};preview.poses[key]![slot]={quality:'tuned',pose:cloneWorkbenchPose(local)};}}storeSlot(preview,key);preview.contacts[key]=contactRecipe();installRuntimePoseLibrary(preview);}
 for(const id of ['wbSupportRotation','wbFiringRotation'])get<HTMLInputElement>(id).addEventListener('change',()=>guarded(()=>{readPalmAngles();applyAndRenderTargets();storeEdited(true);}));
-get<HTMLSelectElement>('wbPreviewArmor').addEventListener('change',()=>{workbenchInput={...workbenchInput,equipment:setEquipmentChoice(initialEquipmentLoadout(edited.weapon),'armor',get<HTMLSelectElement>('wbPreviewArmor').value)};if(!motionFilm){poseOperator(rig,workbenchInput,0);applyAndRenderTargets();}});
+get<HTMLSelectElement>('wbPreviewArmor').addEventListener('change',()=>{workbenchInput={...workbenchInput,equipment:setEquipmentChoice(initialEquipmentLoadout(edited.weapon),'armor',get<HTMLSelectElement>('wbPreviewArmor').value)};if(!motionFilm){poseOperator(rig,workbenchInput,0);if(carryKeys){carryKeys=null;guarded(showCarrySweep);}else applyAndRenderTargets();}});
 get<HTMLSelectElement>('wbMotionTrack').addEventListener('change',()=>{if(motionFilm){motionFilm=new LabDistanceMotionCache(get<HTMLSelectElement>('wbMotionTrack').value as LabTrack);motionTime=0;motionPrior=null;motionBefore=null;}});
 get<HTMLButtonElement>('wbMotionPlay').addEventListener('click',()=>guarded(()=>{
  if(motionFilm){endPreview();applyAndRenderTargets();return;}

@@ -117,6 +117,23 @@ try{
   if(await page.locator('#wbSupportOffset').inputValue()!==offsetBefore)throw Error('PW weapon-local grip changed while moving stock');
   await page.locator('#wbSaveContacts').click();
   await workspace('test');
+  // A direct scrub is position-based: it renders in both directions and
+  // leaves the working draft untouched.
+  const carry=page.locator('#wbCarrySlider');
+  const poseValue=page.locator('#wbCarryValue');
+  const renderBefore=Number(await page.locator('#preview').getAttribute('data-render-count'));
+  const scrub=async value=>carry.evaluate((e,value)=>{e.value=String(value);e.dispatchEvent(new Event('input',{bubbles:true}));},value);
+  for(const [mark,label] of [[0,'Fully down'],[1,'Low ready'],[2,'Ready'],[3,'Point shoot'],[4,'ADS'],[5,'High ready'],[6,'High-high ready'],[3.5,'Point shoot → ADS · 50%']]){
+   await scrub(mark);
+   if(await poseValue.textContent()!==label)throw Error('Carry sweep failed at '+mark);
+   if(!/^Hand gap \d/.test(await page.locator('#wbCarryFit').textContent()))throw Error('Carry sweep fit is missing');
+  }
+  await page.waitForFunction(count=>Number(document.querySelector('#preview').dataset.renderCount)>count,renderBefore);
+  await page.locator('#wbCarryMarks').getByRole('button',{name:'Low ready',exact:true}).click();
+  if(await carry.inputValue()!=='1')throw Error('Carry mark did not seek backward');
+  await page.locator('#wbCarryExit').click();
+  if(await poseValue.textContent()!=='')throw Error('Carry sweep did not exit');
+  if(await page.locator('#wbSupportOffset').inputValue()!==offsetBefore)throw Error('Carry preview changed the edited grip offset');
   await page.locator('#wbMotionTrack').selectOption('strafe-left');
   await page.locator('#wbMotionPlay').click();
   await page.waitForFunction(()=>document.querySelector('#wbMotionReport')?.textContent.includes('Actual gameplay'));
