@@ -1,3 +1,4 @@
+import {committedCampaignOrder,createCommittedOrder} from './committed-order.ts';
 import {isOperationsCareer,operationsForce} from '../../operations-campaign-profile.ts';
 import {projectOperationsSummary} from './operations-summary.ts';
 import {operationalLinkLabel} from '../../operations-continuity.ts';
@@ -29,23 +30,21 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  const root=node('section','campaign-section cxr-cases');
  const operations=isOperationsCareer(c);
  const calendar=calendarProjection(c),open=operations?projectOperationsSummary(c).cases.slice().sort((a,b)=>a.deadline-b.deadline||a.id.localeCompare(b.id)):calendar.open;
- const dueToday=operations?open.filter(k=>k.deadline===c.day).length:calendar.expiring.length;
- const priorityCount=filterCareerCases(c,'urgent',open).length;
- const head=node('div','cxr-cases-heading');
- head.append(node('strong','',open.length+' '+(operations?(open.length===1?'order':'orders'):(open.length===1?'assignment':'assignments'))),node('small','',[priorityCount?priorityCount+' priority':'',dueToday?dueToday+' due today':''].filter(Boolean).join(' · ')));
- root.append(head);
- if(operations){
-  const pressure=Object.entries(c.regionalPressure).filter(([,value])=>value!==0);
-  root.append(node('p','campaign-note',(operationsForce(c)?'Recon support':'Intelligence')+' · '+campaignIntelBalance(c)));
-  root.append(node('p','campaign-note','Command offers two orders early and up to three as your detachment gains experience. Recovery and linked orders may add urgent choices.'));
-  if(pressure.length)root.append(node('p','campaign-note','Regional pressure · '+pressure.map(([region,value])=>region+' '+(value>0?'+':'')+value).join(' · ')));
- }
- const accepted=c.contracts.find(k=>k.id===c.activeContractId&&k.status==='accepted');
+ const accepted=committedCampaignOrder(c);
  if(accepted){
-  const committed=node('section','cxr-case-committed');
-  committed.append(node('small','',operations?'COMMITTED ORDER':'COMMITTED RESPONSE'),node('h3','',campaignIncidentView(c,accepted).title),node('p','campaign-note','Return to on-site planning for this assignment.'),button('Continue deployment',a.resume,'campaign-primary'));
-  root.append(committed);
+  root.append(createCommittedOrder(c,accepted,a.resume));
+  root.append(node('p','cxr-case-after',operations?'Other orders reopen after deployment.':'Other assignments reopen after deployment.'));
  }else{
+  const dueToday=operations?open.filter(k=>k.deadline===c.day).length:calendar.expiring.length;
+  const priorityCount=filterCareerCases(c,'urgent',open).length;
+  const noun=operations?'order':'assignment';
+  if(open.length){
+   const head=node('div','cxr-cases-heading');
+   head.append(node('strong','',open.length+' '+noun+(open.length===1?'':'s')+' available'));
+   const counts=[priorityCount?priorityCount+' priority':'',dueToday?dueToday+' due today':''].filter(Boolean);
+   if(counts.length)head.append(node('small','',counts.join(' · ')));
+   root.append(head);
+  }
   const board=node('div','cxr-case-list');
   for(const k of open){
    const p=summarizeCareerCase(c,k);
@@ -57,14 +56,31 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
    const place=node('span','cxr-case-meta');place.append(campaignNavIcon('site'),node('span','',p.site.charAt(0).toUpperCase()+p.site.slice(1)+' · '+p.location+' · '+p.scale));
    const bottom=node('span','cxr-case-card-bottom');
    bottom.append(node('strong','',p.objective),node('span','',(p.investigationDepth?'Response '+p.investigationDepth+' · ':p.linked?'Linked · ':'')+(operations?incidentFundingLabel(c,k):p.funding?p.funding.minimum+'–'+p.funding.maximum+' CR net est.':p.reward+' CR')),node('span','cxr-case-chevron','›'));
-   card.append(top,node('strong','cxr-case-title',p.title),place);
-   if(p.hasDeploymentTime||p.exceptionalConditions){const environment=node('span','cxr-case-meta'+(p.exceptionalConditions?' cxr-case-exception':''));environment.append(campaignNavIcon('environment'),node('span','',p.conditions));card.append(environment);}
-   if(operations&&k.continuity)card.append(node('small','cxr-case-meta',operationalLinkLabel(k.continuity)));
-   if(k.recoveryOperatorId)card.append(node('small','cxr-case-exception','Personnel recovery'));
+   card.append(node('strong','cxr-case-title',p.title),top,place);
+   const differentiator=k.recoveryOperatorId?'Personnel recovery':
+    operations&&k.continuity?operationalLinkLabel(k.continuity):
+    p.exceptionalConditions?p.conditions:p.hasDeploymentTime?p.conditions:null;
+   if(differentiator){
+    const cue=node('span','cxr-case-meta cxr-case-exception');
+    if(differentiator===p.conditions)cue.append(campaignNavIcon('environment'));
+    cue.append(node('span','',differentiator));card.append(cue);
+   }
    card.append(bottom);board.append(card);
   }
   if(!open.length){const empty=node('div','cxr-case-empty');empty.append(node('strong','',operations?'No open orders':'No open assignments'),node('p','campaign-note',operations?'Prepare the team or review supplies.':'Review scheduling or prepare your department.'),button('Prepare team',a.team),button('Review supplies',a.supply));board.append(empty);}
   root.append(board);
+  if(operations&&open.length){
+   const regions=new Set(open.map(order=>order.region));
+   const pressure=Object.entries(c.regionalPressure).filter(([region,value])=>regions.has(region)&&value!==0);
+   const support=campaignIntelBalance(c);
+   if(support>0||pressure.length){
+    const context=node('details','cxr-order-context');
+    context.append(node('summary','','Recon & regional context'));
+    if(support>0)context.append(node('p','campaign-note',(operationsForce(c)?'Recon support':'Intelligence')+' · '+support));
+    if(pressure.length)context.append(node('p','campaign-note','Regional pressure · '+pressure.map(([region,value])=>region+' '+(value>0?'+':'')+value).join(' · ')));
+    root.append(context);
+   }
+  }
  }
  if(!operations){
  const investigations=node('details','cxr-case-investigations');investigations.dataset.campaignDetail='case-investigations';
@@ -113,6 +129,6 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
    return row;
   },12);
  });
- const secondary=node('div','cxr-case-secondary');if(!operations)secondary.append(createDutyCalendar(c,{review:a.review,standDown:a.standDown,personnel:()=>a.team(),rewards:a.supply,record:a.record},true,calendar));if(closed.length)secondary.append(archive);root.append(secondary);
+ const secondary=node('div','cxr-case-secondary');if(!operations)secondary.append(createDutyCalendar(c,{review:a.review,standDown:a.standDown,personnel:()=>a.team(),rewards:a.supply,record:a.record},true,calendar));if(closed.length)secondary.append(archive);if(secondary.childElementCount)root.append(secondary);
  return root;
 }

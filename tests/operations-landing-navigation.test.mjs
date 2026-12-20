@@ -248,14 +248,14 @@ test('Records cards use a responsive grid with accessible history disclosure',()
  assert.match(records,/\.campaign-operation-more>summary::after\{content:'\+'/);
 });
 
-test('Operations tabs show only real open-case and recorded-operation counters',()=>{
+test('Legacy tabs show actual counts; compact career tabs omit duplicate badges',()=>{
  const ui=source('campaign-ui.ts');
  const tabs=ui.slice(ui.indexOf("const nav=priorNav??node('nav','campaign-tabs')"),
   ui.indexOf('main.insertBefore(nav,grid)'));
  assert.match(tabs,/const openCaseCount=c\.contracts\.filter\(k=>/);
  assert.match(tabs,/k\.status==='available'&&!responseIsQueued\(k\)&&k\.deadline>=c\.day\)\.length/);
  assert.match(tabs,/const recordedOperationCount=c\.history\.length/);
- assert.match(tabs,/const count=tab==='contracts'\?openCaseCount:/);
+ assert.match(tabs,/const count=sharedCareerNavigation\?0:tab==='contracts'\?openCaseCount:/);
  assert.match(tabs,/tab==='chronicle'&&!c\.dispatchCareerProfile\?recordedOperationCount:0/);
  assert.match(tabs,/if\(count\)\{/);
  assert.match(tabs,/node\('span','campaign-tab-count',String\(count\)\)/);
@@ -266,15 +266,17 @@ test('Operations tabs show only real open-case and recorded-operation counters',
  assert.match(tabs,/trigger\.tabIndex=this\.homeTab===tab\?0:-1/);
 });
 
-test('Dispatch and Operations share career navigation presentation without changing labels',()=>{
+test('Dispatch and Operations share the compact navigation and labels',()=>{
  const ui=source('campaign-ui.ts');
  const tabs=ui.slice(ui.indexOf("const nav=priorNav??node('nav','campaign-tabs')"),
   ui.indexOf('main.insertBefore(nav,grid)'));
- assert.match(tabs,/sharedCareerNavigation=!!c\.dispatchCareerProfile\|\|isOperationsCareer\(c\)/);
+ assert.match(ui,/const sharedOperationsWorkspaces=isOperationsCareer\(c\)/);
+ assert.match(ui,/const sharedCareerNavigation=!!c\.dispatchCareerProfile\|\|sharedOperationsWorkspaces/);
  assert.match(tabs,/nav\.classList\.toggle\('campaign-career-tabs',sharedCareerNavigation\)/);
  assert.match(tabs,/if\(!existing&&sharedCareerNavigation\)trigger\.prepend\(campaignNavIcon\(tab\)\)/);
  assert.match(tabs,/isOperationsCareer\(c\)\?'Orders':'Cases'/);
  assert.match(tabs,/dispatchHQ\?'Career':'Records'/);
+ assert.match(tabs,/sharedCareerNavigation\?\(\{overview:'HQ',personnel:'Team',contracts:'Orders',logistics:'Supply',chronicle:'Records'\}/);
  const css=source('ui/campaign-uxr-workspaces.css');
  assert.match(css,/\.campaign-career-tabs \.campaign-tab\{[^}]*flex-direction:column/);
  assert.match(css,/\.campaign-career-tabs \.campaign-tab\[aria-selected=true\]/);
@@ -476,7 +478,9 @@ test('C10 predeployment modal traps keyboard across all visible controls',()=>{
  assert.match(preflight,/\.filter\(el=>el\.getClientRects\(\)\.length>0\)/);
  assert.match(preflight,/if\(e\.shiftKey&&\(active===first\|\|!panel\.contains\(active\)\)\)/);
  assert.match(preflight,/else if\(!e\.shiftKey&&\(active===last\|\|!panel\.contains\(active\)\)\)/);
- assert.match(preflight,/panel\.insertBefore\(warnings,career\?roster\.parentElement:roster\)/);
+ assert.match(preflight,/if\(sharedIntelligence\)panel\.append\(warnings\);else panel\.insertBefore\(warnings,roster\)/);
+ assert.match(preflight,/node\(sharedIntelligence\?'details':'div','campaign-preflight-warning'\)/);
+ assert.match(preflight,/deploy\.setAttribute\('aria-describedby',reason\.id\)/);
  assert.match(preflight,/const fix=\(tab:'personnel'\|'logistics'(?:,[^)]*)?\)=>/);
  assert.match(preflight,/this\.preparationContractId=contract\.id/);
  assert.match(preflight,/this\.handlers\.chooseContract\(contract\.id,opening\)/);

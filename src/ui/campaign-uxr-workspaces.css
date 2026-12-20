@@ -787,7 +787,7 @@
  --cx-muted:#a9bcb2;--cx-heading:#edf0e4;
 }
 /* CXR: extend the global Fieldwork tokens, not a second theme. */
-.campaign-release-c,.campaign-shared-workspaces :is(.cxr-hq,.cxr-cases,.cxr-supply,.cxr-career),.campaign-shared-team .cxr-touch-team{
+.campaign-release-c,.campaign-compact-home,.campaign-shared-workspaces :is(.cxr-hq,.cxr-cases,.cxr-supply,.cxr-career),.campaign-shared-team .cxr-touch-team{
  --cx-action:var(--fw-sage);--cx-muted:var(--fw-text-muted);--cx-heading:var(--fw-text);
  --cx-ready:#a4c994;--cx-attention:#d4bb89;--cx-danger:#c77d77;--cx-intel:#8baaba;
  --cx-line:color-mix(in srgb,var(--fw-panel-border) 50%,transparent);
@@ -1445,9 +1445,9 @@
 .cxr-supply-need[data-short=true]>strong{color:var(--cx-attention)}
 .cxr-supply-stock{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 :is(.campaign-release-c,.campaign-shared-workspaces) .cxr-supply-stock-route{margin:0;padding:0;min-width:0;border:0;background:var(--fw-panel);border-radius:var(--fw-radius-sm)}
-:is(.campaign-release-c,.campaign-shared-workspaces) .cxr-supply-stock-route>summary.campaign-uxr-stock-button{display:flex;gap:8px;align-items:center;min-height:62px;padding:8px;margin:0;min-width:0;list-style:none}
-.cxr-supply-stock-route>summary::after,.cxr-supply-stock-route>summary::before{display:none}
-:is(.campaign-release-c,.campaign-shared-workspaces) .cxr-supply-stock-route .campaign-supply-asset{width:42px;height:42px;flex:none}
+:is(.campaign-release-c,.campaign-shared-workspaces) .cxr-supply-stock-route>summary.cxr-stock-line{display:flex;gap:8px;align-items:center;min-height:50px;padding:5px 9px;margin:0;min-width:0;list-style:none;cursor:pointer;text-align:left}
+.cxr-supply-stock-route>summary::after,.cxr-supply-stock-route>summary::before,.cxr-supply-stock-route>summary::-webkit-details-marker{display:none}
+:is(.campaign-release-c,.campaign-shared-workspaces) .cxr-supply-stock-route .campaign-supply-asset{width:37px;height:36px;flex:none;display:grid;place-items:center;color:var(--cx-muted)}
 .cxr-supply-stock-copy{display:grid;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}
 :is(.campaign-release-c,.campaign-shared-workspaces) .cxr-supply-stock-copy strong{font:650 13px/1.25 var(--cx-label)}
 :is(.campaign-release-c,.campaign-shared-workspaces) .cxr-supply-stock-copy small{font:400 12px/1.25 var(--cx-body);color:var(--cx-muted)}
@@ -1638,3 +1638,191 @@
 .cec-context-record{max-width:760px}.cec-detail-preview{max-height:120px}.campaign-release-c .campaign-tab-count{font-variant-numeric:tabular-nums}.cec-record-link .cxr-team-copy{min-width:0}:is(.campaign-release-c,.campaign-shared-team) .cxr-team-inspector .campaign-skill-metric{min-width:0}:is(.campaign-release-c,.campaign-shared-team) .cxr-team-inspector .campaign-skill{gap:6px}:is(.campaign-release-c,.campaign-shared-workspaces) .campaign-catalog-select>.campaign-catalog-status{font-weight:400;color:var(--cx-muted)}
 
 .cec-investigation-heading{display:grid;gap:2px;margin-bottom:8px}.cec-investigation-heading h3{margin:0;font:650 15px/1.3 var(--cx-body)}.cec-graph-node{position:relative;margin:0 0 8px 12px;padding:9px 10px;display:grid;gap:4px}.cec-graph-node:not(:last-child):after{content:'';position:absolute;left:-7px;bottom:-9px;height:9px;border-left:1px dashed var(--cx-line)}.cec-graph-node:before{content:'';position:absolute;width:8px;height:8px;left:-12px;top:12px;border-radius:50%;background:var(--cx-muted)}.cec-graph-node[data-case-status=completed]:before{background:var(--cx-action)}.cec-graph-node[data-pending=true]:before{background:var(--cx-attention)}.cec-graph-node .cxr-investigation-edge summary{min-height:44px;display:flex;align-items:center;font-size:12px;cursor:pointer}.cec-inline-record{min-height:44px;width:auto;justify-self:start}.cec-investigation-heading small{font-size:12px}
+
+/* Shared campaign home: one short status header, one scroll owner and a
+ * persistent navigation row. The latter never overlays content or sheets. */
+.campaign-screen:has(>.campaign-compact-home){
+ overflow:hidden;touch-action:auto;
+ padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+  env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left));
+}
+.campaign-screen>.campaign-compact-home{
+ height:100%;display:grid;grid-template-columns:minmax(0,1fr);
+ grid-template-rows:auto minmax(0,1fr) auto;gap:0;
+}
+.campaign-shell.campaign-wide.campaign-compact-home:has(.campaign-tabs)>.campaign-head{
+ grid-row:1;display:grid;grid-template:'heading menu' auto 'funds menu' auto/minmax(0,1fr) auto;
+ column-gap:8px;row-gap:3px;align-items:center;margin:0;padding:0 0 9px;
+}
+.campaign-compact-home .campaign-heading{grid-area:heading;display:grid;min-width:0;justify-items:start}
+.campaign-compact-home .campaign-heading>h1{
+ font:750 clamp(25px,7vw,35px)/1.08 var(--fw-font-display);letter-spacing:.025em;margin:0;
+}
+.campaign-compact-home .campaign-head .campaign-funds{
+ grid-area:funds;justify-self:start;gap:5px;font:650 13px/1.25 var(--cx-body);
+}
+.campaign-compact-home .campaign-head .campaign-day{font:500 13px/1.25 var(--cx-body)}
+.cxr-resource-divider{color:var(--cx-muted)}
+.campaign-compact-home .campaign-heading .cxr-campaign-switch{
+ display:flex;align-items:center;gap:7px;width:auto;max-width:100%;min-height:44px;
+ margin:0;padding:0 5px 0 0;border:0;background:transparent;color:var(--cx-muted);
+ text-align:left;font:650 13px/1.25 var(--cx-body);overflow-wrap:anywhere;
+}
+.cxr-campaign-caret{color:var(--cx-action);flex:none}
+.campaign-compact-home .campaign-head .campaign-home-nav{grid-area:menu;align-self:start;min-width:0}
+.cxr-campaign-menu,.cxr-campaign-menu:where(.campaign-focused-entry){
+ margin:0;padding:0;border:0;background:transparent;
+}
+.cxr-campaign-menu.campaign-focused-entry>summary{
+ display:grid;place-items:center;box-sizing:border-box;width:auto;min-height:44px;min-width:50px;
+ padding:0 9px;margin:0;border:1px solid var(--cx-line);border-radius:6px;
+ color:var(--cx-heading);list-style:none;font:650 12px/1.2 var(--cx-body);cursor:pointer;
+}
+.cxr-campaign-menu>summary::before,.cxr-campaign-menu>summary::after{display:none}
+.cxr-campaign-menu>summary::-webkit-details-marker{display:none}
+.cxr-menu-identity:empty{display:none}
+.cxr-menu-identity p{margin:0 0 5px;color:var(--cx-muted);font:500 13px/1.4 var(--cx-body)}
+.cxr-campaign-menu .campaign-focused-body .campaign-overview-utility-content{display:grid;gap:8px}
+.campaign-shell.campaign-wide.campaign-compact-home>.campaign-grid{
+ grid-row:2;display:block;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;
+ padding:5px 2px 12px;box-sizing:border-box;
+}
+.campaign-shell.campaign-wide.campaign-compact-home:has(.campaign-tabs)>.campaign-tabs{
+ grid-row:3;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+ position:static;inset:auto;gap:3px;width:auto;min-width:0;margin:0;padding:5px 2px;
+ background:var(--fw-bg);border-top:1px solid var(--cx-line);overflow:visible;touch-action:manipulation;
+}
+.campaign-screen[data-fw-theme] .campaign-compact-home>.campaign-tabs.campaign-career-tabs .campaign-tab{
+ min-height:49px;margin:0;padding:4px 1px;border:1px solid transparent;border-radius:7px;
+ background:transparent;color:var(--cx-muted);font:650 12px/1.2 var(--cx-body);box-shadow:none;
+}
+.campaign-screen[data-fw-theme] .campaign-compact-home>.campaign-tabs.campaign-career-tabs .campaign-tab[aria-selected=true]{
+ background:var(--fw-panel);color:var(--cx-action);border-color:var(--cx-line);
+ box-shadow:inset 0 -2px var(--cx-action);
+}
+.campaign-compact-home .campaign-tabs .campaign-nav-icon{width:18px;height:18px}
+.campaign-screen[data-fw-theme] .campaign-compact-home .campaign-grid>:is(.cxr-hq,.cxr-cases,.cxr-supply,.cxr-career){background:transparent}
+.campaign-compact-home .cxr-case-committed{
+ padding:clamp(13px,4vw,18px);gap:8px;align-content:start;border:1px solid var(--cx-line);
+ background:linear-gradient(122deg,var(--fw-panel-raised),var(--fw-panel) 76%);
+}
+.campaign-compact-home .cxr-case-committed .cxr-hq-title{
+ font:750 clamp(24px,6vw,32px)/1.1 var(--fw-font-display);letter-spacing:0;
+ color:var(--cx-heading);overflow-wrap:anywhere;margin:0;
+}
+.campaign-compact-home .cxr-case-committed .campaign-overview-primary-action{
+ width:100%;min-height:44px;margin:6px 0 0;text-align:center;
+ font:700 14px/1.2 var(--cx-body);
+}
+.cxr-case-after{margin:4px 2px 0;color:var(--cx-muted);font:400 13px/1.4 var(--cx-body)}
+.cxr-case-secondary:empty,.cxr-hq-links:empty,.cxr-hq-support:empty{display:none}
+.cxr-order-context{
+ margin:3px 0 0;padding:0 2px;border:0;border-top:1px solid var(--cx-line);background:none;
+}
+.cxr-order-context>summary{
+ display:flex;align-items:center;min-height:44px;cursor:pointer;
+ font:600 13px/1.3 var(--cx-body);color:var(--cx-muted);
+}
+.cxr-order-context>summary::after{content:'›';margin-left:auto}
+.cxr-order-context[open]>summary::after{content:'⌄'}
+.cxr-order-context>.campaign-note{margin:2px 0 7px}
+:is(.campaign-release-c,.campaign-shared-workspaces) .cxr-next-unlock{
+ padding:13px;border:1px solid var(--cx-line);border-radius:var(--fw-radius-md);
+ background:var(--fw-panel-deep);
+}
+:is(.campaign-release-c,.campaign-shared-workspaces) .cxr-next-unlock>.cxr-unlock-title{
+ font:740 23px/1.16 var(--fw-font-display);margin:0;letter-spacing:0;
+}
+.cxr-unlock-requirements{list-style:none;margin:0;padding:1px 0;display:grid}
+.cxr-unlock-requirement{
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;
+ padding:6px 0;border-bottom:1px solid var(--cx-line);font:500 13px/1.35 var(--cx-body);
+}
+.cxr-unlock-requirement>span:first-child,.cxr-unlock-requirement>span:last-child{color:var(--cx-muted)}
+.cxr-unlock-requirement[data-met=true]>span:first-child{color:var(--cx-ready)}
+.cxr-unlock-requirement>span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+:is(.campaign-release-c,.campaign-shared-workspaces) .cxr-next-unlock .cxr-hq-text-action{margin:0}
+
+.cxr-supply-status{padding:0 0 7px;border-bottom:1px solid var(--cx-line);background:none;border-radius:0}
+.cxr-supply-heading h2,.cxr-supply-maintenance h3{margin:0;letter-spacing:0}
+.cxr-supply-count{flex:none;color:var(--cx-heading);font:740 18px/1 var(--fw-font-display);font-variant-numeric:tabular-nums}
+.cxr-supply-arrow{color:var(--cx-muted);font-size:18px}
+.cxr-supply-maintenance{display:grid;gap:6px;border-top:1px solid var(--cx-line);padding:10px 2px 0}
+.cxr-supply-maintenance p{margin:0}
+.cxr-supply-serviceable{display:flex;gap:7px;align-items:center;font:500 13px/1.4 var(--cx-body)}
+.cxr-supply-serviceable>span:first-child{color:var(--cx-ready)}
+.campaign-compact-home .cxr-supply>.campaign-uxr-refill-breakdown{margin:0;padding:0}
+@media(min-width:900px){
+ .campaign-screen:has(>.campaign-compact-home){padding-top:calc(16px + env(safe-area-inset-top))}
+ .campaign-shell.campaign-wide.campaign-compact-home:has(.campaign-tabs)>.campaign-head{
+  grid-template:'heading funds menu' auto/minmax(0,1fr) auto auto;gap:14px;
+ }
+ .campaign-compact-home .campaign-head .campaign-home-nav{align-self:center}
+ .campaign-compact-home .cxr-supply>.cxr-supply-issue{grid-column:1/-1;grid-row:1}
+ .campaign-compact-home .cxr-supply>.cxr-supply-reserve{grid-column:1;grid-row:2/span 4}
+ .campaign-compact-home .cxr-supply>:is(.cxr-supply-maintenance,.cxr-supply-requests,.cxr-supply-armory,.campaign-uxr-refill-breakdown){grid-column:2}
+}
+
+/* One mobile mission review for Operations and Dispatch careers. */
+.campaign-preflight-fullscreen .cxr-mission-briefing{
+ width:min(100%,680px);padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+ gap:10px;color:var(--fw-text);font-family:var(--fw-font-narrative);
+ --cx-action:var(--fw-sage);--cx-heading:var(--fw-text);--cx-muted:var(--fw-text-muted);--cx-line:var(--fw-panel-border);
+}
+.cxr-mission-briefing .campaign-preflight-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 6px;background:var(--fw-panel);border-radius:8px}
+.cxr-mission-briefing .campaign-preflight-header>button{min-height:44px;margin:0;border:0;background:transparent;font-size:14px}
+.cxr-mission-briefing .campaign-preflight-header>span{margin-inline-end:6px;color:var(--cx-muted);text-transform:uppercase;font-size:11px;letter-spacing:.12em}
+.cxr-mission-briefing .campaign-preflight-body{display:grid;gap:clamp(10px,2dvh,16px);padding:6px 2px 10px;scrollbar-width:thin}
+.cxr-mission-briefing #campaign-preflight-title{font-size:clamp(24px,6vw,34px);margin:0;line-height:1.14;overflow-wrap:anywhere;text-transform:none}
+.cxr-mission-location,.cxr-mission-link{margin:0;color:var(--cx-muted);font-size:13px;line-height:1.4}
+.cxr-mission-facts{display:grid;gap:8px}
+.cxr-mission-chips{display:flex;flex-wrap:wrap;gap:5px}
+.cxr-mission-chips>strong{border:1px solid var(--cx-line);border-radius:5px;padding:5px 8px;background:var(--fw-panel);font-size:12px;line-height:1.3}
+.cxr-mission-chips>strong[data-urgent=true]{border-color:var(--cx-attention);color:var(--cx-attention)}
+.cxr-mission-briefing .campaign-preflight-primary .campaign-preflight-field[data-briefing-role=objective]{border-inline-start:3px solid var(--cx-action);padding:12px;background:var(--fw-panel);border-radius:8px;gap:5px}
+.cxr-mission-briefing .campaign-preflight-primary .campaign-preflight-field[data-briefing-role=objective]>p{font-size:clamp(17px,4.8vw,22px);line-height:1.25;font-weight:700}
+.cxr-mission-known{font-size:12px;line-height:1.35;color:var(--cx-muted)}
+button.cxr-mission-intel-trigger{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:9px 12px;min-height:56px;margin:0;text-align:left;border:1px solid var(--cx-line);border-radius:8px;background:var(--fw-panel);font:inherit;color:inherit}
+.cxr-mission-intel-trigger small{grid-column:1;grid-row:2;color:var(--cx-muted);font-size:12px}
+.cxr-mission-intel-trigger::after{content:'›';grid-area:1/2/3/3;align-self:center;font-size:21px;color:var(--cx-muted)}
+.cxr-mission-briefing .cxr-briefing-team-heading h3{font-size:16px}
+.cxr-mission-briefing .cxr-briefing-team-heading>button{margin-inline-start:auto}
+.cxr-mission-briefing .campaign-preflight-roster{grid-template-columns:repeat(min(2,var(--ab-team-columns,2)),minmax(0,1fr))}
+.cxr-mission-briefing button.campaign-preflight-member{grid-template-columns:44px minmax(0,1fr);justify-items:stretch;align-items:center;gap:8px;min-height:63px;padding:7px;text-align:left;border-radius:7px;font:inherit}
+.cxr-mission-briefing .campaign-preflight-avatar{height:44px;width:44px;background:var(--fw-panel-deep)}
+.cxr-mission-member-copy{display:grid;justify-items:start;min-width:0;gap:2px;overflow-wrap:anywhere}
+.cxr-mission-member-copy>small{color:var(--cx-muted);font-size:11px;line-height:1.2}
+.cxr-mission-member-copy>.cxr-mission-member-state[data-state=fit]{color:var(--cx-action)}
+.cxr-mission-member-copy>.cxr-mission-member-state:not([data-state=fit]),.cxr-mission-member-copy>.cxr-mission-member-issue{color:var(--cx-attention)}
+.cxr-mission-member-state::before{content:'●';margin-inline-end:4px;font-size:8px}
+.cxr-mission-briefing .campaign-preflight-extra>summary,.cxr-mission-briefing .campaign-preflight-warning>summary{cursor:pointer;font-weight:650}
+.cxr-mission-briefing .cxr-mission-supplies{justify-self:start;margin:0;min-height:44px}
+.cxr-mission-briefing .campaign-preflight-actions{display:grid;grid-template-columns:1fr;gap:4px;padding:8px 0 0;border-top:1px solid var(--cx-line)}
+.cxr-mission-briefing .campaign-preflight-actions>.campaign-primary{font-size:16px;min-height:50px;width:100%;margin:0;border-radius:7px}
+.cxr-mission-blocker{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;color:var(--cx-attention)}
+.cxr-mission-blocker>small{flex:1 1 160px;font-size:12px}
+.cxr-mission-blocker>button{min-height:44px;margin:0}
+.cxr-mission-intel[open]{display:grid;grid-template-rows:auto minmax(0,1fr);position:fixed;box-sizing:border-box;inset:auto 0 0;margin:0 auto;width:min(100%,680px);max-width:none;max-height:min(82dvh,690px);padding:0;border:1px solid var(--cx-line);border-radius:14px 14px 0 0;background:var(--fw-panel);color:var(--cx-heading)}
+.cxr-mission-intel::backdrop{background:#080e0dcc}
+.cxr-mission-intel>header{display:flex;align-items:center;justify-content:space-between;padding:7px 13px;border-bottom:1px solid var(--cx-line)}
+.cxr-mission-intel>header>h2{margin:0;font-size:21px;line-height:1.2;text-transform:none}
+.cxr-mission-intel>header>h2:focus{outline:0}
+.cxr-mission-intel>header>button{min-height:44px;min-width:44px;margin:0;font-size:20px}
+.cxr-mission-intel-body{display:grid;gap:9px;overflow:auto;overscroll-behavior:contain;padding:12px 13px max(14px,env(safe-area-inset-bottom))}
+.cxr-mission-intel .cxr-case-analysis{display:grid;gap:8px;padding:0;border:0;background:transparent}
+.cxr-mission-intel .cxr-case-analysis p{margin:0;line-height:1.35}
+.cxr-mission-intel .cxr-mission-intel-balance{font-weight:700;font-size:14px;color:var(--cx-action)}
+.cxr-mission-intel .campaign-intel-group,.cxr-mission-intel .cxr-mission-reports{display:grid;gap:5px;padding:9px;border:1px solid var(--cx-line);background:var(--fw-panel-deep);border-radius:7px}
+.cxr-mission-intel .campaign-intel-fact{display:grid;gap:4px;padding:0;background:none;border:0}
+.cxr-mission-intel .campaign-intel-fact h3{font-size:14px;margin:0}
+.cxr-mission-intel .campaign-intel-fact p,.cxr-mission-intel .cxr-mission-reports small{font-size:12px;color:var(--cx-muted)}
+.cxr-mission-intel .campaign-intel-group button{width:100%;margin:0;min-height:44px;white-space:normal}
+.cxr-mission-intel .cxr-mission-reports>summary{min-height:35px;padding:2px 0}
+.cxr-mission-intel .cxr-mission-reports>summary>small{display:block;line-height:1.35;margin-top:3px}
+.cxr-mission-briefing :is(.cxr-briefing-team-heading,.cxr-mission-intel) h3{color:var(--cx-heading);letter-spacing:normal}
+.cxr-mission-briefing :is(.cxr-briefing-team-heading,.cxr-mission-intel,.cxr-mission-blocker,.campaign-preflight-fix-actions) button,.cxr-mission-briefing button.cxr-mission-supplies{
+ background:var(--fw-panel);color:var(--cx-heading);border:1px solid var(--cx-line);border-radius:7px;font:650 13px/1.2 var(--fw-font-narrative);
+}
+.cxr-mission-briefing :is(.cxr-briefing-team-heading,.cxr-mission-intel,.cxr-mission-blocker,.campaign-preflight-fix-actions) button:hover,.cxr-mission-briefing button.cxr-mission-supplies:hover{border-color:var(--cx-action)}
+.cxr-mission-intel .campaign-intel-group button{background:color-mix(in srgb,var(--cx-action) 12%,var(--fw-panel-deep));}
+.cxr-mission-intel .campaign-intel-group button:disabled{opacity:.55}
