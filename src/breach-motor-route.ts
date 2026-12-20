@@ -1,3 +1,4 @@
+import {WATCH_STEP_LIMIT} from './breach-combat-reactions.ts';
 import {setTransientRoute,noteDoorHandoffRejection,hasTransientRouteObserver} from './breach-route-transition.ts';
 import {authorizeRouteAcquisition}
  from './breach-route-acquisition-adoption.ts';
@@ -537,14 +538,14 @@ export function prepareMotorRoute(
          sessionWorldGeometry(s)).blocker==='furniture'&&
          tryAutoClearClutter(s,a,contactProbe,hooks))return 'handled';
     }
-    // A3.4: a validated 4–10 unit local fire-lane correction is already
+    // A3.4: a validated local fire-lane correction is already
     // fully swept before it is selected. Grid navigation can discard such
     // short goals as sub-cell noise, leaving an apparently accepted step
     // with no physical motion. Hand it to the SAME motor and collision
     // pipeline via one real transient waypoint; never translate the body
     // here, relax collision, or touch an authored PlanNode.
     if(a.fireRetreatTarget&&d(p,a.fireRetreatTarget)<.5&&
-       goalDistance>=.9&&goalDistance<=12&&
+       goalDistance>=.9&&goalDistance<=(a.fireRetreatWatch?WATCH_STEP_LIMIT+.01:12)&&
        sweptBodyClear(a.p,p,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s))){
       const fireRoute=[{...p}];
       const fireDecision=authorizeRouteAcquisition({
