@@ -76,9 +76,12 @@ export function isCosmeticThumbnailSlot(slot:string):slot is CosmeticThumbnailSl
 }
 export function wardrobeAccessoryThumbnail(rig:OperatorRig,slot:CosmeticThumbnailSlot,id:string):THREE.Group|null{
  const v=rig.visualKit;
- const objects=slot==='knees'?v.wardrobeBody.knees[id]??[]:
+ const objects:(THREE.Object3D|undefined)[]=slot==='knees'?v.wardrobeBody.knees[id]??[]:
   slot==='wrist'?[v.wardrobeBody.wrist[id]]:[v.wardrobeHead[slot][id]];
- return assembleVisibleThumbnail(objects.filter((object):object is THREE.Group=>!!object).map(object=>({object})));
+ // The shemagh drape is mounted on the torso, outside the head accessory
+ // subtree. The visible-assembly helper chooses the full or compact drape.
+ if(slot==='facewear'&&id==='shemagh')objects.push(v.wardrobeHead.shemaghChest,v.wardrobeHead.shemaghCompactChest);
+ return assembleVisibleThumbnail(objects.filter(object=>!!object).map(object=>({object})));
 }
 
 /** Compose an isolated worn gear card with only the intended body region.

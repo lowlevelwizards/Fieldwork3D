@@ -16,10 +16,20 @@ import {studioUsesClothesOnly} from './operator-studio-preview-policy.ts';
 export type AppearanceThumbnailContext={
  kit:EquipmentLoadout;wardrobe:WardrobeOptions;
 };
+/** Show the named wrap, not the helmet-compatible substitute, in its card. */
+export function shemaghThumbnailWardrobe(wardrobe:WardrobeOptions,mode:WardrobeOptions['d2FaceMode']='draped'):WardrobeOptions{
+ return {...wardrobe,d2FaceMode:mode,styles:{...wardrobe.styles,facewear:'shemagh',
+  headwear:'bare',eyewear:'eyes-none',headset:'comms-none'}};
+}
+
 export function appearanceThumbnailContext(
  kit:EquipmentLoadout,wardrobe:WardrobeOptions,
  slot:WardrobeSlot,id:string,liveContext:boolean
 ):AppearanceThumbnailContext{
+ if(slot==='facewear'&&id==='shemagh'){
+  const base=appearanceThumbnailContext(kit,wardrobe,slot,'face-none',liveContext);
+  return {...base,wardrobe:shemaghThumbnailWardrobe(base.wardrobe)};
+ }
  if(slot==='packStyle'&&id==='admin-pack'&&!supportsDirectPack(resolvedWardrobe(wardrobe,kit).armorStyle)){
   const carrier=selectWardrobeItem(kit,wardrobe,'armorStyle','plate-jpc');
   return selectWardrobeItem(carrier.kit,carrier.wardrobe,slot,id);

@@ -8,6 +8,7 @@ import {D2_FACEWEAR,D2_EYEWEAR,D2_FACE_SOLIDS,D2_FACE_SOLID_COLORS,D2_MASK_SOLID
 import {SHEMAGH_PALETTE,resolvedShemaghColor,shemaghPickerColors} from '../operator-shemagh-palette.ts';
 import type {AppearanceChoice,AppearanceGroup} from './appearance-model.ts';
 
+const shemaghPositionNames:Record<string,string>={'draped':'Neck wrap','face-wrap':'Lower face wrap','head-wrap':'Full head wrap'};
 const title=(value:string)=>value.replaceAll('-',' ').replace(/^./,c=>c.toUpperCase());
 export function studioHeadAccessoryGroups(kit:EquipmentLoadout,w:WardrobeOptions,seed:number):AppearanceGroup[]{
  const outfit=resolvedWardrobe(w,kit),face=outfit.facewear;
@@ -35,7 +36,7 @@ export function studioHeadAccessoryGroups(kit:EquipmentLoadout,w:WardrobeOptions
  if(descriptor?.kind==='fabric'){
   const modes=descriptor.modes;
   if(modes.length>1)add('face-wear','Wearing position',modes.filter(id=>id!=='standard').map(id=>({
-   id,label:title(id),selected:(modes.some(v=>v===w.d2FaceMode)?w.d2FaceMode:modes[0])===id,
+   id,label:face==='shemagh'?shemaghPositionNames[id]??title(id):title(id),selected:(modes.some(v=>v===w.d2FaceMode)?w.d2FaceMode:modes[0])===id,
    note:effectiveD2FabricMode(face,id,outfit.headwear)!==id?'Uses face wrap with this headgear':undefined,
    change:now=>({...now,d2FaceMode:id as WardrobeOptions['d2FaceMode']})
   })));

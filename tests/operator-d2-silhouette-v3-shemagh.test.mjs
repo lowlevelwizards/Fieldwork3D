@@ -7,6 +7,9 @@ import {createOperatorRig} from '../src/breach-operator-rig.ts';
 import {updateOperatorAppearance} from '../src/breach-operator-appearance.ts';
 import {createShemaghSwatch} from '../src/studio/shemagh-swatch.ts';
 import {SHEMAGH_PALETTE} from '../src/operator-shemagh-palette.ts';
+import {appearanceThumbnailContext,shemaghThumbnailWardrobe} from '../src/operator-appearance-thumbnail-context.ts';
+import {bareLabEquipment} from '../src/operator-lab-baseline.ts';
+import {wardrobeAccessoryThumbnail,wardrobeGearMannequin} from '../src/equipment-wardrobe-thumbnail.ts';
 import {readWardrobe} from '../src/operator-wardrobe-data.ts';
 
 const cloth=new THREE.MeshStandardMaterial({color:0x5d594b});
@@ -212,6 +215,37 @@ test('woven UVs meet at cheek corners and follow the bib hem instead of a flat d
  const compact=createD2ShemaghMode('draped',cloth,true).children[0];
  assert.ok(Math.abs((uvAt(bib,1)-uvAt(bib,0))-(uvAt(compact,1)-uvAt(compact,0)))<1e-6,
   'compact drape keeps the same physical pixel pitch as the full-size drape');
+});
+
+test('all three shemagh cards show the named wrap and its visible chest drape',()=>{
+ const rig=createOperatorRig('rook','blue',true);
+ const original=readWardrobe({version:1,styles:{facewear:'shemagh',headwear:'ach',eyewear:'goggles-field'},d2FaceMode:'head-wrap',shemaghColor:'red-white'});
+ const card=appearanceThumbnailContext(bareLabEquipment(),original,'facewear','shemagh',true);
+ assert.equal(card.wardrobe.d2FaceMode,'draped');
+ assert.equal(card.wardrobe.styles.headwear,'bare');
+ assert.equal(card.wardrobe.shemaghColor,'red-white');
+ const layers=rig.visualKit.wardrobeHead;
+ for(const mode of ['draped','face-wrap','head-wrap']){
+  const wardrobe=shemaghThumbnailWardrobe(original,mode);
+  updateOperatorAppearance(rig,{wardrobe});
+  const full=layers.shemaghChest,compact=layers.shemaghCompactChest;
+  const source=wardrobeAccessoryThumbnail(rig,'facewear','shemagh');
+  assert.ok(source,'even the neck-only card has visible scarf geometry');
+  const rendered=wardrobeGearMannequin(rig,'head',source);
+  assert.ok(rendered,'the shared head framing includes the scarf and wearer');
+  const expected=mode==='head-wrap'?compact:full;
+  const hidden=mode==='head-wrap'?full:compact;
+  const drape=rendered.children.find(m=>m.geometry===expected.geometry);
+  assert.ok(drape&&!rendered.children.some(m=>m.geometry===hidden.geometry));
+  assert.equal(drape.material.map,shemaghWeaveTexture('red-white'),'catalog keeps the selected dye');
+  const wrap=layers.facewear.shemagh.children.find(child=>child.userData.modelAxes);
+  for(const state of wrap.children){
+   const mesh=state.children[0];
+   if(mesh)assert.equal(rendered.children.some(m=>m.geometry===mesh.geometry),state.userData.d2WrapMode===mode);
+  }
+ }
+ assert.equal(original.styles.headwear,'ach','card pose does not change the real outfit');
+ rig.dispose();
 });
 
 test('each wrap has a broad lower course and one inset upper course',()=>{
