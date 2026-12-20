@@ -5,6 +5,7 @@ import {interactionTargets,interactionMarkerPoint} from '../src/ui/interaction-t
 import {projectPersonActionSurface} from '../src/ui/context-action-presentation.ts';
 import {resolveTacticalPick} from '../src/ui/tactical-target-resolver.ts';
 import {dispatchTacticalContextCommand} from '../src/breach-tactical-context-command.ts';
+import {pickTacticalTarget} from '../src/breach-tactical-picking.ts';
 const action=(id)=>({id,label:id,group:'primary'});
 test('A1: explicitly selected person owns even an empty menu; direct treatment stays scoped',()=>{
  const base=[action('ctxLook'),action('ctxWatch'),action('ctxSecureFirearm')];
@@ -62,4 +63,29 @@ test('A3: focused context dispatch authors the exact selected window',()=>{
  const result=dispatchTacticalContextCommand({state:s,selected:a.id,actor:a,node:undefined,door:undefined,selectedActiveWatch:false,action:'ctxWindow',objectFocusId:'window:chosen',medicalCandidate:()=>null});
  assert.equal(result.outcome,'accepted');
  assert.equal(a.plan.at(-1).objectId,'window:chosen');assert.equal(a.plan.at(-1).interaction,'open-window');
+});
+
+
+test('distant enemy casualties lose the duplicate action badge but remain tappable',()=>{
+ const s=newSession(),[selected,ally]=team(s);
+ const [hostile,active]=s.operators.filter(a=>a.side==='red');
+ s.intel.mode='full-view';
+ s.phase='running';
+ selected.p={x:100,y:100};
+ ally.p={x:255,y:100};ally.health=0;
+ hostile.p={x:200,y:100};hostile.health=0;
+ active.p={x:270,y:160};
+ const targets=()=>interactionTargets(s,selected.id,true);
+ assert.equal(targets().some(t=>t.id===hostile.id),false);
+ assert.ok(targets().some(t=>t.id===ally.id&&t.status==='down'));
+ assert.ok(targets().some(t=>t.id===active.id&&t.status==='active'));
+ const screen={x:120,y:120};
+ const picked=pickTacticalTarget({screen,pointerKind:'touch',state:s,replaying:false,
+  selected:selected.id,selectedNode:null,doorFocusId:null,viewMode:'iso',
+  worldToScreen:(p,h)=>p===hostile.p&&h===4?screen:{x:900+p.x,y:900+p.y},
+  executionProblemStatus:()=>null,executionMarkerPoint:()=>({x:0,y:0}),displayRouteCache:null});
+ assert.equal(picked?.personId,hostile.id);
+ assert.equal(picked?.interactionDot,undefined,'picked the body, not an invisible dot');
+ hostile.p={x:130,y:100};
+ assert.ok(targets().some(t=>t.id===hostile.id&&t.status==='down'));
 });
