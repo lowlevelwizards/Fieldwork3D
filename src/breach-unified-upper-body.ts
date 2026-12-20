@@ -26,7 +26,7 @@ import type {PoseConstraintMode} from './breach-pose-v3-constraints.ts';
 
 import type {WeaponId} from './breach-combat.ts';
 import {runtimePoseRevision} from './breach-runtime-pose-library.ts';
-import {fitWeaponPose,liveReadyCarryPose,clampReach,type Handling,type WeaponFit} from './breach-weapon-pose.ts';
+import {fitWeaponPose,liveReadyCarryPose,liveShortStockPose,clampReach,type Handling,type WeaponFit} from './breach-weapon-pose.ts';
 import {cohesiveSupportFit,cohesiveCarryContacts} from './breach-cohesive-carry.ts';
 import {elbowCorridor} from './breach-anatomy.ts';
 import {handlingProfile} from './breach-handling-profiles.ts';
@@ -505,4 +505,35 @@ export function solveSteepLowArm(shoulder:THREE.Vector3,wrist:THREE.Vector3,
  if(!valid(target))return null;
  const smooth=stabilizeHeldElbow(shoulder,target,previous,1,dt,front,envelope);
  return smooth===target||valid(smooth)?smooth:target;
+}
+
+export function solveCarryFrame(fit:WeaponFit,shoulders:[THREE.Vector3,THREE.Vector3],
+ armorFront:number,weapon:WeaponId,configuration?:WeaponConfiguration){
+ const tilt=fit.rotation.z;
+ const low=liveReadyCarryPose('low',weapon,configuration);
+ const high=liveReadyCarryPose('high',weapon,configuration);
+ const short=liveShortStockPose(weapon,configuration);
+ const unit=(v:number)=>Math.max(0,Math.min(1,v));
+ const tuck=unit((4-fit.stock.x)/10);
+ const over=unit((fit.stock.y-2)/6);
+ const pose=tilt>0?high:low;
+ const amount=unit(tilt/((pose.weaponRotation[2]||1)*Math.PI/180));
+ const arm=(i:0|1)=>{
+  const shoulder=shoulders[i],side=i===0?-1:1;
+  const key=i===0?'supportElbow':'firingElbow';
+  const guide=new THREE.Vector3(4,-4,side*9)
+   .lerp(new THREE.Vector3(...pose.targets[key]),amount)
+   .lerp(new THREE.Vector3(...short.targets[key]).lerp(new THREE.Vector3(...high.targets[key]),over),tuck);
+  const pole=guide.sub(shoulder);
+  if(i===1){
+   const deep=unit((-tilt+low.weaponRotation[2]*Math.PI/180)/(.001+1.4+low.weaponRotation[2]*Math.PI/180));
+   if(deep>0)pole.normalize().lerp(new THREE.Vector3(-1,0,.3),deep);
+  }
+  const wrist=i===0?fit.support:fit.primary;
+  const initial=solveTwoBone(shoulder,wrist,10,10,pole,ARM_LIMITS);
+  if(!intersectsTorso(initial.joint,.1))return initial;
+  return constrainCarryElbow(shoulder,wrist,initial,side,armorFront,i===1,true,true);
+ };
+ const arms:[LimbSolution,LimbSolution]=[arm(0),arm(1)];
+ return arms.every(a=>a.reached)?arms:undefined;
 }
