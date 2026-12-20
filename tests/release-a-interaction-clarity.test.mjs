@@ -5,6 +5,8 @@ import {interactionTargets,interactionMarkerPoint} from '../src/ui/interaction-t
 import {projectPersonActionSurface} from '../src/ui/context-action-presentation.ts';
 import {resolveTacticalPick} from '../src/ui/tactical-target-resolver.ts';
 import {dispatchTacticalContextCommand} from '../src/breach-tactical-context-command.ts';
+import {drawTacticalPersonStatus} from '../src/ui/tactical-person-status.ts';
+import {pickTacticalTarget} from '../src/breach-tactical-picking.ts';
 const action=(id)=>({id,label:id,group:'primary'});
 test('A1: explicitly selected person owns even an empty menu; direct treatment stays scoped',()=>{
  const base=[action('ctxLook'),action('ctxWatch'),action('ctxSecureFirearm')];
@@ -62,4 +64,52 @@ test('A3: focused context dispatch authors the exact selected window',()=>{
  const result=dispatchTacticalContextCommand({state:s,selected:a.id,actor:a,node:undefined,door:undefined,selectedActiveWatch:false,action:'ctxWindow',objectFocusId:'window:chosen',medicalCandidate:()=>null});
  assert.equal(result.outcome,'accepted');
  assert.equal(a.plan.at(-1).objectId,'window:chosen');assert.equal(a.plan.at(-1).interaction,'open-window');
+});
+
+
+test('casualties have one status cue and no action badge at any range',()=>{
+ const s=newSession(),[selected,ally]=team(s);
+ const [hostile,active]=s.operators.filter(a=>a.side==='red');
+ s.intel.mode='full-view';
+ s.phase='running';
+ selected.p={x:100,y:100};
+ ally.p={x:255,y:100};ally.health=0;
+ hostile.p={x:200,y:100};hostile.health=0;
+ active.p={x:270,y:160};
+ const targets=()=>interactionTargets(s,selected.id,true);
+ assert.equal(targets().some(t=>t.id===hostile.id),false);
+ assert.equal(targets().some(t=>t.id===ally.id),false);
+ assert.ok(targets().some(t=>t.id===active.id&&t.status==='active'));
+ const screen={x:120,y:120};
+ const picked=pickTacticalTarget({screen,pointerKind:'touch',state:s,replaying:false,
+  selected:selected.id,selectedNode:null,doorFocusId:null,viewMode:'iso',
+  worldToScreen:(p,h)=>p===hostile.p&&h===4?screen:{x:900+p.x,y:900+p.y},
+  executionProblemStatus:()=>null,executionMarkerPoint:()=>({x:0,y:0}),displayRouteCache:null});
+ assert.equal(picked?.personId,hostile.id);
+ assert.equal(picked?.interactionDot,undefined,'picked the body, not an invisible dot');
+ hostile.p={x:130,y:100};
+ assert.equal(targets().some(t=>t.id===hostile.id),false);
+ const marks=[];
+ let path=[];
+ const methods={
+  beginPath:()=>{path=[];},arc:(x,y,r)=>path.push({x,r}),
+  fill:()=>marks.push(...path),stroke:()=>{if(path.some(p=>p.r===15))marks.push(...path)}
+ };
+ const ctx=new Proxy(methods,{get:(o,k)=>o[k]??(()=>{})});
+ const project=(p)=>({x:p.x*10,y:p.y*10});
+ const draw=focus=>{marks.length=0;drawTacticalPersonStatus(ctx,s,project,false,1,focus,selected.id);};
+ const cueFor=a=>marks.filter(m=>Math.abs(m.x-a.p.x*10)<35).map(m=>m.r);
+ draw(null);
+ assert.deepEqual(cueFor(ally),[4],'a downed ally retains one fallback dot');
+ assert.deepEqual(cueFor(hostile),[],'a non-bleeding hostile does not get an extra cue');
+ hostile.downedAt=1;
+ hostile.medical.wounds=[{bleeding:1,stabilized:false}];
+ draw(null);
+ assert.equal(cueFor(hostile).length,1,'the clinical dot is sufficient');
+ draw(hostile.id);
+ assert.deepEqual(cueFor(hostile),[11],'selecting replaces the clinical dot with the badge, not a second ring');
+ ally.downedAt=1;
+ ally.medical.wounds=[{bleeding:1,stabilized:false}];
+ draw(ally.id);
+ assert.deepEqual(cueFor(ally),[11],'friendly badge supersedes both fallback and selection ring');
 });

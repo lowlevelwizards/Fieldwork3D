@@ -8,7 +8,7 @@ import {windowCanBash} from '../breach-window-bash.ts';
 import {coveringVisible,coveringContactPoint} from '../breach-window-covering-interaction.ts';
 import {normalizeWindowCovering} from '../breach-window-coverings.ts';
 import {visibleElectricalDevices,electricalDeviceState,electricalDeviceLabel} from './electrical-presentation.ts';
-export type InteractionTarget={kind:'person'|'object'|'electrical';id:string;p:Pt;height:number;label:string;radius:number;powerState?:ReturnType<typeof electricalDeviceState>;friendlyWeapon?:boolean;status?:'active'|'surrendered'|'restrained'|'down';glyph?:'person'|'furniture'|'window'|'weapon'|'light'|'switch'|'breaker'};
+export type InteractionTarget={kind:'person'|'object'|'electrical';id:string;p:Pt;height:number;label:string;radius:number;powerState?:ReturnType<typeof electricalDeviceState>;friendlyWeapon?:boolean;status?:'active'|'surrendered'|'restrained';glyph?:'person'|'furniture'|'window'|'weapon'|'light'|'switch'|'breaker'};
 export function interactionTargets(s:Session,selected:string,peopleOnly=false):InteractionTarget[]{
  const actor=s.operators.find(a=>a.id===selected&&a.side==='blue'&&a.health>0);
  if(!actor)return [];
@@ -19,12 +19,14 @@ export function interactionTargets(s:Session,selected:string,peopleOnly=false):I
   const glyph=kind==='person'?'person':id.startsWith('prop:')?'furniture':id.startsWith('weapon:')?'weapon':id.startsWith('window:')?'window':'light';
   const limit=kind==='person'?Infinity:Math.min(reach,glyph==='furniture'?42:glyph==='weapon'?34:glyph==='window'?65:42);
   if(distance>limit)return;
-  result.push({kind,id,p:{x:p.x,y:p.y},height,label,powerState,status,glyph,radius:status==='down'?7:(glyph==='window'?4:2)+3*Math.max(0,Math.min(1,1-distance/(kind==='person'?120:limit)))});
+  result.push({kind,id,p:{x:p.x,y:p.y},height,label,powerState,status,glyph,radius:(glyph==='window'?4:2)+3*Math.max(0,Math.min(1,1-distance/(kind==='person'?120:limit)))});
  };
- for(const a of s.operators)if((a.side==='red'||a.health<=0)&&presentActor(s,a,false,null))
-  add('person',a.id,a.p,a.health>0?24:4,a.side==='red'?'SUSPECT':a.name,undefined,a.health<=0?'down':a.restrained?'restrained':a.surrendered?'surrendered':'active');
- for(const c of s.civilians)if(presentCivilian(s,c,false,null))
-  add('person',c.id,c.p,c.health>0?18:4,'CIVILIAN',undefined,c.health<=0?'down':c.restrained?'restrained':undefined);
+ // Casualty presentation belongs to the status layer; body picking
+ // already works directly, so a second action dot is unnecessary.
+ for(const a of s.operators)if(a.side==='red'&&a.health>0&&presentActor(s,a,false,null))
+  add('person',a.id,a.p,24,'SUSPECT',undefined,a.restrained?'restrained':a.surrendered?'surrendered':'active');
+ for(const c of s.civilians)if(c.health>0&&presentCivilian(s,c,false,null))
+  add('person',c.id,c.p,18,'CIVILIAN',undefined,c.restrained?'restrained':undefined);
  if(peopleOnly)return result;
  const nearby=(p:Pt)=>Math.hypot(p.x-actor.p.x,p.y-actor.p.y)<=65;
  for(const w of s.windows){
@@ -88,12 +90,6 @@ export function paintInteractionTargets(ctx:CanvasRenderingContext2D,targets:rea
   ctx.beginPath();
   if(t.status==='active'){ctx.strokeStyle='#d7a97e';ctx.moveTo(p.x-r,p.y-r/2);ctx.lineTo(p.x-r,p.y-r);ctx.lineTo(p.x-r/2,p.y-r);ctx.moveTo(p.x+r,p.y+r/2);ctx.lineTo(p.x+r,p.y+r);ctx.lineTo(p.x+r/2,p.y+r);ctx.stroke();ctx.beginPath();ctx.arc(p.x,p.y,Math.max(1.4,r*.45),0,Math.PI*2);ctx.fill();}
   else if(t.status==='surrendered'){ctx.strokeStyle='#e4d9bf';ctx.moveTo(p.x-r,p.y+r);ctx.lineTo(p.x-r,p.y-r);ctx.moveTo(p.x+r,p.y+r);ctx.lineTo(p.x+r,p.y-r);ctx.stroke();ctx.beginPath();ctx.arc(p.x,p.y,Math.max(1.4,r*.45),0,Math.PI*2);ctx.fill();}
-  else if(t.status==='down'){
-    ctx.globalAlpha=1;ctx.fillStyle='#8c2830';ctx.strokeStyle='#fff5dc';
-    ctx.arc(p.x,p.y,r+1,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.lineWidth=2.8;ctx.moveTo(p.x-4.5,p.y);ctx.lineTo(p.x+4.5,p.y);
-    ctx.moveTo(p.x,p.y-4.5);ctx.lineTo(p.x,p.y+4.5);ctx.stroke();
-  }
   else if(t.status==='restrained'){ctx.strokeStyle='#b2cabb';ctx.arc(p.x-r*.55,p.y,r*.55,0,Math.PI*2);ctx.moveTo(p.x+r*1.1,p.y);ctx.arc(p.x+r*.55,p.y,r*.55,0,Math.PI*2);ctx.stroke();}
   else if(t.glyph==='weapon'){ctx.moveTo(p.x-r,p.y-r*.35);ctx.lineTo(p.x+r,p.y-r*.35);ctx.lineTo(p.x+r,p.y+r*.20);ctx.lineTo(p.x+r*.2,p.y+r*.20);ctx.lineTo(p.x-r*.1,p.y+r);ctx.lineTo(p.x-r*.6,p.y+r);ctx.lineTo(p.x-r*.4,p.y+r*.20);ctx.closePath();ctx.fill();ctx.stroke();}
   else if(t.glyph==='furniture'){ctx.strokeStyle='#c6cfc3';ctx.rect(p.x-r,p.y-r,r*2,r*2);ctx.moveTo(p.x-r*.65,p.y);ctx.lineTo(p.x+r*.65,p.y);ctx.moveTo(p.x+r*.15,p.y-r*.42);ctx.lineTo(p.x+r*.65,p.y);ctx.lineTo(p.x+r*.15,p.y+r*.42);ctx.stroke();}

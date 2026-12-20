@@ -37,6 +37,14 @@ export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
   const v=project(p,height);ctx.beginPath();ctx.arc(v.x,v.y,15,0,Math.PI*2);
   ctx.strokeStyle='#f6f0df';ctx.lineWidth=1.5;ctx.stroke();
  }
+ // Give a non-bleeding friendly or civilian a simple fallback cue,
+ // never stacked underneath a clinical badge or the selected body ring.
+ function casualtyDot(p:Pt,height:number){
+  const v=project(p,height);
+  ctx.beginPath();ctx.arc(v.x+12,v.y+9,4,0,Math.PI*2);
+  ctx.fillStyle='#cd776d';ctx.fill();
+  ctx.strokeStyle='#222627';ctx.lineWidth=1.5;ctx.stroke();
+ }
  function treatment(p:Pt,height:number,id:string){
   const medic=activeTreatments.get(id)??(targetId===id?selected:undefined);
   if(!medic||medic.id===id&&!activeTreatments.has(id))return;
@@ -68,23 +76,32 @@ export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
  }
  for(const a of s.operators){
   const marker=medicalStatusMarker(a),chosen=(targetId===a.id&&(a.side==='red'||a.health<=0||queued?.patientId===a.id))||activeTreatments.has(a.id);
-  if(!marker&&!chosen)continue;
+  const down=a.health<=0,friendly=a.side==='blue';
+  if(!marker&&!chosen&&!(down&&friendly))continue;
   if(!presentActor(s,a,false,null))continue;
-  const height=plan2d?0:a.health>0?24:4;
-  if(chosen){selection(a.p,height);treatment(a.p,height,a.id);}
-  const friendly=a.side==='blue';
+  const height=plan2d?0:down?4:24;
+  if(chosen){
+   if(!down||!marker)selection(a.p,height);
+   treatment(a.p,height,a.id);
+  }
   const opacity=marker&&!friendly?proximity(a.p):0;
   if(marker)badge(a.p,height,marker,opacity,chosen,friendly);
+  else if(down&&friendly&&!chosen)casualtyDot(a.p,height);
  }
  for(const c of s.civilians){
   const chosen=targetId===c.id||activeTreatments.has(c.id);
   if(!presentCivilian(s,c,false,null))continue;
   const rate=c.medical?bleedingRate(c.medical):0;
   const marker=c.deathAt==null&&rate>0&&c.medical?{label:c.health<=0?'CRITICAL':'BLEEDING',color:c.health<=0?'#db786c':'#d7ab70',remaining:Math.max(0,Math.min(1,1-c.medical.bloodLoss/FATAL_BLOOD_LOSS))}:null;
-  if(!chosen&&!marker)continue;
-  const height=plan2d?0:c.health>0?18:4;
-  if(chosen){selection(c.p,height);treatment(c.p,height,c.id);}
+  const down=c.health<=0;
+  if(!chosen&&!marker&&!down)continue;
+  const height=plan2d?0:down?4:18;
+  if(chosen){
+   if(!down||!marker)selection(c.p,height);
+   treatment(c.p,height,c.id);
+  }
   if(marker)badge(c.p,height,marker,proximity(c.p),chosen);
+  else if(down&&!chosen)casualtyDot(c.p,height);
  }
  ctx.restore();
 }
