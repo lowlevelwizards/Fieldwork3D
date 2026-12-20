@@ -1,3 +1,4 @@
+import {HEADSET_IDS,HEADSET_NAMES,HEADSET_COLORS,headsetFitReason,type HeadsetColor,type HeadsetMount} from './operator-headset-catalog.ts';
 import {isShemaghColor,type ShemaghColor} from './operator-shemagh-palette.ts';
 import {FOOTWEAR,FOOTWEAR_IDS,canonicalFootwear,footwearForEquipment,footwearColorChoices,footwearHemOptions} from './operator-footwear-catalog.ts';
 import {BELT_PROFILES,beltStyleForEquipment,canonicalBeltStyle,beltSolidChoices} from './operator-belt-profile.ts';
@@ -77,11 +78,7 @@ add('eyewear','eyewear',[
  ['goggles-field','Bulky Field Goggles'],
  ['goggles-retro','Vintage Motor Goggles']
 ]);
-add('headset','headset',[
- ['comms-none','None'],['earpiece','Single Earpiece'],
- ['over-ear','Over-Ear Headset'],['boom-headset','Boom Microphone Headset'],
- ['helmet-ears','Helmet-Integrated Hearing Protection']
-]);
+add('headset','headset',[['comms-none','None'],...HEADSET_IDS.map(id=>[id,HEADSET_NAMES[id]] as const)]);
 // The clothed base rig is an internal foundation, not a selectable legacy cut.
 // Stage 3B: only the two approved prototype families remain in the active catalog.
 add('top','uniform',[
@@ -186,6 +183,7 @@ export type WardrobeOptions=HelmetCoverConfig&{
   'draped'|'face-wrap'|'head-wrap'|'raised';
  d2FaceSolid?:D2FaceSolid;
  shemaghColor?:ShemaghColor;
+ headsetColor?:HeadsetColor;headsetMount?:HeadsetMount;
  d2MaskColor?:D2MaskSolid;
  /** Eyewear frame, lens and subtype stay independent of the physical model. */
  d2Accessories?:D2AccessoryOptions;
@@ -252,6 +250,8 @@ export function readWardrobe(raw:unknown):WardrobeOptions{
   result.d2FaceMode=v.d2FaceMode;
  if(isD2FaceSolid(v.d2FaceSolid))result.d2FaceSolid=v.d2FaceSolid;
  if(isShemaghColor(v.shemaghColor))result.shemaghColor=v.shemaghColor;
+ if(typeof v.headsetColor==='string'&&Object.hasOwn(HEADSET_COLORS,v.headsetColor))result.headsetColor=v.headsetColor;
+ if(v.headsetMount==='rail'||v.headsetMount==='headband')result.headsetMount=v.headsetMount;
  if(isD2MaskSolid(v.d2MaskColor))result.d2MaskColor=v.d2MaskColor;
  if(v.styles&&typeof v.styles==='object'&&!Array.isArray(v.styles)){
   for(const slot of WARDROBE_SLOTS){
@@ -451,14 +451,9 @@ export function resolvedWardrobe(wardrobe:WardrobeOptions|undefined,
    slots.head==='head-bump'?'bump-helmet':
    slots.head==='head-cap'?'patrol-cap':'bare';
  }
- // Face/helmet assembly constraints: one eyewear layer, one face cover and
- // only mounted hearing protection on a shell that can actually mount it.
- if(desired.facewear==='gas-mask'||isFullFaceMask(desired.facewear)){
-  desired.eyewear='eyes-none';
-  if(desired.headset==='helmet-ears')desired.headset='comms-none';
- }
- if(desired.headset==='helmet-ears'&&
-   !['ach','bump-helmet','pasgt','mich-2001','mich-2002'].includes(desired.headwear))
+ // Existing saved preferences remain intact when a mask or shell prevents a fit.
+ if(desired.facewear==='gas-mask'||isFullFaceMask(desired.facewear))desired.eyewear='eyes-none';
+ if(headsetFitReason(desired.headset,desired.headwear,desired.facewear,wardrobe?.d2FaceMode))
   desired.headset='comms-none';
  choose('armorStyle',slots.armor==='armor-carrier'?
   ['plate-slick','plate-jpc','plate-standard','plate-heavy','plate-legacy']:

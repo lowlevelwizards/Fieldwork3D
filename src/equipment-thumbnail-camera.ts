@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 export type ArmoryShotCategory=
- 'operator'|'weapon'|'sidearm'|'head'|'armor'|'rig'|'belt'|'backpack'|'small'|'top'|'legs'|'feet';
+ 'operator'|'weapon'|'sidearm'|'headset'|'head'|'armor'|'rig'|'belt'|'backpack'|'small'|'top'|'legs'|'feet';
 export function armoryShotPreset(category:ArmoryShotCategory){
  switch(category){
   case 'operator':
@@ -13,6 +13,8 @@ export function armoryShotPreset(category:ArmoryShotCategory){
    return {width:320,height:176,direction:new THREE.Vector3(.12,.14,1).normalize()};
   case 'sidearm':
    return {width:256,height:224,direction:new THREE.Vector3(.12,.14,1).normalize()};
+  case 'headset':
+   return {width:232,height:212,direction:new THREE.Vector3(.38,.12,-1).normalize()};
   case 'head':
    return {width:232,height:212,direction:new THREE.Vector3(1,.18,.76).normalize()};
   case 'armor':case 'rig':

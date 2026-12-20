@@ -52,7 +52,7 @@ export const WARDROBE_RECIPES:readonly WardrobeRecipe[]=[
    backpack:'backpack-none',belt:'belt-battle'},
   {headwear:'mich-2001',top:'acu-shirt',trousers:'acu-trousers',
    armorStyle:'plate-jpc',rigStyle:'full-chest',
-   headset:'boom-headset',beltStyle:'battle-belt'},'multicam'),
+   headset:'active-comms',beltStyle:'battle-belt'},'multicam'),
  recipe('field-medic','Field medic','role','carbine',
   {head:'head-cap',top:'top-uniform',legs:'legs-field',
    feet:'feet-boots',armor:'armor-soft',rig:'rig-light',

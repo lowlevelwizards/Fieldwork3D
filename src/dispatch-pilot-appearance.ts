@@ -85,7 +85,7 @@ export const CAREER_WARDROBE_STYLES=new Set([
  'no-pack','day-pack','hydration','admin-pack','assault-pack',
  'gloves-none','gloves-field','hiking-shoes','hiking-boots','combat-boots','sneakers',
  'face-none','eyes-none','glasses-standard','glasses-aviator','glasses-wrap','glasses-shield',
- 'comms-none','earpiece','over-ear','boom-headset','helmet-ears','knee-none','knee-hard','wrist-none','watch'
+ 'comms-none','radio-hook','passive-defenders','active-comms','knee-none','knee-hard','wrist-none','watch'
 ]);
 export function careerWardrobeStyleOffered(id:string){return CAREER_WARDROBE_STYLES.has(id);}
 export function careerWardrobeAppearanceAllowed(original:WardrobeOptions,candidate:WardrobeOptions,kit:EquipmentLoadout,mayIssue:(slot:import('./equipment-loadouts.ts').LoadoutSlot,id:string)=>boolean):boolean{

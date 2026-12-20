@@ -19,7 +19,7 @@ export const isPoliceVisorFrame=(v:unknown):v is PoliceVisorFrame=>
 const LARGE_MASKS=new Set(['gas-gp5','gas-m17','gas-m40','gas-m50',
  'respirator-half','half-mask']);
 const LARGE_GOGGLES=new Set(['goggles-field','goggles-retro']);
-const LARGE_HEADSETS=new Set(['over-ear','boom-headset','helmet-ears']);
+const LARGE_HEADSETS=new Set(['passive-defenders','active-comms']);
 export function policeVisorFit(headwear:string,facewear:string,
  eyewear:string,headset:string):{compatible:boolean;reason:string}{
  if(headwear!=='police-helmet')return {compatible:false,reason:'Police helmet required'};

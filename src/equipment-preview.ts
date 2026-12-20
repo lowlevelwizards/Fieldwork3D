@@ -20,7 +20,7 @@ import {resolvedWardrobe,initialWardrobe,setWardrobeStyle,type WardrobeSlot} fro
 import {frameArmoryObject,frameStudioArmoryObject,visibleArmoryBounds,studioCatalogLightPositions,type ArmoryShotCategory}
  from './equipment-thumbnail-camera.ts';
 import {copyLinearRgbaToSrgbFlipped} from './equipment-thumbnail-color.ts';
-import {shemaghThumbnailWardrobe} from './operator-appearance-thumbnail-context.ts';
+import {headsetThumbnailWardrobe,shemaghThumbnailWardrobe} from './operator-appearance-thumbnail-context.ts';
 import {assembleVisibleThumbnail,wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,wardrobeGearMannequin,isCosmeticThumbnailSlot} from './equipment-wardrobe-thumbnail.ts';
 import {inspectionPose,inspectionPoseFrame,type InspectionPoseId} from './operator-inspection-poses.ts';
 import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
@@ -443,6 +443,11 @@ export class CampaignKitPreview{
    const shemaghCard=studio&&(shemaghItem||shemaghPosition);
    if(shemaghCard)previewWardrobe=shemaghThumbnailWardrobe(previewWardrobe??initialWardrobe(),
     shemaghPosition?previewWardrobe?.d2FaceMode:'draped');
+   const headsetItem=studio&&target.kind==='gear'&&target.appearance?.slot==='headset'?target.appearance.id:undefined;
+   const headsetMount=studio&&target.kind==='gear'&&target.detailPreview?.group==='headset-mount';
+   if(headsetItem)previewWardrobe=headsetThumbnailWardrobe(previewWardrobe??initialWardrobe(),headsetItem);
+   if(headsetMount&&previewWardrobe)previewWardrobe={...previewWardrobe,styles:{...previewWardrobe.styles,
+    facewear:'face-none',eyewear:'eyes-none'}};
    let previewKit=target.kind==='gear'&&target.itemId!==original.equipment.slots[target.slot]?
     setEquipmentChoice(original.equipment,target.slot,target.itemId):
     original.equipment;
@@ -465,6 +470,7 @@ export class CampaignKitPreview{
      studio&&garment?[]:original.magazines,previewWardrobe,target.kind==='gear'&&target.slot==='primary',true,captureRig);
    }
    let selected=shieldModel??sidearm??(target.kind==='operator'?captureRig.root:target.kind==='gear'?
+    headsetMount?(previewWardrobe?.headsetMount==='rail'?captureRig.head:wardrobeAccessoryThumbnail(captureRig,'headset','active-comms')):
     shemaghCard?wardrobeAccessoryThumbnail(captureRig,'facewear','shemagh'):
     target.appearance&&isCosmeticThumbnailSlot(target.appearance.slot)?wardrobeAccessoryThumbnail(captureRig,target.appearance.slot,target.appearance.id):
     target.detailPreview&&target.slot==='head'&&/^(face-wear|mask-construction|goggle-position|frame-shape|identity-hair)$/.test(target.detailPreview.group)?captureRig.head:
@@ -499,7 +505,7 @@ export class CampaignKitPreview{
    const center=shotBounds.getCenter(new THREE.Vector3());
    const category:ArmoryShotCategory=target.kind==='operator'?'operator':target.kind==='gear'?
     target.secondaryPreview?'sidearm':target.slot==='primary'?'weapon':
-    target.slot==='head'?'head':garment&&target.slot==='top'?'top':garment&&target.slot==='legs'?'legs':garment&&target.slot==='feet'?'feet':
+    (headsetItem||headsetMount)?'headset':target.slot==='head'?'head':garment&&target.slot==='top'?'top':garment&&target.slot==='legs'?'legs':garment&&target.slot==='feet'?'feet':
     target.slot==='armor'?'armor':target.slot==='rig'?'rig':
     target.slot==='belt'?'belt':target.slot==='backpack'?'backpack':'small':
     target.kind==='armor'?'armor':target.kind==='rig'?'rig':

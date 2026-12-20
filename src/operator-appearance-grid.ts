@@ -376,7 +376,7 @@ export class OperatorAppearanceGrid{
    this.lighting.invalidateGeometry();
    this.lighting.beforeRender(rig.root);
    const clothingMode=w.d2FaceMode;
-   const view=item.slot==='facewear'&&item.id==='shemagh'?
+   const view=item.slot==='headset'?{height:43,span:9.5,angle:[19,8,-49] as const}:item.slot==='facewear'&&item.id==='shemagh'?
     {height:39.5,span:16,angle:[54,12,-18] as const}:
     item.slot==='facewear'&&item.id==='bandana'&&clothingMode==='lowered'?
      {height:40.4,span:19,angle:[27,25,-43] as const}:focus(item.slot);

@@ -20,7 +20,7 @@ test('clothing categories default to unobstructed inspection only',()=>{
 });
 
 test('identity inspection clears face obstructions only in the detached projection',()=>{
- const kit=initialEquipmentLoadout(),w=initialWardrobe();w.styles={...w.styles,facewear:'gaiter',eyewear:'glasses-standard',headset:'earpiece'};
+ const kit=initialEquipmentLoadout(),w=initialWardrobe();w.styles={...w.styles,facewear:'gaiter',eyewear:'glasses-standard',headset:'radio-hook'};
  const before=structuredClone(w),view=clothesInspection(kit,w,true);
  assert.equal(view.wardrobe.styles.facewear,'face-none');assert.equal(view.wardrobe.styles.eyewear,'eyes-none');assert.equal(view.wardrobe.styles.headset,'comms-none');
  assert.equal(clothesInspection(kit,w).wardrobe.styles.facewear,'gaiter');assert.deepEqual(w,before);

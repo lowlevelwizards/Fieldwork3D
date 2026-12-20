@@ -9,7 +9,7 @@ import {studioHelmetDetailSections} from './appearance-component.ts';
 import {createShemaghSwatch} from './shemagh-swatch.ts';
 import {studioAccessoryEmpty} from './optional-removal.ts';
 type Thumbnail=NonNullable<AppearanceChoice['thumbnail']>|{groupId:string;choiceId:string};
-const visualDetail=(id:string)=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-|band-color$|face-wear$|mask-construction$|goggle-position$|frame-shape$|identity-hair$|sleeves$|hem$|alice-load$|m1956-load$)/.test(id);
+const visualDetail=(id:string)=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-|band-color$|face-wear$|headset-mount$|mask-construction$|goggle-position$|frame-shape$|identity-hair$|sleeves$|hem$|alice-load$|m1956-load$)/.test(id);
 const retire=new WeakMap<HTMLElement,()=>void>();
 export function clearStudioAppearance(host:HTMLElement){retire.get(host)?.();retire.delete(host);host.replaceChildren();}
 /** Small, scoped DOM surface; real authored textile pixels, no new WebGL. */
