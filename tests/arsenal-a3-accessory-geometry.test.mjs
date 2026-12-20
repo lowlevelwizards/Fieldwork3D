@@ -60,8 +60,8 @@ test('A3 art: distinct, bounded low-poly accessories and shared A2 finishes',()=
 });
 test('A3 magnified optic and muzzle alternatives remain bounded at proper mount',()=>{
  for(const [optic,muzzle,max] of [
-  ['optic-magnified','muzzle-hider',5],
-  ['optic-magnified','muzzle-brake',5]
+  ['optic-magnified','muzzle-hider',3],
+  ['optic-magnified','muzzle-brake',3]
  ]){
   let c=preset('ar-m4a1');
   c=equip(c,'optic',optic);
