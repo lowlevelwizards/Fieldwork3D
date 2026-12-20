@@ -1,3 +1,4 @@
+import {nextOperatorVisualTime} from './breach-operator-animation-frame.ts';
 import {actorActionOwner,isArmedDragPatient,KICK_POSE_SECONDS} from './breach-action-handoff.ts';
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
 import {presentedWeaponSeat} from './rendering/breach-presented-weapon-seat.ts';
@@ -142,7 +143,7 @@ import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
 import {weaponLandmarks} from './breach-weapon-presentation.ts';
 import {LaserCuePresenter} from './rendering/breach-laser-cue-presenter.ts';
 import {visibleLaserMode} from './equipment-laser-device.ts';
-import {laserGameTrace} from './rendering/breach-laser-game-trace.ts';
+import {discloseLaserTrace,laserGameTrace,laserSceneSurfaces} from './rendering/breach-laser-game-trace.ts';
 import {DroppedFlashlightsPresenter} from './rendering/breach-dropped-flashlights-presenter.ts';
 import {visibleLightEmitting,infraredLightEmitting,handheldLightHeld,weaponLightEmitting} from './equipment-weapon-light-operations.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,OPERATOR_LIGHT_TINT}
@@ -984,6 +985,8 @@ export class TacticalScene3D{
   private terminalPoseSeconds=0;private terminalSessionStamp=-1;
   /** Presentation clock alone runs on pause; simulation/replay stay frozen. */
   private idleLifeSeconds=0;private idleLifeSession:Session|null=null;
+  private operatorVisualTime=0;private operatorVisualLastPose=0;
+  private operatorVisualSession:Session|null=null;
   private sun:THREE.DirectionalLight;
   private mats:THREE.Material[]=[];
   private readonly combatEffects=new BreachCombatEffectsPresenter(
@@ -2511,6 +2514,10 @@ export class TacticalScene3D{
     // Replay seeks always use the recorded timeline for deterministic results.
     const actorIdleSeconds=s.phase==='planning'&&!replay?
       this.idleLifeSeconds:poseSeconds;
+    this.operatorVisualTime=nextOperatorVisualTime(this.operatorVisualTime,poseSeconds,dt,
+      !!replay||this.operatorVisualSession!==s||poseSeconds<this.operatorVisualLastPose-.03||
+      poseSeconds-this.operatorVisualLastPose>1.2);
+    this.operatorVisualSession=replay?null:s;this.operatorVisualLastPose=poseSeconds;
     if(this.bushPreview)this.bushPreview.clock.value=actorIdleSeconds;
     if(this.grassPreview){
       this.grassPreview.clock.value=actorIdleSeconds;
@@ -2822,7 +2829,7 @@ export class TacticalScene3D{
     this.displayClearanceGeometry.update(poseWorld,s.doors);
     const overhead=siteReadyOverhead(s.site);
     this.laserCues.begin();
-    let laserBlockers:ReturnType<typeof lightBeamBlockers>|undefined;
+    let laserSurfaces:ReturnType<typeof laserSceneSurfaces>|undefined;
     let coldPrewarmBuilt=0;
     for(const actor of s.operators){
       const visible=presentActor(s,actor,omniscient,replayDisclosurePolicy);
@@ -3212,7 +3219,7 @@ export class TacticalScene3D{
           doorFacing:loadedHeading??drawActor.heading),
         handlingDecision,posePeople:nearbyAllies,
         velocity:actor.traversal?0:interpolatedPoseScalar(actor,renderFrame,'velocity'),
-        seconds:poseSeconds,idleLifeSeconds:actorIdleSeconds,
+        seconds:poseSeconds,idleLifeSeconds:this.operatorVisualTime,
         precontact,
         stride:actor.traversal?0:interpolatedPoseScalar(actor,renderFrame,'stride'),
         traversalProgress:actor.traversal?
@@ -3406,9 +3413,10 @@ export class TacticalScene3D{
       if(laserMode&&object.physical.weapon.visible){
        const lens=actor.weaponConfiguration&&mountedAccessorySeat(actor.weaponConfiguration,'laser')?.lens;
        const socket=presentedWeaponSeat(object.physical.weapon,lens??gunTip);
-       laserBlockers??=lightBeamBlockers(sessionWorldGeometry(s).walls,s.doors,s.coverState,windowCoveringSightSegments(s));
-       const cue=laserGameTrace(socket,laserMode,laserBlockers);
-       if(omniscient||this.presentationSight.query(s,'effect','laser:'+actor.id,cue.end))this.laserCues.show(actor.id,cue,laserMode);
+       laserSurfaces??=laserSceneSurfaces(poseWorld.walls,s.doors,windowCoveringSightSegments(s));
+       const cue=laserGameTrace(socket,laserSurfaces,poseWorld.bounds,poseWorld.someCoverAlongRay);
+       const shownCue=omniscient?cue:discloseLaserTrace(cue,p=>this.presentationSight.query(s,'effect','laser:'+actor.id,p));
+       if(shownCue)this.laserCues.show(actor.id,shownCue,laserMode);
       }
       const lightOn=(visibleLightEmitting(actor,s.seconds)||!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)&&infraredLightEmitting(actor))&&object.root.visible;
       const lens=lightOn&&object.physical.weapon.visible?object.physical.weaponLightLens:null;
@@ -3473,7 +3481,7 @@ export class TacticalScene3D{
         object.physical.head.rotation.x+=attention.headPitch;
       }
       if(down&&!actor.traversal&&object.root.visible)
-        placeGroundedBodyOnFloor(object.physical,transportPatientPose);
+        placeGroundedBodyOnFloor(object.physical,transportPatientPose,downProgress);
       if(this.profileSceneUpdate){
        this.actorPhaseCosts.poseMs+=performance.now()-poseStart;
        this.actorPhaseCosts.poseCount++;

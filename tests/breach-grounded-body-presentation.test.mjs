@@ -11,19 +11,20 @@ const base={x:153,z:223,heading:0,velocity:0,seconds:2,stride:0,posture:'stand',
  injury:3,weapon:'carbine',reload:0,reloadDuration:1.8,lastThrowAt:-100,lastDoorAt:-100,
  down:true,downProgress:1,surrender:false,aiming:false,firing:false,turning:0,deterministic:true};
 const point=new Vector3();
-function minBodyVertex(rig){
+function minBodyVertex(rig,onlyAnatomy=false){
  let floor=Infinity;
  rig.root.updateWorldMatrix(true,true);
- function visit(node){
+ function visit(node,supportedBranch=false){
   if(!node.visible||node===rig.weapon||node===rig.droppedGun)return;
-  if(node instanceof Mesh){
+  const branch=supportedBranch||node.userData.fieldworkFloorSupport==='branch';
+  if(node instanceof Mesh&&(!onlyAnatomy||branch||node.userData.fieldworkFloorSupport===true)){
    const positions=node.geometry.getAttribute('position');
    if(positions)for(let i=0;i<positions.count;i++){
     point.fromBufferAttribute(positions,i).applyMatrix4(node.matrixWorld);
     floor=Math.min(floor,point.y);
    }
   }
-  node.children.forEach(visit);
+  node.children.forEach(child=>visit(child,branch));
  }
  visit(rig.root);
  return floor;
@@ -41,8 +42,9 @@ test('all fall families stay above the room deck; horizontal placement and dropp
    const rotation=rig.root.quaternion.clone();
    const drop=rig.droppedGun.getWorldPosition(new Vector3());
    observedClipping||=minBodyVertex(rig)<-.2;
-   placeGroundedBodyOnFloor(rig);
-   assert.ok(minBodyVertex(rig)>=.0599,downPose+' '+heading+' '+downProgress);
+   placeGroundedBodyOnFloor(rig,undefined,downProgress);
+   assert.ok(minBodyVertex(rig,true)>=.0599,downPose+' '+heading+' '+downProgress);
+   if(downProgress<=.55)assert.ok(minBodyVertex(rig)>=.0599,'no clipping during initial impact');
    assert.equal(rig.root.position.x,base.x);
    assert.equal(rig.root.position.z,base.z);
    assert.ok(rig.root.quaternion.equals(rotation));
@@ -70,10 +72,29 @@ test('active drag/carry are untouched and finished put-down matches a detached w
    pose(rig,{transportPatient,poseSolids,worldWeaponReleased:true});
    placeGroundedBodyOnFloor(rig,transportPatient);
    const end=rig.head.getWorldPosition(new Vector3());
-   assert.ok(minBodyVertex(rig)>=.0599);
+   assert.ok(minBodyVertex(rig,true)>=.0599);
    pose(rig,{poseSolids,worldWeaponReleased:true});
    placeGroundedBodyOnFloor(rig);
    assert.ok(end.distanceTo(rig.head.getWorldPosition(new Vector3()))<.01);
   }
+ }finally{rig.dispose();}
+});
+
+
+test('a backpack cannot prop up anatomy; elevated settled poses drop to floor contact',()=>{
+ const rig=createOperatorRig('ground-packed','blue',true);
+ try{
+  pose(rig,{downPose:'back'});
+  assert.ok(rig.pack.visible,'the equipped pack must be visible');
+  assert.ok(minBodyVertex(rig,true)-minBodyVertex(rig)>4,
+   'reproduce the visible prop-up on the default day pack');
+  placeGroundedBodyOnFloor(rig);
+  assert.ok(minBodyVertex(rig,true)>=.0599&&minBodyVertex(rig,true)<=.7101);
+  // The correction comes from the sampled final rig rather than treating
+  // the authored down offset as a trustworthy floor height.
+  const supportedY=rig.root.position.y;
+  rig.root.position.y+=3.7;
+  assert.ok(placeGroundedBodyOnFloor(rig)<-3.69);
+  assert.ok(Math.abs(rig.root.position.y-supportedY)<1e-5);
  }finally{rig.dispose();}
 });

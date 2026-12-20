@@ -43,7 +43,7 @@ test('visual sockets follow the positioned, rotated and scaled art including las
  assert.deepEqual(presentedWeaponSeat(lens,{x:0,y:0,z:0}),socket);
  assert.ok(Math.abs(socket.y-20)<1e-9);
  assert.ok(Math.abs(socket.pitch+Math.PI/6)<1e-9);
- const cue=laserGameTrace(socket,'red',[]);
+ const cue=laserGameTrace(socket,[]);
  assert.ok(Math.abs(cue.endHeight-.4)<1e-9);
  assert.equal(cue.height,socket.y);
 });
