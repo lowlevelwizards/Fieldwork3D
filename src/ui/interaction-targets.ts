@@ -9,6 +9,9 @@ import {coveringVisible,coveringContactPoint} from '../breach-window-covering-in
 import {normalizeWindowCovering} from '../breach-window-coverings.ts';
 import {visibleElectricalDevices,electricalDeviceState,electricalDeviceLabel} from './electrical-presentation.ts';
 export type InteractionTarget={kind:'person'|'object'|'electrical';id:string;p:Pt;height:number;label:string;radius:number;powerState?:ReturnType<typeof electricalDeviceState>;friendlyWeapon?:boolean;status?:'active'|'surrendered'|'restrained'|'down';glyph?:'person'|'furniture'|'window'|'weapon'|'light'|'switch'|'breaker'};
+// Keep the extra action badge only at close range for enemy casualties.
+// Their ordinary status cue and direct body hit target are independent.
+const ENEMY_CASUALTY_BADGE_RANGE=34;
 export function interactionTargets(s:Session,selected:string,peopleOnly=false):InteractionTarget[]{
  const actor=s.operators.find(a=>a.id===selected&&a.side==='blue'&&a.health>0);
  if(!actor)return [];
@@ -17,12 +20,13 @@ export function interactionTargets(s:Session,selected:string,peopleOnly=false):I
   const distance=edgeDistance??Math.hypot(p.x-actor.p.x,p.y-actor.p.y);
   // Distant objects remain physically visible but do not carpet the map with UI.
   const glyph=kind==='person'?'person':id.startsWith('prop:')?'furniture':id.startsWith('weapon:')?'weapon':id.startsWith('window:')?'window':'light';
-  const limit=kind==='person'?Infinity:Math.min(reach,glyph==='furniture'?42:glyph==='weapon'?34:glyph==='window'?65:42);
+  const limit=kind==='person'?reach:Math.min(reach,glyph==='furniture'?42:glyph==='weapon'?34:glyph==='window'?65:42);
   if(distance>limit)return;
   result.push({kind,id,p:{x:p.x,y:p.y},height,label,powerState,status,glyph,radius:status==='down'?7:(glyph==='window'?4:2)+3*Math.max(0,Math.min(1,1-distance/(kind==='person'?120:limit)))});
  };
  for(const a of s.operators)if((a.side==='red'||a.health<=0)&&presentActor(s,a,false,null))
-  add('person',a.id,a.p,a.health>0?24:4,a.side==='red'?'SUSPECT':a.name,undefined,a.health<=0?'down':a.restrained?'restrained':a.surrendered?'surrendered':'active');
+  add('person',a.id,a.p,a.health>0?24:4,a.side==='red'?'SUSPECT':a.name,undefined,a.health<=0?'down':a.restrained?'restrained':a.surrendered?'surrendered':'active',
+   a.side==='red'&&a.health<=0?ENEMY_CASUALTY_BADGE_RANGE:Infinity);
  for(const c of s.civilians)if(presentCivilian(s,c,false,null))
   add('person',c.id,c.p,c.health>0?18:4,'CIVILIAN',undefined,c.health<=0?'down':c.restrained?'restrained':undefined);
  if(peopleOnly)return result;
