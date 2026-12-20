@@ -59,7 +59,7 @@ const GOLDENS=Object.freeze({
  // G2–G6: the updated firing cadence delays Rook's second shot by 11 ticks.
  // Eight total shots, Sentry's incapacitation, and all final health match
  // the prior served release. G7 class-only fallback preserves that outcome.
- combat:'17bb2323d33eedbe94525feabd7f545c37c88072e4c78a2f6aa087daee9a6b7f',
+ combat:'61f82b977d3cf96ffdd01ec2fc2585090738e39424bfd1e94304e63d32cd0e56',
  // V18 intentionally changes generated physical exterior cover, which
  // is included in every snapshot. The old generated site's exact hash
  // is separately verified on the archived input by V18 replay acceptance.
@@ -69,7 +69,7 @@ const GOLDENS=Object.freeze({
  // heading changed across all seven checkpoints; civilian, movement,
  // health, events and replay outcomes are identical. The historical hash
  // remains independently pinned by verify-eb-rescue-pair.mjs.
- civilian:'56bef9bafd634bc2ecf1c34ac14b955444769610a365ddfd983cf2b5ba4c3eb8'
+ civilian:'fc4971d3d214c1a4fb3af3d1c4895b78ab5bda856853a8bf0637fed7f1050675'
 });
 function authorDoorEntry(s){
  const [rook,moss]=team(s);
@@ -242,7 +242,7 @@ test('civilian rescue targets survive simulation and are recorded as real entiti
  // AD5 intentionally changes the generated small garage on seed 27. The
  // fingerprint is re-pinned from CI after repeat, rescue entity and recorder
  // parity checks above all passed on the new floor plan.
- assert.equal(first.fingerprint,'d5a4ed06cd8ad747520206649905eaaa84f402d83428e398bd37198d9843d3d9','SD3 civilian/replay baseline drifted');
+ assert.equal(first.fingerprint,'eaff968f2553672aac41f58cf9e2a991c585d286e6a5337c05db002db64641d5','SD3 civilian/replay baseline drifted');
  // Preserve the previous exact-layout witness as well as the modern replay.
  const previous=generateSite(27,'small',undefined,
   {seed:27,mission:'rescue',premise:'routine'},{vehiclePlacement:false,architecturalTransitions:false});
