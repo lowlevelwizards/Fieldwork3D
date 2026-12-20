@@ -189,16 +189,10 @@ export function itemCorrection(shape:readonly Vector3[],scale:number,solids:Pose
    up=new Vector3(0,1,0).applyQuaternion(orientation);up.x*=scale;
   }
   if(preciseSolids&&cover&&separatedFromCover(cover,height))return;
-  // A doorway jamb is finite, not a plane through the whole opening.
-  // First reject weapons whose complete artwork fits past either end.
-  if(preciseSolids&&edge){
-   const tx=edge.b.x-edge.a.x,tz=edge.b.y-edge.a.y,length=Math.hypot(tx,tz);
-   axis.set(tx/length,0,tz/length).applyQuaternion(orientation);axis.x*=scale;
-   let min=Infinity,max=-Infinity;
-   for(const v of shape){const d=axis.dot(v);min=Math.min(min,d);max=Math.max(max,d);}
-   const start=((edge.a.x-x-base.x-dx)*tx+(edge.a.y-z-base.z-dz)*tz)/length;
-   if(max<start-width-.15||min>start+length+width+.15)return;
-  }
+  // A finite jamb can overlap the radial guard plane without touching
+  // the artwork. Check separation against the padded edge and the held
+  // object's horizontal axes before applying the existing correction.
+  if(preciseSolids&&edge&&separatedFromEdge(edge,width+.15))return;
   const nx=(px-x)/gap,nz=(pz-z)/gap;
   axis.set(nx,0,nz).applyQuaternion(orientation);axis.x*=scale;
   let extent=-Infinity;
@@ -213,6 +207,24 @@ export function itemCorrection(shape:readonly Vector3[],scale:number,solids:Pose
  // compact shot can pass beside a prop that still overlaps that projection.
  // Before pushing the rig away, accept a separating axis over the same
  // existing artwork support cloud. Walls and doors retain their old guard.
+ function separatedFromEdge(edge:Segment,pad:number):boolean{
+  const tx=edge.b.x-edge.a.x,tz=edge.b.y-edge.a.y;
+  const length=Math.hypot(tx,tz),ux=tx/length,uz=tz/length;
+  const half=length*.5;
+  const cx=edge.a.x+tx*.5-x-base.x-dx,cz=edge.a.y+tz*.5-z-base.z-dz;
+  const separated=(ax:number,az:number)=>{
+   axis.set(ax,0,az).applyQuaternion(orientation);axis.x*=scale;
+   let min=Infinity,max=-Infinity;
+   for(const v of shape){const d=axis.dot(v);min=Math.min(min,d);max=Math.max(max,d);}
+   const along=Math.abs(ax*ux+az*uz),across=Math.abs(az*ux-ax*uz);
+   const center=cx*ax+cz*az,extent=(half+pad)*along+pad*across;
+   return max<center-extent||min>center+extent;
+  };
+  // Unnormalized artwork axes work too: both intervals scale equally.
+  if(separated(ux,uz)||separated(-uz,ux))return true;
+  const forward=new Vector3(1,0,0).applyQuaternion(orientation.clone().invert());
+  return separated(forward.x,forward.z)||separated(-forward.z,forward.x);
+ }
  function separatedFromCover(c:Obstacle,height:number):boolean{
   const forward=new Vector3(1,0,0).applyQuaternion(orientation.clone().invert());
   const q=new Vector3();

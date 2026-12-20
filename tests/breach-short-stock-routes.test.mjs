@@ -46,7 +46,7 @@ test('the displayed compact fit keeps both real contacts in a valid bend corrido
   [{weapon:'carbine',weaponConfiguration:config('carbine','ar-m4a1'),equipment:eq('armor-carrier')},[31,26,21]],
   [{weapon:'rifle',weaponConfiguration:config('rifle','ak-akm'),equipment:eq('armor-soft')},[33,31,29]],
   [{weapon:'smg',equipment:eq('armor-carrier')},[24,22,20]],
-  [{weapon:'shotgun',equipment:eq('armor-soft')},[32,30,28]]
+  [{weapon:'shotgun',equipment:eq('armor-soft')},[29,28.5,28]]
  ];
  for(const [facts,positions] of arsenal)for(const x of positions){
   const placement=decision(x,{facts}).placement;

@@ -254,16 +254,16 @@ test('paused WATCH finds a raised two-hand pose by either wall edge and over nea
  }finally{rig.dispose();}
 });
 
-test('an open door leaf allows a raised carry where it fits, without accepting a backward elbow',()=>{
+test('an open door leaf allows a ready or raised carry where it fits, without a backward elbow',()=>{
  const V=(x=0,y=0,z=0)=>new Vector3(x,y,z);
  const cases=[
-  {weapon:'rifle',handlingIntent:'look',x:24,z:2,yaw:0,raised:true},
-  {weapon:'rifle',handlingIntent:'move',x:24,z:2,yaw:.45,raised:true},
+  {weapon:'rifle',handlingIntent:'look',x:24,z:2,yaw:0,level:true},
+  {weapon:'rifle',handlingIntent:'move',x:24,z:2,yaw:.45,level:true},
   {weapon:'shotgun',handlingIntent:'look',x:24,z:5,yaw:.45,raised:true},
   {weapon:'smg',handlingIntent:'hold',x:16,z:5,yaw:.45},
   {weapon:'rifle',handlingIntent:'look',x:16,z:5,yaw:.45}
  ];
- for(const {weapon,handlingIntent,x,z,yaw,raised} of cases){
+ for(const {weapon,handlingIntent,x,z,yaw,level,raised} of cases){
   const door={id:'open-leaf',a:{x,y:z},b:{x:x+60,y:z},
    hinge:'a',kind:'hinged',swing:-1,open:true,openFraction:1,openedAt:0};
   const doors=[door],leaf=doorLeafSegment(door),art=weaponLandmarks(weapon);
@@ -286,10 +286,11 @@ test('an open door leaf allows a raised carry where it fits, without accepting a
     const point=a=>rig.weapon.localToWorld(V(a.x,a.y,a.z));
     const stock=point(art.stock),muzzle=point(art.muzzle);
     const along=muzzle.clone().sub(stock).normalize();
-    if(raised){
-     assert.ok(along.y>.45,`${weapon} ${handlingIntent} should raise beside leaf`);
+    if(level||raised){
+     assert.ok(level?Math.abs(along.y)<.17:along.y>.45,
+      `${weapon} ${handlingIntent} should ${level?'stay level':'raise'} beside the leaf`);
      assert.equal(segmentsCross({a:{x:stock.x,y:stock.z},b:{x:muzzle.x,y:muzzle.z}},leaf),false,
-      'the raised model does not cross the open leaf');
+      'the ready or raised model does not cross the open leaf');
     }
     const elbows=rig.arms.map((arm,i)=>{
      const joint=arm.lower.position.clone().multiplyScalar(2).sub(arm.hand.position);

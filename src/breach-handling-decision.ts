@@ -1,6 +1,6 @@
 import {REST_PULLBACK,restShoulderOffset,coverRestSurfaceKey} from './breach-cover-rest-fit.ts';
 /** Shared Fieldwork game-actor handling. A sample is scoped to its actual
- * inputs: interpolated display, or fixed-tick shot geometry. Neither can
+ * inputs: interpolated display, a motor correction probe, or fixed-tick shot geometry. Neither can
  * authorize a shot, step an actor, invent a contact or own a clock. */
 import type {Door,Obstacle,Pt,Segment} from './breach-core.ts';
 import {equipmentStockPush} from './breach-anatomy.ts';
@@ -15,7 +15,7 @@ import type {PhysicalContact} from './breach-physical-contact-anchor.ts';
 
 export type HandlingAction='free'|'incapacitated'|'busy-hands'|'pre-open';
 export type HandlingDecisionContext={
- readonly view:'display'|'shot';
+ readonly view:'display'|'correction'|'shot';
  readonly displayGeometry?:DisplayClearanceGeometry;
  readonly attentionYaw?:number|null;
  readonly previousShortRoute?:ShortRoute;
@@ -61,7 +61,8 @@ export function resolveHandlingDecision(input:MuzzleInput,doors:readonly Door[],
    cover.some((o,i)=>!o.destroyed&&!o.toppled&&coverRestSurfaceKey(o,i)===contact.anchor.id)?
     {lift:contact.anchor.restLift,pullback:REST_PULLBACK,side:restShoulderOffset(input.shoulderOffset??0,1)}:undefined;
  const placement=weaponClearance(sample,doors,cover,walls,friends,{
-  requested,coverRest:rest,displayGeometry:context.view==='display'?context.displayGeometry:undefined,displayFree:context.view==='display'&&action==='free',overhead:context.overhead,
+  requested,coverRest:rest,displayGeometry:context.view==='display'?context.displayGeometry:undefined,displayFree:context.view!=='shot'&&action==='free',overhead:context.overhead,
+  displayCornerFit:context.view==='display',
   previousShortRoute:context.view==='display'?context.previousShortRoute:undefined,
   previousReady:context.view==='display'?context.previousReady:undefined
  });

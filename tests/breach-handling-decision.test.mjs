@@ -74,6 +74,25 @@ test('geometry uses the actual span: nearby jamb stays ready and a small offset 
  assert.equal(display({weapon:'smg'},[wall(5,-60,60)]).placement.blocked,true);
 });
 
+test('a watched corner can need a side shift and pullback together to stay ready',()=>{
+ for(const [jambX,jambEnd,side] of [[12,1.93,-1],[20,1.02,1]]){
+  const walls=[wall(jambX,jambEnd,jambEnd-side*80),wall(30.4,-60,60)];
+  const facts={weaponYaw:-.2,velocity:0};
+  const decision=display(facts,walls,{attentionYaw:-.2});
+  assert.equal(decision.handling,'ready');
+  assert.equal(decision.placement.encountered,'wall');
+  assert.equal(decision.placement.blocked,false);
+  assert.equal(decision.placement.compression,0);
+  assert.equal(Math.sign(decision.placement.shoulderOffset),side);
+  assert.ok(decision.placement.shoulderPullback>0);
+  assert.equal(decision.desiredYaw,-.2);
+  assert.notEqual(display(facts,walls,{view:'correction'}).handling,'ready',
+   'the motor does not mistake a display-only adjustment for a clear landing');
+  const shot=prepareShotSight({...input,...facts,aim:.9,threatRange:80},[],[],walls,[]);
+  assert.equal(shot.clearance.shoulderOffset,undefined,'display adjustment is not inherited by shot preflight');
+ }
+});
+
 test('person crossing has immediate precedence, even with active aim and an intervening wall',()=>{
  const friend={x:31,y:5,posture:'stand'};
  for(const facts of [{},{aim:.9,threatRange:75,handlingIntent:'engage'}]){

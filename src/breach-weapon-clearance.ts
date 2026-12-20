@@ -62,10 +62,10 @@ export function weaponClearance(input:MuzzleInput,
   doors:readonly Door[],cover:readonly Obstacle[]=COVER,
   walls:readonly Segment[]=WALLS,
   friends:readonly Pt[]=[],
-  policy?:{readonly requested:Handling;readonly displayFree?:boolean;readonly previousShortRoute?:ShortRoute;readonly previousReady?:'high'|'low';readonly overhead?:readonly ReadyOverhead[];readonly displayGeometry?:DisplayClearanceGeometry;readonly coverRest?:CoverRestClearance}):ClearanceResult{
+  policy?:{readonly requested:Handling;readonly displayFree?:boolean;readonly displayCornerFit?:boolean;readonly previousShortRoute?:ShortRoute;readonly previousReady?:'high'|'low';readonly overhead?:readonly ReadyOverhead[];readonly displayGeometry?:DisplayClearanceGeometry;readonly coverRest?:CoverRestClearance}):ClearanceResult{
   if(combatCostDiagnosticsEnabled)combatCostCounts.clearanceCalls++;
   if(policy?.displayFree&&!LEGACY_DISPLAY_INTENTS.includes(input.handlingIntent??'')){
-    const display=displayClearance(input,policy.requested,doors,cover,walls,friends,policy.overhead??NONE,policy.previousShortRoute,policy.previousReady,policy.coverRest,policy.displayGeometry);
+    const display=displayClearance(input,policy.requested,doors,cover,walls,friends,policy.overhead??NONE,policy.previousShortRoute,policy.previousReady,policy.coverRest,policy.displayGeometry,policy.displayCornerFit);
     if(display)return display;
   }
   // Handgun has no folding rifle stock. Its muzzle and sleeve clearance
@@ -233,7 +233,7 @@ export function weaponClearance(input:MuzzleInput,
 // No candidate alters actor position, aim intent, or fixed-tick shot clearance.
 function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Door[],
  cover:readonly Obstacle[],walls:readonly Segment[],friends:readonly Pt[],
- overhead:readonly ReadyOverhead[],previousShortRoute?:ShortRoute,previousReady?:'high'|'low',rest?:CoverRestClearance,geometry?:DisplayClearanceGeometry):ClearanceResult|undefined{
+ overhead:readonly ReadyOverhead[],previousShortRoute?:ShortRoute,previousReady?:'high'|'low',rest?:CoverRestClearance,geometry?:DisplayClearanceGeometry,cornerFit=false):ClearanceResult|undefined{
  const preserveActive=input.threatRange!=null||input.aim>=.20;
  if(preserveActive&&!friends.length&&!rest)return undefined;
  const stackSource=requested==='high'&&input.handlingIntent==='stack'&&input.friendlyAhead;
@@ -397,6 +397,18 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
  const pull=(amount:number)=>fit({carryOverride:source,shoulderPullback:amount});
  const pulled=input.secondaryWeapon?undefined:firstClear(pull,0,3.2,4);
  if(pulled)return result(pulled.sample,{...basePlacement,shoulderPullback:pulled.amount,...why});
+ // At a corner, shifting aside can clear the jamb but still leave the tip
+ // against the return. Try the two small adjustments together before a
+ // tuck. Keep this in the display fit; it never grants shot clearance.
+ if(cornerFit&&!input.secondaryWeapon&&source==='ready'&&(obstruction==='wall'||obstruction==='door')){
+   const offsets=lateral();
+   for(const back of [1.6,3.2])for(const offset of offsets){
+     const shifted=fit({carryOverride:source,shoulderOffset:offset,shoulderPullback:back});
+     if(clear(shifted)&&armsReach(shifted))return result(shifted,{
+       ...basePlacement,shoulderOffset:offset,shoulderPullback:back,...why
+     });
+   }
+ }
  if(input.secondaryWeapon){
    const compact=firstClear(amount=>fit({carryOverride:source,pistolCompact:amount}),0,1,6);
    if(compact)return result(compact.sample,{...basePlacement,pistolCompact:compact.amount,...why});
