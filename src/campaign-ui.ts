@@ -6,6 +6,7 @@ import type {CatalogViewState} from './ui/campaign/visual-catalog.ts';
 import {createCareerSupply} from './ui/campaign/supply.ts';
 import {createCampaignWorkspaceRegistry,recordCampaignMeasure,campaignPerfEnabled,type CampaignWorkspaceId} from './ui/campaign/workspace-lifecycle.ts';
 import {campaignNavIcon} from './ui/campaign/section-switcher.ts';
+import {committedCampaignOrder} from './ui/campaign/committed-order.ts';
 import {createCareerWorkspace} from './ui/campaign/career.ts';
 import {createOperationRecord,createOrganizationRecords,type OperationRecordState} from './ui/campaign/career-records.ts';
 import {createCaseIntelligence} from './ui/campaign/case-intelligence.ts';
@@ -611,14 +612,16 @@ export class CampaignScreen{
   const main=retainedShell??node('main','campaign-shell campaign-wide');
   const sharedOperationsWorkspaces=isOperationsCareer(c);
   main.classList.toggle('campaign-shared-workspaces',sharedOperationsWorkspaces);
+  const sharedCareerNavigation=!!c.dispatchCareerProfile||sharedOperationsWorkspaces;
+  main.classList.toggle('campaign-compact-home',sharedCareerNavigation);
   const priorTop=retainedShell?.querySelector<HTMLElement>(':scope > .campaign-head');
   const priorNav=retainedShell?.querySelector<HTMLElement>(':scope > .campaign-tabs');
   const top=node('div','campaign-head');
   const title=node('div','campaign-heading');
-  title.append(node('div','campaign-eyebrow','FIELDWORK / VERDIGRIS'));
+  if(!sharedCareerNavigation)title.append(node('div','campaign-eyebrow','FIELDWORK / VERDIGRIS'));
   const dispatchTitles={overview:'HEADQUARTERS',personnel:'TEAM',contracts:'CASES',logistics:'SUPPLY',chronicle:'CAREER'} as const;
   const operationsTitles={overview:'HEADQUARTERS',personnel:'TEAM',contracts:'ORDERS',logistics:'SUPPLY',chronicle:'RECORDS'} as const;
-   const screenTitle=node('h1','',isOperationsCareer(c)?operationsTitles[this.homeTab]:isDispatchPilot(c)?dispatchTitles[this.homeTab]:'OPERATIONS ROOM');
+  const screenTitle=node('h1','',sharedCareerNavigation?operationsTitles[this.homeTab]:isDispatchPilot(c)?dispatchTitles[this.homeTab]:'OPERATIONS ROOM');
   title.append(screenTitle);
   const rules=effectiveCampaignRules(c).mission;
   // Keep persistent setting and department metadata available without making
@@ -639,31 +642,56 @@ export class CampaignScreen{
     identity.preset+' · '+identity.period+' REFERENCE · '+identity.standingTier+
     ' '+identity.standing+'/100'));
   }
-  if(isDispatchPilot(c)){
+  if(sharedCareerNavigation){
+   const identity=isDispatchPilot(c)?dispatchDepartmentView(c).unit:c.name??'Operations';
+   const switchCampaign=button('',this.handlers.showMenu,'cxr-campaign-switch');
+   switchCampaign.setAttribute('aria-label','Switch campaign · '+identity);
+   switchCampaign.append(node('span','',identity),node('span','cxr-campaign-caret','⌄'));
+   title.prepend(switchCampaign);
+  }else if(isDispatchPilot(c)){
    const contextLabel=campaignContext.querySelector('summary')?.textContent??'DISPATCH';
    title.append(node('div','campaign-context-label',contextLabel));
   }else title.append(campaignContext);
   const campaignMenuNav=node('nav','campaign-home-nav');
-  const menuButton=button('MENU',this.handlers.showMenu);
-  menuButton.setAttribute('aria-label','Open campaign menu');
-  campaignMenuNav.append(menuButton);
+  if(sharedCareerNavigation){
+   const menu=node('details','cxr-campaign-menu');
+   const trigger=node('summary','','Menu');
+   trigger.setAttribute('aria-label','Open campaign menu');
+   menu.append(trigger);
+   focusCampaignDetail(menu,isDispatchPilot(c)?'Department & saves':'Unit & saves','sheet',body=>{
+    const info=node('div','cxr-menu-identity');
+    for(const entry of campaignContext.querySelectorAll('.campaign-home-identity'))info.append(entry);
+    const {utilities}=buildFooter();
+    // The main sheet owns save actions directly rather than opening another sheet.
+    body.append(info,button('Main menu',this.handlers.showMenu));
+    const saveActions=utilities.querySelector('.campaign-overview-utility-content');
+    if(saveActions)body.append(saveActions);
+   });
+   campaignMenuNav.append(menu);
+  }else{
+   const menuButton=button('MENU',this.handlers.showMenu);
+   menuButton.setAttribute('aria-label','Open campaign menu');
+   campaignMenuNav.append(menuButton);
+  }
   const resources=node('div','campaign-funds');
-  resources.append(node('span','campaign-day','DAY '+c.day),
-   node('span','campaign-credits',c.funds+' CR'));
-  if(isDispatchPilot(c))
+  resources.append(node('span','campaign-day',(sharedCareerNavigation?'Day ':'DAY ')+c.day));
+  if(sharedCareerNavigation)resources.append(node('span','cxr-resource-divider','·'));
+  resources.append(node('span','campaign-credits',c.funds+' CR'));
+  if(isDispatchPilot(c)&&!sharedCareerNavigation)
    resources.append(node('span','campaign-standing',
-    c.dispatchCareerProfile?'STANDING · '+dispatchDepartmentView(c).standingTier:'STANDING '+(c.dispatchDepartment?.standing??50)+'/100'));
+    'STANDING '+(c.dispatchDepartment?.standing??50)+'/100'));
   top.append(title,resources,campaignMenuNav);
   if(priorTop){
-   // Preserve the menu control and shell identity; update only changed status text.
+   // Keep the tab shell; replace snapshot-dependent campaign status and menu.
    const oldTitle=priorTop.querySelector('.campaign-heading');
    const oldResources=priorTop.querySelector('.campaign-funds');
    oldTitle?.replaceWith(title);oldResources?.replaceWith(resources);
+   if(sharedCareerNavigation)priorTop.querySelector('.campaign-home-nav')?.replaceWith(campaignMenuNav);
   }else main.append(top);
   const grid=retainedShell?.querySelector<HTMLElement>(':scope > .campaign-grid')??node('div','campaign-grid');
   grid.replaceChildren();
   const dispatchHQ=isDispatchPilot(c);
-  const accepted=c.contracts.find(k=>k.id===c.activeContractId);
+  const accepted=sharedCareerNavigation?committedCampaignOrder(c):c.contracts.find(k=>k.id===c.activeContractId);
   const validOperators=c.operators.filter(p=>p.status!=='retired'&&p.status!=='lost');
   let selectOperator=(id:string)=>{this.selectedSquadOperatorId=id;};
   let careerView:ReturnType<typeof createCareerWorkspace>|null=null;
@@ -1833,7 +1861,6 @@ export class CampaignScreen{
   }
   return chronicle;
   };
-  const buildOverview=()=>{
   const buildFooter=()=>{
   const footer=node('div','campaign-footer');
   const utilities=node('details','campaign-overview-utilities');
@@ -1851,6 +1878,7 @@ export class CampaignScreen{
 
    return {footer,utilities};
   };
+  const buildOverview=()=>{
   const buildDepartment=()=>{
    const identity=dispatchDepartmentView(c);
    const department=node('details','campaign-department-identity');
@@ -1901,17 +1929,6 @@ export class CampaignScreen{
    resume:this.handlers.resumeContract,
    career:()=>{this.careerWorkspace='progression';activateTab('chronicle');this.root.querySelector<HTMLButtonElement>('#career-workspace-progression-tab')?.click();},
    record:openCareerRecord,
-   management:()=>{
-    const management=node('details','campaign-hq-management');
-    const label=sharedOperationsWorkspaces?'Unit & saves':'Department & saves';
-    management.append(node('summary','',label));
-    focusCampaignDetail(management,label,'sheet',body=>{
-     const {footer,utilities}=buildFooter();
-     focusCampaignDetail(utilities,'Campaign saves & modes','sheet');
-     body.append(footer);
-    });
-    return management;
-   }
   };
   if(c.dispatchCareerProfile)return createCareerHeadquarters(c,detailActions);
   if(sharedOperationsWorkspaces)return createOperationsHeadquarters(c,detailActions);
@@ -2066,7 +2083,6 @@ export class CampaignScreen{
    }
   });
   const nav=priorNav??node('nav','campaign-tabs');
-  const sharedCareerNavigation=!!c.dispatchCareerProfile||isOperationsCareer(c);
   nav.classList.toggle('campaign-career-tabs',sharedCareerNavigation);
   nav.setAttribute('role','tablist');
   nav.setAttribute('aria-label','Operations Room sections');
@@ -2075,7 +2091,7 @@ export class CampaignScreen{
    if(this.homeTab===tab)return;
    this.workspaceScroll.set(this.homeTab,{root:this.root.scrollTop,grid:grid.scrollTop});
    this.homeTab=tab;main.dataset.campaignWorkspace=tab;
-   if(isOperationsCareer(c))screenTitle.textContent=operationsTitles[tab];
+   if(sharedCareerNavigation)screenTitle.textContent=operationsTitles[tab];
    else if(dispatchHQ)screenTitle.textContent=dispatchTitles[tab];
    registry.activate(tab);
    for(const trigger of nav.querySelectorAll<HTMLButtonElement>('.campaign-tab')){
@@ -2119,15 +2135,16 @@ export class CampaignScreen{
    ['chronicle',dispatchHQ?'Career':'Records','Chronicle']
   ] as const){
    const existing=nav.querySelector<HTMLButtonElement>('#campaign-tab-'+tab);
-   const trigger=existing??button(label,()=>this.homeNavigate?.(tab),'campaign-tab');
+   const visibleLabel=sharedCareerNavigation?({overview:'HQ',personnel:'Team',contracts:'Orders',logistics:'Supply',chronicle:'Records'} as const)[tab]:label;
+   const trigger=existing??button(visibleLabel,()=>this.homeNavigate?.(tab),'campaign-tab');
    trigger.id='campaign-tab-'+tab;
    if(!existing&&sharedCareerNavigation)trigger.prepend(campaignNavIcon(tab));
    trigger.querySelector('.campaign-tab-count')?.remove();
-   const count=tab==='contracts'?openCaseCount:
+   const count=sharedCareerNavigation?0:tab==='contracts'?openCaseCount:
     tab==='chronicle'&&!c.dispatchCareerProfile?recordedOperationCount:0;
    const context=tab==='contracts'?' available':
     tab==='chronicle'?' recorded operations':'';
-   const accessibleLabel=count?accessible+' · '+count+context:accessible;
+   const accessibleLabel=sharedCareerNavigation?visibleLabel:count?accessible+' · '+count+context:accessible;
    trigger.setAttribute('aria-label',accessibleLabel);
    trigger.title=accessibleLabel;
    if(count){
@@ -2142,7 +2159,7 @@ export class CampaignScreen{
    trigger.tabIndex=this.homeTab===tab?0:-1;
    if(!existing)nav.append(trigger);
   }
-  if(!retainedShell){main.append(grid);main.insertBefore(nav,grid);}
+  if(!retainedShell){main.append(grid);if(sharedCareerNavigation)main.append(nav);else main.insertBefore(nav,grid);}
   if(dispatchHQ){
    main.classList.add('campaign-cx2','campaign-cx-screen');
    if(c.dispatchCareerProfile)main.classList.add('campaign-release-c');

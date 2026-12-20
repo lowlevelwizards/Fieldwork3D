@@ -84,8 +84,8 @@ try{
      if(fixture==='injured'){
       assert.equal(await receipt.count(),1);
       assert.equal(await receipt.locator('.campaign-focused-body').evaluate(el=>el.childElementCount),0,'Receipt lazy construction');
-      const meter=await hq.locator('progress').evaluate(el=>({value:el.value,max:el.max}));
-      assert.deepEqual(meter,{value:1,max:3});
+      const goal=hq.locator('.cxr-unlock-requirement').filter({hasText:'Successful operations'});
+      assert.match(await goal.innerText(),/1 \/ 3/);
       await receipt.locator(':scope > summary').click();
       await receipt.locator('dialog[open]').waitFor();
       assert.match(await receipt.locator('dialog').innerText(),/ASSIGNMENT COMPLETED/i);
@@ -125,7 +125,7 @@ try{
      if(pass===0&&label==='candidate'&&tab==='contracts'&&await page.locator('.cxr-cases').count()){
       const cases=page.locator('.cxr-cases');
       assert.equal(await cases.locator('.campaign-uxr-case-prev,.campaign-uxr-case-index,.campaign-contract-intelligence').count(),0);
-      if(fixture==='accepted')assert.equal(await cases.getByRole('button',{name:'Continue deployment',exact:true}).count(),1);
+      if(fixture==='accepted')assert.equal(await cases.getByRole('button',{name:'Resume planning',exact:true}).count(),1);
       else assert.ok(await cases.locator('.cxr-case-card').count()>0);
      }
      if(pass===0&&label==='candidate'&&tab==='personnel'&&await page.locator('.cxr-team').count()){

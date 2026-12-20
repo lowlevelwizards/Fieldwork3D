@@ -27,8 +27,8 @@ try{
    await page.getByRole('button',{name:'OPEN HEADQUARTERS',exact:true}).click();
    const progression=page.getByRole('region',{name:'Department career progression'});
    await progression.waitFor({timeout:45000});
-   assert.match(await progression.innerText(),/Department development/);
-   assert.match(await progression.innerText(),/NEXT AUTHORIZATION/);
+   assert.match(await progression.innerText(),/Next unlock/);
+   assert.match(await progression.innerText(),/Authorization credits/);
    const hq=page.locator('.cxr-hq');
    assert.equal(await hq.getAttribute('data-decision'),'assignment');
    assert.equal(await hq.locator('.campaign-overview-primary-action').count(),1);
@@ -116,7 +116,7 @@ try{
    assert.equal(await supply.count(),1);
    assert.equal(await supply.locator('.campaign-visual-catalog').count(),0,'Armory lazy mount');
    assert.equal(await supply.locator('.campaign-focused-body').evaluateAll(els=>els.reduce((n,el)=>n+el.childElementCount,0)),0,'Supply detail contents deferred');
-   const stock=page.locator('.campaign-uxr-stock-button:visible');
+   const stock=page.locator('.cxr-stock-line:visible');
    assert.equal(await stock.count(),2,'Unissued locked stock should not crowd patrol supply');
    await stock.first().click();
    const reserve=supply.locator('details[data-campaign-detail="supply:ammo"] dialog');

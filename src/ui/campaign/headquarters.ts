@@ -1,3 +1,5 @@
+import {campaignDutyPolicy,personnelReadiness} from '../../campaign-personnel-readiness.ts';
+import {committedCampaignOrder,createCommittedOrder} from './committed-order.ts';
 import {commandReceiptLabel,commandProgress,commandConfidenceLabel} from '../../career-command-policy.ts';
 import {operationsSuccessful,operationsProgressLabel} from '../../operations-content-policy.ts';
 import {operationsForce,OPERATIONS_FORCES} from '../../operations-campaign-profile.ts';
@@ -16,7 +18,6 @@ import {campaignNavIcon} from './section-switcher.ts';
 export type HeadquartersActions=HeadquartersDetailActions&{
  team:()=>void;recruit:()=>void;supply:()=>void;cases:()=>void;career:()=>void;
  resume:()=>void;recoveryBreak?:()=>void;
- management:()=>HTMLElement;
 };
 function createHeadquartersLayout(){
  const root=node('section','campaign-section campaign-overview cxr-hq');
@@ -60,46 +61,72 @@ export function createOperationsCommandSummary(c:CampaignState){
  }
  return commandSummary.childElementCount?commandSummary:null;
 }
+function teamReadiness(c:CampaignState){
+ const counts={fit:0,restricted:0,unavailable:0},policy=campaignDutyPolicy(c);
+ for(const id of c.squadIds){
+  const person=c.operators.find(p=>p.id===id);
+  counts[person?personnelReadiness(person,policy):'unavailable']++;
+ }
+ return {counts,label:c.squadIds.length?[counts.fit+' ready',counts.restricted?counts.restricted+' restricted':'',counts.unavailable?counts.unavailable+' unavailable':''].filter(Boolean).join(' · '):'No operators assigned'};
+}
+const addRequirement=(parent:HTMLElement,label:string,value:number,goal:number)=>{
+ const met=value>=goal;
+ const row=node('li','cxr-unlock-requirement');row.dataset.met=String(met);
+ const mark=node('span','',met?'✓':'○');mark.setAttribute('aria-hidden','true');
+ const status=met?value+' / '+goal+' · Met':value+' / '+goal;
+ row.append(mark,node('span','',label),node('span','',status));parent.append(row);
+};
+function createNextCommandUnlock(c:CampaignState,open:()=>void){
+ if(!c.command)return null;
+ const p=commandProgress(c.command,operationsSuccessful(c)),next=p.next;
+ const panel=node('section','cxr-hq-progress cxr-next-unlock');
+ panel.append(node('div','cxr-hq-kicker',next?'Next unlock':'Progression'),
+  node('h2','cxr-unlock-title',next?.label??'All equipment tiers authorized'));
+ if(next){
+  const requirements=node('ul','cxr-unlock-requirements');
+  addRequirement(requirements,'Merit',p.merit,next.merit);
+  addRequirement(requirements,'Successful operations',p.successful,next.successful);
+  addRequirement(requirements,'Command confidence',p.confidence,next.standing);
+  panel.append(requirements);
+  const changes=[next.deployment>p.current.deployment?next.deployment+' deployment slots':'',next.roster>p.current.roster?next.roster+' roster slots':''].filter(Boolean);
+  if(changes.length)panel.append(node('p','cxr-hq-description',changes.join(' · ')));
+ }
+ if(p.underReview)panel.append(node('p','cxr-hq-description','New authorizations are paused while command confidence is under review.'));
+ panel.append(button('View command progression ›',open,'cxr-hq-text-action'));return panel;
+}
 export function createOperationsHeadquarters(c:CampaignState,actions:HeadquartersActions){
  const {root,primary,links,support,row,action,heading}=createHeadquartersLayout();
  const operations=projectOperationsSummary(c);
- const accepted=c.contracts.find(k=>k.id===c.activeContractId&&k.status==='accepted');
+ const accepted=committedCampaignOrder(c);
  const lead=operations.leadCase;
- const readiness=operations.attention.filter(a=>a.destination==='personnel');
- const team=operations.ready+' / '+c.squadIds.length+' deployable';
+ const team=teamReadiness(c);
+ const needsTeam=!c.squadIds.length||team.counts.unavailable>0||operations.attention.some(a=>a.id==='squad');
  const orderDetail=(job:Contract)=>job.region+' · '+incidentFundingLabel(c,job)+' · Due day '+job.deadline;
- root.dataset.decision=accepted?'resume':readiness.length?'prepare':lead?'assignment':'standby';
- if(accepted){
-  heading('Committed order',campaignIncidentView(c,accepted).title,accepted.region+' · Return to mission planning');
-  action('Continue deployment',actions.resume);
- }else if(readiness.length){
-  heading('Team needs attention',team,readiness.map(a=>a.label).join(' · '));
+ root.dataset.decision=accepted?'resume':needsTeam?'prepare':lead?'assignment':'standby';
+ if(!accepted&&needsTeam){
+  heading('Team needs attention',team.label);
   primary.dataset.state='attention';
   action('Prepare team',actions.team);
   if(lead)links.append(row('Review order · '+campaignIncidentView(c,lead).title,orderDetail(lead),()=>actions.review(lead),'contracts'));
- }else if(lead){
+ }else if(!accepted&&lead){
   heading('Next order',campaignIncidentView(c,lead).title,orderDetail(lead));
   if(lead.continuity)primary.append(node('p','cxr-hq-description',operationalLinkLabel(lead.continuity)));
   action('Review order',()=>actions.review(lead));
- }else{
+ }else if(!accepted){
   heading('On standby','No open orders','Prepare the team, check supplies, or advance to the next day.');
   if(actions.standDown)action('Stand down · advance one day',actions.standDown);
   else action('Prepare team',actions.team);
  }
- if(root.dataset.decision!=='prepare')links.append(row('Deployment team · '+team,readiness.map(a=>a.label).join(' · '),actions.team,'personnel'));
- if(!accepted&&operations.cases.length)links.append(row('All orders · '+operations.cases.length,'Browse the order board',actions.cases,'contracts'));
+ if(root.dataset.decision!=='prepare')links.append(row('Squad readiness',team.label,actions.team,'personnel'));
+ if(!accepted&&operations.cases.length&&root.dataset.decision!=='assignment')links.append(row('All orders · '+operations.cases.length,'',actions.cases,'contracts'));
  const reserves=operations.attention.filter(a=>a.destination==='logistics');
- const supply=row(reserves.length?'Supply needs attention':'HQ supplies',c.supplies.ammo+' rounds · '+c.supplies.medical+' medical packs',actions.supply,'logistics');
- if(reserves.length)supply.dataset.state='attention';
- links.append(supply);
- const command=createOperationsCommandSummary(c);
- if(command) support.append(command);
- if(c.history.length&&!accepted){
-  const report=c.history.at(-1)!;
-  links.append(row('Latest operation · Day '+report.day,report.outcome+' · Grade '+report.grade,()=>actions.record(report.id),'chronicle'));
+ if(reserves.length){
+  const supply=row('Supply needs attention',reserves.map(x=>x.id==='ammo'?'Low ammunition':'No medical reserve').join(' · '),actions.supply,'logistics');
+  supply.dataset.state='attention';links.append(supply);
  }
- support.append(actions.management());
- root.append(primary,links,support);return root;
+ const command=createNextCommandUnlock(c,actions.career);
+ if(command)support.append(command);
+ root.append(accepted?createCommittedOrder(c,accepted,actions.resume):primary,links,support);return root;
 }
 export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersActions){
  const p=projectHeadquarters(c);if(!p)throw Error('Department Career HQ requires a valid career');
@@ -107,16 +134,12 @@ export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersAct
  root.dataset.decision=p.action;
  const calendar=createDutyCalendar(c,actions,true,p.calendar);
  const openCalendar=()=>{calendar.open=true;};
- const teamText=p.operations.ready+' / '+c.squadIds.length+' deployable';
+ const team=teamReadiness(c);
  const readiness=p.blockers.length||!p.assigned.length?'attention':p.restricted.length?'restricted':'ready';
- const teamCondition=p.blockers.length?p.blockers.length+' unavailable':!p.assigned.length?'No operators assigned':p.restricted.length?p.restricted.length+' on restricted duty':'Ready for assignment';
  const leadText=p.lead?[responseWindowView(p.lead,c.day).label,responseWindowView(p.lead,c.day).window,p.lead.region].join(' · '):'';
  const review=(job:Contract)=>()=>actions.review(job);
- if(p.action==='resume'&&p.accepted){
-  heading('Committed assignment',p.leadTitle!,'Return to mission planning');
-  action('Continue deployment',actions.resume);
- }else if(p.action==='prepare'){
-  heading('Team needs attention',teamText,teamCondition);
+ if(p.action==='prepare'){
+  heading('Team needs attention',team.label);
   primary.dataset.state='attention';
   // Individual conditions appear here once, with direct access to the operator.
   const unavailable=node('div','cxr-hq-blockers');
@@ -139,13 +162,13 @@ export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersAct
  }else if(p.action==='calendar'){
   heading('Scheduled responses','On standby',p.calendar.deferred.length+' scheduled for later duty days');
   action('Review duty calendar',openCalendar);
- }else{
+ }else if(!p.accepted){
   heading('On duty','No open assignments','Review your department or advance the duty calendar.');
   action('Review duty calendar',openCalendar);
  }
  if(p.action!=='prepare'){
-  const team=row('Deployment team · '+teamText,teamCondition,actions.team,'personnel');
-  team.dataset.state=readiness;links.append(team);
+  const squad=row('Squad readiness',team.label,actions.team,'personnel');
+  squad.dataset.state=readiness;links.append(squad);
  }
  // Other opportunities are compact, separate from the current decision.
  if(p.operations.cases.length&&p.action!=='resume'&&(p.action!=='assignment'||p.timing==='immediate'||p.timing==='urgent'||(p.lead?.deadline??Infinity)<=c.day))links.append(row('All assignments · '+p.operations.cases.length,'Browse available and scheduled cases',actions.cases,'contracts'));
@@ -157,21 +180,28 @@ export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersAct
   links.append(createOperationReturn(c,p.returned,p.operations.cases,actions,true));
 
  }
- const progress=node('section','campaign-cp-progress cxr-hq-progress');
+ const progress=node('section','cxr-hq-progress cxr-next-unlock');
  progress.setAttribute('aria-label','Department career progression');
- const line=node('div','cxr-hq-progress-heading');line.append(node('h2','',p.progress.chapter.label),node('span','',p.progress.successful+' successful operation'+(p.progress.successful===1?'':'s')));if(!c.dispatchAuthorizations)progress.append(line);
- if(c.dispatchAuthorizations){const a=projectAuthorizations(c.dispatchAuthorizations,c.dispatchDepartment!.standing);progress.append(node('strong','','Department development'),node('small','campaign-note',p.progress.chapter.deployment+' deployment slots · '+p.progress.chapter.roster+' base roster slots'));if(a.next){const meter=node('progress','campaign-cp-meter');meter.max=a.cost;meter.value=Math.min(a.credit,a.cost);meter.setAttribute('aria-label','Progress toward '+a.next.label);progress.append(meter,node('small','cxr-hq-next-unlock','NEXT AUTHORIZATION · '+a.next.label+' · '+Math.min(a.credit,a.cost)+'/'+a.cost));if(c.dispatchDepartment!.standing<a.next.standing)progress.append(node('small','campaign-note','Standing '+c.dispatchDepartment!.standing+' / '+a.next.standing+' required'));}else progress.append(node('small','','All capabilities authorized'));}
- else if(p.chapterGoal!==null&&p.chapterSpan!==null){
-  const meter=node('progress','campaign-cp-meter');meter.max=p.chapterSpan;meter.value=p.chapterValue;
-  meter.setAttribute('aria-label','Progress toward '+p.progress.next!.label);
-  progress.append(meter,node('small','',p.progress.successful+' / '+p.chapterGoal+' successes · '+p.progress.next!.label));
+ progress.append(node('div','cxr-hq-kicker','Next unlock'));
+ if(c.dispatchAuthorizations){
+  const a=projectAuthorizations(c.dispatchAuthorizations,c.dispatchDepartment!.standing);
+  progress.append(node('h2','cxr-unlock-title',a.next?.label??'All capabilities authorized'));
+  if(a.next){
+   const requirements=node('ul','cxr-unlock-requirements');
+   addRequirement(requirements,'Authorization credits',a.credit,a.cost);
+   addRequirement(requirements,'Department standing',c.dispatchDepartment!.standing,a.next.standing);
+   progress.append(requirements);
+  }
+ }else{
+  const next=p.progress.upcoming;
+  progress.append(node('h2','cxr-unlock-title',next?.label??'All career milestones authorized'));
+  if(next){
+   const requirements=node('ul','cxr-unlock-requirements');
+   addRequirement(requirements,'Successful operations',p.progress.successful,next.successful);progress.append(requirements);
+  }
  }
- if(!c.dispatchAuthorizations&&p.progress.upcoming){
-  const remaining=p.progress.upcoming.successful-p.progress.successful;
-  progress.append(node('small','cxr-hq-next-unlock','NEXT UNLOCK · '+p.progress.upcoming.label+' · '+remaining+' success'+(remaining===1?'':'es')+' remaining'));
- }else if(!c.dispatchAuthorizations)progress.append(node('small','','All career milestones authorized'));
- // No duplicated full roadmap, unlock cards or grants on HQ.
- progress.append(row('View career roadmap','',actions.career,'chronicle'));
- support.append(progress,calendar,actions.management());
- root.append(primary,links,support);return root;
+ progress.append(button('View career roadmap ›',actions.career,'cxr-hq-text-action'));
+ support.append(progress);
+ support.append(calendar);
+ root.append(p.accepted?createCommittedOrder(c,p.accepted,actions.resume):primary,links,support);return root;
 }

@@ -43,6 +43,8 @@ export function createCampaignSectionSwitcher(id:string,sections:readonly Campai
 }
 
 const NAV_GLYPHS:Record<string,string>={
+ ammo:'M4 20h16v-4H4ZM6 16V8l2-4 2 4v8M14 16V8l2-4 2 4v8',
+ medical:'M3 8h18v13H3ZM8 8V4h8v4M12 11v7M8.5 14.5h7',
  site:'M3 21V7l9-4 9 4v14ZM8 21v-7h8v7M8 9h2M14 9h2',
  environment:'M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z',
  overview:'M3 11 12 3l9 8v10h-6v-7H9v7H3Z',
