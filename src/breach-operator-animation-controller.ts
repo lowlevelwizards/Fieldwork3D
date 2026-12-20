@@ -110,7 +110,7 @@ import {choreographV4ReloadHand} from './breach-reload-v4-hand.ts';
 import {prepareOperatorPoseDecision,resolveOperatorPoseDecision}
  from './breach-pose-decision.ts';
 import {chooseTorsoAssist} from './breach-pose-v3-body-assist.ts';
-import {cachedCoupledUpperBody,cachedCoordinatedUpperBody,cachedSupportUpperBody,solveUnifiedFallbackArm,solveUnifiedRetentionArm,continuousElbowPole,constrainCarryElbow,stabilizeHeldElbow,steadyCarryBends,settledPassiveFit} from './breach-unified-upper-body.ts';
+import {solveSteepLowArm,cachedCoupledUpperBody,cachedCoordinatedUpperBody,cachedSupportUpperBody,solveUnifiedFallbackArm,solveUnifiedRetentionArm,continuousElbowPole,constrainCarryElbow,stabilizeHeldElbow,steadyCarryBends,settledPassiveFit} from './breach-unified-upper-body.ts';
 import type {solveV3CoordinatedPose} from './breach-pose-v3-coordinated.ts';
 import {ANATOMY,carryElbowViolation,elbowCorridor,equipmentStockPush} from './breach-anatomy.ts';
 import {handlingProfile} from './breach-handling-profiles.ts';
@@ -129,7 +129,7 @@ import {buildWeaponSilhouette,clearWeaponSilhouette} from './breach-weapon-geome
 import {buildWeaponAccessories} from './breach-weapon-accessories.ts';
 import {weaponLandmarks} from './breach-weapon-presentation.ts';
 import {resolveWeaponAssembly,sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {weaponGrips,clampReach,shortStockSourceHandling,fitWeaponPose,liveShortStockPose,liveReadyCarryPose,type WeaponFit}
+import {steepCarryDepth,weaponGrips,clampReach,shortStockSourceHandling,fitWeaponPose,liveShortStockPose,liveReadyCarryPose,type WeaponFit}
   from './breach-weapon-pose.ts';
 
 // Ordered from least departure from the current visual bearing. Exhaust
@@ -1006,7 +1006,13 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const recoil=p.recoil??(p.firing?1.5:0);
   const rawRelativeYaw=-alignedCarryHeading-r.legacyYaw-
     frame.chest.rotation.y+(cohesiveGrip?torso.yaw:0);
-  const relativeYaw=consolidated?0:natural||passiveFallback?passiveCarryTurn(rawRelativeYaw):rawRelativeYaw;
+  // A tucked gun has a much shorter reach envelope than an extended
+  // one. Keep its authored yaw relative to the chest through a pivot.
+  // Sine keeps the residual continuous when the turn crosses +/- pi.
+  const turningShort=handling==='short'&&!p.firing&&!p.heldShotPose;
+  const relativeYaw=consolidated?0:turningShort?
+    passiveCarryTurn(rawRelativeYaw)*.35:
+    natural||passiveFallback?passiveCarryTurn(rawRelativeYaw):rawRelativeYaw;
   const shoulderFor=(i:number,settled=false)=>{
     const sign=i===0?-1:1;
     const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
@@ -1386,7 +1392,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const carryGeometryClear=(candidate:WeaponFit,compact:boolean,checkSolid=true)=>{
     if(checkSolid&&clearPrimary&&clearPrimary(candidate)!==candidate)return false;
     if(!usablePassiveCarry(candidate,muzzle,compact?COMPACT_SHOULDERS:[shoulderFor(0),shoulderFor(1)],armor))return false;
-    if(compact&&!compactCarryArms(candidate.support,candidate.primary,armor).valid)return false;
+
     const stock=frame.chest.localToWorld(candidate.stock.clone());
     if(stock.y<.85)return false;
     const rear={x:stock.x,y:stock.z};
@@ -1405,7 +1411,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   if(pathOwned){
     const destination=clearPrimary?clearCarriedStock(fit,clearPrimary):fit;
     carryTransition=sampleCarryTransition(r,p,destination,!!coupled,{
-      dt,valid:candidate=>carryGeometryClear(candidate,candidate.handling==='short')
+      dt,valid:candidate=>carryGeometryClear(candidate,candidate.handling==='short')&&
+        (candidate.handling!=='short'||compactCarryArms(candidate.support,candidate.primary,armor).valid)
     });
     fit=beforeSolids=carryTransition.fit;
   }
@@ -1522,9 +1529,12 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       usablePassiveCarry(candidate,muzzle,shoulders);
     const currentUsable=viable(fit);
     if(!currentUsable||clearPrimary&&!p.progressiveReady){
-      const fallbackYaw=clamp(relativeYaw,-.30,.30);
+      // Once the tuck is rejected the ready search has the full
+      // ordinary reach envelope again.
+      const recoveryYaw=turningShort?diff(0,rawRelativeYaw):relativeYaw;
+      const fallbackYaw=clamp(recoveryYaw,-.30,.30);
       const range=strictCarryFit?.55:.45;
-      const readyYaw=clamp(relativeYaw,-range,range);
+      const readyYaw=clamp(recoveryYaw,-range,range);
       const armorPush=equipmentStockPush(p.equipment);
       const make=(carry:'ready'|'low'|'high',candidateYaw:number,side=0)=>fitWeaponPose({
         weapon:p.weapon,configuration:p.weaponConfiguration,handling:carry,
@@ -2719,7 +2729,13 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       wanted.y-=interactionCandidate.elbowDrop;
       wanted.z+=sign*interactionCandidate.elbowOutward;
     }
-    const armFit=freeContactArm?{solution:solveTwoBone(shoulder,wrist,10,10,P(3,-8,sign*3),ARM_LIMITS),dynamic:null}:authoredOwner&&!referenceAim&&!retention&&!secondaryTarget&&!reaching&&!p.poseSolids?{solution:solveTwoBone(shoulder,desired,10,10,wanted,ARM_LIMITS),dynamic:null}:solveUnifiedFallbackArm({
+    const depth=i===1&&p.progressiveReady&&fit.handling==='low'&&primaryOwnsBothHands&&
+      !p.firing&&!retention&&!secondaryTarget&&!reaching&&!releaseRight?
+      steepCarryDepth(p.clearanceBlend??0):0;
+    const steepArm=depth>0?solveSteepLowArm(shoulder,fit.primary,depth,arm.bend,
+      jointContinuityDt,legacyArmorFront,dynamicEnvelope??
+        poseClearanceEnvelope(clothing.armorStyle,clothing.rigStyle,clothing.top)):null;
+    const armFit=steepArm?{solution:steepArm,dynamic:null}:freeContactArm?{solution:solveTwoBone(shoulder,wrist,10,10,P(3,-8,sign*3),ARM_LIMITS),dynamic:null}:authoredOwner&&!referenceAim&&!retention&&!secondaryTarget&&!reaching&&!p.poseSolids?{solution:solveTwoBone(shoulder,desired,10,10,wanted,ARM_LIMITS),dynamic:null}:solveUnifiedFallbackArm({
       shoulder,wrist,desired,preferredPole:wanted,
       previousBend:sourceArm?.bend??arm.bend,
       side:sign as -1|1,
@@ -2746,7 +2762,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       scratch,armIndex:i as 0|1
     });
     const solved=armFit.solution;
-    if(authoredOwner&&diagnosticsEnabled){const report=evaluateArmConstraint({shoulder,arm:solved,side:sign as -1|1,envelope:dynamicEnvelope??poseClearanceEnvelope(clothing.armorStyle,clothing.rigStyle,clothing.top),mode:p.aiming?'aim':'carry',allowVisualOverlap:true});for(const reason of report.reasons)authoredWarnings.push((i===0?'support':'firing')+': '+reason);}
+    if(authoredOwner&&diagnosticsEnabled){const report=evaluateArmConstraint({shoulder,arm:solved,steepLow:!!steepArm,side:sign as -1|1,envelope:dynamicEnvelope??poseClearanceEnvelope(clothing.armorStyle,clothing.rigStyle,clothing.top),mode:p.aiming?'aim':'carry',allowVisualOverlap:true});for(const reason of report.reasons)authoredWarnings.push((i===0?'support':'firing')+': '+reason);}
     if(armFit.dynamic){
       const dynamic=armFit.dynamic;
       v3DynamicReports?.push({side:i===0?'support':'firing',

@@ -370,7 +370,10 @@ function fitVisualCompact(input:WeaponPoseInput):WeaponFit{
 }
 // On the same rigid transform as the normal carry, remap 0..1 from
 // source to authored silhouette and then toward a bounded steep hold.
-const READY_ENDPOINT=.62;
+export const READY_ENDPOINT=.62;
+export function steepCarryDepth(blend:number){
+ return clamp((blend-READY_ENDPOINT)/(1-READY_ENDPOINT),0,1);
+}
 const READY_SHOULDERS=[new THREE.Vector3(1,4,-7),new THREE.Vector3(1,4,7)] as const;
 function fitProgressiveReady(input:WeaponPoseInput):WeaponFit{
  const phase=clamp(input.blendAlpha??0,0,1),carry=input.handling;
@@ -380,7 +383,7 @@ function fitProgressiveReady(input:WeaponPoseInput):WeaponFit{
  if(phase<=READY_ENDPOINT||carry!=='high'&&carry!=='low')fit=fitWeaponPoseBase(normal);
  else{
    fit=fitWeaponPoseBase({...normal,blendAlpha:1});
-   const amount=(phase-READY_ENDPOINT)/(1-READY_ENDPOINT);
+   const amount=steepCarryDepth(phase);
    const next=fit.rotation.clone();
    next.z+=((carry==='high'?1.43:-1.40)-next.z)*amount;
    // Move every contact about one seat, not just the barrel.
@@ -389,6 +392,12 @@ function fitProgressiveReady(input:WeaponPoseInput):WeaponFit{
      .applyQuaternion(inverse).applyEuler(next).add(fit.stock);
    fit={...fit,origin:point(fit.origin),rotation:next,
      primary:point(fit.primary),support:point(fit.support)};
+   // Take the grip around the front plate as the barrel goes vertical.
+   // Move every landmark together so clearance and rendered hands agree.
+   if(carry==='low'&&input.configuration?.build){
+     const outside=3.2*Math.sin(Math.PI*amount)*(1-.55*amount)+.95*amount**4;
+     fit=translateHeldFit(fit,new THREE.Vector3(0,.75*amount**3,outside));
+   }
  }
  const right=fit.primary.distanceTo(READY_SHOULDERS[1]),left=fit.support.distanceTo(READY_SHOULDERS[0]);
  fit={...fit,primaryReachable:right<=LIMIT,twoHanded:right<=LIMIT&&left<=LIMIT,

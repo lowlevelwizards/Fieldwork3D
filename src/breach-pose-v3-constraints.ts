@@ -20,6 +20,8 @@ export type ArmConstraintInput={
  arm:LimbSolution;side:-1|1;
  envelope:PoseClearanceEnvelope;
  mode:PoseConstraintMode;
+ /** Only the firing arm of a steep lowered carry may fold behind the shoulder. */
+ steepLow?:boolean;
  /** Scale only structured/soft contact, never rigid material. */
  softScale?:number;
  /** Previous bend, supplied ONLY from an explicit/recorded action snapshot. */
@@ -58,8 +60,10 @@ export function evaluateArmConstraint(p:ArmConstraintInput):ArmConstraintReport{
  if(arm.angle<ARM_LIMITS.minBend-.001||
     arm.angle>ARM_LIMITS.maxBend+.001)
   reasons.push('joint-range');
- if((mode==='carry'||mode==='aim')&&
-    carryElbowViolation(shoulder,joint,side)>.001)
+ const tucked=p.steepLow&&mode==='carry'&&side===1;
+ if((mode==='carry'||mode==='aim')&&(tucked?
+    drop<.15||flare<0||flare>7.9||joint.x<shoulder.x-8.5:
+    carryElbowViolation(shoulder,joint,side)>.001))
   reasons.push('elbow-corridor');
  // A real rectangular sleeve tests against fitted hard/soft equipment.
  // This is shared by idle/ADS/reload/interaction; no hidden shrinking.
