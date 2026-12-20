@@ -20,6 +20,7 @@ import {resolvedWardrobe,initialWardrobe,setWardrobeStyle,type WardrobeSlot} fro
 import {frameArmoryObject,frameStudioArmoryObject,visibleArmoryBounds,studioCatalogLightPositions,type ArmoryShotCategory}
  from './equipment-thumbnail-camera.ts';
 import {copyLinearRgbaToSrgbFlipped} from './equipment-thumbnail-color.ts';
+import {shemaghThumbnailWardrobe} from './operator-appearance-thumbnail-context.ts';
 import {assembleVisibleThumbnail,wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,wardrobeGearMannequin,isCosmeticThumbnailSlot} from './equipment-wardrobe-thumbnail.ts';
 import {inspectionPose,inspectionPoseFrame,type InspectionPoseId} from './operator-inspection-poses.ts';
 import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
@@ -437,6 +438,11 @@ export class CampaignKitPreview{
     {...original.wardrobe,styles:{
       ...original.wardrobe.styles,headwear:undefined
     }}:original.wardrobe;
+   const shemaghItem=target.kind==='gear'&&target.appearance?.slot==='facewear'&&target.appearance.id==='shemagh';
+   const shemaghPosition=target.kind==='gear'&&target.detailPreview?.group==='face-wear'&&previewWardrobe?.styles.facewear==='shemagh';
+   const shemaghCard=studio&&(shemaghItem||shemaghPosition);
+   if(shemaghCard)previewWardrobe=shemaghThumbnailWardrobe(previewWardrobe??initialWardrobe(),
+    shemaghPosition?previewWardrobe?.d2FaceMode:'draped');
    let previewKit=target.kind==='gear'&&target.itemId!==original.equipment.slots[target.slot]?
     setEquipmentChoice(original.equipment,target.slot,target.itemId):
     original.equipment;
@@ -459,6 +465,7 @@ export class CampaignKitPreview{
      studio&&garment?[]:original.magazines,previewWardrobe,target.kind==='gear'&&target.slot==='primary',true,captureRig);
    }
    let selected=shieldModel??sidearm??(target.kind==='operator'?captureRig.root:target.kind==='gear'?
+    shemaghCard?wardrobeAccessoryThumbnail(captureRig,'facewear','shemagh'):
     target.appearance&&isCosmeticThumbnailSlot(target.appearance.slot)?wardrobeAccessoryThumbnail(captureRig,target.appearance.slot,target.appearance.id):
     target.detailPreview&&target.slot==='head'&&/^(face-wear|mask-construction|goggle-position|frame-shape|identity-hair)$/.test(target.detailPreview.group)?captureRig.head:
     garment?wardrobeGarmentThumbnail(captureRig,target.slot,resolvedWardrobe(previewWardrobe,previewKit),target.detailPreview?.group==='hem',studio):
