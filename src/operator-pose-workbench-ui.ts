@@ -69,10 +69,19 @@ const carryStops=[
  {slot:'high',label:'High ready'},
  {slot:'high',label:'High-high ready',steep:true},
 ] as const;
+const shortSweepStops=[
+ {label:'Ready',compression:0},
+ {label:'Short-stock 25%',compression:.25},
+ {label:'Short-stock 50%',compression:.5},
+ {label:'Short-stock 75%',compression:.75},
+ {label:'Short-stock',compression:1},
+] as const;
+let shortSweep=false;
 const carrySlider=get<HTMLInputElement>('wbCarrySlider');
 const carryValue=get<HTMLOutputElement>('wbCarryValue');
 const carryExit=get<HTMLButtonElement>('wbCarryExit');
 const carryFit=get<HTMLOutputElement>('wbCarryFit');
+const carryHint=get<HTMLElement>('wbCarryHint');
 let carryKeys:WorkbenchPose[]|null=null;
 
 let workspace='pose';
@@ -659,6 +668,11 @@ function clearCarrySweep(){
 function captureCarrySweep():WorkbenchPose[]{
  const temp=createOperatorRig('rook','blue');
  try{
+  if(shortSweep)return withRuntimePosePreview(published,()=>shortSweepStops.map(stop=>{
+   poseOperator(temp,{...workbenchInput,handlingOverride:'short',clearanceShortFrom:'ready',
+    shortCompression:stop.compression,aiming:false,aimBlend:0},0);
+   return captureWorkbenchPose(temp,edited.weapon,edited.preset,activeConfiguration);
+  }));
   return withRuntimePosePreview(published,()=>carryStops.map(stop=>{
    // The extreme stops sample the existing progressive carry path, not a
    // separate pitch-only animation. The ordinary stops are exact lab poses.
@@ -674,7 +688,7 @@ function captureCarrySweep():WorkbenchPose[]{
 function sampleCarrySweep():WorkbenchPose|null{
  if(!carryKeys)return null;
  const position=Number(carrySlider.value);
- const index=Math.min(carryStops.length-2,Math.floor(position));
+ const index=Math.min(carryKeys.length-2,Math.floor(position));
  return interpolateWorkbenchContactPose(carryKeys[index],carryKeys[index+1],position-index,activeConfiguration);
 }
 function showCarrySweep(){
@@ -688,19 +702,33 @@ function showCarrySweep(){
  const position=Number(carrySlider.value);
  const index=Math.floor(position);
  const phase=position-index;
- const label=phase===0?carryStops[index].label:
-  carryStops[index].label+' → '+carryStops[index+1].label+' · '+Math.round(phase*100)+'%';
+ const stops=shortSweep?shortSweepStops:carryStops;
+ const label=phase===0?stops[index].label:
+  stops[index].label+' → '+stops[index+1].label+' · '+Math.round(phase*100)+'%';
  carryValue.textContent=label;
  carrySlider.setAttribute('aria-valuetext',label);
+ carryHint.textContent=shortSweep?
+  'Ready to published authored short-stock. Live obstacle fitting may differ; your draft is unchanged.':
+  'Drag or tap a pose. Uses the selected weapon and published poses; never changes your draft.';
  applyAndRenderTargets();
 }
 carrySlider.addEventListener('input',()=>guarded(showCarrySweep));
 carryStops.forEach((stop,index)=>{
  const button=document.createElement('button');
  button.type='button';button.textContent=stop.label;
- button.addEventListener('click',()=>guarded(()=>{carrySlider.value=String(index);showCarrySweep();}));
+ button.addEventListener('click',()=>guarded(()=>{
+  if(shortSweep){shortSweep=false;carryKeys=null;carrySlider.max='6';}
+  carrySlider.value=String(index);showCarrySweep();
+ }));
  get<HTMLElement>('wbCarryMarks').append(button);
 });
+const shortSweepButton=document.createElement('button');
+shortSweepButton.type='button';shortSweepButton.textContent='Short-stock sweep';
+shortSweepButton.addEventListener('click',()=>guarded(()=>{
+ shortSweep=true;carryKeys=null;carrySlider.max='4';carrySlider.value='0';
+ showCarrySweep();
+}));
+get<HTMLElement>('wbCarryMarks').append(shortSweepButton);
 carryExit.addEventListener('click',()=>{endPreview();applyAndRenderTargets();});
 function applyAndRenderTargets(){
  requestRender();
