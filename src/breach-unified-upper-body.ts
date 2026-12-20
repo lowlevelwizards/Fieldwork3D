@@ -492,3 +492,17 @@ export function solveUnifiedRetentionArm(req:Readonly<{
   scratch,armIndex
  });
 }
+
+/** Rotate the pole out around the plate and then back as the grip drops.
+ * Keep the wrist socket and both segment lengths fixed throughout. */
+export function solveSteepLowArm(shoulder:THREE.Vector3,wrist:THREE.Vector3,
+ depth:number,previous:THREE.Vector3,dt:number,front:number,envelope:PoseClearanceEnvelope){
+ const angle=THREE.MathUtils.degToRad(108+24*Math.min(1,depth*5)+36*depth);
+ const pole=new THREE.Vector3(Math.cos(angle),0,Math.sin(angle));
+ const target=solveTwoBone(shoulder,wrist,10,10,pole,ARM_LIMITS);
+ const valid=(arm:LimbSolution)=>evaluateArmConstraint({shoulder,arm,side:1,
+   envelope,mode:'carry',steepLow:true,allowVisualOverlap:true}).valid;
+ if(!valid(target))return null;
+ const smooth=stabilizeHeldElbow(shoulder,target,previous,1,dt,front,envelope);
+ return smooth===target||valid(smooth)?smooth:target;
+}
