@@ -61,11 +61,17 @@ export function sampleHandlingTransition(
  return {active,authoredLabSwitch,profile};
 }
 
+type StationaryCarry={
+ x:number;z:number;heading:number;bearing:number;posture:OperatorPose['posture'];
+ intent:OperatorPose['handlingIntent'];desired:Handling|undefined;courtesy:boolean;
+};
+const yawDifference=(a:number,b:number)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 type CarryBlendState={
  lastCoupled:boolean;lastFit:WeaponFit|null;lastWeapon:string|null;
  lastExplicitHandling:Handling|null;
  lastContactMode:string|null;
  pendingMode?:string|null;pendingSince?:number;
+ stationary?:StationaryCarry;
  lastConfiguration:OperatorPose['weaponConfiguration'];
  lastGeometry:boolean;lastCompact:boolean;compactBridge:boolean;from:WeaponFit|null;fromBends:[THREE.Vector3,THREE.Vector3]|null;
  fromHands:[THREE.Vector3,THREE.Vector3]|null;
@@ -184,7 +190,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
      bridge.from=null;bridge.fromBends=null;bridge.fromHands=null;
      bridge.lastFit=null;bridge.lastCoupled=coupled;bridge.lastGeometry=false;bridge.lastCompact=false;bridge.compactBridge=false;
      bridge.lastExplicitHandling=p.handlingOverride??null;
-     bridge.lastContactMode=contactMode;bridge.pendingSince=undefined;
+     bridge.lastContactMode=contactMode;bridge.pendingSince=undefined;bridge.stationary=undefined;
    }
    // Preserve the actual last presented weapon and both hands when the
    // Lab directly changes its named mode. Live automatic selection uses
@@ -200,6 +206,25 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
      const from=bridge.lastFit;
      const urgent=placement?.blocker==='friendly'||!!placement?.blocked;
      const previousCompact=bridge.lastCompact;
+     const stationary=field&&(!!path.accommodation||
+       !!placement?.encountered&&placement.encountered!=='clear')&&p.velocity<.5&&p.reload<=0&&!p.aiming&&
+       !p.heldRecoveryPitch&&(p.aimBlend??0)<.20&&!p.handlingDecision?.correction;
+     const bearing=p.attentionHeading??p.shotHeading??p.heading;
+     const desired=p.handlingDecision?.desired?.handling;
+     const courtesy=placement?.blocker==='friendly';
+     const held=bridge.stationary;
+     // Commit only to an already fitted carry. New orders, real movement,
+     // a shift into person clearance, or an invalid grip/geometry release
+     // it immediately. This is the same director and full path validator.
+     if(stationary&&held&&from&&held.posture===p.posture&&held.intent===p.handlingIntent&&
+        held.desired===desired&&held.courtesy===courtesy&&
+        Math.hypot(held.x-p.x,held.z-p.z)<.35&&yawDifference(held.heading,p.heading)<.045&&
+        yawDifference(held.bearing,bearing)<.035&&path.valid(from)){
+       bridge.lastSeconds=p.seconds;bridge.lastVisualSeconds=visualSeconds;
+       return {fit:from,active:false,alpha:1,compact:previousCompact,bends:null,hands:null};
+     }
+     bridge.stationary=undefined;
+     const target=fit;
      const usePath=!!from&&(historyGeometry||bridge.lastGeometry||bridge.from!==null||
        from.handling!==fit.handling);
      if(from&&usePath){
@@ -230,6 +255,15 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
        fit=next;
      }else bridge.from=null;
      bridge.pendingSince=undefined;
+     const sameTarget=fit===target||fit.handling===target.handling&&
+       fit.origin.distanceToSquared(target.origin)<.0025&&
+       yawDifference(fit.rotation.x,target.rotation.x)<.006&&
+       yawDifference(fit.rotation.y,target.rotation.y)<.006&&
+       yawDifference(fit.rotation.z,target.rotation.z)<.006;
+     if(stationary&&sameTarget&&path.valid(fit)){
+       bridge.stationary={x:p.x,z:p.z,heading:p.heading,bearing,posture:p.posture,
+         intent:p.handlingIntent,desired,courtesy};
+     }
      bridge.lastGeometry=historyGeometry;
      bridge.lastCompact=compact||compactTarget;
      bridge.lastFit=fit;

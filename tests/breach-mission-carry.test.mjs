@@ -55,3 +55,41 @@ test('mission carry completes both folds and crosses authored ready keys with co
   }
  }finally{rig.dispose();}
 });
+
+test('stationary mission rig commits through competing valid carry choices, releases on movement and a person',()=>{
+ const weaponConfiguration=selectWeaponFamilyPreset(initialWeaponConfiguration('carbine'),'ar-m4a1');
+ const base={x:0,z:0,heading:0,weaponYaw:0,velocity:0,weapon:'carbine',weaponConfiguration,
+   equipment:initialEquipmentLoadout('carbine'),aim:0,recoil:0,down:false,surrender:false,firing:false,aiming:false,
+   travelYaw:0,pelvisYaw:0,turning:0,
+   aimBlend:0,posture:'stand',handlingIntent:'look',stride:0,reload:0,
+   reloadDuration:1.8,lastThrowAt:-100,lastDoorAt:-100,shotHeading:0,attentionHeading:0};
+ const clear=resolveHandlingDecision(base,[],[],[],[],{view:'display'});
+ const choose=(handling)=>({...clear,handling,placement:{...clear.placement,
+   carryOverride:handling,carryFrom:'ready',progressiveReady:true,carryBlend:1,encountered:'wall'}});
+ const high=choose('high'),low=choose('low');
+ const rig=createOperatorRig('stationary-carry','blue');
+ const world={someWallNearPoint:()=>false,someCoverNearPoint:()=>false};
+ let frame=0;
+ const draw=(handlingDecision,overrides={})=>{
+   poseOperator(rig,{...base,seconds:1+frame++/60,handlingDecision,injury:0,
+     poseContactAudit:true,poseSolids:{doors:[],world},posePeople:[],...overrides},1/60);
+   return rig.root.userData.fieldHandling.renderedCarry;
+ };
+ try{
+  for(let i=0;i<30;i++)assert.equal(draw(high),'high');
+  const q=rig.weapon.quaternion.clone(),origin=rig.weapon.position.clone();
+  for(let i=0;i<50;i++){
+   assert.equal(draw(i%2?high:low),'high');
+   assert.ok(q.angleTo(rig.weapon.quaternion)<.001);
+   assert.ok(origin.distanceTo(rig.weapon.position)<.001);
+  }
+  for(let i=0;i<45;i++)draw(low,{x:(i+1)*.12,velocity:8});
+  assert.equal(draw(low,{x:5.4}),'low');
+  const person={x:36.4,y:5,posture:'stand'};
+  const courtesy=resolveHandlingDecision({...base,x:5.4},[],[],[],[person],{view:'display'});
+  assert.equal(courtesy.placement.blocker,'friendly');
+  assert.equal(courtesy.validFiringAngle,false);
+  for(let i=0;i<12;i++)draw(courtesy,{x:5.4,posePeople:[person]});
+  assert.equal(draw(courtesy,{x:5.4,posePeople:[person]}),'high');
+ }finally{rig.dispose();}
+});

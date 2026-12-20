@@ -48,7 +48,7 @@ export function muzzleAtShot(p:MuzzleInput):MuzzleSample{
 }
 /** Optional rear landmark for a clearance query. Ordinary shot events,
  * replay data and public muzzle samples keep their original shape. */
-export function sampleWeaponSpan(p:MuzzleInput,span=true,grips=false):WeaponSpanSample{
+export function sampleWeaponSpan(p:MuzzleInput,span=true,grips=false,displayLateralClearance=false):WeaponSpanSample{
   if(p.secondaryWeapon)return secondaryMuzzleAtShot({...p,weapon:p.secondaryWeapon},span&&grips);
   const handling=p.carryOverride??handlingPose({aim:p.aim,moving:Math.min(1,p.velocity/72),
     obstruction:!!p.obstruction,friendlyNear:!!p.friendlyNear,
@@ -58,7 +58,7 @@ export function sampleWeaponSpan(p:MuzzleInput,span=true,grips=false):WeaponSpan
     p.weaponConfiguration:undefined;
   let fit=fitWeaponPose({weapon:p.weapon,handling,configuration,
     yaw:-p.weaponYaw+p.heading,recoil:p.recoil*6,
-    shoulderOffset:p.shoulderOffset,
+    shoulderOffset:p.shoulderOffset,displayLateralClearance,
     shoulderPullback:p.shoulderPullback,
     aimBlend:p.aim,clearanceRetraction:p.clearanceRetraction,
     visualCompact:grips&&p.visualCompact,shortCompression:p.shortCompression,shortRoute:p.shortRoute,

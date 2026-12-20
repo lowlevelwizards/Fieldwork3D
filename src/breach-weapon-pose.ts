@@ -270,6 +270,8 @@ export type WeaponPoseInput={weapon:WeaponId;handling:Handling;
  configuration?:WeaponConfiguration;
   /** A3.2 fixed-step, shooter-owned lateral weapon/shoulder accommodation. */
   shoulderOffset?:number;
+  /** Presentation probe only; does not extend the shot or motor envelope. */
+  displayLateralClearance?:boolean;
   /** A few units of inboard shoulder/receiver clearance, shared by
    * renderer, grips and shot-time muzzle (not a ghost gun translation). */
   shoulderPullback?:number;
@@ -299,9 +301,11 @@ export type WeaponPoseInput={weapon:WeaponId;handling:Handling;
  * Rendering, contact IK and shot-time muzzle all use this wrapper.
  * A3.2's few-centimeter translation never authorizes an unsafe shot.
  */
+export const DISPLAY_LATERAL_CLEARANCE=4.4;
 export function fitWeaponPose(input:WeaponPoseInput):WeaponFit{
  const fit=input.visualCompact&&input.handling==='short'?fitVisualCompact(input):input.progressiveReady?fitProgressiveReady(input):fitWeaponPoseBase(input);
- const requestedSide=Math.max(-3.2,Math.min(3.2,input.shoulderOffset??0));
+ const sideLimit=input.displayLateralClearance?DISPLAY_LATERAL_CLEARANCE:3.2;
+ const requestedSide=clamp(input.shoulderOffset??0,-sideLimit,sideLimit);
  // Do not pull a fully tucked butt back inboard through the avatar when
  // applying the existing shoulder adjustment. Fade that limit during fold.
  const fold=input.handling==='short'?authoredShortPhase(input.shortCompression):0;

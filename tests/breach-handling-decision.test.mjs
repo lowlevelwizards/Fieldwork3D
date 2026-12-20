@@ -181,3 +181,25 @@ test('the rear character visibly raises before the nearby lead is in barrel cont
   assert.ok(draw(1.25,decision,team)-before>8);
  }finally{rig.dispose();}
 });
+
+test('display can clear either edge with extra side room without widening preflight',()=>{
+ for(const [yaw,x,end,sign] of [[0,8,3.75,-1],[-.5,18,-1.25,1]]){
+  const facts={weaponYaw:yaw,velocity:0};
+  const walls=[wall(x,end,end-sign*70)];
+  const d=display(facts,walls);
+  assert.equal(d.handling,'ready');
+  assert.equal(d.placement.shoulderOffset,sign*4.4);
+  assert.equal(d.placement.blocked,false);
+  assert.ok(Math.abs(display(facts,walls,{view:'correction'}).placement.shoulderOffset??0)<=3.2);
+  const shot=prepareShotSight({...input,...facts,aim:.9,threatRange:80},[],[],walls,[]);
+  assert.ok(Math.abs(shot.clearance.shoulderOffset??0)<=3.2);
+ }
+ const friend={x:16,y:-8.25,posture:'stand'};
+ const d=display({weaponYaw:-.5,velocity:0},[],{
+  overhead:[{x:16,y:0,w:40,h:45,bottom:35,top:62}]
+ },[friend]);
+ assert.equal(d.handling,'ready');
+ assert.equal(d.placement.shoulderOffset,4.4);
+ assert.equal(d.placement.blocker,'friendly');
+ assert.equal(d.validFiringAngle,false);
+});
