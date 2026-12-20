@@ -11,7 +11,7 @@ import './team-touch.css';
 
 type Target={slot:number}|{reserve:string};
 export function createCareerTeam(c:CampaignState,a:{
- handlers:CampaignHandlers;selected:string|null;onSelect:(id:string|null)=>void;paint:(scope?:HTMLElement)=>void;
+ handlers:CampaignHandlers;selected:string|null;quickKit?:string|null;onSelect:(id:string|null)=>void;paint:(scope?:HTMLElement)=>void;
  sections:Map<string,string>;kitSections:Map<string,string>;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;
 }){
  const dispatch=c.rules?.template==='dispatch';
@@ -60,10 +60,10 @@ export function createCareerTeam(c:CampaignState,a:{
   selected=id;armed=p.locked?null:id;recruitChoice=null;a.onSelect(id);
   inspector.hidden=true;inspector.replaceChildren();refresh();
  }
- function openProfile(id:string){
+ function openProfile(id:string,section:'personnel'|'loadout'='personnel'){
   const o=p.active.find(o=>o.id===id);if(!o)return;
   selected=id;armed=null;a.onSelect(id);refresh();
-  a.sections.set(id,'personnel');
+  a.sections.set(id,section);
   const start=performance.now();
   inspector.replaceChildren(button('Close profile',()=>{inspector.hidden=true;inspector.replaceChildren();profile.focus({preventScroll:true});},'cec-profile-back'),
    createCareerOperatorInspector(c,o,{handlers:a.handlers,paint:a.paint,openLoadout:a.openLoadout,openRecord:a.openRecord,sections:a.sections,kitSections:a.kitSections}));
@@ -207,6 +207,9 @@ export function createCareerTeam(c:CampaignState,a:{
   standDown.disabled=p.locked;management.append(standDown);
  }else if(dispatch&&!p.locked&&!p.ready&&!p.readyReserves&&a.handlers.recoveryBreak)management.append(button('Review recovery break',a.handlers.recoveryBreak,'cxr-team-text-action'));
  overview.append(deployment,controls,management);root.append(overview,inspector);
- refresh();
+ if(a.quickKit&&p.active.some(o=>o.id===a.quickKit)){
+  root.prepend(inspector);
+  openProfile(a.quickKit,'loadout');
+ }else refresh();
  return {root,select:(id:string)=>openProfile(id)};
 }

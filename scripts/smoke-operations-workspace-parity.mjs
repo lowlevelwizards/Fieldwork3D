@@ -31,6 +31,7 @@ try {
      let c=slot==='dispatch'?newDispatchPatrolCareer(812):newOperationsCampaign(503,mode);
      if(mode==='eastern')c={...c,operators:c.operators.map(o=>o.id===c.squadIds[0]?{...o,recoveryDays:1,
       medicalSupplies:Object.fromEntries(Object.keys(o.medicalSupplies).map(k=>[k,0]))}:o)};
+     if(slot==='operations'&&!accepted)c={...c,intelligence:9,contracts:c.contracts.map(k=>k.status==='available'?{...k,objectiveIntel:'approximate'}:k)};
      if(accepted){
       const job=c.contracts.find(k=>k.status==='available'&&!k.deferredUntil);
       c=acceptContract(c,job.id);
@@ -70,8 +71,42 @@ try {
    await clickTab('Orders');
    await page.locator('.cxr-case-card').first().waitFor();
    await page.locator('.cxr-case-card').first().click();
-   await page.locator('.campaign-preflight').waitFor();
-   await resume();
+   const review=page.locator('.cxr-mission-briefing');
+   await review.waitFor();
+   const reviewTitle=await review.locator('h2').first().innerText();
+   const intelButton=review.getByRole('button',{name:/Intel & (recon|evidence)/});
+   const panelBounds=await review.evaluate(el=>{
+    const body=el.querySelector('.campaign-preflight-body');
+    const footer=el.querySelector('.campaign-preflight-actions');
+    const squad=el.querySelector('.cxr-briefing-team-heading');
+    return {noOverflow:body.scrollWidth<=body.clientWidth+1,footerHeight:footer.getBoundingClientRect().height,
+     visibleSquad:squad.getBoundingClientRect().bottom<=footer.getBoundingClientRect().top,
+     footerVisible:footer.getBoundingClientRect().bottom<=innerHeight,planButtons:footer.querySelectorAll('button.campaign-primary').length};
+   });
+   assert.ok(panelBounds.noOverflow&&panelBounds.visibleSquad&&panelBounds.footerVisible&&panelBounds.planButtons===1,JSON.stringify(panelBounds));
+   await page.screenshot({path:out+'/'+mode+'-'+width+'-mission-briefing.png',animations:'disabled'});
+   await intelButton.click();
+   const intel=review.locator('dialog[open]');
+   await intel.getByText('Objective location',{exact:true}).waitFor();
+   assert.equal(await intel.locator('.campaign-intel-group').count(),2);
+   await page.screenshot({path:out+'/'+mode+'-'+width+'-mission-intel.png',animations:'disabled'});
+   await page.keyboard.press('Escape');
+   await intel.waitFor({state:'hidden'});
+   assert.equal(await intelButton.evaluate(el=>document.activeElement===el),true);
+   assert.equal(await snapshot(),before,'Read-only review changed the save');
+   await review.getByText(/Starting posture/).first().click();
+   await review.getByLabel('Team starting readiness').selectOption('low');
+   await review.getByRole('button',{name:'Edit squad',exact:true}).click();
+   await page.locator('#campaign-panel-personnel .campaign-preparation-return button').first().click();
+   await review.waitFor();
+   assert.equal(await review.locator('h2').first().innerText(),reviewTitle);
+   assert.equal(await review.getByLabel('Team starting readiness').inputValue(),'low');
+   await review.locator('.campaign-preflight-member').first().click();
+   await page.getByRole('region',{name:/quick mission kit/}).waitFor();
+   await page.locator('#campaign-panel-personnel .campaign-preparation-return button').first().click();
+   await review.waitFor();
+   assert.equal(await review.locator('h2').first().innerText(),reviewTitle);
+   await review.getByRole('button',{name:'‹ Orders',exact:true}).click();
    await clickTab('Supply');
    if(mode==='eastern'){
     await page.getByText('Manage issued supplies',{exact:true}).click();
@@ -96,6 +131,20 @@ try {
     await page.locator('#career-workspace-progression-panel .campaign-command-progress').waitFor();
    }
    assert.equal(await snapshot(),before,mode+' browse-only actions changed the save');
+   await clickTab('Orders');
+   await page.locator('.cxr-case-card').first().click();
+   if(mode!=='dispatch'){
+    await intelButton.click();
+    await intel.getByRole('button',{name:/Improve objective intelligence/}).click();
+    await intel.getByText('7 support available',{exact:true}).waitFor();
+    assert.equal(await intel.getByRole('button',{name:/Improve objective intelligence/}).count(),0);
+    assert.match(await review.locator('.cxr-mission-known').textContent(),/Objective room confirmed/);
+    assert.equal(JSON.parse(await snapshot()).intelligence,7);
+    await intel.getByRole('button',{name:'Close Intel & recon'}).click();
+   }
+   await review.getByRole('button',{name:'Accept & Plan',exact:true}).click();
+   await page.locator('#briefingPanel').waitFor({state:'visible',timeout:15000});
+   assert.ok(JSON.parse(await snapshot()).activeContractId);
    key=await seed(true);
    await resume();
    const committed=await snapshot();

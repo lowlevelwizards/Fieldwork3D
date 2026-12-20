@@ -46,12 +46,12 @@ try{
    await brief.waitFor();assert.equal(await brief.locator('#campaign-preflight-title').innerText(),title);
    assert.equal(await posture.getByLabel('Team starting readiness',{exact:true}).inputValue(),'ready');
    assert.equal(await posture.locator('select').nth(1).inputValue(),'low');
-   await brief.getByRole('button',{name:'Edit team',exact:true}).click();
+   await brief.getByRole('button',{name:'Edit squad',exact:true}).click();
    await page.locator('.campaign-preparation-return:visible .campaign-primary').click();await brief.waitFor();
    assert.equal(await posture.getByLabel('Team starting readiness',{exact:true}).inputValue(),'ready');
    assert.equal(await posture.locator('select').nth(1).inputValue(),'low');
    const geometry=await brief.locator('.campaign-preflight-body').evaluate(e=>({height:e.clientHeight,content:e.scrollHeight,width:e.clientWidth,scrollWidth:e.scrollWidth}));console.log('Briefing geometry '+name+' '+JSON.stringify(geometry));assert.ok(geometry.scrollWidth<=geometry.width+3);
-   await brief.getByRole('button',{name:'Back to Cases',exact:true}).click();
+   await brief.getByRole('button',{name:'‹ Orders',exact:true}).click();
    assert.equal(await page.locator('#campaign-tab-contracts').getAttribute('aria-selected'),'true');
    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))),saved,'briefing browsing mutated campaign');
    await page.locator('#campaign-tab-personnel').click();

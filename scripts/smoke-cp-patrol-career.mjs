@@ -47,7 +47,7 @@ try{
    await hqAction.click();
    if(!direct)await page.locator('.cxr-case-card').first().click();
    await page.locator('.campaign-preflight').waitFor();
-   await page.getByRole('button',{name:direct?'Back to HQ':'Back to Cases',exact:true}).click();
+   await page.getByRole('button',{name:direct?'‹ HQ':'‹ Orders',exact:true}).click();
    if(!direct)await page.locator('#campaign-tab-overview').click();
    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))),saved);
    await page.locator('.campaign-shell').evaluate(el=>el.setAttribute('data-shell-witness','retained'));
@@ -168,7 +168,7 @@ try{
    await briefing.waitFor();
    assert.equal(await briefing.locator('#campaign-preflight-title').innerText(),caseTitle);
    assert.equal(await briefing.getByRole('button',{name:'Accept & Plan',exact:true}).count(),1);
-   await briefing.getByRole('button',{name:'Edit team',exact:true}).click();
+   await briefing.getByRole('button',{name:'Edit squad',exact:true}).click();
    await page.locator('#campaign-panel-personnel:visible').waitFor();
    const returnToCase=page.locator('.campaign-preparation-return:visible .campaign-primary');
    assert.match(await returnToCase.innerText(),new RegExp(caseTitle.replace(/[.*+?^{}()|[\]\\]/g,'\\$&')));
@@ -176,7 +176,7 @@ try{
    await returnToCase.click();
    await briefing.waitFor();
    assert.equal(await briefing.locator('#campaign-preflight-title').innerText(),caseTitle);
-   await briefing.getByRole('button',{name:'Back to Cases',exact:true}).click();
+   await briefing.getByRole('button',{name:'‹ Orders',exact:true}).click();
    assert.equal(await briefing.count(),0);
    assert.equal(await page.locator('.campaign-preparation-return:visible').count(),0);
    assert.equal(await cases.locator('[data-case-id="'+caseId+'"]').count(),1);
