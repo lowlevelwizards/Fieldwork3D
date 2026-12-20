@@ -86,20 +86,6 @@ export function hybridLanding(input:FootstepInput,index:number,
  const square=fitLandingToHip(lateral(future,facing,
    sign<0?Math.min(-width,otherSide-separation):Math.max(width,otherSide+separation)),
    futureHip,horizontalLegReach()-.7);
- const candidates=[fitted,
-   ...[1.2,2.4,3.6,4.8,6].map(offset=>({
-     x:fitted.x-Math.sin(facing)*sign*offset,
-     y:fitted.y+Math.cos(facing)*sign*offset
-   })),
-   ...[3.5,5,6.5,8.5,10].flatMap(distance=>[-1,1].map(direction=>({
-     x:fitted.x+Math.cos(facing)*distance*direction,
-     y:fitted.y+Math.sin(facing)*distance*direction
-   }))),
-   ...[.85,.7,.55,.4].map(t=>({
-     x:stepFoot.plantedAt.x+(fitted.x-stepFoot.plantedAt.x)*t,
-     y:stepFoot.plantedAt.y+(fitted.y-stepFoot.plantedAt.y)*t
-   })),
-   ...(input.watchTravel||input.gait==='squeeze'||input.correctiveTransfer?[square]:[])];
  const initialClearance=bootOutlineClearance({position:stepFoot.plantedAt,worldYaw:stepFoot.worldYaw},
    {position:other.plantedAt,worldYaw:other.worldYaw});
  // Both feet must take the same route around a reversal. A boot still
@@ -146,13 +132,54 @@ export function hybridLanding(input:FootstepInput,index:number,
    if(input.footSwingAllowed&&!input.footSwingAllowed(stepFoot.plantedAt,p,stepFoot.worldYaw,targetYaw))return 'environment-sweep';
    return 'accepted';
  };
- const search=()=>candidates.find(p=>{
+ const accepts=(p:Pt)=>{
    const veto=candidateVeto(p);
    input.diagnostic?.({kind:'candidate',time:input.time,index,mode,position:{...p},veto});
    return veto==='accepted';
- });
+ };
+ // Most ordinary steps accept the first trial. Construct alternatives
+ // only after a veto, keeping the existing ranking and clearance tests.
+ const search=()=>{
+   if(accepts(fitted))return fitted;
+   const c=Math.cos(facing),s=Math.sin(facing);
+   for(const offset of [1.2,2.4,3.6,4.8,6]){
+     const p={x:fitted.x-s*sign*offset,y:fitted.y+c*sign*offset};
+     if(accepts(p))return p;
+   }
+   for(const distance of [3.5,5,6.5,8.5,10])for(const direction of [-1,1]){
+     const p={x:fitted.x+c*distance*direction,y:fitted.y+s*distance*direction};
+     if(accepts(p))return p;
+   }
+   for(const t of [.85,.7,.55,.4]){
+     const p={x:stepFoot.plantedAt.x+(fitted.x-stepFoot.plantedAt.x)*t,
+       y:stepFoot.plantedAt.y+(fitted.y-stepFoot.plantedAt.y)*t};
+     if(accepts(p))return p;
+   }
+   if((input.watchTravel||input.gait==='squeeze'||input.correctiveTransfer)&&accepts(square))return square;
+ };
+ // Let the trailing boot catch up during a moving WATCH reversal.
+ // The same swept outline and support tests must accept the larger turn.
+ if(input.watchTravel&&Math.abs(lag)>.55&&input.gait==='walk'&&
+    input.posture==='stand'&&input.injury<2&&input.speed>=6)
+   targetYaw=plannedBootYaw(stepFoot.worldYaw,turnTarget,.95,input.turnSide);
  let found=search();
  if(!found&&targetYaw!==standardYaw){targetYaw=standardYaw;found=search();}
+ // Along a wall, extending farther out or shortening toward the old
+ // ankle can leave every trial on the blocked side. Step closer to the
+ // centerline with longitudinal stagger, retaining all physical vetoes.
+ if(!found&&input.footSwingAllowed){
+   const compact:Pt[]=[];
+   for(const offset of [3.5,2,0]){
+     const center=lateral(future,facing,sign*offset);
+     for(const ahead of [0,4,-4,8,-8])
+       compact.push({x:center.x+Math.cos(facing)*ahead,y:center.y+Math.sin(facing)*ahead});
+   }
+   found=compact.find(accepts);
+   if(!found&&targetYaw!==stepFoot.worldYaw){
+     targetYaw=stepFoot.worldYaw;
+     found=compact.find(accepts);
+   }
+ }
  return {position:found??fitted,valid:!!found,
    futurePelvis:future,futureHip,targetYaw,reason:found?'clear':'blocked'};
 }
