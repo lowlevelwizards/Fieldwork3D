@@ -1,10 +1,10 @@
 /** Remaining original Studio material overrides and period rig options.
  * No physical inventory or new art definitions. */
 import type {EquipmentLoadout,LoadoutSlot} from '../equipment-loadouts.ts';
-import {resolvedWardrobe,type WardrobeOptions} from '../operator-wardrobe-data.ts';
-import {GARMENT_SOLID_COLORS,solidChoicesFor,resolvedCuffSolid,resolvedCombatKnitSolid,type GarmentSolidId} from '../operator-garment-color-policy.ts';
+import {resolvedWardrobe,setWardrobeTopColorway,type WardrobeOptions} from '../operator-wardrobe-data.ts';
+import {GARMENT_SOLID_COLORS,solidChoicesFor,resolveClothingMaterial,sleeveCuffChoices,resolvedCuffSolid,resolvedCombatKnitSolid,type GarmentSolidId} from '../operator-garment-color-policy.ts';
 import {RIG_VISUAL_TEXTILES,rigColorAssembly} from '../operator-rig-authenticity-policy.ts';
-import {topColorwayChoices,resolvedTopColorway,garmentColorValues,isButtonUpFlannel} from '../operator-upper-colorways.ts';
+import {topColorwayChoices,garmentColorValues} from '../operator-upper-colorways.ts';
 import {M1956_VARIANTS} from '../operator-m1956-policy.ts';
 import {ALICE_LC2_LOADS} from '../operator-alice-lc2-policy.ts';
 import {identityMarkingChoices,setIdentityMarking,type MarkingSlot} from '../operator-identity-markings.ts';
@@ -22,28 +22,27 @@ export function studioAdvancedAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOp
  };
  const override=(key:'cuffSolid'|'knitSolid'|'pouchSolid'|'strapSolid',label:string,values:readonly GarmentSolidId[],auto?:GarmentSolidId)=>{
   add(key,label,'materials',[
-   {id:'auto',label:auto?'Auto · '+GARMENT_SOLID_COLORS[auto].label:'Auto · match rig',selected:!w[key],hex:auto?GARMENT_SOLID_COLORS[auto].hex:undefined,
+   {id:'auto',label:auto?'Auto · '+GARMENT_SOLID_COLORS[auto].label:'Auto · match rig',selected:!w[key]||!values.includes(w[key]!),hex:auto?GARMENT_SOLID_COLORS[auto].hex:undefined,
     change:now=>({...now,[key]:undefined})},
    ...values.map(id=>({id,label:GARMENT_SOLID_COLORS[id].label,hex:GARMENT_SOLID_COLORS[id].hex,selected:w[key]===id,
     change:(now:WardrobeOptions)=>({...now,[key]:id})}))
   ]);
  };
  if(slot==='top'&&kit.slots.top!=='top-none'){
-  const top=looks.top;
+  const top=looks.top,textile=resolveClothingMaterial('top',looks,w);
   if(top==='button-up-shirt'||top==='gorka-jacket'){
    add('top-colorway',top==='button-up-shirt'?'Flannel / plaid':'Mountain two-tone','materials',topColorwayChoices(top).map(([id,label])=>({
-    id,label,selected:resolvedTopColorway(top,w.topColorway)===id,
+    id,label,selected:!textile.print&&!textile.manual&&textile.colorway===id,
     hex:top==='gorka-jacket'?garmentColorValues(top,id).gorkaBase:undefined,
-    change:now=>({...now,topColorway:id,
-     ...(top==='button-up-shirt'&&isButtonUpFlannel(id)?{fabricCamo:{...now.fabricCamo,top:undefined},fabricSolids:{...now.fabricSolids,top:undefined}}:{})})
+    change:now=>setWardrobeTopColorway(now,top,id)
    })));
   }
   if(['bdu-shirt','acu-shirt','combat-shirt','smock-jacket','gorka-jacket','button-up-shirt'].includes(top)){
-   const auto=resolvedCuffSolid({print:w.fabricCamo?.top,solid:w.fabricSolids?.top,fallback:'olive-drab'});
-   override('cuffSolid','Cuff fabric override',solidChoicesFor('top',looks).filter(id=>id!=='off-white'),auto);
+   const auto=resolvedCuffSolid({...textile,fallback:'olive-drab'});
+   override('cuffSolid','Cuff fabric override',sleeveCuffChoices(looks),auto);
   }
   if(top==='combat-shirt'){
-   const auto=resolvedCombatKnitSolid({print:w.fabricCamo?.top,solid:w.fabricSolids?.top,fallback:'khaki'});
+   const auto=resolvedCombatKnitSolid({...textile,fallback:'khaki'});
    override('knitSolid','Combat shirt knit override',solidChoicesFor('top',looks),auto);
   }
  }

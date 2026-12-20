@@ -53,6 +53,7 @@ import {resolveAutomaticGearColors} from './operator-gear-color-policy.ts';
 import {rigSignature,armorSignature,rigColorAssembly,validRigSolid,validArmorSolid}
  from './operator-rig-authenticity-policy.ts';
 import {garmentColorValues,gorkaSpecialtyTexture,buttonUpFlannelTexture} from './operator-upper-colorways.ts';
+import {resolveClothingMaterial,sleeveCuffChoices} from './operator-garment-color-policy.ts';
 import {isCasualShirtCut} from './operator-casual-shirts.ts';
 import {garmentSolidHex,isGarmentSolidId,solidChoicesFor,resolvedCuffSolid,resolvedCombatKnitSolid}
  from './operator-garment-color-policy.ts';
@@ -149,8 +150,6 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
     r.appearanceSeed=identity;
     const colorKey=identity>>>0;
 
-    r.colors.set(r.clothMaterial,identity===0?r.baseCloth.clone():
-      new THREE.Color(OPERATOR_CLOTH_PALETTE[colorKey%OPERATOR_CLOTH_PALETTE.length]));
     r.colors.set(r.vestMaterial,identity===0?r.baseVest.clone():
       new THREE.Color(OPERATOR_VEST_PALETTE[(colorKey-1+OPERATOR_VEST_PALETTE.length)%
         OPERATOR_VEST_PALETTE.length]));
@@ -410,7 +409,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
    ['head',r.headClothMaterial],
    ['head',r.headArmorMaterial]
   ] as const;
-  // Reset each textile to its own actor-identity neutral color on EVERY pose.
+  // Resolve clothing from its offered material swatches, not actor identity.
   // Previously trousers inherited the last color stored for the torso, so
   // changing only the jacket could recolor pants on the next Studio refresh.
   const colorKey=identity>>>0;
@@ -419,26 +418,22 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   const defaultVest=identity===0?r.baseVest.clone():
    new THREE.Color(OPERATOR_VEST_PALETTE[
     (colorKey-1+OPERATOR_VEST_PALETTE.length)%OPERATOR_VEST_PALETTE.length]);
-  r.colors.set(r.clothMaterial,defaultCloth.clone());
-  r.colors.set(r.trouserMaterial,defaultCloth.clone());
   r.colors.set(r.vestMaterial,defaultVest.clone());
   r.colors.set(r.packMaterial,defaultVest.clone());
   r.colors.set(r.gearMaterial,defaultVest.clone());
   r.colors.set(r.headArmorMaterial,defaultVest.clone());
   r.colors.set(r.headClothMaterial,defaultCloth.clone());
-  const selectedTopPrint=p.wardrobe?.fabricCamo?.top;
-  const outfitTopPrint=selectedTopPrint&&
-   fabricCamoCompatible(selectedTopPrint,'top',clothing)?selectedTopPrint:null;
-  const automaticGear=resolveAutomaticGearColors({
-   print:outfitTopPrint,solid:p.wardrobe?.fabricSolids?.top
-  });
+  const topTextile=resolveClothingMaterial('top',clothing,p.wardrobe);
+  const legTextile=resolveClothingMaterial('trousers',clothing,p.wardrobe);
+  const automaticGear=resolveAutomaticGearColors(topTextile);
   const signature=rigSignature(clothing.rigStyle);
   const armorDefault=armorSignature(clothing.armorStyle);
   let resolvedArmorPrint:HeadwearCamoId|null=null,resolvedPackPrint:HeadwearCamoId|null=null;
   for(const [channel,material] of fabricChannels){
+   const textile=channel==='top'?topTextile:channel==='trousers'?legTextile:null;
    const authored=channel==='head'?null:
     p.wardrobe?.fabricCamo?.[channel as FabricCamoChannel];
-   const approvedManual=authored&&channel!=='head'&&
+   const approvedManual=textile?textile.print:authored&&channel!=='head'&&
     fabricCamoCompatible(authored,channel as FabricCamoChannel,clothing)?
      authored:null;
    const storedSolid=channel==='head'?null:
@@ -473,15 +468,8 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
    if(material.map!==map){material.map=map;material.needsUpdate=true;}
    if(print)r.colors.set(material,new THREE.Color(0xffffff));
    else if(channel!=='head'){
-    if(validManualSolid)
-     r.colors.set(material,new THREE.Color(garmentSolidHex(validManualSolid)));
-    else if(channel==='top'&&isCasualShirtCut(clothing.top)){
-     const defaults={
-      't-shirt':'charcoal','button-up-shirt':'khaki',
-      'polo-shirt':'navy','tank-top':'olive-drab','hoodie':'charcoal','casual-jacket':'slate'
-     } as const;
-     r.colors.set(material,new THREE.Color(garmentSolidHex(defaults[clothing.top])));
-    }
+    const solid=textile?.solid??validManualSolid;
+    if(solid)r.colors.set(material,new THREE.Color(garmentSolidHex(solid)));
     else if(p.wardrobe&&(
       channel==='armor'||channel==='gear'||channel==='pack')){
      // Each named rig and armor shell gets its own iconic visual fabric;
@@ -502,7 +490,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   // Plaid is a separate woven shirt fabric, never a military camouflage ID.
   // Shared cloth UVs cover the torso and articulated button-up sleeves.
   const plaid=clothing.top==='button-up-shirt'?
-    buttonUpFlannelTexture(p.wardrobe?.topColorway??'standard'):null;
+    buttonUpFlannelTexture(topTextile.colorway):null;
   if(plaid){
    if(r.clothMaterial.map!==plaid){
     r.clothMaterial.map=plaid;r.clothMaterial.needsUpdate=true;
@@ -559,88 +547,42 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   // pose-time restore and optional injury desaturation. In particular, do not
   // overwrite the selected headgear swatch with the old neutral blend.
   // Its grayscale construction atlas and physical finish stay independent.
-  const finish=garmentColorValues(clothing.top,
-    p.wardrobe?.topColorway??'standard');
   const additional=r.visualKit.newUpper;
-  const topPrint=p.wardrobe?.fabricCamo?.top;
-  const validTopPrint=topPrint&&fabricCamoCompatible(topPrint,'top',clothing)?topPrint:null;
-  // Combat knit is derived from the actual outer fabric family unless an
-  // explicitly retained advanced override was selected.
+  const cuffOverride=p.wardrobe?.cuffSolid;
+  const knitOverride=p.wardrobe?.knitSolid;
+  const cuffChoice=cuffOverride&&sleeveCuffChoices(clothing).includes(cuffOverride)?cuffOverride:undefined;
   const knit=resolvedCombatKnitSolid({
-   print:validTopPrint,solid:p.wardrobe?.fabricSolids?.top,
-   override:p.wardrobe?.knitSolid,fallback:'khaki'
+   ...topTextile,override:knitOverride&&solidChoicesFor('top',clothing).includes(knitOverride)?knitOverride:undefined,fallback:'khaki'
   });
   r.colors.set(additional.combatKnit,new THREE.Color(garmentSolidHex(knit)));
-  const cuff=resolvedCuffSolid({
-   print:validTopPrint,
-   solid:p.wardrobe?.fabricSolids?.top,
-   override:p.wardrobe?.cuffSolid,
-   fallback:clothing.top==='gorka-jacket'?'khaki':'olive-drab'
-  });
+  const cuff=resolvedCuffSolid({...topTextile,override:cuffChoice,fallback:'olive-drab'});
   const cuffHex=garmentSolidHex(cuff);
   r.colors.set(additional.smockCuff,new THREE.Color(cuffHex));
   r.colors.set(additional.gorkaCuff,new THREE.Color(cuffHex));
-  r.colors.set(r.visualKit.fieldBlouses['bdu-shirt'].cuffMaterial,
-   new THREE.Color(cuffHex));
-  // Trouser rolls use the SAME deliberate cuff-solid policy as sleeves,
-  // but resolve against trousers, never the jacket's selected fabric.
-  // A user-selected cuff swatch deliberately overrides both channels.
-  const legPrint=p.wardrobe?.fabricCamo?.trousers;
-  const trouserCuff=resolvedCuffSolid({
-   print:legPrint&&fabricCamoCompatible(legPrint,'trousers',clothing)?legPrint:null,
-   solid:p.wardrobe?.fabricSolids?.trousers,
-   override:p.wardrobe?.cuffSolid,
-   fallback:clothing.trousers==='gorka-trousers'?'khaki':'olive-drab'
-  });
+  r.colors.set(r.visualKit.fieldBlouses['bdu-shirt'].cuffMaterial,new THREE.Color(cuffHex));
+  const trouserCuff=resolvedCuffSolid({...legTextile,override:cuffChoice,fallback:'olive-drab'});
   r.colors.set(r.visualKit.fieldTrousers['bdu-trousers'].cuffMaterial,
    new THREE.Color(garmentSolidHex(trouserCuff)));
-  // The upper and lower Gorka pieces are separate clothing channels. In
-  // particular a jacket two-tone choice must never recolor the trousers.
-  const selectedTop=p.wardrobe?.fabricCamo?.top;
-  const hasAuthoredTop=!!selectedTop&&
-    fabricCamoCompatible(selectedTop,'top',clothing);
-  const topSolid=p.wardrobe?.fabricSolids?.top;
-  const topBaseColor=hasAuthoredTop?0xffffff:
-    isGarmentSolidId(topSolid)?garmentSolidHex(topSolid):finish.gorkaBase;
-  r.colors.set(additional.mountainCanvas,new THREE.Color(topBaseColor));
-  const topCanvasMap=hasAuthoredTop?r.clothMaterial.map:
-    operatorPixelTextures.get('fabric');
-  if(additional.mountainCanvas.map!==topCanvasMap){
-   additional.mountainCanvas.map=topCanvasMap;
-   additional.mountainCanvas.needsUpdate=true;
+  // Gorka reinforcement is part of the selected textile. Whole-garment camo
+  // and the jacket's canvas-with-printed-inserts options are mutually exclusive.
+  for(const [active,textile,main,canvas,panel] of [
+   [clothing.top==='gorka-jacket',topTextile,r.clothMaterial,additional.mountainCanvas,additional.mountainPanel],
+   [clothing.trousers==='gorka-trousers',legTextile,r.trouserMaterial,additional.mountainLegCanvas,additional.mountainLegPanel],
+  ] as const){
+   if(!active)continue;
+   const finish=garmentColorValues('gorka-jacket',textile.colorway);
+   const insert=textile.specialty&&finish.specialty?gorkaSpecialtyTexture(finish.specialty):null;
+   const base=new THREE.Color(textile.print?0xffffff:textile.solid?garmentSolidHex(textile.solid):finish.gorkaBase);
+   const reinforcement=insert?new THREE.Color(0xffffff):textile.specialty?
+    new THREE.Color(finish.gorkaPanel):base.clone().multiplyScalar(textile.print ? .84 : .72);
+   const canvasMap=textile.print?main.map:operatorPixelTextures.get('fabric');
+   const panelMap=insert??canvasMap;
+   if(canvas.map!==canvasMap){canvas.map=canvasMap;canvas.needsUpdate=true;}
+   if(panel.map!==panelMap){panel.map=panelMap;panel.needsUpdate=true;}
+   r.colors.set(main,base.clone());
+   r.colors.set(canvas,base);
+   r.colors.set(panel,reinforcement);
   }
-  const panelMap=finish.specialty?
-     gorkaSpecialtyTexture(finish.specialty):
-     hasAuthoredTop?r.clothMaterial.map:operatorPixelTextures.get('fabric');
-  if(additional.mountainPanel.map!==panelMap){
-   additional.mountainPanel.map=panelMap;
-   additional.mountainPanel.needsUpdate=true;
-  }
-  r.colors.set(additional.mountainPanel,new THREE.Color(
-    finish.specialty||hasAuthoredTop?0xffffff:finish.gorkaPanel));
-  const selectedLeg=p.wardrobe?.fabricCamo?.trousers;
-  const hasAuthoredLeg=!!selectedLeg&&
-    fabricCamoCompatible(selectedLeg,'trousers',clothing);
-  const legSolid=p.wardrobe?.fabricSolids?.trousers;
-  const legDefaults=garmentColorValues('gorka-jacket','standard');
-  const legBaseColor=hasAuthoredLeg?0xffffff:
-    isGarmentSolidId(legSolid)?garmentSolidHex(legSolid):legDefaults.gorkaBase;
-  r.colors.set(additional.mountainLegCanvas,new THREE.Color(legBaseColor));
-  const legMap=hasAuthoredLeg?r.trouserMaterial.map:operatorPixelTextures.get('fabric');
-  if(additional.mountainLegCanvas.map!==legMap){
-   additional.mountainLegCanvas.map=legMap;
-   additional.mountainLegCanvas.needsUpdate=true;
-  }
-  if(additional.mountainLegPanel.map!==legMap){
-   additional.mountainLegPanel.map=legMap;
-   additional.mountainLegPanel.needsUpdate=true;
-  }
-  r.colors.set(additional.mountainLegPanel,new THREE.Color(
-    hasAuthoredLeg?0xffffff:
-     isGarmentSolidId(legSolid)?garmentSolidHex(legSolid):legDefaults.gorkaPanel));
-  if(clothing.top==='smock-jacket'&&!hasAuthoredTop&&
-     !p.wardrobe?.fabricSolids?.top)
-    r.colors.set(r.clothMaterial,new THREE.Color(finish.smock));
   // Directional shadows are traced once from the actual hat and jacket
   // volumes into tiny receiver atlases; color changes reuse cached bakes.
   const receiverAtlasStart=traceAppearance?performance.now():0;

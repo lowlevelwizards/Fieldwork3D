@@ -27,8 +27,8 @@ export const TOP_COLORWAYS={
   ['khaki-olive','Khaki / forest olive'],
   ['gray-black','Slate gray / charcoal'],
   ['desert-brown','Desert sand / umber'],
-  ['ss-leto','SS-Leto summer inserts (new)'],
-  ['ss-autumn','SS-Autumn inserts (new)']
+  ['ss-leto','SS-Leto summer inserts'],
+  ['ss-autumn','SS-Autumn inserts']
  ]
 } as const;
 export type GarmentColorway=typeof TOP_COLORWAYS[keyof typeof TOP_COLORWAYS][number][0];

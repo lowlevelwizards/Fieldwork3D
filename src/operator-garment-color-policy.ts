@@ -4,7 +4,9 @@ import {OPERATOR_SOLID_FAMILIES} from './operator-solid-color-families.ts';
  * camouflage pixels: folds are chosen deliberately for each fabric family.
  * Stored material IDs are cosmetic and never alter equipment eligibility. */
 import type {HeadwearCamoId} from './operator-headwear-camo.ts';
-import type {FabricCamoChannel} from './operator-fabric-camo-policy.ts';
+import {fabricCamoCompatible,type CamoOutfit,type FabricCamoChannel} from './operator-fabric-camo-policy.ts';
+import {isHeadwearCamoId} from './operator-headwear-camo.ts';
+import {resolvedTopColorway} from './operator-upper-colorways.ts';
 export const GARMENT_SOLID_COLORS={
  'olive-drab':{label:'Olive Drab',hex:OPERATOR_SOLID_FAMILIES['olive-drab']},
  'ranger-green':{label:'Ranger Green',hex:OPERATOR_SOLID_FAMILIES['ranger-green']},
@@ -68,9 +70,11 @@ export const CASUAL_SHIRT_SOLIDS:Readonly<Record<string,readonly GarmentSolidId[
 };
 /** Cut-specific solid choices keep civil denim and field textiles distinct. */
 export const FIELD_GARMENT_SOLIDS=['olive-drab','ranger-green','forest-green','field-green','sage','foliage','khaki','sand','tan','coyote','brown','nutria-brown','slate','charcoal','black','off-white'] as const satisfies readonly GarmentSolidId[];
+export const GORKA_SOLIDS=['khaki','olive-drab','field-green','forest-green','sand','nutria-brown','brown','charcoal'] as const satisfies readonly GarmentSolidId[];
 export const TROUSER_SOLIDS:Readonly<Record<string,readonly GarmentSolidId[]>>={
- 'bdu-trousers':[...FIELD_GARMENT_SOLIDS,'navy'],'acu-trousers':[...FIELD_GARMENT_SOLIDS,'navy'],'gorka-trousers':['olive-drab','khaki','sand','nutria-brown','brown','field-green','forest-green','charcoal'],
- jeans:['navy','muted-blue','charcoal','black','slate','off-white'],
+ 'bdu-trousers':[...FIELD_GARMENT_SOLIDS,'navy'],'acu-trousers':[...FIELD_GARMENT_SOLIDS,'navy'],'gorka-trousers':GORKA_SOLIDS,
+ jeans:['muted-blue','navy','charcoal','black','slate','off-white'],
+ 'base-shorts':['charcoal','black','navy','khaki','olive-drab'],
  'civilian-cargo':['khaki','sand','tan','olive-drab','ranger-green','brown','slate','charcoal','black','navy'],
  'cargo-shorts':['khaki','sand','tan','olive-drab','ranger-green','brown','slate','charcoal','black','navy'],
  'track-pants':['black','charcoal','slate','navy','muted-blue','forest-green','rust']
@@ -79,9 +83,35 @@ export function solidChoicesFor(channel:FabricCamoChannel,
  outfit?:{top:string;trousers?:string;packStyle?:string}):readonly GarmentSolidId[]{
  if(channel==='pack'&&outfit?.packStyle)return packTextile(outfit.packStyle).solids;
  if(channel==='trousers'&&outfit?.trousers&&TROUSER_SOLIDS[outfit.trousers])return TROUSER_SOLIDS[outfit.trousers];
- if(channel==='top'&&outfit){if(CASUAL_SHIRT_SOLIDS[outfit.top])return CASUAL_SHIRT_SOLIDS[outfit.top];if(outfit.top==='bdu-shirt')return [...FIELD_GARMENT_SOLIDS,'navy'];if(['acu-shirt','combat-shirt','smock-jacket','gorka-jacket'].includes(outfit.top))return FIELD_GARMENT_SOLIDS;}
+ if(channel==='top'&&outfit){if(outfit.top==='gorka-jacket')return GORKA_SOLIDS;if(outfit.top==='base-layer')return ['charcoal','black','navy','olive-drab','off-white'];if(CASUAL_SHIRT_SOLIDS[outfit.top])return CASUAL_SHIRT_SOLIDS[outfit.top];if(outfit.top==='bdu-shirt')return [...FIELD_GARMENT_SOLIDS,'navy'];if(['acu-shirt','combat-shirt','smock-jacket'].includes(outfit.top))return FIELD_GARMENT_SOLIDS;}
  return FABRIC_SOLID_CHOICES[channel];
 }
+export type ClothingChannel='top'|'trousers';
+type ClothingSelection={fabricSolids?:Partial<Record<FabricCamoChannel,GarmentSolidId>>;
+ fabricCamo?:Partial<Record<FabricCamoChannel,HeadwearCamoId>>;topColorway?:string};
+const garmentDefaults:Readonly<Record<string,GarmentSolidId>>={
+ 'bdu-shirt':'olive-drab','acu-shirt':'foliage','combat-shirt':'ranger-green',
+ 'smock-jacket':'olive-drab','base-layer':'charcoal',
+ 't-shirt':'charcoal','button-up-shirt':'khaki','polo-shirt':'navy',
+ 'tank-top':'olive-drab','hoodie':'charcoal','casual-jacket':'slate',
+ 'bdu-trousers':'olive-drab','acu-trousers':'foliage','base-shorts':'charcoal',
+ jeans:'muted-blue','civilian-cargo':'khaki','cargo-shorts':'khaki','track-pants':'black'
+};
+/** Resolve against the current cut, not whatever used this channel last.
+ * Invalid save choices are ignored, not destroyed; a compatible cut can still use them. */
+export function resolveClothingMaterial(channel:ClothingChannel,outfit:CamoOutfit,w?:ClothingSelection){
+ const cut=channel==='top'?outfit.top:outfit.trousers;
+ const options=solidChoicesFor(channel,outfit),raw=w?.fabricSolids?.[channel],camo=w?.fabricCamo?.[channel];
+ const manual=raw&&options.includes(raw)?raw:null;
+ const print=isHeadwearCamoId(camo)&&fabricCamoCompatible(camo,channel,outfit)?camo:null;
+ const colorway=!manual&&!print&&(cut==='gorka-jacket'||cut==='button-up-shirt')?
+  resolvedTopColorway(cut,w?.topColorway??'standard'):'standard';
+ const specialty=!manual&&!print&&(cut==='gorka-jacket'||cut==='gorka-trousers'||colorway!=='standard');
+ const preferred=garmentDefaults[cut];
+ return {print,manual,colorway,specialty,
+  solid:print||specialty?null:manual??(options.includes(preferred)?preferred:options[0]??'olive-drab')};
+}
+export const sleeveCuffChoices=(outfit:{top:string}):readonly GarmentSolidId[]=>solidChoicesFor('top',outfit).filter(id=>id!=='off-white');
 /** Artist-selected functional trim tones, not the average sampled map RGB.
  * Special cases can depart from terrain grouping where real fabric does. */
 export const CAMO_CUFF_DEFAULTS:Readonly<Record<HeadwearCamoId,GarmentSolidId>>={
