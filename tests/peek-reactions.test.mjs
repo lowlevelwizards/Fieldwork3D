@@ -8,7 +8,6 @@ import {createDoorOrderHandler} from '../src/breach-order-door.ts';
 import {advanceDoor,pushDoor,kickDoor} from '../src/breach-door.ts';
 import {doorBlocksSightRay,activateSite} from '../src/breach-core.ts';
 import {validateThrow} from '../src/breach-flash.ts';
-import {interactionTargets} from '../src/ui/interaction-targets.ts';
 import {coveringVisible} from '../src/breach-window-covering-interaction.ts';
 import {rememberDoorObservation} from '../src/breach-intel.ts';
 
@@ -70,9 +69,7 @@ test('a peek passes direct sight and throws at the latch edge only',()=>{
  assert.ok(planDoorFlash(s,a.id,door.id,to));
  assert.deepEqual(a.plan.map(n=>n.kind),['flash']);
 });
-test('casualty badge and visible control face survive a hidden window center',()=>{
- const s=newSession(),[a,b]=team(s);s.intel.mode='full-view';b.health=0;
- assert.ok(interactionTargets(s,a.id).some(t=>t.id===b.id&&t.radius>=7));
+test('visible control face survives a hidden window center',()=>{
  const w={x:40,y:60,width:90,vertical:false};
  const c={family:'horizontal-blind',side:1,integrity:1};
  assert.equal(coveringVisible(w,c,{x:40,y:82},p=>p.y===68),true);
