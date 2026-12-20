@@ -68,3 +68,17 @@ export function compactCarryArms(support:THREE.Vector3,primary:THREE.Vector3,arm
    .38*Math.max(0,support.distanceTo(COMPACT_SHOULDERS[0])-16);
  return {valid,cost,arms:[left,right] as [LimbSolution,LimbSolution]};
 }
+
+/** A moving shoulder can protract to meet the fore-end, just as it does
+ * in the authored fits. Derive it from the displayed grip, never the
+ * incoming stance name. Both clearance and final IK use these sockets. */
+export function carryShoulders(support:THREE.Vector3,primary:THREE.Vector3){
+ const socket=(i:0|1,hand:THREE.Vector3)=>{
+  const base=COMPACT_SHOULDERS[i],distance=hand.distanceTo(base);
+  const travel=Math.min(i===0?4.8:2,distance-18.8);
+  if(travel>0)return base.clone().lerp(hand,travel/distance);
+  if(distance<7&&distance>.01)return base.clone().lerp(hand,Math.max(-1.4,distance-7)/distance);
+  return base;
+ };
+ return [socket(0,support),socket(1,primary)] as [THREE.Vector3,THREE.Vector3];
+}
