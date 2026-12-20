@@ -2,7 +2,7 @@
  * are used by live recording, replay and the gait lab.
  * This controller never moves the motor; unreachable paths produce a
  * diagnostic request instead of silently stalling a planted shoe. */
-import {createFootstepScheduler,safePlantPoint,type FootstepScheduler,
+import {createFootstepScheduler,safePlantPoint,classifyPlant,type FootstepScheduler,
   type FootstepInput,type FootTarget} from './breach-footsteps.ts';
 import {horizontalLegReach,LEG_HIP_SIDE}
   from './breach-leg-geometry.ts';
@@ -116,9 +116,25 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
       input.gait==='walk'&&input.posture==='stand'&&input.injury<2?
       {...input,correctiveTransfer:true}:input;
     let landing=hybridLanding(stepInput,index,s.feet[1-index],foot,mode,s.pelvisYaw);
+    let recovered=false;
+    // A leaf or traversal can cut the old contact off from every legal
+    // swing. Only reclaim an already unreachable, stationary anchor.
+    // Start the recorded swing at the same local plant used by playback
+    // for a lost contact. Never move the supporting or airborne boot.
+    if(!landing.valid&&input.footSwingAllowed&&foot.phase==='planted'&&
+       classifyPlant(input.position,foot.plantedAt)!=='valid'){
+      const local=safePlantPoint(input,index);
+      if(input.footSwingAllowed(local,local,input.rootYaw,input.rootYaw)){
+        const retry=hybridLanding(stepInput,index,s.feet[1-index],
+          {...foot,plantedAt:local,worldYaw:input.rootYaw},mode,s.pelvisYaw);
+        if(retry.valid){
+          foot.plantedAt=local;foot.worldYaw=input.rootYaw;landing=retry;recovered=true;
+        }
+      }
+    }
     // An obstructed corrective step must not starve the opposite boot.
     // A committed airborne step is still never cancelled or rescheduled.
-    const noProgress=request.reason==='settle'&&distance(landing.position,foot.plantedAt)<.5&&
+    const noProgress=!recovered&&request.reason==='settle'&&distance(landing.position,foot.plantedAt)<.5&&
       Math.abs(angleDifference(foot.worldYaw,landing.targetYaw))<.05;
     if(noProgress)landing.valid=false;
     if(!landing.valid){
@@ -176,10 +192,15 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   s.lastFacing=facing;s.lastYaw=input.rootYaw;
   // A2.3: stationary turns cannot swivel the hips through two unmoving
   // planted boots. Use their real, fixed-step corrective replant yaws.
+  const supportedYaw=(i:0|1)=>{
+    const planted=s.feet[i].worldYaw;
+    return result[i].contact?planted:
+      planted+clamp(angleDifference(planted,result[i].worldYaw),-.30,.30);
+  };
   const nextYaw=supportedPivotYaw(s.pelvisYaw,input.rootYaw,
-    // Use planted boot yaw as the support authority. The eased approach
-    // absorbs touchdown corrections without anticipating an airborne boot.
-    s.feet[0].worldYaw,s.feet[1].worldYaw,
+    // Follow the actual swing continuously instead of waiting for a
+    // full yaw increment at touchdown. Planted boots retain their yaw.
+    supportedYaw(0),supportedYaw(1),
     travelled<.04&&input.speed<6,input.turnSide);
   // Limit twist against the actual stance, including the moving boot.
   // Let the next swing open the stance instead of rotating both hips

@@ -109,7 +109,10 @@ export type ContactValidity='valid'|'nonfinite-anchor'|'outside-center-reach';
 /** A single coarse boundary check. This is NOT the final anatomical IK
  * reach constraint, nor an environmental clearance test. */
 export function classifyContactAnchor(position:GroundPoint,foot:FootTarget):ContactValidity{
- const gap=distance(position,foot.position);
+ return classifyPlant(position,foot.position);
+}
+export function classifyPlant(position:GroundPoint,plant:GroundPoint):ContactValidity{
+ const gap=distance(position,plant);
  return !Number.isFinite(gap)?'nonfinite-anchor':
    gap>=horizontalLegReach()+LEG_HIP_SIDE+1.5?'outside-center-reach':'valid';
 }

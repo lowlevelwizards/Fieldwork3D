@@ -4,8 +4,8 @@
  * an already committed body orientation. Standalone lab calls remain valid. */
 import type {Session,TeamActor} from './breach-game.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
-import {pointToSegment,doorLeafSegment} from './breach-core.ts';
-import {assessPivotFootClearance,selectPivotEpisode,committedPivotDelta} from './breach-pivot-episode.ts';
+import {segmentsCross,pointToSegment,doorLeafSegment} from './breach-core.ts';
+import {PIVOT_RETARGET_BAND,PIVOT_TIE_BAND,assessPivotFootClearance,selectPivotEpisode,committedPivotDelta} from './breach-pivot-episode.ts';
 import {angleDifference,interruptsWatch} from './breach-plan.ts';
 export type FacingOwner='physical'|'danger'|'attention'|'travel'|'combat';
 type TurnFrame={active:boolean;start:number;owner:FacingOwner|null;spent:boolean;committed:boolean;dt:number;goal:number|null;delta:number};
@@ -119,8 +119,8 @@ export function rotate(a:TeamActor,goal:number,dt:number,s?:Session,owner:Facing
   // The near-180 decision is made once, on a REAL fixed simulation tick.
   // Every ordinary sub-180 turn still follows the shortest arc.
   let clearance={left:0,right:0};
-  if(s&&a.velocity<8&&Math.abs(delta)>Math.PI-.22&&
-     !a.pivotEpisode){
+  if(s&&a.velocity<8&&Math.abs(delta)>=Math.PI-PIVOT_TIE_BAND&&
+     (!a.pivotEpisode||Math.abs(angleDifference(a.pivotEpisode.goal,goal))>=PIVOT_RETARGET_BAND)){
     const world=sessionWorldGeometry(s);
     clearance=assessPivotFootClearance(a.p,a.heading,p=>{
       if(!world.passable(p,2.4))return false;
@@ -131,6 +131,18 @@ export function rotate(a:TeamActor,goal:number,dt:number,s?:Session,owner:Facing
         !s.civilians.some(other=>other.health>0&&
         Math.hypot(p.x-other.p.x,p.y-other.p.y)<7);
     });
+    // At a half-turn both boots can fit even while one arc faces
+    // directly into a wall. Prefer the open side of the body sweep.
+    if(a.side==='blue'&&owner==='attention'){
+      const x=-Math.sin(a.heading)*12,y=Math.cos(a.heading)*12;
+      const blocked=(side:number)=>{
+        const ray={a:a.p,b:{x:a.p.x+x*side,y:a.p.y+y*side}};
+        return world.walls.some(w=>segmentsCross(ray,w))||
+          s.doors.some(d=>segmentsCross(ray,doorLeafSegment(d)));
+      };
+      if(blocked(1))clearance.left-=8;
+      if(blocked(-1))clearance.right-=8;
+    }
   }
   a.pivotEpisode=selectPivotEpisode(a.heading,goal,
     clearance,a.pivotEpisode??null);
