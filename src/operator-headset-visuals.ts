@@ -22,8 +22,18 @@ function cup(root:T.Group,name:string,material:T.Material,at:Point,depth:number,
  geo.translate(0,0,-depth/2);geo.rotateY(Math.PI/2);
  const mesh=new T.Mesh(geo,material);mesh.name=name;mesh.position.set(...at);root.add(mesh);
 }
-const oval:readonly Point[]=[[0,1.69,.55],[0,1.15,1.22],[0,-.85,1.27],[0,-1.63,.51],[0,-1.63,-.57],[0,-.86,-1.3],[0,1.06,-1.18],[0,1.69,-.55]];
-const slab:readonly Point[]=[[0,1.89,1.25],[0,-.75,1.25],[0,-.75,.82],[0,-1.91,.82],[0,-1.91,-1.24],[0,1.89,-1.24]];
+// Three readable silhouettes: open hook, broad drum, upright slab.
+const hook:readonly Point[]=[
+ [0,1.30,-.88],[0,1.30,.67],[0,.79,1.05],[0,-1.07,1.05],
+ [0,-1.07,.04],[0,.69,.04],[0,.69,-.88]
+];
+const oval:readonly Point[]=[
+ [0,1.91,.78],[0,1.18,1.70],[0,-1.08,1.70],[0,-1.91,.78],
+ [0,-1.91,-.80],[0,-1.08,-1.70],[0,1.18,-1.70],[0,1.91,-.80]
+];
+const slab:readonly Point[]=[
+ [0,2.02,1.54],[0,-1.54,1.54],[0,-2.08,1.01],[0,-2.08,-1.61],[0,2.02,-1.61]
+];
 export function createHeadsetArt(id:HeadsetId){
  const art=new T.Group();art.name='headset-art-'+id;
  const dark=mat(0x25292a),trim=mat(0x424849);
@@ -31,28 +41,24 @@ export function createHeadsetArt(id:HeadsetId){
  const headband=new T.Group(),mounts=new T.Group();
  headband.name='headset-crown-band';mounts.name='headset-yokes';
  if(id==='radio-hook'){
-  box(art,'ear-receiver',dark,[-4.08,2.96,.95],[.54,1.27,.80]);
-  bar(art,'hook-back',trim,[-4.15,3.08,1.17],[-4.25,4.23,1.09],.27);
-  bar(art,'hook-top',trim,[-4.25,4.23,1.09],[-4.31,4.49,.38],.27);
-  bar(art,'hook-front',trim,[-4.31,4.49,.38],[-4.30,3.87,.06],.27);
-  bar(art,'cable',dark,[-4.05,2.45,1.19],[-3.97,1.18,1.64],.17);
-  bar(art,'cable-to-collar',dark,[-3.97,1.18,1.64],[-3.05,.08,1.69],.17);
+  cup(art,'ear-receiver',dark,[-4.29,3.35,.49],.94,hook);
+  // A short dark tab suggests the lead without a wire dangling in silhouette.
+  bar(art,'lead-tab',trim,[-4.20,2.33,1.08],[-4.11,1.64,1.33],.38,.45);
  }else{
   const active=id==='active-comms',profile=active?slab:oval;
   for(const side of [-1,1]){
-   cup(art,'ear-cushion',dark,[side*4.11,2.79,.24],.34,profile);
-   cup(art,'ear-shell',shell,[side*(active?4.72:4.64),2.79,.24],active?.98:.84,
-    profile.map(([,y,z])=>[0,y*.91,z*.91]));
-   if(active)box(art,'microphone-block',trim,[side*5.24,3.71,-.57],[.16,.58,.63]);
-   bar(mounts,'short-yoke',trim,[side*5.15,3.52,.76],[side*4.35,5.98,.53],.33);
+   cup(art,'ear-cushion',dark,[side*4.22,2.76,.20],.53,profile);
+   cup(art,'ear-shell',shell,[side*(active?4.97:4.94),2.76,.20],active?1.28:1.23,
+    profile.map(([,y,z])=>[0,y*.94,z*.94]));
+   bar(mounts,'short-yoke',dark,[side*5.21,3.92,.72],[side*4.55,6.21,.48],
+    active?.68:.81,active?.99:1.30);
   }
-  const z=active?.63:.37,depth=active?.69:1.29;
-  const arch:Point[]=[[-4.33,5.74,z],[-3.62,7.32,z],[3.62,7.32,z],[4.33,5.74,z]];
-  for(let i=0;i<3;i++)bar(headband,'crown-strap',dark,arch[i],arch[i+1],.40,depth);
+  const z=active?.58:.35,depth=active?1.26:1.85;
+  const arch:Point[]=[[-4.51,6.06,z],[-3.61,7.72,z],[3.61,7.72,z],[4.51,6.06,z]];
+  for(let i=0;i<3;i++)bar(headband,'crown-strap',dark,arch[i],arch[i+1],.65,depth);
   if(active){
-   bar(art,'boom-stem',dark,[-5.14,2.30,-.64],[-5.06,1.47,-3.38],.32);
-   bar(art,'boom-elbow',dark,[-5.06,1.47,-3.38],[-4.34,1.46,-4.04],.31);
-   box(art,'boom-capsule',trim,[-4.17,1.46,-4.13],[.64,.62,.67]);
+   bar(art,'boom-stem',dark,[-5.42,2.43,-.74],[-5.16,1.82,-3.26],.57,.61);
+   box(art,'boom-capsule',dark,[-5.05,1.82,-3.36],[.78,.75,.86]);
   }
   art.add(headband,mounts);
  }
@@ -73,9 +79,9 @@ export function fitHeadsetArt(model:ReturnType<typeof createHeadsetArt>,id:Heads
    const s=side==='left'?-1:1,frame=arcFrontAccessoryFrame(head,side);
    const anchor=frame.position.clone();
    if(!covered)anchor.x-=s*.08;
-   const bracket=box(group,'rail-shoe',dark,anchor.toArray(),[.48,.80,1.30]);
-   bracket.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(frame.normal,frame.up,frame.right.clone().negate()));
-   bar(group,'rail-drop-arm',dark,anchor.toArray(),[s*5.32,3.31,.60],.41,.54);
+   const bracket=box(group,'rail-shoe',dark,anchor.toArray(),[1.52,.94,.66]);
+   bracket.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(frame.right,frame.up,frame.normal));
+   bar(group,'rail-drop-arm',dark,anchor.toArray(),[s*5.43,3.65,.66],.67,.78);
   }
   model.art.add(group);model.rail.set(railKey,group);
  }
