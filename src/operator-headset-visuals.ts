@@ -1,8 +1,9 @@
 /** Compact costume meshes in canonical head space: -Z forward, -X left. */
 import * as T from 'three';
-import {arcFrontAccessoryFrame} from './operator-helmet-field-rails.ts';
+import {arcHeadsetAccessoryFrame} from './operator-helmet-field-rails.ts';
 import {HEADSET_COLORS,headsetColors,headsetRailShell,type HeadsetColor,type HeadsetId} from './operator-headset-catalog.ts';
 type Point=[number,number,number];
+const EAR_SEAT_Z=.70; // Positive is rearward in head space.
 const mat=(hex:number)=>new T.MeshStandardMaterial({color:hex,roughness:.88,flatShading:true});
 function box(root:T.Group,name:string,material:T.Material,at:Point,size:Point){
  const mesh=new T.Mesh(new T.BoxGeometry(...size),material);
@@ -48,38 +49,39 @@ function crownBand(root:T.Group,material:T.Material,z:number,depth:number){
 export function createHeadsetArt(id:HeadsetId){
  const art=new T.Group();art.name='headset-art-'+id;
  const dark=mat(0x25292a),rubber=mat(0x373d3c);
- const shell=id==='radio-hook'?dark:mat(HEADSET_COLORS.black.hex);
- const headband=new T.Group(),mounts=new T.Group();
+ const shell=mat(HEADSET_COLORS.black.hex);
+ const headband=new T.Group(),mounts=new T.Group(),seat=new T.Group();
+ seat.name='headset-ear-seat';seat.position.z=EAR_SEAT_Z;art.add(seat);
  headband.name='headset-crown-band';mounts.name='headset-yokes';
  if(id==='radio-hook'){
-  cup(art,'ear-hook',rubber,[-4.30,3.49,.45],.70,
+  cup(seat,'ear-hook',rubber,[-4.30,3.49,.45],.70,
    hook.map(([,y,z])=>[0,y*.90,z*.90]));
-  box(art,'ear-receiver',dark,[-4.44,2.87,1.04],[.96,1.16,1.06]);
-  bar(art,'radio-lead',dark,[-4.38,2.37,1.23],[-4.12,1.53,1.59],.34,.36);
+  box(seat,'ear-receiver',shell,[-4.44,2.87,1.04],[.96,1.16,1.06]);
+  bar(seat,'radio-lead',dark,[-4.38,2.37,1.23],[-4.12,1.53,1.59],.34,.36);
  }else{
   const active=id==='active-comms',profile=active?slab:drum;
   for(const side of [-1,1]){
    // Show the soft pad as a single dark layer, not a decorative outline.
-   cup(art,'ear-cushion',dark,[side*4.28,2.73,.23],.83,profile);
-   cup(art,'ear-shell',shell,[side*(active?4.97:4.92),2.73,.23],active?1.26:1.16,
+   cup(seat,'ear-cushion',dark,[side*4.28,2.73,.23],.83,profile);
+   cup(seat,'ear-shell',shell,[side*(active?4.97:4.92),2.73,.23],active?1.26:1.16,
     profile.map(([,y,z])=>[0,y*.93,z*.94]));
    bar(mounts,'short-yoke',rubber,[side*5.08,4.31,active?.54:.24],[side*4.57,5.97,.38],
     active?.67:.76,active?.94:1.32);
   }
-  crownBand(headband,dark,.40,active?1.13:1.64);
+  crownBand(headband,dark,.40,active?1.94:2.36);
   if(active){
    // The stepped pivot and blunt mic distinguish comms from hearing protection.
-   box(art,'boom-pivot',rubber,[-5.61,2.89,-.91],[.41,.90,.93]);
-   bar(art,'boom-stem',dark,[-5.70,2.69,-1.06],[-5.44,2.06,-3.41],.43,.52);
-   box(art,'boom-capsule',rubber,[-5.38,2.03,-3.53],[.75,.68,.89]);
+   box(seat,'boom-pivot',rubber,[-5.61,2.89,-.91],[.41,.90,.93]);
+   bar(seat,'boom-stem',dark,[-5.70,2.69,-1.06],[-5.44,2.06,-3.41],.43,.52);
+   box(seat,'boom-capsule',rubber,[-5.38,2.03,-3.53],[.75,.68,.89]);
   }
-  art.add(headband,mounts);
+  seat.add(headband,mounts);
  }
  return {art,shell,headband,mounts,rail:new Map<string,T.Group>()};
 }
 export function fitHeadsetArt(model:ReturnType<typeof createHeadsetArt>,id:HeadsetId,
  color:HeadsetColor|undefined,head:string,rail:boolean,covered:boolean){
- if(id!=='radio-hook')model.shell.color.setHex(HEADSET_COLORS[color&&headsetColors(id).includes(color)?color:'black'].hex);
+ model.shell.color.setHex(HEADSET_COLORS[color&&headsetColors(id).includes(color)?color:'black'].hex);
  const mounted=id==='active-comms'&&rail&&headsetRailShell(head);
  model.headband.visible=!mounted&&!headsetRailShell(head);
  model.mounts.visible=!mounted;
@@ -89,12 +91,12 @@ export function fitHeadsetArt(model:ReturnType<typeof createHeadsetArt>,id:Heads
   const group=new T.Group();group.name='headset-rail-adapter';
   const dark=mat(0x363b3c);
   for(const side of ['left','right'] as const){
-   const s=side==='left'?-1:1,frame=arcFrontAccessoryFrame(head,side);
+   const s=side==='left'?-1:1,frame=arcHeadsetAccessoryFrame(head,side);
    const anchor=frame.position.clone();
    if(!covered)anchor.x-=s*.08;
-   const bracket=box(group,'rail-shoe',dark,anchor.toArray(),[1.36,.86,.66]);
+   const bracket=box(group,'rail-shoe',dark,anchor.toArray(),[1.18,1.03,.62]);
    bracket.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(frame.right,frame.up,frame.normal));
-   bar(group,'rail-drop-arm',dark,anchor.toArray(),[s*5.39,4.08,.57],.67,.85);
+   bar(group,'rail-drop-arm',dark,anchor.toArray(),[s*5.39,4.08,.57+EAR_SEAT_Z],.67,.85);
   }
   model.art.add(group);model.rail.set(railKey,group);
  }

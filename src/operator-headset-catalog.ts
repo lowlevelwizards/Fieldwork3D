@@ -7,7 +7,7 @@ export const HEADSET_NAMES:Record<HeadsetId,string>={
  'radio-hook':'Radio Earpiece','passive-defenders':'Passive Ear Defenders','active-comms':'Active Comms'
 };
 export const HEADSET_COLORS={
- black:{label:'Black',hex:0x323739},orange:{label:'Safety Orange',hex:0xd47331},
+ black:{label:'Black',hex:0x323739},orange:{label:'Safety Orange',hex:0xdf792f},
  olive:{label:'Olive',hex:0x686d47},coyote:{label:'Coyote',hex:0x947951}
 } as const;
 export type HeadsetColor=keyof typeof HEADSET_COLORS;

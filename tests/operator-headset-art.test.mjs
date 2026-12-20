@@ -4,7 +4,9 @@ import {createOperatorRig} from '../src/breach-operator-rig.ts';
 import {updateOperatorAppearance} from '../src/breach-operator-appearance.ts';
 import {readWardrobe,resolvedWardrobe,wardrobeItemsForSlot} from '../src/operator-wardrobe-data.ts';
 import {bareLabEquipment} from '../src/operator-lab-baseline.ts';
-import {HEADSET_IDS,HEADSET_COLORS,headsetRailAvailable} from '../src/operator-headset-catalog.ts';
+import {HEADSET_IDS,HEADSET_COLORS,headsetColors,headsetRailAvailable} from '../src/operator-headset-catalog.ts';
+import {arcFrontAccessoryFrame,arcHeadsetAccessoryFrame} from '../src/operator-helmet-field-rails.ts';
+import {createHeadsetArt,fitHeadsetArt} from '../src/operator-headset-visuals.ts';
 import {studioHeadAccessoryGroups} from '../src/studio/head-accessory-model.ts';
 test('catalog has only three art families, and unrecognized saved styles clear only that slot',()=>{
  assert.deepEqual(wardrobeItemsForSlot('headset').map(item=>item.id),['comms-none',...HEADSET_IDS]);
@@ -38,4 +40,31 @@ test('colors are shared with the previews; mounted active cups are the same item
  assert.equal(entries.find(g=>g.id==='headset-mount').choices.find(c=>c.id==='rail').disabled,true);
  assert.equal(entries.find(g=>g.id==='headset-color').choices.find(c=>c.selected).id,'coyote');
  r.dispose();
+});
+
+test('rear-set headset silhouettes, rear rail shoes and item-specific swatches agree',()=>{
+ const palettes=[['black'],['black','orange'],['black','olive','coyote']];
+ for(const [index,id] of HEADSET_IDS.entries()){
+  const model=createHeadsetArt(id);
+  assert.deepEqual(headsetColors(id),palettes[index]);
+  const seat=model.art.getObjectByName('headset-ear-seat');
+  assert.ok(seat.position.z>0&&seat.position.z<1);
+  for(const color of palettes[index]){
+   fitHeadsetArt(model,id,color,'bare',false,false);
+   assert.equal(model.shell.color.getHex(),HEADSET_COLORS[color].hex);
+  }
+  fitHeadsetArt(model,id,'black','bare',false,false);
+  if(id!=='radio-hook')assert.ok(model.headband.getObjectByName('crown-strap').geometry.parameters.options.depth>=1.9);
+  if(id==='active-comms'){
+   for(const shell of ['mich-2001','mich-2002']){
+    fitHeadsetArt(model,id,'olive',shell,true,true);
+    const shoes=model.rail.get(shell+':true').children.filter(o=>o.name==='rail-shoe');
+    for(const [index,side] of ['left','right'].entries()){
+     const rear=arcHeadsetAccessoryFrame(shell,side);
+     assert.ok(rear.position.z>arcFrontAccessoryFrame(shell,side).position.z+1);
+     assert.ok(shoes[index].position.distanceTo(rear.position)<.001);
+    }
+   }
+  }
+ }
 });
