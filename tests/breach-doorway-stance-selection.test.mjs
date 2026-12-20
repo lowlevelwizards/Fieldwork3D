@@ -40,15 +40,16 @@ test('a jamb intersecting the real off-center assembly cannot be ignored',()=>{
  assert.equal(probe(input,blocked).blocked,true);
 });
 
-test('passive posture can use a high or low fit before tucking; active aim never inherits it',()=>{
- for(const [yaw,wall,mode] of [[0,span(22,60,-8),'high'],[-.5,span(7,-60,4),'low']]){
+test('a usable tuck precedes either passive tilt and active aim never inherits a tilt',()=>{
+ for(const [yaw,wall] of [[0,span(22,60,-8)],[-.5,span(7,-60,4)]]){
   const sample={...input,weapon:'carbine',aim:0,weaponYaw:yaw};
   const result=probe(sample,[wall]);
-  assert.equal(result.carryOverride,mode);
-  assert.equal(result.compression,0);
+  assert.equal(result.carryOverride,'short');
+  assert.ok(result.compression>0&&result.compression<=1);
   assert.equal(result.blocked,false);
-  assert.ok(result.carryBlend>0);
-  const exact=muzzleAtShot({...sample,carryOverride:mode,carryFrom:result.carryFrom,carryBlend:result.carryBlend});
+  assert.equal(result.carryBlend,undefined);
+  const exact=muzzleAtShot({...sample,carryOverride:'short',shortFrom:result.shortFrom,
+   shortRoute:result.shortRoute,shortCompression:result.compression});
   assert.deepEqual([result.muzzle.x,result.muzzle.y,result.muzzle.z],[exact.x,exact.y,exact.z]);
   const aimed=probe({...sample,aim:.82,threatRange:50,handlingIntent:'engage'},[wall]);
   assert.notEqual(aimed.carryOverride,'high');
