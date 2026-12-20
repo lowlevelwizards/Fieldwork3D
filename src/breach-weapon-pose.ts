@@ -515,7 +515,8 @@ function fitWeaponPoseLegacy(input:WeaponPoseInput):WeaponFit{
     const world=(point:THREE.Vector3)=>point.applyQuaternion(q).add(origin);
     // Automatic clearance can slide the support hand inward. An explicit
     // reference pose retains its authored fore-end socket throughout.
-    const compact=input.shortRoute||input.aimBlend!==undefined?weaponGrips(input.weapon,input.configuration,'short'):data;
+    const compact=!input.configuration||input.shortRoute||input.aimBlend!==undefined?
+      weaponGrips(input.weapon,input.configuration,'short'):data;
     const offsets=resolveRuntimeContacts(input.weapon,input.configuration)?.contacts;
     const f=offsets?.firing??[0,0,0],h=offsets?.support??[0,0,0];
     const primary=input.visualCompact?world(local(from.primary)):world(local(from.primary).lerp(

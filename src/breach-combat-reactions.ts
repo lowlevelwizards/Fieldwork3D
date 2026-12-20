@@ -62,6 +62,8 @@ const MUZZLE_PATTERNS:readonly CorrectionPattern[]=[
 export type FireCorrectionRequest='friendly'|'muzzle'|'posture'|'watch';
 const FORWARD=pattern(0,-1,'forward');
 const LOCAL_LENGTHS=[4,7,10] as const;
+export const WATCH_STEP_LIMIT=16;
+const WATCH_LENGTHS=[...LOCAL_LENGTHS,13,WATCH_STEP_LIMIT] as const;
 const WATCH_PATTERNS=FRIENDLY_PATTERNS.slice(0,2);
 const LOCAL_PATTERNS=[...WATCH_PATTERNS,pattern(0,1,'back'),FORWARD];
 const LIVE_MUZZLE_PATTERNS=[...MUZZLE_PATTERNS,FORWARD];
@@ -71,7 +73,7 @@ export function choosePhysicalCorrection(p:Pt,aimYaw:number,
  if(combatCostDiagnosticsEnabled)combatCostCounts.correctionSearches++;
  let tests=0;
  const lateral={x:-Math.sin(aimYaw),y:Math.cos(aimYaw)};
- const lengths=reason==='posture'||reason==='watch'?LOCAL_LENGTHS:reason==='friendly'?FRIENDLY_LENGTHS:MUZZLE_LENGTHS;
+ const lengths=reason==='watch'?WATCH_LENGTHS:reason==='posture'?LOCAL_LENGTHS:reason==='friendly'?FRIENDLY_LENGTHS:MUZZLE_LENGTHS;
  const patterns=reason==='watch'||reason==='posture'?LOCAL_PATTERNS:reason==='friendly'?FRIENDLY_PATTERNS:
    allowForward?LIVE_MUZZLE_PATTERNS:MUZZLE_PATTERNS;
  const forward={x:Math.cos(aimYaw),y:Math.sin(aimYaw)};
@@ -79,6 +81,7 @@ export function choosePhysicalCorrection(p:Pt,aimYaw:number,
  // option adds forward, and only in the short-step band.
  for(const length of lengths){
   for(const candidate of patterns){
+   if(reason==='watch'&&length>10&&candidate.kind==='back')continue;
    if(candidate.kind==='forward'&&(length<4||length>10))continue;
    const next={
     x:p.x+(lateral.x*candidate.side-forward.x*candidate.back)*

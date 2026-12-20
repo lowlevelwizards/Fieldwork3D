@@ -116,3 +116,24 @@ test('editing the held marker in place invalidates the existing correction lease
   assert.strictEqual(actor.aimInstruction,instruction);
  }finally{activateSite(site);}
 });
+
+test('WATCH clears a corner beyond a free muzzle with a lean or a bounded two-step adjustment',()=>{
+ try{
+  for(const y of [100,104,112]){
+   const {s,actor,instruction}=prepared([{a:p(195,y),b:p(195,190)}]);
+   assert.ok(probe(s,actor).muzzle.x<195);
+   stepSession(s,1/30);
+   const goal=actor.fireRetreatTarget;
+   if(y===104)assert.deepEqual(goal,p(150,94));
+   else assert.equal(goal,null);
+   for(let i=0;i<75;i++)stepSession(s,1/30);
+   if(goal)assert.ok(Math.hypot(actor.p.x-goal.x,actor.p.y-goal.y)<1);
+   else assert.deepEqual(actor.p,origin);
+   if(y===112)assert.ok(actor.aimSideOffset< -1);
+   assert.equal(actor.fireRetreatTarget,null);
+   assert.equal(actor.aimInstruction,instruction);
+   assert.equal(actor.shots,0);
+   assert.deepEqual(actor.plan,[]);
+  }
+ }finally{activateSite(site);}
+});

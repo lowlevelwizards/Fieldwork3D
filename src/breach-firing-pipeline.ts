@@ -467,9 +467,9 @@ function updateContextualCrouch(s:Session,a:TeamActor):void{
  }
 }
 /** Move the avatar, not just the render rig, when a stationary authored
- * WATCH needs a tuck. This only judges carry clearance, never a shot lane. */
+ * WATCH cannot clear a nearby edge. This never authorizes a shot. */
 
-const checkedWatchStep=new WeakMap<TeamActor,{watch:TeamActor['aimInstruction'];at:Pt;revision:number}>();
+const checkedWatchStep=new WeakMap<TeamActor,{watch:TeamActor['aimInstruction'];at:Pt;revision:number;bearing:number;retry:number}>();
 function tryWatchClearanceStep(s:Session,a:TeamActor):void{
  const watch=a.aimInstruction,n=a.plan[0];
  if(!s.started||a.side!=='blue'||a.health<=0||a.surrendered||!playerAimInstruction(watch)||
@@ -484,17 +484,28 @@ function tryWatchClearanceStep(s:Session,a:TeamActor):void{
  if(bearing===null||Math.abs(angleDifference(a.heading,bearing))>.38||
     Math.abs(angleDifference(a.weaponYaw,boundedAttentionBearing(a.heading,bearing)))>.12)return;
  const prior=checkedWatchStep.get(a);
- if(prior?.watch===watch&&d(prior.at,a.p)<12&&prior.revision===s.objectRevision)return;
- checkedWatchStep.set(a,{watch,at:{...a.p},revision:s.objectRevision});
+ if(prior?.watch===watch&&d(prior.at,a.p)<1&&prior.revision===s.objectRevision&&
+    Math.abs(angleDifference(prior.bearing,bearing))<.04&&s.seconds<prior.retry)return;
+ const check={watch,at:{...a.p},revision:s.objectRevision,bearing,retry:s.seconds+.45};
+ checkedWatchStep.set(a,check);
  const world=sessionWorldGeometry(s),friends=watchCorrectionBodies(s,a);
  const current=watchCorrectionPlacement(s,a,world,watch,a.p,friends);
  // An easy shoulder offset or pullback does not justify moving the feet.
  // Do not walk around a person just to make an idle display barrel straighter.
- if(watchCorrectionReady(current)||current.blocker==='friendly'||
-   !(current.visualCompact||current.progressiveReady||current.blocked))return;
- const clearCarry=(at:Pt)=>watchCorrectionReady(watchCorrectionPlacement(s,a,world,watch,at,friends));
+ if(watchCorrectionReady(current)){check.retry=Infinity;return;}
+ if(current.blocker==='friendly'||
+   !(current.cornerBlocked||current.visualCompact||current.progressiveReady||current.blocked))return;
+ if(current.cornerBlocked&&a.aimSideTarget){
+   const lean=watchCorrectionPlacement(s,a,world,watch,a.p,friends,a.aimSideTarget);
+   if(!lean.laneBlocked&&watchCorrectionReady(lean))return;
+ }
+ const clearCarry=(at:Pt)=>{
+   const fit=watchCorrectionPlacement(s,a,world,watch,at,friends);
+   return watchCorrectionReady(fit)&&(!current.cornerBlocked||!fit.laneBlocked);
+ };
  const correction=choosePhysicalCorrection(a.p,bearing,'watch',
-  next=>correctionMotorClear(a,next,s,world),next=>{
+  (next,kind)=>(!current.cornerBlocked||kind!=='back'&&kind!=='forward')&&
+    correctionMotorClear(a,next,s,world),next=>{
   // Test both the physical settle radius and the exact destination.
   const fraction=1-.9/d(a.p,next);
   const landing={x:a.p.x+(next.x-a.p.x)*fraction,y:a.p.y+(next.y-a.p.y)*fraction};
@@ -502,7 +513,7 @@ function tryWatchClearanceStep(s:Session,a:TeamActor):void{
  });
  if(correction){
   commitClearanceStep(s,a,correction,null,true);
-  rememberWatchCorrection(s,a,watch);
+  rememberWatchCorrection(s,a,watch,current.cornerBlocked);
  }
 }
 /** A3.2: an authored LOOK/WATCH can physically sight down an empty
@@ -524,7 +535,7 @@ function updatePassiveWatchMicroAim(s:Session,a:TeamActor):void{
     watch.angle:watch.point?
     angle(a.p,watch.point):a.weaponYaw;
  const friends=collectFriendlySafetyBodies(team(s),a);
- if(!friends.length){a.aimSideTarget=0;return;}
+
  const world=sessionWorldGeometry(s);
  const clear=(offset:number)=>{
   const candidate=weaponClearance({x:a.p.x,z:a.p.y,
