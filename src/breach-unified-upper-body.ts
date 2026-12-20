@@ -127,7 +127,7 @@ export function cachedSupportUpperBody(rig:object,p:SupportGripRequest):
 /** HA22 settled passive firearm placement. Once per immutable assembly,
  * handling and armor, never per footfall. No candidate torso assist.
  * A handling transition still owns its explicit rigid fit interpolation. */
-type PassiveFitKey={weapon:WeaponId;configuration?:WeaponConfiguration;handling:Handling;armorPush:number;shoulderOffset?:number;shoulderPullback?:number};
+type PassiveFitKey={weapon:WeaponId;configuration?:WeaponConfiguration;handling:Handling;armorPush:number;shoulderOffset?:number;shoulderPullback?:number;displayLateralClearance?:boolean};
 const passiveFitCache=new WeakMap<object,{key:PassiveFitKey;fit:WeaponFit;revision:number}>();
 export function settledPassiveFit(owner:object,p:PassiveFitKey):WeaponFit{
  const cached=passiveFitCache.get(owner);
