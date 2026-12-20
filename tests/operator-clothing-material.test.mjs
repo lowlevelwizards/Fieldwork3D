@@ -63,13 +63,13 @@ test('Gorka jacket and trouser swatches agree; prints and inserts are exclusive'
   assert.notEqual(r.colors.get(mountainLegCanvas).getHex(),r.colors.get(mountainLegPanel).getHex());
  }finally{r.dispose();}
 });
-test('track stripes follow both limb segments; tank top replaces rather than overlays the torso',()=>{
+test('track stripes follow both limb segments; tank top keeps the original torso',()=>{
  const r=createOperatorRig('rook','blue');
  try{
   const w=style('top','tank-top',style('trousers','track-pants'));
   poseOperator(r,{...base,wardrobe:w},0);
-  assert.equal(r.visualKit.baseTorso.visible,false);
-  assert.ok(r.visualKit.casualShirts.cuts['tank-top'].torso.visible);
+  assert.equal(r.visualKit.baseTorso.visible,true);
+  assert.equal(r.visualKit.casualShirts.cuts['tank-top'].torso.children.length,0);
   const groups=r.visualKit.wardrobeBody.trousers['track-pants'];
   assert.deepEqual(groups.map(g=>g.parent),r.feet.flatMap(f=>[f.upper,f.lower]));
   assert.ok(groups.every(g=>g.visible&&g.children[0].material.color.getHex()===0xf7f7f4));
