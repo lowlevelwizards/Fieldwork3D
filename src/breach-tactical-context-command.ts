@@ -291,12 +291,15 @@ export function dispatchTacticalContextCommand(input:{
    return finish(accepted,'SELECTED ORDER NO LONGER AVAILABLE',
      accepted?{clearSelection:true,clearDoorFocus:true}:{});
   }
+  case 'ctxPeek':
+  case 'ctxDoorGlass':
   case 'ctxOpen':
   case 'ctxClose':
   case 'ctxKick':
    return finish(!!door&&doorAtNode(state,selected,door.id,
-     action==='ctxOpen'?'open':action==='ctxClose'?'close':'kick',
-     node&&distance(node.p,doorCenter(door))<=43?node.id:undefined),
+     action==='ctxKick'?'kick':action==='ctxClose'?'close':'open',
+     node&&distance(node.p,doorCenter(door))<=43?node.id:undefined,
+     action==='ctxPeek'?'peek':action==='ctxDoorGlass'?'glass':undefined),
      'DOOR NOT REACHABLE FROM THAT POINT',
      {clearDoorFocus:true,dismissDoorId:door?.id??null});
   default:return {handled:false};

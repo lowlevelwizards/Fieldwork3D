@@ -61,7 +61,16 @@ export function chooseDefense(origin:Pt,threat:Pt,doors:Door[],
       allyConflict:occupancy,nearDoor:doorHazard>25,approachExposed:!originProtected&&travel>85};
     // A clear lane is an upper bound for either scoring purpose. A candidate
     // which cannot beat the current winner cannot benefit from a costly ray.
-    const upper=coverScore(facts,policy.purpose)+span+facing;
+    // Reward a distinct line of fire alongside a nearby ally. Retain
+    // the existing cover, friendly-fire, sweep and travel constraints.
+    const flank=policy.requireFiringLane&&!occupancy&&range>30&&travel>12&&
+      peers.some(peer=>{
+        const q=peer.defense??peer.p,otherRange=dist(q,threat);
+        return otherRange>30&&dist(origin,q)<150&&
+          Math.abs((p.x-threat.x)*(q.y-threat.y)-(p.y-threat.y)*(q.x-threat.x))>
+          .42*range*otherRange;
+      })?34:0;
+    const upper=coverScore(facts,policy.purpose)+span+facing+flank;
     if(upper<=score)continue;
     const lane=assessFireLane(p,26,threat,policy.targetHeight??32,fixtures,walls,doors,bodies);
     const firingValue=lane.blocker==='clear';

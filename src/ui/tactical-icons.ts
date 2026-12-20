@@ -225,6 +225,8 @@ Object.assign(FIELDWORK_ICON_FAMILY,{
 });
 const aliases:Record<string,string>={
   "ctxResumeEntry": "openDoor",
+  "ctxPeek": "openDoor",
+  "ctxDoorGlass": "windowBreak",
   "ctxOpen": "openDoor",
   "ctxDoor": "doorActions",
   "ctxClose": "closeDoor",

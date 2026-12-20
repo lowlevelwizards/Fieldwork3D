@@ -1,4 +1,5 @@
 /** Procedural door action contact envelopes at fixed simulation timestamps. */
+export const PEEK_FRACTION=.21;
 export const KICK_DURATION=.76;
 export function kickMotion(age:number){
  const t=Math.max(0,Math.min(1,age/KICK_DURATION));

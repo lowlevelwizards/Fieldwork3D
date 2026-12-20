@@ -65,6 +65,7 @@ type CarryBlendState={
  lastCoupled:boolean;lastFit:WeaponFit|null;lastWeapon:string|null;
  lastExplicitHandling:Handling|null;
  lastContactMode:string|null;
+ pendingMode?:string|null;pendingSince?:number;
  lastConfiguration:OperatorPose['weaponConfiguration'];
  lastGeometry:boolean;lastCompact:boolean;compactBridge:boolean;from:WeaponFit|null;fromBends:[THREE.Vector3,THREE.Vector3]|null;
  fromHands:[THREE.Vector3,THREE.Vector3]|null;
@@ -124,7 +125,11 @@ export function sweepDisplayedCarry(from:WeaponFit,to:WeaponFit,dt:number,urgent
  const angle=new THREE.Quaternion().setFromEuler(from.rotation)
    .angleTo(new THREE.Quaternion().setFromEuler(to.rotation));
  const delta=Math.max(0,Math.min(.05,dt));
- const step=Math.min(1,delta*(urgent?210:68)/Math.max(.0001,distance),
+ // Ease only the last small corrections in a compact pose. A moving
+ // obstacle and urgent safety corrections still use the full sweep speed.
+ const settle=outboard&&!urgent&&distance<.35&&angle<.018&&(distance>.04||angle>.004)
+   ?1-Math.exp(-delta*24):1;
+ const step=Math.min(settle,delta*(urgent?210:68)/Math.max(.0001,distance),
    delta*(urgent?20:7)/Math.max(.0001,angle));
  if(step<=0)return from;
  // Check intermediate arc samples on every frame, not just the target.
@@ -179,7 +184,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
      bridge.from=null;bridge.fromBends=null;bridge.fromHands=null;
      bridge.lastFit=null;bridge.lastCoupled=coupled;bridge.lastGeometry=false;bridge.lastCompact=false;bridge.compactBridge=false;
      bridge.lastExplicitHandling=p.handlingOverride??null;
-     bridge.lastContactMode=contactMode;
+     bridge.lastContactMode=contactMode;bridge.pendingSince=undefined;
    }
    // Preserve the actual last presented weapon and both hands when the
    // Lab directly changes its named mode. Live automatic selection uses
@@ -198,8 +203,21 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
      const usePath=!!from&&(historyGeometry||bridge.lastGeometry||bridge.from!==null||
        from.handling!==fit.handling);
      if(from&&usePath){
+       // Debounce a proposed route only while the displayed two-hand fit
+       // is still legal. Never hold up a shot, reload or obstruction escape.
+       if(contactHandoff&&!urgent&&field&&p.reload<=0&&bridge.lastContactMode!=='reload'&&
+          (historyGeometry||bridge.lastGeometry)&&path.valid(from)){
+         if(bridge.pendingMode!==contactMode||bridge.pendingSince===undefined){
+           bridge.pendingMode=contactMode;bridge.pendingSince=visualSeconds;
+         }
+         if(visualSeconds-bridge.pendingSince<.04){
+           bridge.lastSeconds=p.seconds;bridge.lastVisualSeconds=visualSeconds;
+           return {fit:from,active:true,alpha:0,compact:previousCompact,
+             bends:[r.arms[0].bend.clone(),r.arms[1].bend.clone()],hands:null};
+         }
+       }
        const useOutboard=compactTarget||previousCompact||from.handling==='short';
-       const changeRoute=contactHandoff&&compactTarget&&previousCompact&&!urgent;
+       const changeRoute=contactHandoff&&bridge.pendingSince===undefined&&compactTarget&&previousCompact&&!urgent;
        const goal=urgent?fit:path.waypoint?.(from,fit)??fit;
        const next=sweepDisplayedCarry(from,goal,changeRoute?path.dt*.1:path.dt,urgent,
          useOutboard,path.valid,path.project,path.recover);
@@ -211,6 +229,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
        alpha=active?.5:1;
        fit=next;
      }else bridge.from=null;
+     bridge.pendingSince=undefined;
      bridge.lastGeometry=historyGeometry;
      bridge.lastCompact=compact||compactTarget;
      bridge.lastFit=fit;

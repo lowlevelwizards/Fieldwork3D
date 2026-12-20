@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newSession,team,planMove,planWaitAt,stepSession,toggling}
+import {newSession,team,planDoor,planMove,planWaitAt,stepSession,toggling}
  from '../src/breach-game.ts';
 import {activateSite} from '../src/breach-core.ts';
 
@@ -89,5 +89,21 @@ test('opener WAIT yields: second enters first and opener follows afterward',()=>
   assert.equal(opener.plan.length,0);
   assert.ok(gap(opener.p,openerGoal)<20);
   assert.ok(gap(second.p,secondGoal)<20);
+ }finally{activateSite(null);}
+});
+
+test('mission peek holds a gap until an operator walks through',()=>{
+ const s=newSession(0,undefined,'full-view','standard','hold',site);
+ try{
+  const a=team(s)[0],door=s.doors[0];
+  assert.ok(planDoor(s,a.id,door.id,'open','peek'));
+  toggling(s);
+  for(let i=0;i<210;i++)stepSession(s,1/30);
+  assert.equal(door.openFraction,.21,JSON.stringify([a.p,a.plan,s.events.slice(-3)]));
+  toggling(s);
+  assert.ok(planMove(s,a.id,{x:310,y:350}));
+  toggling(s);
+  for(let i=0;i<420&&a.p.y<320;i++)stepSession(s,1/30);
+  assert.ok(a.p.y>=320,JSON.stringify([a.p,door.openFraction,s.events.slice(-3)]));
  }finally{activateSite(null);}
 });

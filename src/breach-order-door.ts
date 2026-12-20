@@ -1,3 +1,4 @@
+import {recordDoorFracture} from './breach-fracture-record.ts';
 import {AUTOMATIC_SENSOR_RANGE,automaticDoorPowered,automaticAssemblyAvailable,operatingLeaves,manualAssemblyBlocked} from './breach-door-operating-modes.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {kickShoveLooseCover,kickReachableImpactFraction} from './breach-door-kick-cover.ts';
@@ -16,7 +17,7 @@ import {claimOpeningIntent} from './breach-door-opening-ownership.ts';
 import {preOpenDoorCandidate} from './breach-preopen-contact.ts';
 import {kickDoor,doorWouldStrikeActors,doorApproach,doorReachable,doorClear,
  PUSHED_OPEN_LIMIT} from './breach-door.ts';
-import {KICK_DURATION} from './breach-door-actions.ts';
+import {KICK_DURATION,PEEK_FRACTION} from './breach-door-actions.ts';
 import {selectActualKickFoot} from './breach-kick-foot-choice.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
 import {openerThreatensLeaf,selectOpeningStance}
@@ -40,6 +41,21 @@ export function createDoorOrderHandler(port:OrderExecutionPort){
     const door=s.doors.find(d=>d.id===n.doorId);
     if(!door){
       failCurrentOrder(s,a,n,'DOOR MISSING');return true;
+    }
+    const peek=n.method==='open'&&n.openStyle==='peek';
+    const glass=n.method==='open'&&n.openStyle==='glass';
+    if((peek||glass)&&(door.operatingMode==='automatic'||door.kind==='shutter'||
+       (peek&&door.kind==='sliding')||(glass&&door.style!=='glazed'&&door.style!=='french'))){
+      failCurrentOrder(s,a,n,'UNSUPPORTED DOOR');return true;
+    }
+    if(peek&&door.open){
+      // A queued throw validates on its first tick. Keep the order until
+      // the real aperture exists, without applying another opening impulse.
+      if(door.pushTarget===PEEK_FRACTION&&(door.openFraction??0)<PEEK_FRACTION-.001){
+        if(a.actionTimer<1.65){a.velocity=0;a.actionTimer+=dt;return true;}
+        failCurrentOrder(s,a,n,'PEEK OBSTRUCTED');return true;
+      }
+      pop(a);return true;
     }
     // Powered entrances respond to sensors, never to a simulated hand.
     if(door.operatingMode==='automatic'&&!door.latchBroken&&
@@ -125,7 +141,7 @@ export function createDoorOrderHandler(port:OrderExecutionPort){
         return true;
       }
     }
-    const interaction=doorInteraction({target:door,actorId:a.id,
+    const interaction=doorInteraction({target:glass?{...door,locked:false}:door,actorId:a.id,
       actorPosition:a.p,action:n.method??'open'});
     if(!interaction.allowed&&interaction.reason==='out-of-reach'&&
        a.actionTimer===0){
@@ -363,9 +379,19 @@ export function createDoorOrderHandler(port:OrderExecutionPort){
           {action:'door-close',objectId:door.id});
       }else{
         const leaves=pairedLeaves(s,door);
-        if(manualAssemblyBlocked(leaves,a.p)){
+        // Revalidate before any damage. Only the accessible pane releases its lock.
+        if((peek||glass)&&(!doorReachable(a.p,door)||door.latchBroken)||
+           manualAssemblyBlocked(glass?leaves.map(l=>l===door?{...l,locked:false}:l):leaves,a.p)){
           failCurrentOrder(s,a,n,leaves.some(leaf=>doorSecuredFrom(leaf,a.p))?
             'DOOR LOCKED':'DOOR ASSEMBLY BLOCKED');return true;
+        }
+        if(glass){
+          if(!door.glassShattered){
+            door.glassIntegrity=0;door.glassShattered=true;recordDoorFracture(door,s.seconds);
+            hear(s,doorCenter(door),260,'glass');
+            battleEvent(s,'impact',a,doorCenter(door),'GLASS DOOR SHATTERED');
+          }
+          door.locked=false;s.objectRevision++;
         }
         for(const leaf of leaves){
           const wasOpening=leaf.open;
@@ -373,8 +399,14 @@ export function createDoorOrderHandler(port:OrderExecutionPort){
           leaf.open=true;leaf.openedAt=s.seconds;
           // Reopening an ajar leaf must continue from its physical angle.
           // Never zero moving hinge velocity or rewind the panel.
-          leaf.pushTarget=Math.max(1,leaf.pushTarget??1);
+          leaf.pushTarget=peek?PEEK_FRACTION:Math.max(1,leaf.pushTarget??1);
           if(!wasOpening)leaf.angularVelocity=0;
+        }
+        if(peek){
+          hear(s,doorCenter(door),32,'door');
+          battleEvent(s,'door',a,doorCenter(door),door.id+' PEEK',{action:'door-open',objectId:door.id});
+          clearOpeningFootwork(a,door.id,n.id);releaseDoorHandContact(a,s.seconds);
+          return true;
         }
         hear(s,doorCenter(door),145,'door');
         notify(s,door.id+' OPENED');

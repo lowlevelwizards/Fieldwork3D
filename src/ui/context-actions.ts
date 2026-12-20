@@ -6,7 +6,7 @@ export type ContextAction={id:string;label:string;group:'primary'|'advanced'|'st
 export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smokeRemaining?:number;fragRemaining?:number;
   posture:'stand'|'crouch';pace:'walk'|'run';firePolicy:string;
   reserve:number;magazine:number;doorOpen?:boolean;doorPartial?:boolean;
-  doorLatchBroken?:boolean;doorKickable?:boolean;
+  doorLatchBroken?:boolean;doorKickable?:boolean;doorPeek?:boolean;doorGlass?:'intact'|'broken';
   formationEditable?:boolean;stackFormation?:StackFormation;
   primaryIssued?:boolean;primaryGrounded?:boolean;primaryPlacementQueued?:boolean;secondaryIssued?:boolean;secondaryHand?:import('../secondary-switching.ts').WeaponHand;
   secondaryReloadAvailable?:boolean;
@@ -53,11 +53,14 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
   const doorActions:ContextAction[]=o.doorPartial?[
      {id:'ctxOpen',label:'OPEN MORE',group:'primary',title:'Continue swinging this partially open door'},
      {id:'ctxClose',label:'CLOSE',group:'primary',title:'Swing this door toward its frame'},
-     ...(o.doorKickable!==false?[kick]:[]),flash
+     ...(o.doorKickable!==false?[kick]:[]),flash,
+     ...(o.fragRemaining?[{id:'ctxFrag',label:'FRAG ×'+o.fragRemaining,group:'primary' as const,title:'Throw straight through the gap'}]:[])
    ]:o.doorOpen?[
     {id:'ctxClose',label:'CLOSE',group:'primary',title:'Pull the open door shut'},flash
    ]:[
     {id:'ctxOpen',label:'OPEN',group:'primary',title:'Queue door opening'},
+    ...(o.doorPeek?[{id:'ctxPeek',label:'PEEK',group:'primary' as const,title:'Quietly open a narrow gap'}]:[]),
+    ...(o.doorGlass?[{id:'ctxDoorGlass',label:o.doorGlass==='broken'?'REACH IN':'BREAK GLASS',group:'primary' as const,title:'Release the lock through the pane and open the door'}]:[]),
     ...(o.doorKickable!==false?[kick]:[]),flash,
     ...(o.availableTools??[]).map(method=>({id:'ctxTool-'+method,
      label:method==='pick'?'PICK LOCK':
