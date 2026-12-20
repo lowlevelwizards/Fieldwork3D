@@ -71,6 +71,14 @@ type CarryBlendState={
  started:number;duration:number;lastSeconds:number;lastVisualSeconds:number;
 };
 const carryStates=new WeakMap<OperatorRig,CarryBlendState>();
+/** Reuse a displayed fit only within the same live render history. */
+export function lastDisplayedCarry(r:OperatorRig,p:OperatorPose):WeaponFit|null{
+ const state=carryStates.get(r);
+ const elapsed=state?p.seconds-state.lastSeconds:Infinity;
+ const visual=p.idleLifeSeconds??p.seconds;
+ return state&&elapsed>=-.01&&elapsed<=1.2&&visual>=state.lastVisualSeconds-.01&&
+   state.lastWeapon===p.weapon&&state.lastConfiguration===p.weaponConfiguration?state.lastFit:null;
+}
 export type CarryTransitionSample={
  fit:WeaponFit;active:boolean;alpha:number;compact?:boolean;
  /** No legal two-hand result this frame; the renderer owns the visible hand release. */
@@ -81,10 +89,27 @@ export type CarryTransitionSample={
 type CarryPath={
  valid:(fit:WeaponFit)=>boolean;
  dt:number;
+ accommodation?:boolean;
+ project?:(fit:WeaponFit)=>WeaponFit;
 };
 export function sweepDisplayedCarry(from:WeaponFit,to:WeaponFit,dt:number,urgent:boolean,
- outboard:boolean,valid:CarryPath['valid']):WeaponFit{
- if(!valid(from))return to; // A moving obstacle/person already entered this pose.
+ outboard:boolean,valid:CarryPath['valid'],project?:CarryPath['project']):WeaponFit{
+ if(!valid(from)){
+   // A small frame-to-frame wall overlap can be corrected at the old
+   // orientation before blending; a truly blocked pose still clears now.
+   const corrected=project?.(from);
+   if(corrected&&corrected.origin.distanceTo(from.origin)<=2.5&&valid(corrected))return corrected;
+   const angle=new THREE.Quaternion().setFromEuler(from.rotation).angleTo(new THREE.Quaternion().setFromEuler(to.rotation));
+   const distance=from.origin.distanceTo(to.origin);
+   const step=Math.min(1,Math.max(0,Math.min(.05,dt))*
+     Math.min((urgent?210:68)/Math.max(.0001,distance),(urgent?20:7)/Math.max(.0001,angle)));
+   for(const fraction of [.33,.67,1]){
+     const t=step*fraction;if(t<=0)break;
+     const candidate=interpolateWeaponCarry(from,to,t,outboard,true);
+     if(valid(candidate))return candidate;
+   }
+   return to;
+ }
  const distance=from.origin.distanceTo(to.origin);
  const angle=new THREE.Quaternion().setFromEuler(from.rotation)
    .angleTo(new THREE.Quaternion().setFromEuler(to.rotation));
@@ -99,8 +124,10 @@ export function sweepDisplayedCarry(from:WeaponFit,to:WeaponFit,dt:number,urgent
  let accepted=from;
  for(let i=1;i<=samples;i++){
    const candidate=interpolateWeaponCarry(from,to,step*i/samples,outboard,true);
-   if(!valid(candidate))break;
-   accepted=candidate;
+   if(valid(candidate)){accepted=candidate;continue;}
+   const projected=project?.(candidate);
+   if(!projected||projected.origin.distanceTo(candidate.origin)>.4||!valid(projected))break;
+   accepted=projected;
  }
  return accepted;
 }
@@ -109,7 +136,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
  fit:WeaponFit,coupled:boolean,path?:CarryPath):CarryTransitionSample{
  const field=!!p.poseSolids&&!p.handlingOverride;
  const placement=p.handlingDecision?.placement;
- const historyGeometry=!!(placement?.visualCompact||placement?.progressiveReady||
+ const historyGeometry=!!(path?.accommodation||placement?.visualCompact||placement?.progressiveReady||
   placement?.shoulderPullback||placement?.shoulderOffset||placement?.encountered&&placement.encountered!=='clear');
  const contactMode=field?(p.reload>0?'reload':p.shortRoute??p.clearanceCarry??
   (historyGeometry?'pull':'free')):null;
@@ -153,7 +180,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
    // In the field, bridge the rigid fit before IK rather than blending
    // independently solved limbs at a clearance or reload handoff.
    const contactHandoff=contactMode!==bridge.lastContactMode;
-   const compactTarget=!!p.handlingDecision?.placement.visualCompact;
+   const compactTarget=path?fit.handling==='short':!!p.handlingDecision?.placement.visualCompact;
    if(path){
      const from=bridge.lastFit;
      const urgent=placement?.blocker==='friendly'||!!placement?.blocked||
@@ -163,7 +190,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
        from.handling!==fit.handling);
      if(from&&usePath){
        const useOutboard=compactTarget||previousCompact||from.handling==='short';
-       const next=sweepDisplayedCarry(from,fit,contactHandoff&&!urgent?0:path.dt,urgent,useOutboard,path.valid);
+       const next=sweepDisplayedCarry(from,fit,path.dt,urgent,useOutboard,path.valid,path.project);
        active=next!==fit;
        compact=useOutboard&&active;
        if(active)bends=[r.arms[0].bend.clone(),r.arms[1].bend.clone()];
