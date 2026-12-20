@@ -39,7 +39,9 @@ for(const [name,config] of [
   const towardRear=new THREE.Vector3(-1,0,0);
   const ray=new THREE.Raycaster(front,towardRear,0,20);
   assert.equal(ray.intersectObject(hood).length,0,'forward line of sight must pass through the open window');
+  // Aim through an ear, not the deliberately dipped middle of the crown.
   ray.ray.origin.y+=size.y/2-.17;
+  ray.ray.origin.z+=1.2;
   assert.ok(ray.intersectObject(hood).length>0,'upper visible bezel must remain solid');
   if(config.slots.opticMount==='optic-hk-claw'){
    const body=buildWeaponSilhouette(config.weapon,WEAPON_ACCESSORY_STEEL,WEAPON_ACCESSORY_POLYMER,config);
