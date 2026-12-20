@@ -4,6 +4,7 @@
  * Never moves the operator, changes a path or teleports muzzle geometry. */
 import {COVER,WALLS,type Door,type Obstacle,type Segment,
   type Pt} from './breach-core.ts';
+import {teammateAheadForHandling} from './breach-handling-context.ts';
 import {assessFireLane,assessFriendlyLane,type FireBlock} from './breach-fire-safety.ts';
 import {combatCostDiagnosticsEnabled,combatCostCounts}
  from './breach-combat-cost-counters.ts';
@@ -51,6 +52,7 @@ const RIGHT_FIRST=[1.6,-1.6,3.2,-3.2] as const;
 const STOCK_ROUTES=['under','over'] as const;
 const UNDER_ROUTE=['under'] as const;
 const READY_TILTS=['high','low'] as const;
+const LOW_FIRST=['low','high'] as const;
 const BLOCKED_TILTS=[1,.83,.62,.4] as const;
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 /** Search the first blocker along the ACTUAL direction of the ready barrel,
@@ -170,28 +172,11 @@ export function weaponClearance(input:MuzzleInput,
         shoulderPullback:chosen.back,carryOverride:carry,encountered};
     }
   }
-  // For passive carry, sample the existing high and low silhouettes in
-  // increasing amounts of departure from the current hold. A confirmed
-  // target still uses only the old aimed options, not a high/low carry.
+  // Preserve the requested source until both usable stock routes fail.
   const source=policy?.requested??handlingPose({aim:input.aim,moving:Math.min(1,input.velocity/72),
     obstruction:false,friendlyNear:!!input.friendlyNear,
     friendlyAhead:input.friendlyAhead,intent:input.handlingIntent,
     threatRange:input.threatRange,weapon:input.weapon});
-  const alternateCarry=():ClearanceResult|undefined=>{
-  if(input.threatRange==null&&source!=='short'&&!(input.handlingIntent===undefined&&input.aim>=.20)&&
-     !['run','traverse','reload','treat'].includes(input.handlingIntent??'')){
-    for(const blend of [.33,.67,1]){
-      for(const carry of ['low','high'] as const){
-        if(carry===source)continue;
-        const muzzle=sampleWeaponSpan({...base,carryOverride:carry,carryFrom:source,carryBlend:blend,shoulderPullback:0});
-        if(muzzle.twoHanded&&check(muzzle)==='clear')return {obstruction:false,
-          blocked:false,compression:0,retraction:0,blocker:'clear',muzzle:tip(muzzle),
-          carryOverride:carry,carryBlend:blend,carryFrom:source,encountered};
-      }
-    }
-  }
-  };
-  {const alternate=alternateCarry();if(alternate)return alternate;}
   // Probe the lower route first, then lift the butt above the shoulder
   // when furniture, a jamb or arm reach rules it out. A folded/absent
   // stock never needs an over-shoulder seat.
@@ -222,6 +207,18 @@ export function weaponClearance(input:MuzzleInput,
       if(usable(attempt)){max=mid;best=attempt;}else min=mid;
     }
     return {...best,muzzle:tip(best.muzzle)};
+  }
+  if(input.threatRange==null&&source!=='short'&&!(input.handlingIntent===undefined&&input.aim>=.20)&&
+     !['run','traverse','reload','treat'].includes(input.handlingIntent??'')){
+    for(const blend of [.33,.67,1]){
+      for(const carry of encountered==='door'||input.handlingIntent==='stack'||input.handlingIntent==='door'?READY_TILTS:LOW_FIRST){
+        if(carry===source)continue;
+        const muzzle=sampleWeaponSpan({...base,carryOverride:carry,carryFrom:source,carryBlend:blend,shoulderPullback:0});
+        if(muzzle.twoHanded&&check(muzzle)==='clear')return {obstruction:false,
+          blocked:false,compression:0,retraction:0,blocker:'clear',muzzle:tip(muzzle),
+          carryOverride:carry,carryBlend:blend,carryFrom:source,encountered};
+      }
+    }
   }
   // We reached the fallback only when no candidate could hold both
   // required contacts. A clear barrel alone is not a valid shooting pose.
@@ -369,7 +366,8 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
  // A close character directly ahead already warrants a readable raised
  // silhouette in passive poses, even just beyond the short tip buffer.
  // Do not infer this from unrelated nearby actors or override active aim.
- const following=cornerFit&&!preserveActive&&input.friendlyAhead&&friends.length>0;
+ const following=cornerFit&&!preserveActive&&input.friendlyAhead&&
+   teammateAheadForHandling(foot,input.weaponYaw,friends);
  const blocked={blocked:true,blocker:'friendly' as const,encountered:'friendly' as const};
  if(following){
    const amount=.62; // ordinary raised endpoint, not the steep extra range
@@ -427,13 +425,12 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
    if(compact)return compactResult(compact,3.2,why);
  }
  const higher=findTilt('high'),lower=findTilt('low');
- // Near-equal alternatives honor context. A much smaller valid tilt
- // wins over a large one even in a doorway. Overhead always biases down.
+ // A door or stack prefers a usable raise. An overhead veto wins.
  if(higher&&lower){
    const up=Math.abs(higher.sample.pitch-ready.pitch),down=Math.abs(lower.sample.pitch-ready.pitch);
    const preferHigh=obstruction==='door'||input.handlingIntent==='stack'||input.handlingIntent==='door';
-   const pickLow=obstruction==='overhead'||(previousReady&&Math.abs(down-up)<=.11?
-     previousReady==='low':down<up-.06||!preferHigh&&down<=up+.06);
+   const pickLow=obstruction==='overhead'||!preferHigh&&(previousReady&&Math.abs(down-up)<=.11?
+     previousReady==='low':down<=up+.06);
    return pickLow?tiltResult('low',lower,why):tiltResult('high',higher,why);
  }
  if(higher)return tiltResult('high',higher,why);
