@@ -42,6 +42,21 @@ export function clearCarriedStock(fit:WeaponFit,clear:(fit:WeaponFit)=>WeaponFit
 const HOLD_REACH=19.90;
 const MIN_CARRY_REACH=20*Math.cos(ARM_LIMITS.maxBend*.5);
 const CARRY_TORSO=new Box3(new Vector3(-5.1,-6,-5.15),new Vector3(5.45,6.3,5.15));
+/** Keep an articulated stock outside the same torso used for validation.
+ * A descending barrel needs room along its core as well as at the butt. */
+export function seatCarry(fit:WeaponFit,armor:number,muzzle:Vector3){
+ const front=CARRY_TORSO.max.x+armor*1.7;
+ if(fit.stock.x>front||fit.stock.y>CARRY_TORSO.max.y)return fit;
+ const outside=CARRY_TORSO.max.z+.1+armor*.7;
+ const dx=front+.08-fit.stock.x;
+ const axis=muzzle.clone().applyEuler(fit.rotation).add(fit.origin).sub(fit.stock).normalize();
+ const depth=Math.min(dx/Math.max(.01,axis.x),
+   (axis.y>0?CARRY_TORSO.max.y-fit.stock.y:Math.max(0,fit.stock.y-CARRY_TORSO.min.y))/Math.max(.01,Math.abs(axis.y)));
+ const dz=outside-fit.stock.z+Math.max(0,-axis.z)*depth;
+ if(dz<=0)return fit;
+ return translateHeldFit(fit,dx<dz?new Vector3(dx,0,0):new Vector3(0,0,dz));
+}
+
 /** Reject a passive carry that was translated or pivoted through the ribs.
  * The shoulder seat may touch the body; the stock-to-muzzle core may not
  * cross it. This is presentation-only and never edits a recorded shot. */
