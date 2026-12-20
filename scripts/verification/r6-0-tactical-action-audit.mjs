@@ -73,7 +73,7 @@ export const R60_INTERACTIONS=Object.freeze({
  * Dynamic ctxTreat/ctxPower/ctxTool parameters are NOT separate types. */
 export const R60_CONTEXT_COMMANDS=Object.freeze([
  'ctxBreakGlass','ctxCarryCapture','ctxCarryCivilian','ctxChallengeSuspect','ctxClose','ctxCovering',
- 'ctxDelete','ctxDragCapture','ctxDragCivilian','ctxEscortSuspect',
+ 'ctxDelete','ctxDoorGlass','ctxPeek','ctxDragCapture','ctxDragCivilian','ctxEscortSuspect',
  'ctxFire','ctxFollowCivilian','ctxFormationCycle','ctxKick','ctxOpen',
  'ctxPace','ctxPlacePrimary','ctxPower','ctxPushSelected','ctxPushSuspect','ctxReleaseCapture','ctxReleaseCivilian',
  'ctxReload','ctxRestrainCivilian','ctxRestrainSuspect','ctxResumeEntry',
