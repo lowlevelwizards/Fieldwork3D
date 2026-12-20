@@ -6,8 +6,9 @@
  * previous correction only owns a transient waypoint until a higher-priority
  * authored/physical need, target change, or its existing lease interrupts.
  */
+import {WATCH_STEP_LIMIT} from './breach-combat-reactions.ts';
 import type {Session,TeamActor} from './breach-game.ts';
-import {OPERATOR_RADIUS,pointToSegment,segmentsCross,type Door,type Pt} from './breach-core.ts';
+import {doorLeafSegment,OPERATOR_RADIUS,pointToSegment,segmentsCross,type Door,type Pt} from './breach-core.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
 import type {SessionWorldGeometry} from './breach-world-context.ts';
 import {defensiveContactEvidence} from './breach-fire-urgency.ts';
@@ -64,14 +65,28 @@ export function correctionMotorClear(a:TeamActor,goal:Pt,s:Session,world:Session
 }
 
 export function watchCorrectionPlacement(s:Session,a:TeamActor,world:SessionWorldGeometry,
- watch:AimInstruction,at:Pt,friends:readonly FriendlySafetyBody[]){
+ watch:AimInstruction,at:Pt,friends:readonly FriendlySafetyBody[],offset=a.aimSideOffset??0){
  const yaw=attentionInstructionHeading(watch,at,a.heading)??a.heading;
- return resolveHandlingDecision({
+ const fit=resolveHandlingDecision({
   x:at.x,z:at.y,heading:a.heading,weaponYaw:boundedAttentionBearing(a.heading,yaw),
-  shoulderOffset:a.aimSideOffset??0,weapon:a.weapon,weaponConfiguration:a.weaponConfiguration,
+  shoulderOffset:offset,weapon:a.weapon,weaponConfiguration:a.weaponConfiguration,
   equipment:a.equipment,aim:0,posture:a.posture,coverStanceDrop:a.coverStanceDrop??0,
   velocity:0,recoil:0,handlingIntent:'look'
  },s.doors,world.cover,world.walls,friends,{view:'correction',overhead:siteReadyOverhead(s.site)}).placement;
+ // Only chase a reachable edge just beyond the muzzle. A long flat wall
+ // should never induce repeated steps backward to outrun a probe.
+ const m=fit.muzzle,from={x:m.x,y:m.z},dx=Math.cos(yaw),dy=Math.sin(yaw);
+ const reach=watch.mode==='track'&&watch.point?
+   Math.min(22,(watch.point.x-from.x)*dx+(watch.point.y-from.y)*dy):22;
+ const ray={a:from,b:{x:from.x+reach*dx,y:from.y+reach*dy}};
+ let cornerBlocked=false;
+ const blocked=(wall:{a:Pt;b:Pt})=>{
+   if(!segmentsCross(ray,wall))return false;
+   cornerBlocked=Math.min(pointToSegment(wall.a,ray),pointToSegment(wall.b,ray))<=WATCH_STEP_LIMIT;
+   return true;
+ };
+ const laneBlocked=reach>0&&(world.walls.some(blocked)||s.doors.some(d=>blocked(doorLeafSegment(d))));
+ return {...fit,cornerBlocked,laneBlocked};
 }
 export function watchCorrectionBodies(s:Session,a:TeamActor):FriendlySafetyBody[]{
  return s.operators.filter(o=>o!==a&&o.side===a.side&&o.health>0).map(safetyBodyFor)
@@ -79,13 +94,13 @@ export function watchCorrectionBodies(s:Session,a:TeamActor):FriendlySafetyBody[
     .map(c=>safetyBodyFor({p:c.p,posture:'stand'})));
 }
 export function watchCorrectionReady(fit:ReturnType<typeof watchCorrectionPlacement>):boolean{
- return !fit.blocked&&(!fit.carryOverride||fit.carryOverride==='ready')&&
+ return !fit.cornerBlocked&&!fit.blocked&&(!fit.carryOverride||fit.carryOverride==='ready')&&
    !fit.visualCompact&&!fit.progressiveReady&&(fit.shoulderPullback??0)<=1.2;
 }
-const watchLease=new WeakMap<TeamActor,{order:AimInstruction;revision:number}>();
-export function rememberWatchCorrection(s:Session,a:TeamActor,watch:AimInstruction):void{
+const watchLease=new WeakMap<TeamActor,{order:AimInstruction;revision:number;corner:boolean}>();
+export function rememberWatchCorrection(s:Session,a:TeamActor,watch:AimInstruction,corner=false):void{
  a.fireRetreatWatch=watch;
- watchLease.set(a,{order:{...watch,point:watch.point&&{...watch.point}},revision:s.objectRevision});
+ watchLease.set(a,{order:{...watch,point:watch.point&&{...watch.point}},revision:s.objectRevision,corner});
 }
 export function watchCorrectionStillUseful(s:Session,a:TeamActor,goal:Pt,world:SessionWorldGeometry):boolean{
  const watch=a.fireRetreatWatch;
@@ -96,7 +111,8 @@ export function watchCorrectionStillUseful(s:Session,a:TeamActor,goal:Pt,world:S
  const friends=watchCorrectionBodies(s,a);
  if(lease&&lease.revision!==s.objectRevision&&
     watchCorrectionReady(watchCorrectionPlacement(s,a,world,watch,a.p,friends)))return false;
- return watchCorrectionReady(watchCorrectionPlacement(s,a,world,watch,goal,friends));
+ const fit=watchCorrectionPlacement(s,a,world,watch,goal,friends);
+ return watchCorrectionReady(fit)&&(!lease?.corner||!fit.laneBlocked);
 }
 export type FireCorrectionStop='incapacitated'|'physical-action'|
  'authored-action'|'plan-changed'|'fire-policy'|'defensive-alarm'|
