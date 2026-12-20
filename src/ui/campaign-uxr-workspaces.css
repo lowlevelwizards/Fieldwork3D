@@ -787,7 +787,7 @@
  --cx-muted:#a9bcb2;--cx-heading:#edf0e4;
 }
 /* CXR: extend the global Fieldwork tokens, not a second theme. */
-.campaign-release-c,.campaign-shared-workspaces :is(.cxr-hq,.cxr-cases,.cxr-supply,.cxr-career),.campaign-shared-team .cxr-touch-team{
+.campaign-release-c,.campaign-compact-home,.campaign-shared-workspaces :is(.cxr-hq,.cxr-cases,.cxr-supply,.cxr-career),.campaign-shared-team .cxr-touch-team{
  --cx-action:var(--fw-sage);--cx-muted:var(--fw-text-muted);--cx-heading:var(--fw-text);
  --cx-ready:#a4c994;--cx-attention:#d4bb89;--cx-danger:#c77d77;--cx-intel:#8baaba;
  --cx-line:color-mix(in srgb,var(--fw-panel-border) 50%,transparent);

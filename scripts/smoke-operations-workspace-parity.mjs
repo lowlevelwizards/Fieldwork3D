@@ -55,9 +55,9 @@ try {
     const layout=await page.evaluate(()=>{
      const grid=document.querySelector('.campaign-compact-home>.campaign-grid');
      const nav=document.querySelector('.campaign-compact-home>.campaign-tabs');
-     return {scrollWidth:grid.scrollWidth,clientWidth:grid.clientWidth,gridBottom:grid.getBoundingClientRect().bottom,navTop:nav.getBoundingClientRect().top,navBottom:nav.getBoundingClientRect().bottom,height:innerHeight};
+     return {sharedTheme:!!getComputedStyle(nav).getPropertyValue('--cx-body').trim(),scrollWidth:grid.scrollWidth,clientWidth:grid.clientWidth,gridBottom:grid.getBoundingClientRect().bottom,navTop:nav.getBoundingClientRect().top,navBottom:nav.getBoundingClientRect().bottom,height:innerHeight};
     });
-    assert.ok(layout.scrollWidth<=layout.clientWidth+1&&layout.gridBottom<=layout.navTop+1&&layout.navBottom<=layout.height+1,JSON.stringify(layout));
+    assert.ok(layout.sharedTheme&&layout.scrollWidth<=layout.clientWidth+1&&layout.gridBottom<=layout.navTop+1&&layout.navBottom<=layout.height+1,JSON.stringify(layout));
    };
    const clickTab=async(name)=>{await nav.getByRole('tab',{name,exact:true}).click();await checkLayout();};
    await checkLayout();
@@ -113,6 +113,7 @@ try {
    assert.equal(await snapshot(),committed,mode+' continued browsing changed the save');
    await clickTab('Orders');
    await card.getByRole('button',{name:'Resume planning'}).click();
+   await page.locator('#briefingPanel').waitFor({state:'visible',timeout:15000});
    await page.locator('.campaign-compact-home').waitFor({state:'hidden'});
    assert.deepEqual(errors,[]);
    console.log('Campaign workspace passed:',mode,width);
