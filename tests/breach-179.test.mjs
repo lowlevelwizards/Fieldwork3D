@@ -84,8 +84,11 @@ test('179: renderer and combat use the same clearance, no motor displacement',()
    new URL('../src/breach-shot-resolution.ts',import.meta.url),'utf8');
  const rig=readFileSync(
    new URL('../src/breach-operator-animation-controller.ts',import.meta.url),'utf8');
- assert.match(render,/obstruction:clearance.obstruction/);
- assert.match(render,/clearanceRetraction:clearance.retraction/);
+ assert.match(render,/const clearance=handlingDecision\.placement/);
+ assert.match(render,/handlingDecision,posePeople:nearbyAllies/);
+ assert.match(rig,/const placement=p\.handlingDecision\?\.placement/);
+ assert.match(rig,/clearanceRetraction:placement\.retraction,clearanceBlocked:placement\.blocked/);
+ assert.match(resolver,/resolveHandlingDecision\(sightInput,[^\n]+\.placement/);
  assert.match(gameplay,/runCombat\.fire\(s,a,h\)/);
  assert.match(resolver,/if\(sightClearance.blocked\)/);
  assert.match(resolver,/if\(shotClearance.blocked\)/);
