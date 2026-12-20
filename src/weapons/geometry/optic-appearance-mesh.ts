@@ -72,32 +72,34 @@ function bodyArt(g:THREE.Group,name:string,x:number,y:number,z:number,
 export function addStandardOpticArt(g:THREE.Group,look:OpticAppearance,
  x:number,y:number,z:number,metal:THREE.Material,polymer:THREE.Material):void{
  if(look==='reflex'){
-  // The split crown and exposed window make the reflex read even head-on.
+  // A shallow, broad saddle leaves the open window as the main feature.
   accessoryProfile(g,prefix+'reflex-base',x,y,z,
    [[-2.06,0],[1.98,0],[2.04,.27],[1.33,.59],[-.56,.59],[-2.06,.38]],3.26,metal);
   windowArt(g,'reflex-hood',x+.76,y+1.59,z,
-   [[-1.40,-1.07],[1.40,-1.07],[1.80,.87],[1.58,1.10],[.98,1.10],
-    [.58,.77],[-.58,.77],[-.98,1.10],[-1.58,1.10],[-1.80,.87]],
+   [[-1.40,-1.07],[1.40,-1.07],[1.80,.71],[1.58,.94],[1.07,.94],
+    [.58,.82],[-.58,.82],[-1.07,.94],[-1.58,.94],[-1.80,.71]],
    [[-1.04,-.69],[1.04,-.69],[1.36,.56],[-1.36,.56]],1.11,polymer);
   return;
  }
  if(look==='holo'||look==='holo-magnifier'){
   // Both variants use the same clipped hood and longer, low nose. The
   // difference is the separate, round rear pod and the gap between houses.
-  const combo=look==='holo-magnifier',hood=x+(combo?1.17:-.40);
+  const combo=look==='holo-magnifier',hood=x+(combo?1.23:-.40);
   accessoryBox(g,prefix+'holo-base',hood+.16,y+.26,z,3.05,.52,3.46,metal);
   accessoryProfile(g,prefix+'holo-nose',hood,y,z,
-   [[-.99,.47],[2.41,.47],[2.41,.95],[1.98,1.22],[.94,1.22],[.67,1.43],[-.99,1.43]],3.25,polymer);
+   [[-.94,.47],[2.13,.47],[2.58,.68],[2.58,1.01],[2.25,1.32],
+    [1.39,1.32],[1.11,1.47],[-.94,1.47]],3.36,polymer);
+  accessoryBox(g,prefix+'holo-nose-face',hood+2.58,y+.88,z,.075,.31,2.71,metal,false);
   windowArt(g,'holo-hood',hood,y+2.11,z,
    [[-1.90,-1.27],[1.90,-1.27],[1.90,.79],[1.52,1.13],[-1.52,1.13],[-1.90,.79]],
    [[-1.29,-.63],[1.29,-.63],[1.29,.53],[-1.29,.53]],2.30,metal);
-  accessoryBox(g,prefix+'holo-window',hood+.41,y+2.06,z,.065,1.20,2.60,lens,false);
+  accessoryBox(g,prefix+'holo-window',hood+.24,y+2.06,z,.065,1.20,2.60,lens,false);
   if(combo){
-   const pod=x-1.67;
+   const pod=x-1.88;
    accessoryProfile(g,prefix+'magnifier-foot',pod,y,z,
     [[-1.32,0],[1.21,0],[1.06,.59],[.60,1.17],[-.74,1.17],[-1.32,.53]],2.25,metal);
-   bodyArt(g,'magnifier-pod',pod,y+2.02,z,[[-1.31,1.22,1.25],[-.64,1.22,1.25],
-    [-.21,1.00,1.03],[.96,1.00,1.03],[1.20,.85,.90]],polymer);
+   bodyArt(g,'magnifier-pod',pod,y+2.02,z,[[-1.72,1.22,1.25],[-1.01,1.22,1.25],
+    [-.53,1.00,1.03],[.96,1.00,1.03],[1.27,.85,.90]],polymer);
   }
   return;
  }
@@ -116,12 +118,12 @@ export function addStandardOpticArt(g:THREE.Group,look:OpticAppearance,
   // An asymmetric wedge instead of a tube: low eyepiece, wide front mass,
   // and a single broad color break following the flat roof.
   accessoryProfile(g,prefix+'magnified-mounts',x,y,z,
-   [[-2.03,0],[2.08,0],[2.08,.53],[1.31,1.16],[-1.28,1.16],[-2.03,.52]],2.94,metal);
-  bodyArt(g,'magnified-prism',x,y+1.98,z,[[-2.62,.91,.94],[-1.70,.91,1.06],
-   [-.42,1.46,1.28],[.75,1.52,1.51],[2.67,1.46,1.69]],polymer);
+   [[-2.25,0],[2.20,0],[2.20,.53],[1.40,1.16],[-1.51,1.16],[-2.25,.52]],2.94,metal);
+  bodyArt(g,'magnified-prism',x,y+1.98,z,[[-3.21,.91,.94],[-2.23,.91,1.04],
+   [-.50,1.46,1.29],[.92,1.52,1.51],[3.18,1.46,1.69]],polymer);
   accessoryProfile(g,prefix+'magnified-prism-roof-inset',x,y+1.98,z,
-   [[-1.45,1.02],[-.40,1.45],[.76,1.50],[1.90,1.47],[1.90,1.64],
-    [.74,1.70],[-.44,1.64],[-1.45,1.21]],.49,roofInset);
+   [[-1.92,1.00],[-.47,1.45],[.93,1.50],[2.27,1.47],[2.27,1.62],
+    [.91,1.66],[-.49,1.61],[-1.92,1.16]],.49,roofInset);
   return;
  }
  // Separate the eyepiece and front bell with a visible waist. The broad
