@@ -131,6 +131,14 @@ try{
   await page.waitForFunction(count=>Number(document.querySelector('#preview').dataset.renderCount)>count,renderBefore);
   await page.locator('#wbCarryMarks').getByRole('button',{name:'Low ready',exact:true}).click();
   if(await carry.inputValue()!=='1')throw Error('Carry mark did not seek backward');
+  await page.locator('#wbCarryMarks').getByRole('button',{name:'Short-stock sweep',exact:true}).click();
+  if(await poseValue.textContent()!=='Ready'||await carry.getAttribute('max')!=='4')throw Error('Short-stock sweep did not start at ready');
+  await scrub(2);
+  if(await poseValue.textContent()!=='Short-stock 50%')throw Error('Short-stock sweep did not seek to half compression');
+  await scrub(4);
+  if(await poseValue.textContent()!=='Short-stock')throw Error('Short-stock sweep did not reach the endpoint');
+  await page.locator('#wbCarryMarks').getByRole('button',{name:'Low ready',exact:true}).click();
+  if(await carry.getAttribute('max')!=='6'||await carry.inputValue()!=='1')throw Error('Could not return to the carry sweep');
   await page.locator('#wbCarryExit').click();
   if(await poseValue.textContent()!=='')throw Error('Carry sweep did not exit');
   if(await page.locator('#wbSupportOffset').inputValue()!==offsetBefore)throw Error('Carry preview changed the edited grip offset');
