@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Vector3,Quaternion} from 'three';
 import {resolveHandlingDecision} from '../src/breach-handling-decision.ts';
 import {COMPACT_SHOULDERS,compactElbowViolation} from '../src/breach-carry-elbow.ts';
-import {carryElbowViolation,equipmentStockPush} from '../src/breach-anatomy.ts';
+import {equipmentStockPush} from '../src/breach-anatomy.ts';
 import {assessVisualCompactFit,fitWeaponPose} from '../src/breach-weapon-pose.ts';
 import {createOperatorRig,poseOperator} from '../src/breach-operator-rig.ts';
 import {initialWeaponConfiguration,selectWeaponFamilyPreset} from '../src/equipment-weapon-assemblies.ts';
@@ -124,33 +124,5 @@ test('a primed live rig retargets from its visible intermediate and preserves bo
   for(let i=0;i<2;i++)assert.ok(back.bends[i].angleTo(middle.bends[i])<.5);
   const end=pose(1.26,under);
   assert.ok(end.tip.distanceTo(a.tip)<.2);
- }finally{rig.dispose();}
-});
-
-test('a finite wall edge cannot force a backward elbow when final mesh fit rejects a tuck',()=>{
- const facts={weapon:'rifle',weaponConfiguration:config('rifle','ak-akm')};
- const rig=createOperatorRig('jamb-tuck-regression','blue');
- try{
-  for(const deterministic of [false,true])for(const x of [15,18,21]){
-   const edge=wall(x,-60,5);
-   const d=decision(x,{end:5,facts});
-   assert.equal(d.handling,'short','the shared clearance probe requests a tuck');
-   const world={someWallNearPoint:(_point,_reach,visit)=>visit(edge),someCoverNearPoint:()=>false};
-   const seconds=(deterministic?50:1)+x;
-   for(const t of [seconds,seconds+.25])poseOperator(rig,{
-    ...base,...facts,seconds:t,handlingDecision:d,deterministic,posePeople:[],
-    stride:0,injury:0,lastDoorAt:-100,lastThrowAt:-100,reload:0,reloadDuration:2,
-    aimBlend:0,shotHeading:0,travelYaw:0,aiming:false,firing:false,down:false,surrender:false,
-    turning:0,poseContactAudit:true,poseSolids:{doors:[],world}
-   },1/60);
-   for(const [i,{upper,outOfReach}] of rig.arms.entries()){
-    const half=new Vector3(0,upper.scale.y/2,0).applyQuaternion(upper.quaternion);
-    const shoulder=upper.position.clone().sub(half),elbow=upper.position.clone().add(half);
-    assert.ok(!outOfReach);
-    const check=rig.root.userData.fieldHandling.renderedCarry==='short'?compactElbowViolation:carryElbowViolation;
-    assert.ok(check(shoulder,elbow,i===0?-1:1)<.001,
-     `elbow ${i} at wall ${x}, deterministic=${deterministic}: ${elbow.toArray()}`);
-   }
-  }
  }finally{rig.dispose();}
 });

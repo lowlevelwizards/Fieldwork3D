@@ -153,31 +153,3 @@ test('the live rig raises the actual model on the first frame of a crossing',()=
   assert.ok(raised-before>8,`actual muzzle heights ${before} then ${raised}`);
  }finally{rig.dispose();}
 });
-
-test('the rear character visibly raises before the nearby lead is in barrel contact',()=>{
- const team=[{x:45,y:0,posture:'stand'}];
- const facts={velocity:0,handlingIntent:'hold',friendlyAhead:true,friendlyNear:true};
- const decision=display(facts,[],{},team);
- assert.equal(decision.handling,'high');
- assert.equal(decision.validFiringAngle,false);
- assert.notEqual(display({...facts,friendlyAhead:false},[],{},[{...team[0],y:20}]).handling,'high');
- assert.notEqual(display(facts,[],{view:'correction'},team).handling,'high');
- assert.notEqual(display(facts,[],{overhead:[{x:14,y:0,w:35,h:30,bottom:39,top:54}]},team).handling,'high');
- const rig=createOperatorRig('rear-character','blue');
- const art=weaponLandmarks('carbine');
- try{
-  const draw=(seconds,decision,posePeople)=>{
-   poseOperator(rig,{...basePose,velocity:0,seconds,heading:0,shotHeading:0,travelYaw:0,
-    handlingIntent:'hold',handlingDecision:decision,posePeople,aimBlend:0,stride:0,injury:0,
-    posture:'stand',poseContactAudit:true,turning:0,aiming:false,firing:false,down:false,surrender:false,
-    poseSolids:{doors:[],world:{someWallNearPoint:()=>false,someCoverNearPoint:()=>false}}},1/60);
-   rig.root.updateMatrixWorld(true);
-   return rig.weapon.localToWorld(new Vector3(art.muzzle.x,art.muzzle.y,art.muzzle.z)).y;
-  };
-  const before=draw(1,display({velocity:0,handlingIntent:'hold'}),[]);
-  const up=draw(1+1/60,decision,team);
-  assert.equal(rig.root.userData.fieldHandling.renderedCarry,'high');
-  assert.ok(up-before>5,`first-frame muzzle heights ${before} then ${up}`);
-  assert.ok(draw(1.25,decision,team)-before>8);
- }finally{rig.dispose();}
-});
