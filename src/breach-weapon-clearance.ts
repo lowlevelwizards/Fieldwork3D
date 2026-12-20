@@ -9,7 +9,7 @@ import {assessFireLane,assessFriendlyLane,type FireBlock} from './breach-fire-sa
 import {combatCostDiagnosticsEnabled,combatCostCounts}
  from './breach-combat-cost-counters.ts';
 import {hasShoulderStock} from './breach-weapon-presentation.ts';
-import {handlingPose,type Handling,type ShortRoute} from './breach-weapon-pose.ts';
+import {DISPLAY_LATERAL_CLEARANCE,handlingPose,type Handling,type ShortRoute} from './breach-weapon-pose.ts';
 import {muzzleAtShot,sampleWeaponSpan,type MuzzleInput,type MuzzleSample,type WeaponSpanSample}
   from './breach-muzzle.ts';
 import {hitsReadyOverhead,readyDoorLintel,type ReadyOverhead} from './breach-clearance-overhead.ts';
@@ -238,7 +238,7 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
  const side=input.shoulderOffset??0;
  const base={...input,obstruction:false,clearanceRetraction:0,shoulderPullback:0,
    shortCompression:undefined,shortRoute:undefined,carryBlend:undefined,carryFrom:undefined,progressiveReady:false};
- const fit=(patch:Partial<MuzzleInput>)=>sampleWeaponSpan({...base,...patch},true,true);
+ const fit=(patch:Partial<MuzzleInput>)=>sampleWeaponSpan({...base,...patch},true,true,cornerFit);
  const foot={x:input.x,y:input.z};
  const rearOf=(s:WeaponSpanSample)=>s.rear??{x:foot.x,y:s.y,z:foot.y};
  type DisplayBlock=FireBlock|'floor'|'overhead';
@@ -292,6 +292,10 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
  const lateral=()=> (side>0?LEFT_FIRST:RIGHT_FIRST)
    .map(offset=>Math.max(-3.2,Math.min(3.2,side+offset)))
    .filter((offset,index,all)=>offset!==side&&all.indexOf(offset)===index);
+ // Spend two extra probes only after the old offsets fail. Keep the
+ // preferred side order and do not widen the world or people collision tests.
+ const outerLateral=()=>cornerFit?(side>0?[-DISPLAY_LATERAL_CLEARANCE,DISPLAY_LATERAL_CLEARANCE]:
+   [DISPLAY_LATERAL_CLEARANCE,-DISPLAY_LATERAL_CLEARANCE]):NONE;
  const courtesySource=input.friendlyAhead&&source==='low'?fit({carryOverride:'ready'}):ready;
  const clear=(s:WeaponSpanSample)=>valid(s)&&world(s)==='clear'&&!person(s);
  const armsReach=(sample:WeaponSpanSample)=>{
@@ -381,6 +385,10 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
      const shifted=fit({carryOverride:source,shoulderOffset:offset});
      if(clear(shifted))return result(shifted,{...blocked,shoulderOffset:offset});
    }
+   if(!input.secondaryWeapon)for(const offset of outerLateral()){
+     const shifted=fit({carryOverride:source,shoulderOffset:offset});
+     if(clear(shifted)&&armsReach(shifted))return result(shifted,{...blocked,shoulderOffset:offset});
+   }
    const low=findTilt('low');
    if(low)return tiltResult('low',low,blocked);
    // If no safe silhouette exists, publish the least-conflicting blocked
@@ -411,6 +419,14 @@ function displayClearance(input:MuzzleInput,requested:Handling,doors:readonly Do
  if(cornerFit&&!input.secondaryWeapon&&source==='ready'&&(obstruction==='wall'||obstruction==='door')){
    const offsets=lateral();
    for(const back of [1.6,3.2])for(const offset of offsets){
+     const shifted=fit({carryOverride:source,shoulderOffset:offset,shoulderPullback:back});
+     if(clear(shifted)&&armsReach(shifted))return result(shifted,{
+       ...basePlacement,shoulderOffset:offset,shoulderPullback:back,...why
+     });
+   }
+ }
+ if(cornerFit&&!input.secondaryWeapon&&(obstruction==='wall'||obstruction==='door'||obstruction==='cover')){
+   for(const back of [0,1.6,3.2])for(const offset of outerLateral()){
      const shifted=fit({carryOverride:source,shoulderOffset:offset,shoulderPullback:back});
      if(clear(shifted)&&armsReach(shifted))return result(shifted,{
        ...basePlacement,shoulderOffset:offset,shoulderPullback:back,...why
