@@ -44,6 +44,8 @@ import {D2_FACE_SOLID_COLORS,D2_FRAME_COLORS,D2_LENS_MATERIALS,D2_MASK_COLORS,
 import {createHeadwearDetailMaterial} from './operator-headwear-materials.ts';
 import type {HeadSilhouetteId} from './operator-headwear-silhouettes.ts';
 import type {WardrobeOptions,WardrobeSlot} from './operator-wardrobe-data.ts';
+import {HEADSET_IDS,headsetRailAvailable} from './operator-headset-catalog.ts';
+import {createHeadsetArt,fitHeadsetArt} from './operator-headset-visuals.ts';
 type Model=Record<string,THREE.Group>;
 export type WardrobeHeadLayers={
  headwear:Model;facewear:Model;eyewear:Model;headset:Model;
@@ -60,6 +62,7 @@ export type WardrobeHeadLayers={
  deferredHeadwear:Record<string,()=>void>;
  deferredFacewear:Record<string,()=>void>;
  deferredHeadset:Record<string,()=>void>;
+ headsetArt:Partial<Record<typeof HEADSET_IDS[number],ReturnType<typeof createHeadsetArt>>>;
  shemaghChest?:THREE.Mesh;
  shemaghCompactChest?:THREE.Mesh;
  twoHoleMouthCover?:THREE.Group;
@@ -297,31 +300,21 @@ export function createWardrobeHeadLayers(head:THREE.Group,
   addEyewear(id,()=>createD2Glasses(id,eyewearFrame,eyewearLens));
  for(const id of ['goggles-low','goggles-field','goggles-retro'] as const)
   addEyewear(id,()=>createD2Goggles(id,eyewearFrame,eyewearLens,eyewearStrap));
- const ear=(id:string,microphone=false,large=false)=>{
-  const model=g(headset,id);
+ const headsetArt:WardrobeHeadLayers['headsetArt']={};
+ for(const id of HEADSET_IDS){
+  const model=g(headset,id,true);
   defer(deferredHeadset,id,model,()=>{
-   for(const side of [-1,1])
-    cube(model,dark,-1.55,3.45,side*4.75,2.5,large?3.3:2.25,.95);
-   cube(model,vest,-1.0,6.1,0,3.4,.6,9.3);
-   if(microphone){
-    cube(model,dark,1.7,2.1,4.85,4.6,.34,.42);
-    cube(model,vest,4.02,2.1,4.65,.7,.75,1.05);
-   }
+   const built=createHeadsetArt(id);
+   headsetArt[id]=built;model.add(built.art);
   });
- };
- ear('over-ear',false,true);
- ear('boom-headset',true,true);
- ear('helmet-ears',false,false);
- const earpiece=g(headset,'earpiece');
- defer(deferredHeadset,'earpiece',earpiece,()=>
-  cube(earpiece,dark,-1.8,3.55,4.5,1.1,1.7,.85));
+ }
  // Consolidate only static meshes; hidden families still incur no draw calls.
  for(const set of [headwear,facewear,eyewear,headset])
   for(const model of Object.values(set))consolidateVisualGroup(model);
  const layers:WardrobeHeadLayers={headwear,facewear,eyewear,headset,headwearMaterials,
   faceFabric,faceFabricDefaultHex,shemaghFabric,eyewearFrame,eyewearLens,shemaghChest,shemaghCompactChest,
   eyewearStrap,maskRubber,deferredEyewear,deferredHeadwear,
-  deferredFacewear,deferredHeadset,twoHoleMouthCover,m1Cover,m1Retention,
+  deferredFacewear,deferredHeadset,headsetArt,twoHoleMouthCover,m1Cover,m1Retention,
   ssh40Retention,m56Extras,
   modernCovers,achMich,pasgtCover,helmetField};
  layersRef=layers;return layers;
@@ -334,6 +327,7 @@ export function updateWardrobeHeadLayers(layers:WardrobeHeadLayers,
   helmetSetup?:HelmetSetupV1;headwearCamo?:HeadwearCamoId;
   pasgtDetails?:PasgtDetails;helmetField?:HelmetFieldOptions;
   headwearColor?:string;shemaghColor?:WardrobeOptions['shemaghColor'];
+  headsetColor?:WardrobeOptions['headsetColor'];headsetMount?:WardrobeOptions['headsetMount'];
  },camoIdentity='',coverRoll=0,nvgPresent=false,nvgDeployed=false,nvgDual=false){
  // Update the already allocated material; do not recreate meshes or geometry.
  layers.faceFabric.color.setHex(faceSolid?
@@ -349,7 +343,7 @@ export function updateWardrobeHeadLayers(layers:WardrobeHeadLayers,
  layers.eyewearLens.metalness=d2Eye?.eyeTint==='mirrored'?.48:.04;
  layers.eyewearLens.roughness=d2Eye?.eyeTint==='mirrored'?.33:.68;
  const assembly=resolveD2HeadAssembly({facewear,eyewear,headwear,headset,
-  options:d2Eye});
+  options:d2Eye,fabricMode:d2FaceMode});
  // The beret's asymmetrical crown remains one approved model, mirrored at
  // the whole-shape level. No mirrored badge glyph or spare geometry.
  const beret=layers.headwear.beret;
@@ -428,6 +422,11 @@ export function updateWardrobeHeadLayers(layers:WardrobeHeadLayers,
   layers.shemaghFabric.map=shemaghWeaveTexture(resolvedShemaghColor(helmetCover?.shemaghColor,faceSolid));
  }
  layers.deferredHeadset[assembly.headset]?.();
+ const headsetId=HEADSET_IDS.find(id=>id===assembly.headset);
+ const art=headsetId&&layers.headsetArt[headsetId];
+ if(art&&headsetId)fitHeadsetArt(art,headsetId,helmetCover?.headsetColor,shell,
+  helmetCover?.headsetMount==='rail'&&headsetRailAvailable(shell,helmetCover?.helmetField),helmet.cover);
+
  layers.deferredEyewear[assembly.eyewear]?.();
  const choices:{slot:WardrobeSlot;map:Model;id:string}[]=[
   {slot:'headwear',map:layers.headwear,id:assembly.headwear},

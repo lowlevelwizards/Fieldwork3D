@@ -1,3 +1,4 @@
+import {HEADSET_COLORS,headsetColors,headsetRailAvailable} from './operator-headset-catalog.ts';
 import {equipmentKitHint} from './equipment-gameplay-role.ts';
 import {pairedUniformFor} from './operator-uniform-pairing.ts';
 import {beltSolidChoices} from './operator-belt-profile.ts';
@@ -1360,6 +1361,18 @@ function renderMaterials(){
  if(activeCategory==='footwear'&&item!=='bare-feet'){
   const section=row('FOOTWEAR COLOR','Independent curated colorways.');
   addSelect(section,footwearColorChoices(item).map(id=>[id,id.toUpperCase()] as const),footwearColor(canonicalFootwear(item)!,w.footwearColor),id=>changeWardrobe({...current(),footwearColor:id}));
+ }
+ if(activeCategory==='headset'&&(item==='active-comms'||item==='passive-defenders')){
+  const colors=headsetColors(item);
+  const color=w.headsetColor&&colors.includes(w.headsetColor)?w.headsetColor:'black';
+  addSelect(row('HEADSET SHELL'),colors.map(id=>[id,HEADSET_COLORS[id].label] as const),color,
+   id=>changeWardrobe({...current(),headsetColor:id as typeof color}));
+  if(item==='active-comms'){
+   const rail=headsetRailAvailable(outfit.headwear,w.helmetField);
+   addSelect(row('MOUNT',rail?'Choose the band or helmet rails.':'Rail mount requires side rails on a compatible helmet.'),
+    rail?[['headband','Headband'],['rail','Helmet rail']]:[['headband','Headband']],rail?w.headsetMount??'headband':'headband',
+    id=>changeWardrobe({...current(),headsetMount:id==='rail'?'rail':'headband'}));
+  }
  }
  if(activeCategory==='facewear'){
   const identitySwatches=(heading:string,

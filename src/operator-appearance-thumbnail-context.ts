@@ -22,6 +22,10 @@ export function shemaghThumbnailWardrobe(wardrobe:WardrobeOptions,mode:WardrobeO
   headwear:'bare',eyewear:'eyes-none',headset:'comms-none'}};
 }
 
+export function headsetThumbnailWardrobe(wardrobe:WardrobeOptions,id:string):WardrobeOptions{
+ return {...wardrobe,headsetMount:'headband',styles:{...wardrobe.styles,headset:id,
+  headwear:'bare',eyewear:'eyes-none',facewear:'face-none'}};
+}
 export function appearanceThumbnailContext(
  kit:EquipmentLoadout,wardrobe:WardrobeOptions,
  slot:WardrobeSlot,id:string,liveContext:boolean
@@ -29,6 +33,10 @@ export function appearanceThumbnailContext(
  if(slot==='facewear'&&id==='shemagh'){
   const base=appearanceThumbnailContext(kit,wardrobe,slot,'face-none',liveContext);
   return {...base,wardrobe:shemaghThumbnailWardrobe(base.wardrobe)};
+ }
+ if(slot==='headset'&&id!=='comms-none'){
+  const base=appearanceThumbnailContext(kit,wardrobe,slot,'comms-none',liveContext);
+  return {...base,wardrobe:headsetThumbnailWardrobe(base.wardrobe,id)};
  }
  if(slot==='packStyle'&&id==='admin-pack'&&!supportsDirectPack(resolvedWardrobe(wardrobe,kit).armorStyle)){
   const carrier=selectWardrobeItem(kit,wardrobe,'armorStyle','plate-jpc');

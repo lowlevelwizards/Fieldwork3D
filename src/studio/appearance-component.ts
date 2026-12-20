@@ -7,6 +7,7 @@ export function studioComponentOwner(slot:LoadoutSlot,group:AppearanceGroup):str
  if(slot==='head'){
   if(group.id.startsWith('identity-'))return 'identity';
   if(['face-wear','face-fabric','mask-construction','mask-body'].includes(group.id))return 'facewear';
+  if(group.id.startsWith('headset-'))return 'headset';
   if(['goggle-position','frame-shape','eye-frame','eye-tint'].includes(group.id))return 'eyewear';
  }
  return 'equipment';

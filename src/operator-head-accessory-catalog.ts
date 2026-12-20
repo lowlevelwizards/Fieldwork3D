@@ -1,3 +1,4 @@
+import {headsetFitReason} from './operator-headset-catalog.ts';
 import {OPERATOR_SOLID_FAMILIES,tonedOperatorSolid} from './operator-solid-color-families.ts';
 /**
  * D2 operator head accessories: the deliberately limited 19-model first wave.
@@ -166,26 +167,22 @@ export type D2HeadAssembly={
 /** Render-only, non-destructive compatibility. Never changes actual kit slots. */
 export function resolveD2HeadAssembly(input:{
  facewear:string;eyewear:string;headwear:string;headset:string;
- options?:D2AccessoryOptions;
+ options?:D2AccessoryOptions;fabricMode?:string;
 }):D2HeadAssembly{
  const {facewear,eyewear,headwear,headset}=input;
  const hood=['balaclava-one','balaclava-three','balaclava-open','gas-gp5']
-  .includes(facewear)||facewear==='shemagh'&&input.options?.faceMode==='head-wrap';
+  .includes(facewear)||facewear==='shemagh'&&(input.fabricMode??input.options?.faceMode)==='head-wrap'&&headwear==='bare';
  // GP-5 rubber covers the entire scalp and ears. Hide intersecting gear
  // visually without erasing actual equipment or saved style preferences.
  const shownHeadwear=facewear==='gas-gp5'?'bare':headwear;
  let eye=eyewear,headsetVisible=headset;
  let placement:D2HeadAssembly['eyewearPlacement']='eyes';
  let eyewearHiddenReason:string|undefined;
- let headsetHiddenReason:string|undefined;
+ const headsetHiddenReason=headsetFitReason(headset,headwear,facewear,input.fabricMode??input.options?.faceMode);
+ if(headsetHiddenReason)headsetVisible='comms-none';
  if(isFullFaceMask(facewear)){
   eye='eyes-none';placement='hidden';
   eyewearHiddenReason='External glasses and goggles are covered by a full-face mask.';
-  if(headset==='boom-headset'||headset==='helmet-ears'||
-     facewear==='gas-gp5'&&headset!=='comms-none'){
-   headsetVisible='comms-none';
-   headsetHiddenReason='Headset geometry conflicts with this full-face mask.';
-  }
  }else if(isGoggles(eyewear)){
   const requested=input.options?.eyePosition??'eyes';
   if(requested==='neck')placement='neck';

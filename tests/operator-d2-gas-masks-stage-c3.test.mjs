@@ -40,7 +40,7 @@ test('D2 launch catalog includes exactly six fabric, six masks, seven eyewear mo
 });
 test('legacy generic gas mask loads M40; full masks suppress separate goggles and boom mic reversibly',()=>{
  const saved=readWardrobe({version:1,styles:{
-  facewear:'gas-mask',eyewear:'goggles-up',headset:'boom-headset'
+  facewear:'gas-mask',eyewear:'goggles-up',headset:'active-comms'
  }});
  assert.equal(saved.styles.facewear,'gas-m40');
  assert.equal(saved.styles.eyewear,'goggles-field');

@@ -1,3 +1,4 @@
+import {HEADSET_COLORS,headsetColors,headsetRailAvailable} from '../operator-headset-catalog.ts';
 /** SU6.1c: original head accessory and identity choices, with saved/effective separation. */
 import type {EquipmentLoadout} from '../equipment-loadouts.ts';
 import {resolvedWardrobe,wardrobeItemsForSlot,setWardrobeStyle,type WardrobeOptions} from '../operator-wardrobe-data.ts';
@@ -19,7 +20,7 @@ export function studioHeadAccessoryGroups(kit:EquipmentLoadout,w:WardrobeOptions
  };
  const patch=(now:WardrobeOptions,changes:Partial<D2AccessoryOptions>)=>({...now,d2Accessories:{...now.d2Accessories,...changes}});
  const assembly=(eyeId:string,commsId:string)=>resolveD2HeadAssembly({
-  facewear:face,headwear:outfit.headwear,eyewear:eyeId,headset:commsId,options:w.d2Accessories
+  facewear:face,headwear:outfit.headwear,eyewear:eyeId,headset:commsId,options:w.d2Accessories,fabricMode:w.d2FaceMode
  });
  for(const slot of ['facewear','eyewear','headset'] as const){
   const selected=slot==='facewear'?face:slot==='eyewear'?eye:comms;
@@ -27,10 +28,24 @@ export function studioHeadAccessoryGroups(kit:EquipmentLoadout,w:WardrobeOptions
    const proposed=setWardrobeStyle(w,slot,item.id);
    const fit=assembly(slot==='eyewear'?item.id:eye,slot==='headset'?item.id:comms);
    const reason=slot==='eyewear'&&item.id!=='eyes-none'?fit.eyewearHiddenReason:
-    slot==='headset'&&item.id!=='comms-none'?fit.headsetHiddenReason??(resolvedWardrobe(proposed,kit).headset!==item.id?'Requires compatible helmet':undefined):undefined;
+    slot==='headset'&&item.id!=='comms-none'?fit.headsetHiddenReason??(resolvedWardrobe(proposed,kit).headset!==item.id?'Does not fit this outfit':undefined):undefined;
    return {id:item.id,label:item.name,thumbnail:{slot,id:item.id},selected:selected===item.id,disabled:!!reason&&selected!==item.id,
     note:reason?(selected===item.id?'Saved · ':'')+reason:undefined,change:now=>setWardrobeStyle(now,slot,item.id)};
   }),'items');
+ }
+ if(comms==='active-comms'||comms==='passive-defenders'){
+  const colors=headsetColors(comms);
+  const color=w.headsetColor&&colors.includes(w.headsetColor)?w.headsetColor:'black';
+  add('headset-color','Headset shell',colors.map(id=>({id,...HEADSET_COLORS[id],selected:color===id,
+   change:now=>({...now,headsetColor:id})})),'materials');
+ }
+ if(comms==='active-comms'){
+  const canRail=headsetRailAvailable(outfit.headwear,w.helmetField);
+  add('headset-mount','Headset mount',(['headband','rail'] as const).map(id=>({
+   id,label:id==='rail'?'Helmet rail':'Headband',selected:(w.headsetMount??'headband')===id,
+   disabled:id==='rail'&&!canRail,note:id==='rail'&&!canRail?'Requires side rails on a compatible helmet':undefined,
+   change:now=>({...now,headsetMount:id})
+  })));
  }
  const descriptor=D2_FACEWEAR.find(x=>x.id===face);
  if(descriptor?.kind==='fabric'){

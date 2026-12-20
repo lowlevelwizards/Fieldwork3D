@@ -14,11 +14,12 @@ import {helmetHexFastenerGeometry} from './operator-helmet-fasteners.ts';
 
 type Side='left'|'right';
 type RailStation={u:number;rise:number};
+const headsetStation:RailStation={u:.48,rise:.08};
 const stations:readonly RailStation[]=[
  // Move the entire connector toward the rear and emphasize the ARC.
  {u:-.54,rise:.34},{u:-.29,rise:.39},
  {u:-.04,rise:.37},{u:.22,rise:.28},
- {u:.48,rise:.08},{u:.72,rise:-.32},{u:.96,rise:-.81}
+ headsetStation,{u:.72,rise:-.32},{u:.96,rise:-.81}
 ];
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 // Only the fixed track, slot and socket coordinates below call railFrame.
@@ -65,6 +66,13 @@ export function arcFrontAccessoryFrame(shell:AchMichCoverShell,side:Side):
  const frame=railFrame(shell,side,-.39,.38);
  // Accessory owners may adjust any vector on their own mount.
  return {position:frame.position.clone().addScaledVector(frame.normal,.42),
+  normal:frame.normal.clone(),right:frame.right.clone(),up:frame.up.clone(),region:frame.region};
+}
+/** Headset shoe clips to the side of the track above the rear of the ear cut. */
+export function arcHeadsetAccessoryFrame(shell:AchMichCoverShell,side:Side):
+ HelmetSurfaceFrame{
+ const frame=railFrame(shell,side,headsetStation.u,headsetStation.rise);
+ return {position:frame.position.clone().addScaledVector(frame.normal,.47),
   normal:frame.normal.clone(),right:frame.right.clone(),up:frame.up.clone(),region:frame.region};
 }
 const quad=(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3,

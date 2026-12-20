@@ -24,7 +24,7 @@ test('GP-5 has full rubber hood and real central canister; M17 has internal chee
 });
 test('full gas mask cosmetics suppress eye and boom visuals without changing real equipment',()=>{
  const old=readWardrobe({version:1,styles:{
-  facewear:'gas-gp5',eyewear:'goggles-field',headset:'boom-headset'
+  facewear:'gas-gp5',eyewear:'goggles-field',headset:'active-comms'
  }});
  const kit=initialEquipmentLoadout();
  const visible=resolvedWardrobe(old,kit);
@@ -34,14 +34,14 @@ test('full gas mask cosmetics suppress eye and boom visuals without changing rea
  assert.equal(kit.slots.head,initialEquipmentLoadout().slots.head);
  const effective=resolveD2HeadAssembly({
   headwear:'bare',facewear:'gas-gp5',eyewear:'goggles-field',
-  headset:'boom-headset'
+  headset:'active-comms'
  });
  assert.equal(effective.eyewear,'eyes-none');
  assert.equal(effective.headset,'comms-none');
  assert.equal(effective.hairCovered,true);
  assert.equal(effective.headwear,'bare','GP-5 hood hides helmet without altering saves');
  const hoodWithHeadset=resolveD2HeadAssembly({
-  headwear:'ach',facewear:'gas-gp5',eyewear:'eyes-none',headset:'over-ear'
+  headwear:'ach',facewear:'gas-gp5',eyewear:'eyes-none',headset:'passive-defenders'
  });
  assert.equal(hoodWithHeadset.headset,'comms-none');
 });

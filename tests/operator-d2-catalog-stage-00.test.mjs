@@ -47,13 +47,13 @@ test('wear positions and fabrics are per-model rather than new catalog items',()
 test('gas masks suppress eyewear without erasing saved preferences',()=>{
  const selection={
   facewear:'gas-m50',eyewear:'goggles-field',headwear:'ach',
-  headset:'boom-headset',options:{eyePosition:'raised'}
+  headset:'active-comms',options:{eyePosition:'raised'}
  };
  const masked=resolveD2HeadAssembly(selection);
  assert.equal(masked.eyewear,'eyes-none');
  assert.equal(masked.headset,'comms-none');
  assert.equal(selection.eyewear,'goggles-field');
- assert.equal(selection.headset,'boom-headset');
+ assert.equal(selection.headset,'active-comms');
  const unmasked=resolveD2HeadAssembly({...selection,facewear:'gaiter'});
  assert.equal(unmasked.eyewear,'goggles-field');
  assert.equal(unmasked.eyewearPlacement,'helmet');

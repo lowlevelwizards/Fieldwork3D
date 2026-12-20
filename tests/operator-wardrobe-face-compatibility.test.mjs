@@ -6,9 +6,9 @@ import {initialEquipmentLoadout,setEquipmentChoice} from '../src/equipment-loado
 test('face and headset assembly refuses incompatible combinations',()=>{
  const kit=initialEquipmentLoadout();
  let w=initialWardrobe();
- w=setWardrobeStyle(w,'facewear','gas-mask');
- w=setWardrobeStyle(w,'eyewear','sunglasses');
- w=setWardrobeStyle(w,'headset','helmet-ears');
+ w=setWardrobeStyle(w,'facewear','gas-m40');
+ w=setWardrobeStyle(w,'eyewear','goggles-field');
+ w=setWardrobeStyle(w,'headset','active-comms');
  const resolved=resolvedWardrobe(w,kit);
  assert.equal(resolved.eyewear,'eyes-none');
  assert.ok(wardrobeConflicts(w,kit).includes('eyewear'));
@@ -16,5 +16,7 @@ test('face and headset assembly refuses incompatible combinations',()=>{
  const cap=setEquipmentChoice(kit,'head','head-cap');
  w=setWardrobeStyle(w,'facewear','face-none');
  w=setWardrobeStyle(w,'headwear','beanie');
+ assert.equal(resolvedWardrobe(w,cap).headset,'active-comms');
+ w=setWardrobeStyle(w,'headwear','pasgt');
  assert.equal(resolvedWardrobe(w,cap).headset,'comms-none');
 });
