@@ -20,3 +20,18 @@ test('compact firing fit is not pushed by an off-axis prop; real overlaps still 
  assert.deepEqual(correction(beside,true,[wall]),correction(beside,false,[wall]),
   'wall clearance is unchanged');
 });
+
+test('the rendered held item is not pushed behind an angled corner it clears',()=>{
+ const shape=[0,36].flatMap(x=>[-.5,.5].map(z=>new Vector3(x,0,z)));
+ const corner={a:{x:10,y:10},b:{x:10,y:30}};
+ const correction=(side,precise)=>itemCorrection(shape,1,{
+  doors:[],world:{
+   someWallNearPoint:(_point,_radius,probe)=>probe(corner),
+   someCoverNearPoint:()=>false
+  }},0,0,()=>({
+   base:new Vector3(0,28,side),rotation:new Quaternion().setFromAxisAngle(new Vector3(0,1,0),.5)
+  }),precise);
+ assert.notDeepEqual(correction(7,false),{dx:0,dz:0},'radial guard plane alone misclassifies the corner');
+ assert.deepEqual(correction(7,true),{dx:0,dz:0});
+ assert.notDeepEqual(correction(12,true),{dx:0,dz:0},'actual jamb contact still gets corrected');
+});

@@ -71,7 +71,7 @@ export function watchCorrectionPlacement(s:Session,a:TeamActor,world:SessionWorl
   shoulderOffset:a.aimSideOffset??0,weapon:a.weapon,weaponConfiguration:a.weaponConfiguration,
   equipment:a.equipment,aim:0,posture:a.posture,coverStanceDrop:a.coverStanceDrop??0,
   velocity:0,recoil:0,handlingIntent:'look'
- },s.doors,world.cover,world.walls,friends,{view:'display',overhead:siteReadyOverhead(s.site)}).placement;
+ },s.doors,world.cover,world.walls,friends,{view:'correction',overhead:siteReadyOverhead(s.site)}).placement;
 }
 export function watchCorrectionBodies(s:Session,a:TeamActor):FriendlySafetyBody[]{
  return s.operators.filter(o=>o!==a&&o.side===a.side&&o.health>0).map(safetyBodyFor)
