@@ -24,7 +24,7 @@ import {createWorkbenchChoreography,sampleWorkbenchChoreography,
  from './operator-workbench-choreography.ts';
 
 import {newRuntimePoseLibrary,bundledRuntimePoseLibrary,parseRuntimePoseLibrary,getRuntimePoseLibrary,installRuntimePoseLibrary,withRuntimePosePreview,resolveRuntimePose,resolveRuntimeContacts,poseScopeKey,RUNTIME_POSE_STORAGE,DRAFT_POSE_STORAGE,type PoseScope,type RuntimePoseLibrary,type WeaponContactRecipe} from './breach-runtime-pose-library.ts';
-import {authoredRuntimePose,type Handling} from './breach-weapon-pose.ts';
+import {READY_ENDPOINT,authoredRuntimePose,type Handling} from './breach-weapon-pose.ts';
 import {initialEquipmentLoadout,setEquipmentChoice} from './equipment-loadouts.ts';
 import {LabDistanceMotionCache,sampleLabMovementImpulse,sampleLabMomentumChoreography,type LabTrack} from './breach-lab-tracks.ts';
 import {WORKBENCH_SESSION_STORAGE,readWorkbenchSession,readWorkbenchBackup,type WorkbenchSession,type SessionEdit,type WorkbenchBackup} from './operator-workbench-session.ts';
@@ -82,6 +82,7 @@ const carryValue=get<HTMLOutputElement>('wbCarryValue');
 const carryExit=get<HTMLButtonElement>('wbCarryExit');
 const carryFit=get<HTMLOutputElement>('wbCarryFit');
 const carryHint=get<HTMLElement>('wbCarryHint');
+const deepLowSegments=8;
 let carryKeys:WorkbenchPose[]|null=null;
 
 let workspace='pose';
@@ -673,7 +674,15 @@ function captureCarrySweep():WorkbenchPose[]{
     shortCompression:stop.compression,aiming:false,aimBlend:0},0);
    return captureWorkbenchPose(temp,edited.weapon,edited.preset,activeConfiguration);
   }));
-  return withRuntimePosePreview(published,()=>carryStops.map(stop=>{
+  return withRuntimePosePreview(published,()=>{
+   // Sample the actual outboard arc. A single interpolation from fully
+   // down to low ready would cut straight across the carrier.
+   const deep=Array.from({length:deepLowSegments},(_,i)=>{
+    poseOperator(temp,{...workbenchInput,handlingOverride:'low',aiming:false,aimBlend:0,
+     progressiveReady:true,clearanceFrom:'ready',clearanceBlend:1-(1-READY_ENDPOINT)*i/deepLowSegments},0);
+    return captureWorkbenchPose(temp,edited.weapon,edited.preset,activeConfiguration);
+   });
+   return deep.concat(carryStops.slice(1).map(stop=>{
    // The extreme stops sample the existing progressive carry path, not a
    // separate pitch-only animation. The ordinary stops are exact lab poses.
    const steep='steep' in stop;
@@ -682,12 +691,14 @@ function captureCarrySweep():WorkbenchPose[]{
     progressiveReady:steep,clearanceFrom:steep?'ready':undefined,
     clearanceBlend:steep?1:undefined},0);
    return captureWorkbenchPose(temp,edited.weapon,edited.preset,activeConfiguration);
-  }));
+   }));
+  });
  }finally{temp.dispose();}
 }
 function sampleCarrySweep():WorkbenchPose|null{
  if(!carryKeys)return null;
- const position=Number(carrySlider.value);
+ const slider=Number(carrySlider.value);
+ const position=shortSweep?slider:slider+(deepLowSegments-1)*Math.min(1,slider);
  const index=Math.min(carryKeys.length-2,Math.floor(position));
  return interpolateWorkbenchContactPose(carryKeys[index],carryKeys[index+1],position-index,activeConfiguration);
 }
