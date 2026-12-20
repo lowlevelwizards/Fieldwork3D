@@ -6,7 +6,7 @@ import {doorLeafSegment,pointToSegment} from './breach-core.ts';
 import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
 import type {Segment} from './breach-core.ts';
 import {chooseCarry} from './breach-carry-policy.ts';
-import {clearCarriedStock,fitHeldShot,heldSolidCorrection,pitchHeldFit,settleHeldFit,translateHeldFit,usablePassiveCarry,type HeldFit} from './breach-held-item-fit.ts';
+import {seatCarry,clearCarriedStock,fitHeldShot,heldSolidCorrection,pitchHeldFit,settleHeldFit,translateHeldFit,usablePassiveCarry,type HeldFit} from './breach-held-item-fit.ts';
 import {boundPassiveChestYaw} from './breach-coherent-anatomy.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {initialShieldState,shieldIsHeld,shieldImpactAccent} from './breach-shield-state.ts';
@@ -110,7 +110,7 @@ import {choreographV4ReloadHand} from './breach-reload-v4-hand.ts';
 import {prepareOperatorPoseDecision,resolveOperatorPoseDecision}
  from './breach-pose-decision.ts';
 import {chooseTorsoAssist} from './breach-pose-v3-body-assist.ts';
-import {solveSteepLowArm,cachedCoupledUpperBody,cachedCoordinatedUpperBody,cachedSupportUpperBody,solveUnifiedFallbackArm,solveUnifiedRetentionArm,continuousElbowPole,constrainCarryElbow,stabilizeHeldElbow,steadyCarryBends,settledPassiveFit} from './breach-unified-upper-body.ts';
+import {solveCarryFrame,solveSteepLowArm,cachedCoupledUpperBody,cachedCoordinatedUpperBody,cachedSupportUpperBody,solveUnifiedFallbackArm,solveUnifiedRetentionArm,continuousElbowPole,constrainCarryElbow,stabilizeHeldElbow,steadyCarryBends,settledPassiveFit} from './breach-unified-upper-body.ts';
 import type {solveV3CoordinatedPose} from './breach-pose-v3-coordinated.ts';
 import {ANATOMY,carryElbowViolation,elbowCorridor,equipmentStockPush} from './breach-anatomy.ts';
 import {handlingProfile} from './breach-handling-profiles.ts';
@@ -118,7 +118,7 @@ import {authoredShortPhase}
  from './breach-authored-m4a1-short-stock.ts';
 import {handlingBendGuide,handoffShoulder,handoffPalmYaw,handlingContinuityAllowed} from './breach-handling-continuity.ts';
 import {hitsReadyOverhead,readyDoorLintel,siteReadyOverhead} from './breach-clearance-overhead.ts';
-import {compactCarryArms,COMPACT_SHOULDERS} from './breach-carry-elbow.ts';
+import {carryShoulders,compactCarryArms,COMPACT_SHOULDERS} from './breach-carry-elbow.ts';
 import {sampleHandlingTransition,sampleCarryTransition,lastDisplayedCarry,rememberDisplayedCarry}
  from './breach-pose-transition-director.ts';
 import {fallAngles,hitStagger}
@@ -1339,7 +1339,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const primaryOwnsBothHands=(p.secondarySwitch?.fraction??0)<1&&!p.down&&!p.surrender&&
     !p.primaryGrounded&&!p.unarmedPreview&&!p.worldWeaponReleased&&!loaded&&
     !reloadActive&&!doorActive&&handOwners.left==='weapon'&&handOwners.right==='weapon';
-  const pathOwned=primaryOwnsBothHands&&!!placement&&!!p.poseSolids&&!p.deterministic&&
+  const pathOwned=primaryOwnsBothHands&&!p.retentionTransition&&!(p.secondarySwitch?.fraction??0)&&!!placement&&!!p.poseSolids&&!p.deterministic&&
     !p.handlingOverride&&!p.firing&&!p.heldRecoveryPitch&&!p.physicalContact&&!p.treatmentActive&&
     !p.transportContact&&!p.equipmentInteraction&&!p.traversalProgress&&
     !p.aiming&&aimLevel<.2&&(placement.blocker!=='friendly'||!!p.posePeople);
@@ -1379,6 +1379,13 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // Fit against the chest that will be published, including crouch, hip
   // and torso offsets. One geometry clearance path for carry and shots.
   finalizeWeaponChest();
+  // Share the existing motor-smoothed lateral offset with the torso.
+  // Counter-translate the rig contacts so the muzzle stays world-fixed.
+  if(pathOwned&&!anchoredAction&&p.handlingIntent==='look'&&p.shoulderOffset){
+    const lean=clamp(p.shoulderOffset*.6,-1.9,1.9);
+    frame.chest.position.add(P(0,0,lean).applyEuler(frame.chest.rotation));
+    fit=translateHeldFit(fit,P(0,0,-lean));
+  }
   let beforeSolids=fit;
   const clearPrimary=p.poseSolids&&(!p.down&&!p.surrender||downProgress<.30)&&!p.primaryGrounded&&!p.unarmedPreview?
     heldSolidCorrection<WeaponFit>(r.weaponBody.userData.heldShape??[],data.lengthScale,
@@ -1391,7 +1398,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const lintels=p.poseSolids?.doors??[];
   const carryGeometryClear=(candidate:WeaponFit,compact:boolean,checkSolid=true)=>{
     if(checkSolid&&clearPrimary&&clearPrimary(candidate)!==candidate)return false;
-    if(!usablePassiveCarry(candidate,muzzle,compact?COMPACT_SHOULDERS:[shoulderFor(0),shoulderFor(1)],armor))return false;
+    const shoulders=pathOwned?carryShoulders(candidate.support,candidate.primary):
+      compact?COMPACT_SHOULDERS:[shoulderFor(0),shoulderFor(1)] as const;
+    if(!usablePassiveCarry(candidate,muzzle,shoulders,armor))return false;
 
     const stock=frame.chest.localToWorld(candidate.stock.clone());
     if(stock.y<.85)return false;
@@ -1474,6 +1483,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       compactArms=accepted.arms;
     }
   }
+  if(pathOwned&&p.progressiveReady){
+    const seated=seatCarry(fit,armor,muzzle);
+    if(carryGeometryClear(seated,false))fit=beforeSolids=seated;
+  }
   const invalidClearanceTarget=pathOwned&&!!(placement?.progressiveReady||placement?.visualCompact||fit!==beforeSolids)&&
     !carryGeometryClear(fit,fit.handling==='short');
   const doorRelevant=primaryOwnsBothHands&&!p.firing&&
@@ -1498,8 +1511,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // world probe. Do not publish it through the legacy authored elbow path.
   const rejectedCompact=automaticCompact&&!compactArms;
   const strictCarryFit=automaticDoorCarry||rejectedCompact||invalidClearanceTarget&&fit.handling!=='short';
-  let fallbackArmsFor:((candidate:WeaponFit)=>[LimbSolution,LimbSolution]|undefined)|undefined;
-  if((!carryTransition.active||!pathOwned&&rejectedCompact)&&!compactArms&&
+
+  if(!(pathOwned&&p.progressiveReady&&!invalidClearanceTarget)&&
+    (!carryTransition.active||!pathOwned&&rejectedCompact)&&!compactArms&&
     (passiveWatchFit||strictCarryFit)&&placement?.blocker!=='friendly'){
     const muzzle=P(landmarks.muzzle.x*landmarks.lengthScale,landmarks.muzzle.y,landmarks.muzzle.z);
     const shoulders:[THREE.Vector3,THREE.Vector3]=[shoulderFor(0),shoulderFor(1)];
@@ -1522,7 +1536,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       const right=solve(1);
       return right?[left,right]:undefined;
     };
-    if(strictCarryFit)fallbackArmsFor=armsFor;
+
     const viable=(candidate:WeaponFit)=>strictCarryFit?!!armsFor(candidate)&&
       (!pathOwned||carryGeometryClear(candidate,false)):
       usablePassiveCarry(candidate,muzzle,shoulders);
@@ -1631,33 +1645,57 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // No pose substitution after this point: the selected fit is a target,
   // not a replacement for a frame already sampled by the director.
   if(pathOwned){
-    const destination=fit;
-    const valid=(candidate:WeaponFit)=>{
-      const short=candidate.handling==='short';
-      if(!carryGeometryClear(candidate,short))return false;
-      if(short)return compactCarryArms(candidate.support,candidate.primary,armor).valid;
-      return true;
-    };
-    const grip=cohesiveCarryContacts(p.weapon,config);
+    const valid=(candidate:WeaponFit)=>carryGeometryClear(candidate,candidate.handling==='short');
     const project=(candidate:WeaponFit)=>{
-      const clear=clearPrimary?.(candidate)??candidate;
-      return clear.handling==='short'&&grip?cohesiveSupportFit(clear,grip,COMPACT_SHOULDERS[0]):clear;
+      const seated=seatCarry(candidate,armor,muzzle);
+      const clear=clearPrimary?.(seated)??seated;
+      if(clear===seated||valid(clear))return clear;
+      // At an edge a lateral slide may clear the whole receiver while
+      // the shortest longitudinal projection would bury it in the chest.
+      for(const dz of [1,-1,2.4,-2.4]){
+        const side=translateHeldFit(seated,P(0,0,dz));
+        if(valid(side))return side;
+      }
+      return clear;
     };
-    carryTransition=sampleCarryTransition(r,p,destination,!!coupled,{dt,valid,
+    const destination=clearanceCarryArms?fit:project(fit);
+    // Cross the authored high/ready/low keys in pitch order whenever
+    // the environment permits. Never extend through a wall to visit one.
+    const waypoint=(from:WeaponFit,to:WeaponFit)=>{
+      const start=from.rotation.z,end=to.rotation.z;
+      if(Math.abs(end-start)<.32||from.handling==='short'||to.handling==='short')return to;
+      const keys=start>end?['high','ready','low'] as const:['low','ready','high'] as const;
+      for(const key of keys){
+        const pitch=key==='ready'?-.11:liveReadyCarryPose(key,p.weapon,config).weaponRotation[2]*Math.PI/180;
+        if(pitch<=Math.min(start,end)+.09||pitch>=Math.max(start,end)-.09)continue;
+        let keyFit=seatCarry(fitWeaponPose({weapon:p.weapon,configuration:config,
+          handling:key,yaw:relativeYaw,recoil:0,aimBlend:0,armorPush:armor}),armor,muzzle);
+        const contacts=cohesiveCarryContacts(p.weapon,config);
+        if(contacts)keyFit=cohesiveSupportFit(keyFit,contacts,COMPACT_SHOULDERS[0]);
+        const t=(keyFit.rotation.z-start)/(end-start);
+        if(t>0&&t<1&&Math.abs(keyFit.rotation.z-start)>.09&&valid(keyFit))return keyFit;
+      }
+      return to;
+    };
+    const recover=(candidate:WeaponFit)=>{
+      const seated=seatCarry(candidate,armor,muzzle);
+      if(carryGeometryClear(seated,false,false))return seated;
+      for(const drop of [1,2.4]){
+        const lowered=translateHeldFit(seated,P(0,-drop,0));
+        if(carryGeometryClear(lowered,false,false))return lowered;
+      }
+    };
+    carryTransition=sampleCarryTransition(r,p,destination,!!coupled,{dt,valid,waypoint,recover,
       accommodation:watchCarryFallback,project});
     fit=carryTransition.fit;
-    if(fit!==destination){
-      restSeated=false;
-      compactArms=undefined;
-      clearanceCarryArms=undefined;
-      if(fit.handling==='short'||carryTransition.compact){
-        const arms=compactCarryArms(fit.support,fit.primary,armor);
-        if(arms.valid)compactArms=arms;
-      }
-      if(!compactArms&&watchCarryFallback){
-        const arms=fallbackArmsFor?.(fit);
-        if(arms)clearanceCarryArms={shoulders:[shoulderFor(0),shoulderFor(1)],arms};
-      }
+    if(fit!==destination)restSeated=false;
+    // The director owns the complete rigid frame. Solve both arms only
+    // here, including the first and last samples of an interrupted tuck.
+    compactArms=undefined;
+    if(!clearanceCarryArms||fit!==destination){
+      const shoulders=carryShoulders(fit.support,fit.primary);
+      const arms=solveCarryFrame(fit,shoulders,legacyArmorFront,p.weapon,config);
+      clearanceCarryArms=arms?{shoulders,arms}:undefined;
     }
   }
   const guardedSupport=primaryOwnsBothHands&&!p.firing&&!p.heldRecoveryPitch&&
@@ -1670,7 +1708,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const carryTransitionHands=carryTransition.hands;
   if(diagnosticsEnabled)r.root.userData.fieldHandling=p.handlingDecision?{
     decision:p.handlingDecision,renderedCarry:fit.handling,coverRestSeated:restSeated,
-    compactFit:compactArms?{stock:fit.stock.toArray(),support:fit.support.toArray(),
+    compactFit:compactArms||pathOwned&&clearanceCarryArms&&fit.handling==='short'?{stock:fit.stock.toArray(),support:fit.support.toArray(),
       primary:fit.primary.toArray(),bridge:!!carryTransition.compact}:null,
     presentationAccommodation:watchCarryFallback, supportHand:guardedSupport?'guard':'grip',
     transitionActive:carryTransition.active,gripError:fit.contactError,
@@ -2455,7 +2493,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(clearanceCarryArms&&!retention&&!releaseLeft&&!releaseRight){
       const shoulder=clearanceCarryArms.shoulders[i];
       const solved=stabilizeHeldElbow(shoulder,clearanceCarryArms.arms[i],
-        arm.bend,sign as -1|1,jointContinuityDt,legacyArmorFront,undefined,true);
+        arm.bend,sign as -1|1,jointContinuityDt,legacyArmorFront,undefined,!pathOwned);
       arm.bend.copy(solved.bendPlane);arm.outOfReach=false;
       r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
       setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);
