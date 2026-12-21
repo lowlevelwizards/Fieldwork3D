@@ -203,6 +203,7 @@ export function assembleSession(index=0,siteSeed?:number,
     return leaf;
   });
   const state:Session={...seed,operators,civilians,trainingHits:{},
+    npcRoomChanges:encounterContext.forceContext!=='survival',
     civilianHarmEvents:[],objectRevision:0,
     coverState:initialCover,
     windows:initializeWindows(site?.windows??[]),

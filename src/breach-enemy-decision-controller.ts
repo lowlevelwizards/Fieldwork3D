@@ -51,7 +51,7 @@ import {localFixtureObservation} from './breach-ai-contextual-observation.ts';
 import {enemyPeersByGroup} from './breach-ai-morale.ts';
 import {encounterDoctrine} from './breach-ai-doctrine.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
-import {aiSiteIndex,connectedAreaCenters,groupObservationProposals} from './breach-ai-site-index.ts';
+import {aiSiteIndex,connectedAreaCenters,groupObservationProposals,alternateObservationProposals,alternateObservationRouteAllowed,routeDoorsUsable} from './breach-ai-site-index.ts';
 import {clearNpcSearch,clearNpcCoordination,commitNpcWithdrawal,attemptNpcWithdrawal,canAcceptNpcAssignment,commitNpcJob as commitJob,finishNpcJob as finishJob} from './breach-ai-task-state.ts';
 import {recentlyChecked,rememberChecked,canRecordInspection} from './breach-ai-search-memory.ts';
 
@@ -94,7 +94,23 @@ function electiveAiWork(s:Session,a:TeamActor,kind:string):boolean{
 function defensivePosition(a:TeamActor,from:Pt,s:Session,purpose:'observe'|'shelter'='observe'):Pt|null{
   const others=enemies(s).map(other=>({id:other.id,p:other.p,
     health:other.health,defense:activeCombatant(other)?other.defense:null,posture:other.posture}));
-  return chooseDefense(a.p,from,s.doors,others,a.id,{purpose},sessionWorldGeometry(s));
+  const world=sessionWorldGeometry(s);
+  const local=chooseDefense(a.p,from,s.doors,others,a.id,{purpose},world);
+  // A cautious actor need not pace around the current room when a nearby
+  // authored room offers shelter. At most one extra cached route per
+  // eligible decision; otherwise retain the ordinary local cover option.
+  if(s.npcRoomChanges!==false&&purpose==='shelter'&&a.personality==='cautious'&&
+     electiveAiWork(s,a,'withdrawal-room')){
+    const candidate=connectedAreaCenters(aiSiteIndex(world,s.doors),a.p,1)
+      .find(p=>d(p,a.p)>35&&d(p,from)>d(a.p,from)+25&&d(p,a.p)<210&&
+        world.passable(p)&&world.staticWallBlocksRay({a:from,b:p})&&
+        others.every(peer=>peer.id===a.id||peer.health<=0||d(peer.defense??peer.p,p)>30));
+    if(candidate){
+      const route=cachedEnemyRoute(s,a.p,candidate);
+      if(route.length&&routeDoorsUsable(a.p,route,s.doors))return candidate;
+    }
+  }
+  return local;
 }
 /** Commit once for new evidence; use the ordinary cover motor and expiry. */
 function commitApproachWatch(s:Session,a:TeamActor,estimate:Pt,world:SessionWorldGeometry):void{
@@ -162,7 +178,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     job.firstActionAt=s.seconds;noteNpcJob(s,a,'first-action');
   }
   if(job.kind==='engage'&&a.lastShotAt>=job.chosenAt){finishJob(s,a,'completed','engaged confirmed contact');return;}
-  if((job.kind==='hold'||job.kind==='routine'&&!a.encounterRoutine?.length&&a.alert==='idle')&&a.watch&&!a.enemyDoorReaction&&a.flashUntil<=s.seconds&&(!a.defense||d(a.p,a.defense)<=10)&&
+  if(!a.coordinationPending&&(job.kind==='hold'||job.kind==='routine'&&!a.encounterRoutine?.length&&a.alert==='idle')&&a.watch&&!a.enemyDoorReaction&&a.flashUntil<=s.seconds&&(!a.defense||d(a.p,a.defense)<=10)&&
       a.velocity<10&&Math.abs(angleDifference(a.heading,angle(a.p,a.watch)))<.18){
     job.settledAt??=s.seconds;
     if(s.seconds-job.settledAt>=.35)finishJob(s,a,'completed','watch maintained');
@@ -243,6 +259,22 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
   }
   const visible=scanEnemyVisualEvidence(s,a,dt,inSight);
   if(visible.length){if(a.npcRoutineV2)retireNpcAmbientRoute(a,s.seconds);noteNpcActivity(s,a,'interrupted');}
+  // Arrival in shelter is a completed withdrawal, not permission to walk
+  // back when its old evidence decays. Reassess on new meaningful evidence.
+  if(s.npcRoomChanges!==false&&a.npcShelterUntil!==undefined){
+    if(visible.length||freshAlarm||a.suppression>=.65||a.alert==='retreat'||
+       s.seconds>=a.npcShelterUntil&&a.pendingNpcReport){
+      a.npcShelterUntil=undefined;
+      a.withdrawRetryAt=undefined;
+    }else{
+      a.pendingNpcReport=undefined;a.nav=[];a.velocity=0;
+      a.alert='cover';a.combatChoice='hold';a.defense=clone(a.p);
+      commitJob(s,a,'hold','remain at shelter');
+      if(a.watch)rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');
+      reconcileEnemyPosture(s,a,visible);
+      return;
+    }
+  }
   // A guard on the other side of a window can have confirmed sight but
   // an unusable short-stock muzzle. Try the same small backstep available
   // to blue BEFORE normal cover doctrine decides to hold fire forever.
@@ -292,7 +324,7 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
       a.watch=clone(proposal.estimate);
       const covering=proposal.role==='watch'||proposal.role==='support';
       a.alert=covering?'cover':'investigating';
-      commitJob(s,a,proposal.role==='support'?'relocate':covering?'hold':'investigate','heard local warning',true);
+      commitJob(s,a,covering?'hold':'investigate','heard local warning',true);
       a.coordinationPending=covering;a.coordinationOwnsDefense=false;
       a.defense=null;
     }
@@ -751,12 +783,29 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
       a.withdrawRetryAt=s.seconds+1.5;return;
     }
     if(d(a.p,a.retreatPoint)>9){
+      if(s.npcRoomChanges!==false&&!a.nav.length){
+        if(s.seconds<(a.intent?.retryAt??0)){a.velocity=0;return;}
+        if(!electiveAiWork(s,a,'withdrawal-route')){a.velocity=0;return;}
+        a.nav=cachedEnemyRoute(s,a.p,a.retreatPoint);
+        if(!a.nav.length||!routeDoorsUsable(a.p,a.nav,s.doors)){
+          a.nav=[];noteNpcJob(s,a,'route-rejected');
+          if(a.intent&&(a.intent.routeRetries??0)<1){
+            a.intent.routeRetries=1;a.intent.retryAt=s.seconds+.4;
+            noteNpcJob(s,a,'route-retry');a.velocity=0;return;
+          }
+          finishJob(s,a,'failed','no withdrawal route');
+          a.retreatPoint=null;a.nav=[];a.alert='cover';a.velocity=0;
+          a.withdrawRetryAt=s.seconds+1.5;commitJob(s,a,'hold','withdrawal fallback');return;
+        }
+      }
       approach(a,a.retreatPoint,dt,s);
       if(a.nav.length&&!a.squeeze)rotate(a,angle(a.p,a.nav[0]),dt,s,'travel','npc');
     }else{
       finishJob(s,a,'completed','shelter reached');
       a.alert='cover';a.retreatPoint=null;a.nav=[];commitJob(s,a,'hold','remain at shelter');
-      a.defense=clone(a.p);a.withdrawRetryAt=s.seconds+1.5;
+      a.defense=clone(a.p);
+      if(s.npcRoomChanges!==false)a.npcShelterUntil=s.seconds+8;
+      a.withdrawRetryAt=a.npcShelterUntil??s.seconds+1.5;
       // This internal AI decision is not a player-facing event.
       // Only upon REAL physical arrival, and only after a genuinely
       // observed/alarmed retreat, try to close an open nearby door.
@@ -792,30 +841,34 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
             peer.encounterGroupId===a.encounterGroupId&&
             peer.coordinationReportId===a.coordinationReportId)
             .map(peer=>peer.defense??peer.p);
-          a.coordinationCandidates=groupObservationProposals(aiSiteIndex(world,s.doors),a.p,
+          a.coordinationCandidates=(s.npcRoomChanges===false?groupObservationProposals:alternateObservationProposals)(aiSiteIndex(world,s.doors),a.p,
             estimate,reservations,a.npcIdentity.competence==='experienced'?1:3);
         }
         const candidate=a.coordinationCandidates.shift();
         if(candidate&&world.passable(candidate)){
           const route=cachedEnemyRoute(s,a.p,candidate);
-          if(route.length){a.defense=candidate;a.nav=route;}
+          if(s.npcRoomChanges===false?route.length>0:alternateObservationRouteAllowed(aiSiteIndex(world,s.doors),a.p,estimate,candidate,route,s.doors)){
+            a.defense=candidate;a.nav=route;commitJob(s,a,'relocate','verified alternate observation route',true);
+          }else noteNpcJob(s,a,'route-rejected');
         }
         // Failed alternatives are retried on later scheduled slots, never
         // an unbounded route-search burst or invented relocation.
-        if(!a.defense&&a.coordinationCandidates.length){a.velocity=0;return;}
+        if(!a.defense&&a.coordinationCandidates.length){noteNpcJob(s,a,'route-retry');a.velocity=0;return;}
       }
       a.coordinationPending=false;a.coordinationCandidates=undefined;
       if(a.coordinationRole==='watch'&&estimate)commitApproachWatch(s,a,estimate,world);
-      else if(!a.defense&&estimate)a.defense=defensivePosition(a,estimate,s);
+      else if(!a.defense&&estimate&&s.npcRoomChanges===false)a.defense=defensivePosition(a,estimate,s);
+      else if(!a.defense&&estimate){a.watch=suspectedApproach(a.p,estimate,s.doors,world);a.nav=[];commitJob(s,a,'hold','no usable alternate observation route',true);}
       a.coordinationOwnsDefense=!!a.defense;
       a.defenseUntil=Math.min(a.coordinationUntil,s.seconds+9);
     }
     if(a.defense&&d(a.p,a.defense)>10){
       if(a.blockedTime>=2.7){finishJob(s,a,'failed','coordination route blocked');clearNpcCoordination(a,true);commitJob(s,a,'hold','blocked route fallback');a.velocity=0;return;}
       approach(a,a.defense,dt,s,a.coordinationRole==='support'?.82:.65);
+      if(a.coordinationRole==='support'&&a.nav.length&&!a.squeeze)rotate(a,angle(a.p,a.nav[0]),dt,s,'travel','npc');
     }else{
       a.velocity=0;
-      if(a.intent?.kind==='relocate'){const arrived=!!a.defense&&!!a.intent.origin&&d(a.p,a.intent.origin)>10;finishJob(s,a,arrived?'completed':'failed',arrived?'observation area reached':'no alternate route');commitJob(s,a,'hold','settle observation');}
+      if(a.intent?.kind==='relocate'){const arrived=!!a.defense&&!!a.intent.origin&&d(a.p,a.intent.origin)>10;finishJob(s,a,arrived?'completed':'failed',arrived?'observation area reached':'no alternate route');commitJob(s,a,'hold','settle observation');if(a.heard)a.watch=suspectedApproach(a.p,a.heard,s.doors,world);}
       if(a.watch)rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');
     }
     return;

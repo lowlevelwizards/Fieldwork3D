@@ -248,6 +248,7 @@ export type TeamActor=Operator & {
   pendingNpcSound?:import('./breach-sound-evidence.ts').HeardEvidence;
   pendingNpcReport?:{id:number;at:number;estimate:Pt;uncertainty:number;role:GroupRole};
   withdrawRetryAt?:number;
+  npcShelterUntil?:number;
   lastMoraleEventAt:number;
   searchOrigin:Pt|null;searchQueue:Pt[];searchPauseUntil:number;
   /** A failed route is not a checked location, including across deferred work slots. */
@@ -485,6 +486,7 @@ export type SquadPlanTransaction={
 /** Audio delivery is not the deduplicated 12-line narrative HUD history. */
 export type LiveSemanticAudioEvent={id:number;t:number;text:string};
 export type Session=Omit<TacticalState,'operators'> & {
+  npcRoomChanges?:boolean;
   trainingHits?:Record<string,import('./training/training-targets.ts').TrainingTargetStrike>;
   /** L1.1 live electrical authority; absent in historical sessions. */
   sitePower?:import('./equipment-site-power.ts').SitePowerState;
