@@ -220,8 +220,14 @@ test('B6: no extra motor or pose clock, no visible intermediate body writes',()=
   assert.doesNotMatch(controller,new RegExp(
    "stageOperatorPoseOutput\\(r,p,'"+stage+"'"));
  }
- assert.doesNotMatch(controller,/r\.(?:hip|chest|head)\.(?:position|rotation|quaternion)/);
- assert.doesNotMatch(controller,/r\.root\.(?:position|rotation|quaternion)/);
+ // The optional published-frame witness only reads the final rig after
+ // commit. Exempt that exact read, not arbitrary body access or writes.
+ const publishedWitness=/p\.observePelvisRequest\?\.\(\{stage:'published',time:p\.seconds,hip:r\.hip\.position\.toArray\(\),\s*chest:r\.chest\.position\.toArray\(\),root:r\.root\.position\.toArray\(\)\}\);/;
+ const witnessAt=controller.search(publishedWitness);
+ assert.ok(witnessAt>controller.indexOf('commitOperatorPoseOutput(r,p);'));
+ const withoutPublishedWitness=controller.replace(publishedWitness,'');
+ assert.doesNotMatch(withoutPublishedWitness,/r\.(?:hip|chest|head)\.(?:position|rotation|quaternion)/);
+ assert.doesNotMatch(withoutPublishedWitness,/r\.root\.(?:position|rotation|quaternion)/);
  assert.match(controller,/updateOperatorAppearance\(r,p\)/);
  assert.match(controller,/v4AuthoredPouchAnchor\(v4Magazine,r.chest,r.hip\)/);
  assert.match(frame,/Object\.create\(r\)/);
