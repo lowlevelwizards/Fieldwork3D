@@ -46,3 +46,21 @@ test('Garage generated lane physically reaches its committed landing without fal
  assert.deepEqual(completed[0].originalGoal,ash.goal);
  assert.ok(ash.remaining<=5,'body physically reaches the committed landing');
 });
+
+test('Utility MOVE keeps its original GO and takes a legal alternative to a witnessed lock',()=>{
+ const row=audit(9);
+ assert.equal(row.seed,31162);
+ const run=row.modes.find(m=>m.mode==='authored');
+ const lock=run.endDoorStates.find(d=>d.id==='D7');
+ assert.equal(lock.locked,true);
+ assert.equal(lock.open,false);
+ assert.equal(run.arrivals,4);
+ for(const id of ['rook','moss']){
+  const op=run.operators.find(a=>a.id===id);
+  assert.equal(op.failedOrders,0);
+  assert.equal(op.goal.y,155);
+  assert.ok(op.remaining<=5);
+  assert.ok(run.routeTransitions.byActor[id+':door-escape-future-portal']>0,
+   id+' needs the alternative portal in this fixed world');
+ }
+});

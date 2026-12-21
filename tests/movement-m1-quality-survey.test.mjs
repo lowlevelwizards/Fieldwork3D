@@ -24,3 +24,15 @@ test('M1: physical arrivals may report actual route stretch',()=>{
  a.p=p(50,0);s.sample([a],1/60);
  assert.equal(s.finish([a]).details[0].routeStretch,1);
 });
+
+test('M1: a witnessed cancellation near GO never earns physical arrival credit',()=>{
+ const a=actor(),s=new MovementQualitySurvey([a],new Map([[a.id,p(50,0)]]));
+ a.p=p(36,0);a.failedOrders=1;a.plan=[];
+ s.sample([a],1/60);
+ const report=s.finish([a]);
+ assert.equal(report.details[0].withinArrivalRadius,true);
+ assert.equal(report.details[0].remaining,14);
+ assert.equal(report.details[0].arrived,false);
+ assert.equal(report.arrivals,0);
+ assert.equal(report.incomplete,1);
+});

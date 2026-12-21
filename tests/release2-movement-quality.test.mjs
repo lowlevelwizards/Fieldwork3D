@@ -6,15 +6,16 @@ import {MovementQualitySurvey} from '../src/breach-movement-quality.ts';
 
 test('TM10 metric collector distinguishes attempted routes from idle operators',()=>{
  const a={id:'rook',p:{x:0,y:0},recoveryAttempts:0,
+  plan:[{id:1,kind:'move',p:{x:90,y:0}}],
   blockedTime:0,motorPause:null,squeeze:false,orderIssue:null};
- const b={...a,id:'ash',p:{x:100,y:100}};
+ const b={...a,id:'ash',p:{x:100,y:100},plan:[]};
  const actors=[a,b];
  const survey=new MovementQualitySurvey(actors,new Map([['rook',{x:90,y:0}]]));
  survey.sample(actors,1/60);
  a.blockedTime=.9;a.motorPause='passage';a.squeeze=true;
  a.recoveryAttempts=2;survey.sample(actors,1/60);
  survey.sample(actors,1/60);
- a.p={x:90,y:0};a.blockedTime=0;a.motorPause=null;a.squeeze=false;
+ a.p={x:90,y:0};a.plan=[];a.blockedTime=0;a.motorPause=null;a.squeeze=false;
  survey.sample(actors,1/60);
  const report=survey.finish(actors);
  assert.equal(report.plansAccepted,1);

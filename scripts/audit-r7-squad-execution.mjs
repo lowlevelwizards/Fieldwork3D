@@ -1524,7 +1524,8 @@ function run(site,seed,kind){
    squeezeSeconds:stats.squeezeSeconds,
    invalidPositions:stats.invalidPositions,
    operators:stats.details.map(d=>({
-    id:d.actor,arrived:d.arrived,remaining:d.remaining,
+    id:d.actor,arrived:d.arrived,withinArrivalRadius:d.withinArrivalRadius,
+    remaining:d.remaining,
     failedOrders:actors.find(a=>a.id===d.actor)?.failedOrders??0,
     lastFailedOrder:actors.find(a=>a.id===d.actor)?.lastFailedOrder??null,
     outcome:physicalOrderOutcome({arrived:d.arrived,
@@ -1629,6 +1630,8 @@ const summary={
   .filter(o=>o.outcome==='cancelled'&&!o.arrived).length,0),
  arrivedDespiteCancellation:results.reduce((n,r)=>n+(r.operators??[])
   .filter(o=>o.outcome==='cancelled'&&o.arrived).length,0),
+ cancelledWithinArrivalRadius:results.reduce((n,r)=>n+(r.operators??[])
+  .filter(o=>o.outcome==='cancelled'&&o.withinArrivalRadius).length,0),
  physicallyPendingOperators:results.reduce((n,r)=>n+(r.operators??[])
   .filter(o=>o.outcome==='pending').length,0),
  unreachedDrainedOperators:results.reduce((n,r)=>n+(r.operators??[])

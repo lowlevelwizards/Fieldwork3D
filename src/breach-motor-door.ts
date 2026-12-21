@@ -20,6 +20,11 @@ import {selfBlockingHingeRelief} from './breach-door-traversal-maneuver.ts';
 import {shouldStageForOpening,mayManipulateOpening,claimOpeningIntent}
  from './breach-door-opening-ownership.ts';
 import {releaseDoorHandContact} from './breach-door-hand-contact.ts';
+import {routeToNextOperableDoor} from './breach-squeeze-route.ts';
+import {doorKnown} from './breach-intel.ts';
+import {setTransientRoute} from './breach-route-transition.ts';
+import {authorizeSpecialistRecovery} from './breach-specialist-recovery-adoption.ts';
+import {provisionalRouteAccepted} from './breach-movement-recovery.ts';
 import {hasRepeatedPhysicalLeafEscapeEvidence}
  from './breach-door-escape-rejoin.ts';
 import {openingFootwork,setOpeningFootstep,queueOpeningFootstep,clearOpeningFootwork,
@@ -75,6 +80,12 @@ export function implicitOpenDenial(
    verdict.allowed?null:verdict.reason;
 }
 
+// One cold alternate per encountered locked leaf, at most three per MOVE.
+// Only the accepted transient route owns the corresponding episode yield.
+type LockedDoorRecovery={orderId:number;tried:Set<string>;
+ route:Pt[]|null;departingDoor:string|null};
+const lockedDoorRecovery=new WeakMap<TeamActor,LockedDoorRecovery>();
+
 export function handleMotorDoor(
  a:TeamActor,p:Pt,next:Pt,move:Pt,dt:number,s:Session,
  hooks:ActorMotorHooks):{paused:boolean;closed:boolean;clearingDoorId?:string}{
@@ -103,6 +114,11 @@ export function handleMotorDoor(
   // Deliberate DOOR actions (including KICK) retain priority and must not
   // be preempted by this convenience interaction.
   const pendingDoor=a.plan[0];
+  const priorRecovery=lockedDoorRecovery.get(a);
+  const departingLockedDoor=priorRecovery&&
+    priorRecovery.orderId===pendingDoor?.id&&priorRecovery.route===a.nav?
+    priorRecovery.departingDoor:null;
+
   // A route toward an authored door may cross OTHER doors. Do not let
   // the destination DOOR node disable ordinary collision-aware opening
   // of an intervening closed leaf; this was the G4d seeded deadlock.
@@ -153,7 +169,10 @@ export function handleMotorDoor(
     const sameGeneratedEntry=!!episodeDoor&&
       pendingDoor.entryDoorId===episodeDoor.id&&
       a.doorTraversal?.doorId===episodeDoor.id;
-    if(episodeDoor&&d(a.p,doorCenter(episodeDoor))<80&&
+    // Do not revive a stale approach while the certified departing route
+    // is active. Actual threshold contact above still governs all leaves.
+    if(episodeDoor&&episodeDoor.id!==departingLockedDoor&&
+       d(a.p,doorCenter(episodeDoor))<80&&
        ((episodeDoor.openFraction??0)<.72||
         sameGeneratedEntry&&
         stoppedHighPartialEntryStrike(episodeDoor,a.p)&&
@@ -296,10 +315,41 @@ export function handleMotorDoor(
         denial==='locked'?'door-locked':'door-obstructed';
       a.lastBlocker='door';
       a.velocity=0;a.blockedTime+=dt;
-      // An authored MOVE/OPEN cannot proceed through a known blocked
-      // portal. Drop that one instruction instead of hanging until Undo.
-      // Enemy AI retains its separate re-route/cover behavior below.
+      // Before cancelling MOVE at a real locked contact, try one certified
+      // exit to a different portal. Explicit door actions and enemy AI
+      // retain their original ownership and outcomes.
       if(a.side!=='red'&&pendingDoor){
+        if(a.side==='blue'&&denial==='locked'&&pendingDoor.kind==='move'&&
+           doorKnown(s.intel,doorAhead.id)&&!a.traversal&&!a.traversalPending&&
+           (!a.doorTraversal||a.doorTraversal.doorId===doorAhead.id)){
+          const claim=priorRecovery?.orderId===pendingDoor.id?priorRecovery:
+            {orderId:pendingDoor.id,tried:new Set<string>(),
+             route:null,departingDoor:null};
+          if(claim.tried.size<3&&!claim.tried.has(doorAhead.id)){
+            claim.tried.add(doorAhead.id);
+            lockedDoorRecovery.set(a,claim);
+            const world=sessionWorldGeometry(s);
+            const alternate=routeToNextOperableDoor(a.p,pendingDoor.p,s.doors,world,true);
+            if(alternate.length>=2&&sweptBodyClear(a.p,alternate[0],
+                 s.doors,OPERATOR_RADIUS,world)){
+              const proof=authorizeSpecialistRecovery(a,s,
+                'door-escape-future-portal',alternate,pendingDoor.p,
+                'portal-handoff','door-managed-prefix');
+              if(proof){
+                releaseDoorHandContact(a,s.seconds);
+                clearOpeningFootwork(a,doorAhead.id,pendingDoor.id);
+                a.doorTraversal=null;
+                setTransientRoute(s,a,alternate,'door-escape-future-portal',proof);
+                claim.route=alternate;
+                claim.departingDoor=doorAhead.id;
+                provisionalRouteAccepted(a);
+                a.motorPause=null;
+                a.actionTimer=0;
+                return {paused:true,closed:false};
+              }
+            }
+          }
+        }
         failCurrentOrder(s,a,pendingDoor,
           'PATH BLOCKED · DOOR '+denial.toUpperCase(),hooks.notify,
           doorAhead.id);
