@@ -61,3 +61,17 @@ test('EQA3.16G replay samples defensive presentation without later evidence leak
  applyReplayFrame(s,before);
  assert.deepEqual(hostilePhysicalityAt(a,s.seconds),prior);
 });
+
+test('quiet sound-only orient renders a small head glance without actionable noise time',()=>{
+ const s=newSession(),a=enemies(s)[0];
+ a.alert='suspicious';a.lastNoiseAt=-100;
+ a.heading=0;a.p=p(100,100);a.heard=p(100,180);
+ const quiet=snapshot(s);
+ const before=JSON.stringify(a);
+ assert.ok(hostilePhysicalityAt(a,s.seconds).headYaw>.04);
+ assert.equal(JSON.stringify(a),before);
+ a.alert='idle';a.heard=null;
+ assert.equal(hostilePhysicalityAt(a,s.seconds).headYaw,0);
+ applyReplayFrame(s,quiet);
+ assert.ok(hostilePhysicalityAt(a,s.seconds).headYaw>.04);
+});
