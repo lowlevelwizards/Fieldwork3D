@@ -149,6 +149,9 @@ test('pickup latch survives ordinary movement and explicit release for friendly 
    for(let i=0;i<180&&s.phase==='running'&&carrier.carryingId;i++)stepSession(s,1/60);
    assert.equal(carrier.carryingId,null);
    assert.equal(patient.carriedById,null);
+   const actions=s.semanticAudioEvents.filter(e=>['casualty-drag','casualty-carry','casualty-release'].includes(e.detail?.action));
+   assert.deepEqual(actions.map(e=>e.detail.action),[mode==='drag'?'casualty-drag':'casualty-carry','casualty-release']);
+   assert.ok(actions[0].t<actions[1].t);
   }finally{activateSite(null);}
  }
 });

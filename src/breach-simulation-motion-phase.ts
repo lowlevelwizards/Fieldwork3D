@@ -23,6 +23,7 @@ import {sweptBodyClear,sweptProfileClear} from './breach-navigation.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {motorTraversalWorld} from './breach-motor-traversal.ts';
 import {traversalStepClear,sampleTraversal} from './breach-mantle.ts';
+import type {BattleEvent} from './breach-combat.ts';
 import type {Session,TeamActor} from './breach-game.ts';
 const d=length;
 /** Civilian crowd/occupancy uses fixed positive radii and a strict
@@ -35,6 +36,7 @@ const withinSquared=(a:Pt,b:Pt,radiusSq:number)=>{
 export type MotionSimulationPhasePort={
  canSee:(from:Pt,to:Pt,s:Session,lowBlocks:boolean)=>boolean;
  routeTo:(s:Session,from:Pt,to:Pt)=>Pt[];
+ battleEvent?:(s:Session,kind:BattleEvent['kind'],actor:TeamActor|null,p:Pt,text:string,meta?:BattleEvent['meta'])=>void;
 };
 export function advanceSimulationMotion(s:Session,h:number,
  motionStart:ReadonlyMap<string,Pt>,port:MotionSimulationPhasePort,
@@ -140,6 +142,7 @@ export function advanceSimulationMotion(s:Session,h:number,
       // Do not allocate an actor-specific sensory port just to early-return;
       // the authoritative stepCivilianResponse still enforces the same gate.
       if(civilianSenseDue(civil,s.seconds)){
+        const before=civil.state;
         stepCivilianResponse(civil,s.seconds,h,{
           ...sensoryCommon,
           // Crowd awareness also includes incapacitated bodies, unlike
@@ -149,6 +152,13 @@ export function advanceSimulationMotion(s:Session,h:number,
             s.civilians.some(c=>c.id!==civil.id&&
             withinSquared(c.p,p,484))
         });
+        if(before!==civil.state){
+          const action=civil.state==='startled'?'civilian-startled':
+            civil.state==='fleeing'&&before==='startled'?'civilian-panic':
+            civil.state==='compliant'?'civilian-compliance':undefined;
+          if(action)port.battleEvent?.(s,'interaction',null,civil.p,
+            'CIVILIAN '+civil.state.toUpperCase(),{targetId:civil.id,audioAction:action});
+        }
       }
       if(profile){
         const elapsed=performance.now()-responseStart;

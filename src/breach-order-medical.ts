@@ -136,8 +136,10 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
         if(placed)placed.deliberatePlacement=true;
         a.transportContact=undefined;
         a.actionTimer=0;clearCurrentOrderIssue(a);
-        notify(s,a.name+' '+(mode==='drag'?'DRAGGING':'CARRYING')+' '+
-          ('name' in patient?patient.name:'CIVILIAN'));
+        const message=a.name+' '+(mode==='drag'?'DRAGGING':'CARRYING')+' '+
+          ('name' in patient?patient.name:'CIVILIAN');
+        notify(s,message);
+        battleEvent(s,'interaction',a,patient.p,message,{targetId:patient.id,audioAction:mode==='drag'?'casualty-drag':'casualty-carry'});
         if(n.transportPickup){a.transportLatched=true;pop(a);}
       }
       return true;
@@ -166,7 +168,9 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
       if(a.actionTimer<transportContactDuration(mode,'release'))return true;
       if(civil)dropCivilianCustody(civil,a);
       else releaseTransport(a,patient);
-      notify(s,('name' in patient?patient.name:'CIVILIAN')+' RELEASED');
+      const message=('name' in patient?patient.name:'CIVILIAN')+' RELEASED';
+      notify(s,message);
+      battleEvent(s,'interaction',a,patient.p,message,{targetId:patient.id,audioAction:'casualty-release'});
       pop(a);return true;
     }
     approach(a,destination,dt,s);
@@ -210,6 +214,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
     const access=deployedEquipmentAccess(a,'medical');
     if(a.unifiedCarry&&!Number.isFinite(access)){failCurrentOrder(s,a,n,'MEDICAL STORAGE UNAVAILABLE');return true;}
     const duration=treatmentDuration(supply,a.careerMedicalProficiency)+(Number.isFinite(access)?access:0);
+    if(a.actionTimer===0)battleEvent(s,'interaction',a,patient.p,a.name+' MEDICAL KIT ACCESSED',{targetId:patient.id,audioAction:'medical-start'});
     a.actionTimer+=dt;
     a.treatmentActive=true;
     a.treatmentProgress=Math.min(1,a.actionTimer/duration);

@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createBreachAudioController,LIVE_MIX_PREF,ROOM_AUDIO_PREF,
   UI_SOUND_PREF} from '../src/breach-audio-controller.ts';
-import {liveAudioCuesForEvent,unheardLiveAudioEvents,missionMilestoneForEvents}
+import {liveAudioCuesForEvent,criticalBattleAudioAction,unheardLiveAudioEvents,missionMilestoneForEvents}
   from '../src/breach-audio-event-cues.ts';
 import {newSession,notify} from '../src/breach-game.ts';
 import {MissionRecorder} from '../src/breach-replay.ts';
+import {defaultSoundPack,normalizeSoundPack,SOUND_BY_ID} from '../src/sound-catalog.ts';
+import {packPlaybackSettings,renderSound} from '../src/sound-synth.ts';
 
 class FakeButton extends EventTarget{
  constructor(){super();this.textContent='';this.attrs=new Map();}
@@ -201,3 +203,86 @@ test('suspended WebAudio consumes shot and event IDs without scheduling a delaye
 });
 
 
+
+test('committed interaction outcomes resolve to distinct registered audible cues',()=>{
+ const cases=[
+  ['DOOR-1 PRY · FORCED OPEN',undefined,['doors.pry','doors.forced_open']],
+  ['DOOR-1 CUT · LATCH DAMAGED',undefined,['doors.cut']],
+  ['DOOR-1 BREACH · FORCED OPEN',undefined,['doors.battering_ram','doors.forced_open']],
+  ['DOOR-1 PICK · UNLOCKED',undefined,['doors.unlock']],
+  ['DOOR-1 WEDGE · SECURED',undefined,['doors.wedge']],
+  ['DOOR-1 UNWEDGE · RECOVERED',undefined,['doors.unwedge']],
+  ['ROOK OPENED WINDOW',undefined,['doors.window_open']],
+  ['ROOK MOVED WINDOW','window-close',['doors.window_close']],
+  ['ROOK PUSHED DESK','furniture-push',['impacts.furniture_push']],
+  ['ROOK PUSHED GUARD',undefined,['combat.melee']],
+  ['ROOK CHALLENGED GUARD',undefined,['people.operator_contact']],
+  ['GUARD SURRENDERED AFTER CHALLENGE',undefined,['people.surrender']],
+  ['ROOK LOCATION MARKED',undefined,['equipment.location_marked']],
+  ['ROOK INSPECTION · CLEAR',undefined,['equipment.inspection_recorded']],
+  ['DOOR-1 UTILITY PREPARED',undefined,['equipment.utility_ready']],
+  ['DOOR-1 UTILITY COMPLETE',undefined,['doors.breach_charge']],
+  ['SMOKE ACTIVE',undefined,['combat.smoke_active']],
+  ['FRAG EFFECT COMPLETE',undefined,['combat.frag_effect']],
+  ['ROOK KICK RESISTED · CHECK ENTRY SIDE',undefined,[]]
+ ];
+ const pack=defaultSoundPack();
+ for(const [text,action,expected] of cases){
+  const actual=liveAudioCuesForEvent(text,action).map(c=>c.id);
+  assert.deepEqual(actual,expected,text);
+  for(const id of actual){
+   assert.equal(SOUND_BY_ID.get(id)?.status,'live',id);
+   const settings=packPlaybackSettings(pack,id);
+   assert.ok(settings,id);
+   const pcm=renderSound(id,settings,8000);
+   assert.ok(pcm.some(v=>Math.abs(v)>.001),id);
+  }
+ }
+ for(const id of ['orders.undo','orders.redo'])
+  assert.ok(packPlaybackSettings(pack,id),id);
+ const muted=normalizeSoundPack({version:1,choices:{'combat.melee':{enabled:false}}});
+ assert.equal(packPlaybackSettings(muted,'combat.melee'),null);
+});
+test('committed semantic event stores a snapshot of its actual source',()=>{
+ const s=newSession(0,98),p={x:12,y:34};
+ notify(s,'ROOK PUSHED DESK',{action:'furniture-push',p});
+ p.x=99;
+ assert.deepEqual(s.semanticAudioEvents.at(-1).detail,{action:'furniture-push',p:{x:12,y:34}});
+});
+
+test('critical tactical outcomes map to enabled, non-silent procedural cues',()=>{
+ const cases=[
+  ['impact','GLASS SHATTERED',{},['impacts.glass_break']],
+  ['impact','GLASS DOOR SHATTERED',{},['impacts.glass_break']],
+  ['wound','ROOK INJURED',{audioAction:'injury'},['combat.injured']],
+  ['wound','ROOK HEAVY',{audioAction:'heavy-injury'},['combat.heavy_wound']],
+  ['down','ROOK DOWN',{audioAction:'collapse'},['combat.incapacitated','combat.body_fall']],
+  ['interaction','RESTRAINED',{action:'suspect-restrained'},['equipment.restraint']],
+  ['interaction','CIVILIAN RESTRAINTS REMOVED',{},['equipment.restraint_release']],
+  ['interaction','KIT ACCESSED',{audioAction:'medical-start'},['equipment.med_kit']],
+  ['interaction','TREATED',{action:'medical-treatment'},['equipment.bandage']],
+  ['interaction','DRAGGING',{audioAction:'casualty-drag'},['combat.casualty_drag']],
+  ['interaction','CARRYING',{audioAction:'casualty-carry'},['movement.casualty_lift']],
+  ['interaction','RELEASED',{action:'capture-target-released'},['movement.casualty_set_down']],
+  ['interaction','STARTLED',{audioAction:'civilian-startled'},['people.civilian_gasp']],
+  ['interaction','FLEEING',{audioAction:'civilian-panic'},['people.civilian_scream']],
+  ['interaction','COMPLIANT',{audioAction:'civilian-compliance'},['people.civilian_compliance']],
+  ['interaction','CIVILIAN REASSURED',{},['people.operator_reassure']],
+  ['interaction','ESCORT',{action:'civilian-escort'},['people.operator_command']]
+ ];
+ const pack=defaultSoundPack();
+ for(const [kind,text,meta,ids] of cases){
+  const action=criticalBattleAudioAction({kind,text,meta});
+  assert.ok(action,text);
+  assert.deepEqual(liveAudioCuesForEvent(text,action).map(c=>c.id),ids);
+  for(const id of ids){
+   assert.equal(SOUND_BY_ID.get(id)?.status,'live');
+   const settings=packPlaybackSettings(pack,id);
+   assert.ok(settings,id);
+   const pcm=renderSound(id,settings,8000);
+   assert.ok(pcm.every(Number.isFinite)&&pcm.some(v=>Math.abs(v)>.001),id);
+  }
+ }
+ assert.equal(criticalBattleAudioAction({kind:'down',text:'ROOK CONFIRMED DECEASED'}),undefined);
+ assert.equal(criticalBattleAudioAction({kind:'impact',text:'GLASS HIT'}),undefined);
+});

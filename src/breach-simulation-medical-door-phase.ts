@@ -97,9 +97,9 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
       casualty.downPose=fall.pose;casualty.downClearance=fall.space;
       casualty.plan=[];casualty.nav=[];casualty.path=[];casualty.velocity=0;
       notify(s,casualty.name+' DOWN — UNCONTROLLED BLEEDING');
-      battleEvent(s,'down',casualty,casualty.p,casualty.name+' DOWN');
+      battleEvent(s,'down',casualty,casualty.p,casualty.name+' DOWN',{audioAction:'collapse'});
     }else battleEvent(s,'wound',casualty,casualty.p,
-      casualty.name+' WOUND DETERIORATING');
+      casualty.name+' WOUND DETERIORATING',{audioAction:casualty.injuryStage>=2?'heavy-injury':'injury'});
   }
   for(const person of s.civilians){
     if(!person.medical||person.deathAt!=null)continue;
@@ -118,7 +118,8 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
     if(advanceMedicalCondition(person.medical,h)<=0)continue;
     person.health=Math.max(0,person.health-1);
     person.injuryStage=person.health<=0?3:1;
-    if(person.health<=0){person.following=null;person.downedAt??=s.seconds;setCivilianState(person,'incapacitated',s.seconds);}
+    if(person.health<=0){person.following=null;person.downedAt??=s.seconds;setCivilianState(person,'incapacitated',s.seconds);
+      battleEvent(s,'impact',null,person.p,'CIVILIAN COLLAPSED',{targetId:person.id,audioAction:'collapse'});}
     else if(person.state!=='escorted'&&person.state!=='compliant')setCivilianState(person,'wounded',s.seconds);
   }
   sampleBleedingEvidence(s,h);
