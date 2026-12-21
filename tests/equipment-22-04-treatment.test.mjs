@@ -26,6 +26,10 @@ test('22.04 treatment stabilizes a leg wound with exactly one consumed item',()=
  assert.equal(patient.medical.wounds[0].stabilized,true);
  assert.equal(a.medicalSupplies['tourniquet'],0);
  assert.equal(a.plan.length,0);
+ const care=s.semanticAudioEvents.filter(e=>e.detail?.action==='medical-start'||e.detail?.action==='medical-treatment');
+ assert.deepEqual(care.map(e=>e.detail.action),['medical-start','medical-treatment']);
+ assert.ok(care[0].t<care[1].t);
+ assert.deepEqual(care[1].detail.p,patient.p);
 });
 test('22.04 interrupted treatment and no kit cannot spend stock',()=>{
  const s=newSession(),a=s.operators.find(o=>o.id==='rook'),patient=s.operators.find(o=>o.id==='moss');
@@ -38,6 +42,7 @@ test('22.04 interrupted treatment and no kit cannot spend stock',()=>{
  a.plan=[];a.actionTimer=0;
  assert.equal(patient.medical.wounds[0].stabilized,false);
  assert.equal(a.medicalSupplies['tourniquet'],1);
+ assert.equal(s.semanticAudioEvents.filter(e=>e.detail?.action==='medical-treatment').length,0);
 });
 
 test('Step 3: one authored treatment controls multiple wounds, without restoring health',()=>{

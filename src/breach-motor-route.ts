@@ -740,7 +740,7 @@ export function prepareMotorRoute(
     if(!a.nav.length&&a.side==='blue'&&a.plan[0]?.kind==='move'&&
        a.recoveryAttempts>=1&&!a.doorTraversal&&!a.traversalPending){
       const prefix=routeToNextOperableDoor(a.p,p,s.doors,
-        sessionWorldGeometry(s));
+        sessionWorldGeometry(s),true);
       if(prefix.length){
         const portalDecision=authorizeRouteAcquisition({
           actor:a,session:s,source:'initial-portal-recovery',

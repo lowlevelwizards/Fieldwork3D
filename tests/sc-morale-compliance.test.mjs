@@ -80,7 +80,7 @@ test('SC-D: Push is contextual, range-limited, and cannot select a surrendered o
 });
 test('SC-E: existing semantic audio pipeline recognizes command, refusal and push',()=>{
  assert.ok(liveAudioCuesForEvent('ROOK CHALLENGED GUARD').some(x=>x.id==='people.operator_contact'));
- assert.ok(liveAudioCuesForEvent('GUARD REFUSED CHALLENGE').some(x=>x.id==='people.enemy_callout'));
+ assert.ok(liveAudioCuesForEvent('GUARD REFUSED CHALLENGE').some(x=>x.id==='people.enemy_refusal'));
  assert.ok(liveAudioCuesForEvent('ROOK PUSHED GUARD').some(x=>x.id==='combat.melee'));
 });
 test('SC-D: contact action cannot push an incapacitated or surrendered target',()=>{

@@ -12,6 +12,7 @@ import {scanEnemyVisualEvidence}
  from '../src/breach-ai-visual-evidence.ts';
 import {acquisitionSeconds} from '../src/breach-firing-cadence.ts';
 import {shotDispersionCone} from '../src/breach-shot-ignition.ts';
+import {weaponHandlingModifiers} from '../src/equipment-weapon-handling.ts';
 import {newSession,team,enemies,inSight,geometricallyVisible}
  from '../src/breach-game.ts';
 import {stage1ContactSite}
@@ -127,8 +128,11 @@ test('D2.5.4 existing independent shot-time range and aim penalties remain physi
  const shooter={weapon:'rifle',stability:1,suppression:0,
   injuryStage:0,recoil:0,turning:0,velocity:0,
   skills:{longRange:50,precision:50,pointShooting:50}};
- const mods={turn:1,acquisition:1,recovery:1,recoilKick:1,
-  noise:1,optic:'irons',stable:1};
- assert.ok(shotDispersionCone(shooter,'ads',1400,false,mods,200)>
-  shotDispersionCone(shooter,'ads',120,false,mods,200));
+ // Use the production neutral profile. The old handwritten object didn't
+ // have sightedReach, making both samples NaN rather than testing range.
+ const mods=weaponHandlingModifiers();
+ const near=shotDispersionCone(shooter,'ads',120,false,mods,200);
+ const far=shotDispersionCone(shooter,'ads',1400,false,mods,200);
+ assert.ok(Number.isFinite(near)&&near>0);
+ assert.ok(Number.isFinite(far)&&far>near);
 });

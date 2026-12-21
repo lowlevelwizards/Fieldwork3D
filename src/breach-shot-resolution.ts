@@ -422,6 +422,7 @@ export function createShotResolver(ports:ShotResolverPorts){
     });
     // Casualty is NOT a hostile kill or accuracy bonus, and hidden
     // civilians do not generate a revealing live contact notification.
+    battleEvent(s,'impact',null,civilianHit.actor.p,'CIVILIAN PROJECTILE INJURY',{targetId:civilianHit.actor.id,audioAction:harm.down?'collapse':'injury'});
     if(liveVisibility(s,civilianHit.actor.p))
       notify(s,'CIVILIAN HIT');
     return;
@@ -468,8 +469,9 @@ export function createShotResolver(ports:ShotResolverPorts){
     battleEvent(s,healthAfter<=0?'down':severity===0?'impact':'wound',target,target.p,
       target.name+' '+(severity===0?'ARMOR STOPPED HIT':
         injuryOf(target.injuryStage).toUpperCase()),
-      s.manualCloseout&&a.side==='blue'&&target.side==='red'&&severity>0&&target.restrained===true?
-       {targetId:target.id,contributorId:a.id,conductImpact:{shotId,restrainedSuspect:true}}:undefined);
+      {...(severity>0?{audioAction:healthAfter<=0?'collapse' as const:target.injuryStage>=2?'heavy-injury' as const:'injury' as const}:{}),
+       ...(s.manualCloseout&&a.side==='blue'&&target.side==='red'&&severity>0&&target.restrained===true?
+       {targetId:target.id,contributorId:a.id,conductImpact:{shotId,restrainedSuspect:true}}:{})});
     a.hits++;
     if(range>weapon.optimalRange)a.longHits++;
     if(target.health<=0){

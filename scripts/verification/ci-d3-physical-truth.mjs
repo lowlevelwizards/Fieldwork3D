@@ -168,7 +168,7 @@ export function verifyCourtPhysicalTruth(report){
    ashJoined:mode?.routeTransitions?.byActor?.['ash:door-rehearsal-joined-waypoint']??0}};
 }
 
-export function verifyRetailPhysicalTruth(report){
+export function verifyRetailPhysicalTruth(report,{currentGenerated=false}={}){
  const errors=[];
  const s=goodPhysicalSummary(report,errors,'retail');
  if(report?.rows?.length!==1||report.rows[0]?.seed!==5412896||
@@ -180,32 +180,45 @@ export function verifyRetailPhysicalTruth(report){
  const recovered=['door-rehearsal-world','door-escape-local-portal',
   'door-escape-world-rejoin','door-escape-swept-rejoin']
   .reduce((sum,key)=>sum+(sources['rook:'+key]??0),0);
- if(!rook?.arrived||rook.failedOrders||rook.remainingOrders||
-    mode.arrivals!==4||recovered<1)
-  errors.push('retail Rook or squad lost physically verified portal recovery');
+ if(!rook?.arrived||mode?.arrivals!==4||mode.operators?.length!==4||
+    mode.operators.some(op=>!op.arrived||op.failedOrders||op.remainingOrders))
+  errors.push('retail squad did not physically reach all four goals');
+ if(!currentGenerated&&recovered<1)
+  errors.push('retail Rook lost physically verified portal recovery');
  if(report.progressSummary?.suspectedLoops)
   errors.push('retail has movement loops');
  return {ok:errors.length===0,errors,
   observed:{arrivals:mode?.arrivals??0,rescueSources:recovered}};
 }
 
-export function verifyCurrentD3PhysicalRelease(historical,frozen,court,retail){
+export function verifyCurrentD3PhysicalRelease(historical,frozen,court,retail,modernRetail){
  const main=verifyD330Mainline(historical);
  const wide=verifyFrozenD315B4(frozen);
  const focused=verifyCourtPhysicalTruth(court);
  const retailTruth=verifyRetailPhysicalTruth(retail);
- return {ok:main.ok&&wide.ok&&focused.ok&&retailTruth.ok,
-  mainline:main,frozen:wide,court:focused,retail:retailTruth};
+ const pin=retail?.exactSiteProvenance;
+ if(pin?.commit!=='38fc09346cc9bfc84ed39a1013bd63d222a450fa'||
+    pin?.siteHash!=='621c310d0a884b63dbaf4920b4c1318d10f62de630f035f175d806312bcaf1b8'){
+  retailTruth.ok=false;
+  retailTruth.errors.push('incorrect historical retail fixture provenance');
+ }
+ const retailGenerated=verifyRetailPhysicalTruth(modernRetail,{currentGenerated:true});
+ if(modernRetail?.exactSiteProvenance){
+  retailGenerated.ok=false;
+  retailGenerated.errors.push('current retail case must use live generation');
+ }
+ return {ok:main.ok&&wide.ok&&focused.ok&&retailTruth.ok&&retailGenerated.ok,
+  mainline:main,frozen:wide,court:focused,retail:retailTruth,retailGenerated};
 }
 
 if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1]){
  const files=process.argv.slice(2);
- assert.equal(files.length,4,
-  'Expected 11-site, frozen22, COURT-1 and retail JSON paths');
+ assert.equal(files.length,5,
+  'Expected 11-site, frozen22, COURT-1, archived retail and generated retail JSON paths');
  const result=verifyCurrentD3PhysicalRelease(...files
   .map(path=>JSON.parse(fs.readFileSync(path,'utf8'))));
  console.log('Current D3 physical truth',JSON.stringify(result,null,2));
  if(!result.ok)throw Error('D3 physical gate: '+[
   ...result.mainline.errors,...result.frozen.errors,...result.court.errors,
-  ...result.retail.errors].join('; '));
+  ...result.retail.errors,...result.retailGenerated.errors].join('; '));
 }

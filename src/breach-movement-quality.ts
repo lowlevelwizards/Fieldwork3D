@@ -77,8 +77,11 @@ export class MovementQualitySurvey{
   const details=actors.map(a=>{
    const t=this.tracks.get(a.id)!;
    const goal=this.goals.get(a.id);
-   const arrived=!!goal&&dist(a.p,goal)<16;
-   return {actor:a.id,planned:!!goal,arrived,
+   const withinArrivalRadius=!!goal&&dist(a.p,goal)<16;
+   // A closed leaf can put the body near its requested position on the
+   // wrong side. Keep that geometry as evidence, never as arrival credit.
+   const arrived=withinArrivalRadius&&(a.failedOrders??0)===0;
+   return {actor:a.id,planned:!!goal,arrived,withinArrivalRadius,
     remaining:goal?+dist(a.p,goal).toFixed(2):null,
     distance:+t.distance.toFixed(2),
     stallEpisodes:t.stallEpisodes,retries:t.retries,

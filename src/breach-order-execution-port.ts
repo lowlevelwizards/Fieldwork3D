@@ -10,7 +10,7 @@ export type OrderExecutionPort={
  approach:(actor:TeamActor,point:Pt,dt:number,session:Session,
   speedScale?:number,profile?:((section:string,elapsedMs:number)=>void))=>boolean;
  advanceTraversal:(actor:TeamActor,session:Session,dt:number)=>boolean;
- notify:(session:Session,message:string)=>void;
+ notify:(session:Session,message:string,detail?:import('./breach-audio-event-cues.ts').AudioEventDetail)=>void;
  hear:(session:Session,point:Pt,radius:number,kind:string)=>void;
  battleEvent:(session:Session,kind:BattleEvent['kind'],actor:TeamActor|null,point:Pt,text:string,meta?:BattleEvent['meta'])=>void;
  inSight:(actor:TeamActor,target:TeamActor,session:Session)=>boolean;

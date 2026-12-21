@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newSession} from '../src/breach-game.ts';
 import {MissionRecorder} from '../src/breach-replay.ts';
-import {ReplaySoundTimeline} from '../src/breach-replay-audio.ts';
+import {ReplaySoundTimeline,replayEventCues} from '../src/breach-replay-audio.ts';
 
 test('replay audio records historical weapon identity and is event-sourced',()=>{
   const s=newSession(0),rec=new MissionRecorder();
@@ -34,4 +34,40 @@ test('sound feed excludes duplicate generic shot events, keeps semantic actions'
   ]);
   assert.deepEqual(index.events.map(x=>x.kind),['door','flash']);
   assert.equal(index.between(0,2).length,2);
+});
+
+test('recorded actions share live cue identities without mistaking throws for detonations',()=>{
+ const timeline=new ReplaySoundTimeline([],[
+  {id:1,t:1,kind:'door',text:'D1 PRY · FORCED OPEN'},
+  {id:2,t:2,kind:'interaction',text:'ROOK MOVED WINDOW',meta:{action:'window-close'}},
+  {id:3,t:3,kind:'interaction',text:'ROOK PUSHED DESK',meta:{action:'furniture-push'}},
+  {id:4,t:4,kind:'flash',text:'ROOK FLASH OUT'},
+  {id:5,t:5,kind:'flash',text:'FLASH DETONATED'},
+  {id:6,t:6,kind:'interaction',text:'SMOKE ACTIVE'},
+  {id:7,t:7,kind:'impact',text:'FRAG EFFECT'},
+  {id:8,t:8,kind:'door',text:'D1 UTILITY COMPLETE'},
+  {id:9,t:9,kind:'door',text:'D1 KICK RESISTED'},
+  {id:10,t:10,kind:'door',text:'GUARD STRUCK BY DOOR'}
+ ]);
+ assert.deepEqual(timeline.events.map(e=>replayEventCues(e).map(c=>c.id)),[
+  ['doors.pry','doors.forced_open'],['doors.window_close'],['impacts.furniture_push'],
+  ['equipment.flash_throw'],['combat.flash'],['combat.smoke_active'],['combat.frag_effect'],
+  ['doors.breach_charge'],['doors.kick','doors.kick_resisted'],[]
+ ]);
+});
+
+test('critical replay events retain exactly committed and disclosed injury, glass and care cues',()=>{
+ const timeline=new ReplaySoundTimeline([],[
+  {id:1,t:1,kind:'impact',text:'GLASS SHATTERED',p:{x:20,y:30}},
+  {id:2,t:2,kind:'down',text:'GUARD DOWN',meta:{audioAction:'collapse',audioDisclosed:false}},
+  {id:3,t:3,kind:'down',text:'ROOK DOWN',meta:{audioAction:'collapse',audioDisclosed:true}},
+  {id:4,t:4,kind:'down',text:'ROOK CONFIRMED DECEASED'},
+  {id:5,t:5,kind:'interaction',text:'ROOK TREATED MOSS',meta:{action:'medical-treatment'}},
+  {id:6,t:6,kind:'interaction',text:'CIVILIAN STARTLED',meta:{audioAction:'civilian-startled',audioDisclosed:false}}
+ ]);
+ assert.deepEqual(timeline.events.map(e=>replayEventCues(e).map(c=>c.id)),[
+  ['impacts.glass_break'],['combat.incapacitated','combat.body_fall'],['equipment.bandage']
+ ]);
+ assert.deepEqual(timeline.events[0].p,{x:20,y:30});
+ assert.equal(timeline.between(3,5).length,1);
 });

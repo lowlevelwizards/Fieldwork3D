@@ -105,10 +105,12 @@ test('120: fitted contacts exactly equal points on a rigid transformed gun',()=>
     for(const handling of ['low','high','point','ads','short'])
       for(const yaw of [-1.1,-.45,0,.55,1.1]){
         const fit=fitWeaponPose({weapon,handling,yaw,recoil:1.2});
-        // Short-stock retains the real handguard attachment on the
-        // rigid gun. The user-authored hand guide is a separate IK target.
-        const data=weaponGrips(weapon,undefined,
-          handling==='short'?'ready':handling);
+        // These fixtures use classic IDs and no explicit reference build.
+        // Their fully compressed pose moves the support palm inward to the
+        // compact socket on the same rigid model, not to a world-space guide.
+        const data=weaponGrips(weapon,undefined,handling);
+        if(handling==='short')
+          assert.ok(data.supportX<weaponGrips(weapon,undefined,'ready').supportX);
         const project=(x,y,z)=>v(x*data.lengthScale,y,z)
           .applyEuler(fit.rotation).add(fit.origin);
         assert.ok(fit.stock.distanceTo(project(data.stockX,0,0))<1e-6);

@@ -26,6 +26,7 @@ import {chooseDefense,chooseFiringDefense,watchPoint,suspectedApproach,probeInve
 import {scanEnemyVisualEvidence} from './breach-ai-visual-evidence.ts';
 import {scanEnemySoundEvidence} from './breach-ai-acoustic-perception.ts';
 import {npcSoundResponse} from './breach-ai-identity.ts';
+import {soundPriority} from './breach-sound-evidence.ts';
 import {observeSuspicion,exhaustSuspicionSearch} from './breach-ai-suspicion.ts';
 import {bestBelief,addObservation} from './breach-awareness.ts';
 import {reconcileEnemyIntent,reconcileEnemyPosture} from './breach-ai-reconciliation.ts';
@@ -201,7 +202,13 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
   // Sound events expire quickly. The optional muzzle-clearance early return
   // must not consume away an actionable noise before the guard can react.
   const newlyHeard=scanEnemySoundEvidence(s,a);
-  const strongest=newlyHeard??(a.pendingNpcSound&&s.seconds-a.pendingNpcSound.at<=2?a.pendingNpcSound:null);
+  const pending=a.pendingNpcSound&&s.seconds-a.pendingNpcSound.at<=2?a.pendingNpcSound:null;
+  let strongest=newlyHeard??pending;
+  if(pending&&newlyHeard&&
+      soundPriority(npcSoundResponse(pending.kind,pending.intensity,a.npcIdentity))>
+      soundPriority(npcSoundResponse(newlyHeard.kind,newlyHeard.intensity,a.npcIdentity))){
+    strongest=pending;
+  }
   a.pendingNpcSound=undefined;
   // A physical action already in progress has priority over choosing
   // another task. Keep recent evidence for the first free decision tick.

@@ -8,7 +8,7 @@ import type {BattleEvent} from './breach-combat.ts';
 import type {PassageSchedule} from './breach-passage-plan.ts';
 
 export type ActorMotorHooks={
-  notify:(session:Session,event:string)=>void;
+  notify:(session:Session,event:string,detail?:import('./breach-audio-event-cues.ts').AudioEventDetail)=>void;
   hear:(session:Session,point:Pt,radius:number,kind:string)=>void;
   battleEvent:(session:Session,kind:BattleEvent['kind'],actor:TeamActor|null,
     point:Pt,text:string,meta?:BattleEvent['meta'])=>void;

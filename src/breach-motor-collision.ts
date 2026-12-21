@@ -907,7 +907,7 @@ export function resolveMotorCollision(
       // collision; this is a transient, physically swept approach prefix.
       if(!repaired.length&&a.side==='blue'&&
          a.plan[0]?.kind==='move'&&!a.doorTraversal&&!a.traversalPending)
-        repaired=routeToNextOperableDoor(a.p,p,s.doors,world);
+        repaired=routeToNextOperableDoor(a.p,p,s.doors,world,true);
       if(profile)profile('motor-collision-replan',finishMotorCpuMeasurement(replanAt));
       // A world-truth path that repeats the stuck steps is not progress.
       // Known-intel fallback is allowed only if it materially differs;

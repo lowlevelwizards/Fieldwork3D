@@ -35,6 +35,18 @@ export function renderSound(id:string,settings:SoundSettings,
  const isShot=family==='shot'||family==='blast';
  const isVoice=family==='voice';
  const isUI=family==='ui'||family==='electronic';
+ const glassShatter=id==='impacts.glass_break';
+ const bodyFall=id==='combat.body_fall'||id==='movement.casualty_set_down';
+ const restraints=id==='equipment.restraint'||id==='equipment.restraint_release';
+ const softFoley=id==='equipment.med_kit'||id==='equipment.bandage'||
+    id==='combat.casualty_drag'||id==='movement.casualty_lift';
+ const criticalVoice=id==='combat.injured'||id==='combat.heavy_wound'||id==='combat.incapacitated'||
+    id==='people.civilian_gasp'||id==='people.civilian_scream'||
+    id==='people.civilian_compliance'||id==='people.operator_command'||
+    id==='people.operator_reassure'||id==='people.enemy_refusal'||id==='people.enemy_flee'||
+    id==='people.operator_contact'||id==='people.surrender';
+ const utilityBlast=id==='combat.frag_effect'||id==='doors.breach_charge';
+ const smoke=id==='combat.smoke_active';
  const body=family==='step'||family==='door'||family==='wood'||
    family==='impact'||isShot;
  const attack=isAmbient?.11:isShot?.0015:isUI?.005:.007;
@@ -74,6 +86,44 @@ export function renderSound(id:string,settings:SoundSettings,
       settings.tail*.54)))+
    (t>base*.58?Math.exp(-7*(t-base*.58)/Math.max(.05,fade))*
       settings.tail*.09:0);
+  // Critical tactile cues share the renderer but have their own physical
+  // contours. Variant controls still set the pitch, gain and duration.
+  // These are original procedural Foley and nonverbal vocal gestures.
+  if(glassShatter){
+   const crack=Math.exp(-t*95)*noise;
+   const shard=(at:number,hz:number)=>{const u=t-at;return u<0?0:
+     Math.sin(TAU*hz*u)*Math.exp(-u*20)*Math.min(1,u*500);};
+   signal=crack*1.3+grit*.5+shard(.018,pitch*1.7)*.55+
+    shard(.055,pitch*2.3)*.40+shard(.095,pitch*1.3)*.26;
+  }else if(bodyFall){
+   const u=Math.max(0,t-.045);
+   signal=Math.sin(TAU*65*t)*Math.exp(-t*24)*.95+
+    (t>.045?Math.sin(TAU*43*u)*Math.exp(-u*24)*.50:0)+grit*.50;
+  }else if(restraints){
+   const click=(at:number)=>t<at?0:Math.exp(-(t-at)*110);
+   signal=(noise*.65+Math.sin(phase*2.8)*.30)*
+    (click(.008)+click(.065)*.75+(id==='equipment.restraint'?click(.12)*.65:0));
+  }else if(softFoley){
+   const handling=.40+.60*Math.abs(Math.sin(TAU*(id==='equipment.bandage'?15:5)*t));
+   signal=grit*handling+Math.sin(phase*.48)*.08;
+  }else if(criticalVoice){
+   const stressed=id==='people.civilian_scream'||id==='people.enemy_refusal';
+   const syllables=id==='people.operator_reassure'||id==='people.operator_command'||id==='people.operator_contact'||id==='people.civilian_compliance';
+   const contour=id==='people.civilian_gasp'?.72+.65*Math.min(1,progress):
+    stressed?1.40-.48*Math.min(1,progress):id==='people.surrender'?.92-.30*Math.min(1,progress):1.08-.36*Math.min(1,progress);
+   const vocalPhase=phase*contour+Math.sin(TAU*8*t)*.28;
+   const articulation=syllables?.48+.52*Math.abs(Math.sin(TAU*5*t)):1;
+   signal=(Math.sin(vocalPhase)*.30+Math.sin(vocalPhase*2.02)*.12+
+    Math.sin(vocalPhase*3.08)*.08+grit*.52)*articulation;
+  }
+  else if(utilityBlast){
+   const charge=id==='doors.breach_charge';
+   signal=noise*Math.exp(-t*(charge?38:22))*.95+
+    Math.sin(TAU*(charge?43:57)*t)*Math.exp(-t*(charge?11:8))*.9+
+    grit*(.25+.25*Math.abs(Math.sin(TAU*13*t)));
+  }else if(smoke){
+   signal=grit*.95+noise*Math.exp(-t*45)*.65;
+  }
   const raw=signal*envelope;
   // Smooth limiting instead of unchecked peak amplification.
   out[i]=Math.tanh(raw*1.15)*.80;

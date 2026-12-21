@@ -18,9 +18,9 @@ import {createWeaponAudioPrewarm,PLANNING_AUDIO_SAMPLE_RATE,type CreateWeaponWar
 import {hashString} from './sound-live-tactility.ts';
 import {withFieldworkLiveMix} from './breach-live-sound-pack.ts';
 import {acousticResponseForCue} from './breach-audio-environment.ts';
-import {ReplaySoundTimeline,replayDoorSoundId}
+import {ReplaySoundTimeline,replayEventCues}
   from './breach-replay-audio.ts';
-import {liveAudioCuesForEvent,unheardLiveAudioEvents,hostileWarningCue,missionMilestoneForEvents,type LiveAudioCue} from './breach-audio-event-cues.ts';
+import {liveAudioCuesForEvent,liveCueRadius,unheardLiveAudioEvents,missionMilestoneForEvents,type LiveAudioCue} from './breach-audio-event-cues.ts';
 import {replayAudioListener,replayBodycamPan}
   from './breach-replay-bodycam-controls.ts';
 
@@ -201,8 +201,7 @@ export function createBreachAudioController(config:{
     const {state,selected}=config.getContext();
     const listener=selectedActor(state,selected)?.p;
     if(id.startsWith('people.enemy_')&&(!source||!listener))return;
-    const radius=id==='combat.flash'?420:
-      id.startsWith('doors.')?265:id.startsWith('equipment.')?145:190;
+    const radius=liveCueRadius(id);
     const heard=source&&listener?heardIntensity(source,listener,radius,state.doors,WALLS):1;
     if(heard<.025)return;
     const level=Math.max(.02,heard*scale);
@@ -317,9 +316,9 @@ export function createBreachAudioController(config:{
     if(events.length)lastEventAudioId=events[events.length-1].id;
     if(!replaying&&audio?.state==='running'){
       for(const event of events){
-        const cues=liveAudioCuesForEvent(event.text);
+        const cues=liveAudioCuesForEvent(event.text,event.detail?.action);
         if(!cues.length)continue;
-        const source=liveEventAudioPosition(event.text,state,selected);
+        const source=event.detail?.p??liveEventAudioPosition(event.text,state,selected);
         for(const cue of cues)playLiveEventCue(cue,source);
       }
       const milestone=uiSoundEnabled?missionMilestoneForEvents(events):undefined;
@@ -348,10 +347,10 @@ export function createBreachAudioController(config:{
     const rateScale=Math.max(.5,Math.min(2,1/rate));
     for(const event of replaySoundTimeline.between(start,end,7)){
       const p=event.p;
-      const level=p&&listener?heardIntensity(p,listener,
-        event.kind==='gunshot'?
-          WEAPONS[event.weapon??'carbine'].noise:event.kind==='warning'?190:150,
-        state.doors,WALLS):.35;
+      const cues=event.kind==='gunshot'?[]:replayEventCues(event);
+      const radius=event.kind==='gunshot'?WEAPONS[event.weapon??'carbine'].noise:
+        cues.length?Math.max(...cues.map(c=>liveCueRadius(c.id))):150;
+      const level=p&&listener?heardIntensity(p,listener,radius,state.doors,WALLS):.35;
       if(level<.025||event.kind==='warning'&&(!p||!listener))continue;
       const pan=p&&listener?
         (bodycamActive&&listenerActor?
@@ -367,21 +366,18 @@ export function createBreachAudioController(config:{
             level*cue.bodyLevel,pan,true);
         }
         // Hit confirmation is never replayed unless disclosed independently.
-      }else if(event.kind==='warning'){
-        const cue=hostileWarningCue(event.description??'');
-        if(cue)playApprovedCue(cue,Math.min(level*.65,.7),pan,true,1/rateScale,p??undefined,hashString(event.id));
       }else{
-        const tones={door:[160,.16],flash:[1350,.65],
-          reload:[280,.09],interaction:[210,.12],
-          surrender:[210,.22]} as const;
-        const [hz,length]=tones[event.kind];
-        const soundId={door:replayDoorSoundId(event.description),
-          flash:'combat.flash',reload:'equipment.reload',
-          interaction:'',surrender:'people.surrender'}[event.kind];
-        if(!soundId||!playApprovedCue(soundId,Math.min(level,.7),
-          pan,true,1/rateScale,p??undefined,hashString(event.id)))
-          playTone(hz,length*rateScale,event.kind==='flash',
-            Math.min(level,.7),pan,true);
+        for(const {id,scale,fallback} of cues){
+          const heard=p&&listener?heardIntensity(p,listener,liveCueRadius(id),state.doors,WALLS):level;
+          if(heard<.025)continue;
+          const cueLevel=Math.min(heard*scale,.7);
+          if(!playApprovedCue(id,cueLevel,pan,true,1/rateScale,p??undefined,hashString(event.id+'|'+id))&&fallback)
+            playTone(fallback[0],fallback[1]*rateScale,fallback[2]??false,cueLevel,pan,true);
+        }
+        // Keep the historical generic interaction tone only for older
+        // untyped interactions without a recognized semantic outcome.
+        if(!cues.length&&event.kind==='interaction')
+          playTone(210,.12*rateScale,false,Math.min(level,.7),pan,true);
       }
     }
     const ids=team(state).map(a=>a.id);

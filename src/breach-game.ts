@@ -1,3 +1,4 @@
+import {criticalBattleAudioAction,criticalAudioNeedsDisclosure} from './breach-audio-event-cues.ts';
 import {pointInExtraction} from './breach-extraction-zone.ts';
 import {canEquipDroppedPrimary} from './breach-firearm-transfer.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
@@ -484,7 +485,7 @@ export type SquadPlanTransaction={
  interruptionsAfter?:Record<string,import('./breach-door-interruption.ts').InterruptedDoorPlan|null>;
 };
 /** Audio delivery is not the deduplicated 12-line narrative HUD history. */
-export type LiveSemanticAudioEvent={id:number;t:number;text:string};
+export type LiveSemanticAudioEvent={id:number;t:number;text:string;detail?:import('./breach-audio-event-cues.ts').AudioEventDetail};
 export type Session=Omit<TacticalState,'operators'> & {
   npcRoomChanges?:boolean;
   trainingHits?:Record<string,import('./training/training-targets.ts').TrainingTargetStrike>;
@@ -1518,15 +1519,36 @@ export function planSquadEntry(s:Session,doorId:string,
  // A squeeze is legal THROUGH the doorway, but not as a terminal
  // clearing footprint. Repair generated candidates only inside the
  // bounded original sector; preserve separate operator assignments.
- const candidateLanes=entryLanes(door,start,alive.length,
-   p=>intelPassable(p,s.intel,SQUEEZE_RADIUS),reachable);
  const standing=(p:Pt,index:number)=>intelPassable(p,s.intel,OPERATOR_RADIUS)&&
    pointToSegment(p,knownLeaf)>=OPERATOR_RADIUS+1&&reachable(index,p);
- const corrected=candidateLanes.length===alive.length?
-   settleKnownEntryLandings(door,candidateLanes,standing):null;
- const slots=corrected??entryLanes(door,start,alive.length,
-   p=>intelPassable(p,s.intel,OPERATOR_RADIUS)&&
-     pointToSegment(p,knownLeaf)>=OPERATOR_RADIUS+1,reachable);
+ const center=doorCenter(door);
+ // Prefer landings clear of a nearby, known adjacent door's final open
+ // leaf. The lane may become obstructed during ordinary movement even
+ // when the selected entry door is the only door in the authored order.
+ // Unknown geometry never takes part in planning; real clearance and
+ // the existing physical alternate landing still own execution.
+ const adjacentRestingLeaves=s.doors.filter(other=>other!==door&&
+   d(doorCenter(other),center)<=180&&doorKnown(s.intel,other.id)&&
+   (other.kind===undefined||other.kind==='hinged')).map(other=>
+     doorLeafSegment({...other,openFraction:PUSHED_OPEN_LIMIT}));
+ const clearRestingLeaf=(p:Pt)=>adjacentRestingLeaves.every(leaf=>
+   pointToSegment(p,leaf)>=OPERATOR_RADIUS+1);
+ const laneSet=(avoidRestingLeaves:boolean)=>{
+  const predictsClear=(p:Pt)=>!avoidRestingLeaves||clearRestingLeaf(p);
+  const candidate=entryLanes(door,start,alive.length,p=>
+    predictsClear(p)&&intelPassable(p,s.intel,SQUEEZE_RADIUS),reachable);
+  const corrected=candidate.length===alive.length?
+    settleKnownEntryLandings(door,candidate,(p,index)=>
+      predictsClear(p)&&standing(p,index)):null;
+  return corrected??entryLanes(door,start,alive.length,p=>
+    predictsClear(p)&&intelPassable(p,s.intel,OPERATOR_RADIUS)&&
+      pointToSegment(p,knownLeaf)>=OPERATOR_RADIUS+1,reachable);
+ };
+ let slots=laneSet(false);
+ if(slots.some(slot=>!clearRestingLeaf(slot.point))){
+  const alternative=laneSet(true);
+  if(alternative.length===alive.length)slots=alternative;
+ }
  if(slots.length!==alive.length){
   notify(s,'SQUAD ENTRY BLOCKED · NO DISTINCT REACHABLE INTERIOR LANES');
   return false;
@@ -1979,6 +2001,12 @@ export function plannedFlashTrajectory(s:Session,a:TeamActor,node:PlanNode):Thro
 }
 function battleEvent(s:Session,kind:BattleEvent['kind'],a:TeamActor|null,p:Pt,text:string,
   meta?:BattleEvent['meta']){
+  const action=criticalBattleAudioAction({kind,text,meta});
+  if(action){
+    const disclosed=!criticalAudioNeedsDisclosure(action)||a?.side==='blue'||liveVisibility(s,p);
+    meta={...meta,audioAction:action,audioDisclosed:disclosed};
+    if(disclosed)appendSemanticAudio(s,text,{action,p});
+  }
   s.battleEvents.push({id:s.nextBattleId++,kind,t:s.seconds,
     actor:a?.id,p:clone(p),text,...(meta?{meta}:{})});
   if(s.battleEvents.length>500)s.battleEvents.shift();
@@ -2061,11 +2089,15 @@ export function completeSceneHandover(s:Session,allowPaused=false):boolean{
   battleEvent(s,'objective',null,s.scenario.objective,'SCENE HANDED OVER');
   return true;
 }
-export function notify(s:Session,event:string){
+function appendSemanticAudio(s:Session,event:string,detail?:import('./breach-audio-event-cues.ts').AudioEventDetail){
   // Each emission is a distinct sound opportunity, even when the display
   // text is identical to the preceding narrative entry. Keep memory bounded.
-  s.semanticAudioEvents.push({id:s.nextSemanticAudioId++,t:s.seconds,text:event});
+  s.semanticAudioEvents.push({id:s.nextSemanticAudioId++,t:s.seconds,text:event,
+    ...(detail?{detail:{...detail,...(detail.p?{p:clone(detail.p)}:{})}}:{})});
   if(s.semanticAudioEvents.length>96)s.semanticAudioEvents.shift();
+}
+export function notify(s:Session,event:string,detail?:import('./breach-audio-event-cues.ts').AudioEventDetail){
+  appendSemanticAudio(s,event,detail);
   if(s.events.at(-1)===event)return;
   s.events.push(event);if(s.events.length>12)s.events.shift();
 }
@@ -2678,7 +2710,7 @@ function stepFlashbangs(s:Session,h:number){
     if(item==='smoke'){
       (s.smokeRegions??=[]).push({id:g.id,p:clone(g.to),age:0,ownerSide:g.ownerSide});
       battleEvent(s,'interaction',null,g.to,'SMOKE ACTIVE');
-      notify(s,throwableLabel(item)+' ACTIVE');
+      notify(s,throwableLabel(item)+' ACTIVE',{p:g.to});
       continue;
     }
     if(item==='frag'){
@@ -2700,7 +2732,7 @@ function stepFlashbangs(s:Session,h:number){
           recordActualDown(a,s.seconds,g.ownerId);a.lastDownAt=s.seconds;
           a.plan=[];a.path=[];a.nav=[];a.velocity=0;
         }
-        battleEvent(s,a.health<=0?'down':'wound',a,a.p,'UTILITY INJURY');
+        battleEvent(s,a.health<=0?'down':'wound',a,a.p,'UTILITY INJURY',{audioAction:a.health<=0?'collapse':a.injuryStage>=2?'heavy-injury':'injury'});
         if(a.side==='blue'||isSeen(s,a))notify(s,a.name+(a.health<=0?' DOWN':' INJURED'));
       }
       for(const c of s.civilians){
@@ -2709,9 +2741,10 @@ function stepFlashbangs(s:Session,h:number){
         recordCivilianHarm(s.civilianHarmEvents,{id:eventId,shotId:eventId,at:s.seconds,
           victimId:c.id,actorId:g.ownerId,sourceSide:g.ownerSide,before:harm.before,after:harm.after,
           severity:harm.down?'incapacitated':'injured',p:clone(c.p),source:'utility'});
+        battleEvent(s,'impact',null,c.p,'CIVILIAN UTILITY INJURY',{targetId:c.id,audioAction:harm.down?'collapse':'injury'});
         if(liveVisibility(s,c.p))notify(s,'CIVILIAN INJURED');
       }
-      notify(s,'FRAG EFFECT COMPLETE');continue;
+      notify(s,'FRAG EFFECT COMPLETE',{p:g.to});continue;
     }
     if(item!=='flashbang')continue;
     s.flashBursts.push({id:g.id,p:clone(g.to),age:0});
@@ -2730,7 +2763,7 @@ function stepFlashbangs(s:Session,h:number){
       a.aim=0;a.suppression=Math.max(a.suppression,.68);
       if(a.side==='red'){a.alert='cover';a.nav=[];}
     }
-    notify(s,'FLASH DETONATED');
+    notify(s,'FLASH DETONATED',{p:g.to});
   }
   s.grenades=active;
 }
@@ -2769,7 +2802,7 @@ const actorSimulationPhasePort:ActorSimulationPhasePort={
  runFriendly:runOrders
 };
 const motionSimulationPhasePort:MotionSimulationPhasePort={
- canSee:unobstructed,
+ battleEvent,canSee:unobstructed,
  routeTo:(s,from,to)=>cachedEnemyRoute(s,from,to,true)
 };
 const medicalDoorPhasePort={notify,battleEvent};
