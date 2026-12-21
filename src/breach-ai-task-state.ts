@@ -47,14 +47,14 @@ export function canAcceptNpcAssignment(a:TeamActor,now:number):boolean{
 }
 export function commitNpcWithdrawal(a:TeamActor,point:Pt,now:number):void{
  clearNpcSearch(a);clearNpcCoordination(a);
- a.defense=null;a.retreatPoint={...point};a.alert='retreat';
+ a.npcShelterUntil=undefined;a.defense=null;a.retreatPoint={...point};a.alert='retreat';
  a.nav=[];a.defenseUntil=now+9;a.withdrawRetryAt=undefined;
 }
 export function clearNpcTasks(a:TeamActor):void{
  a.pendingNpcReport=undefined;a.pendingNpcWithdrawal=undefined;a.pendingNpcSound=undefined;
  clearNpcSearch(a);clearNpcCoordination(a);
  a.contact=null;a.heard=null;a.contacted=false;a.watch=null;
- a.retreatPoint=null;a.defense=null;a.nav=[];a.alert='idle';
+ a.npcShelterUntil=undefined;a.retreatPoint=null;a.defense=null;a.nav=[];a.alert='idle';
  a.checkedSearchAreas=[];a.lastSearchReportAt=undefined;
 }
 

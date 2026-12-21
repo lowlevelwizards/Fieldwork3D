@@ -1,11 +1,13 @@
 /** Revision-scoped, session-owned semantic scene data. This is not a
  * navigation engine: candidate destinations still require the live motor. */
 import type {Pt,Door,Obstacle} from './breach-core.ts';
+import {crossesDoorThreshold} from './breach-door.ts';
+import {doorSecuredFrom} from './breach-door-security.ts';
 import type {Site} from './breach-site.ts';
 import type {SessionWorldGeometry} from './breach-world-context.ts';
 export type SceneAnchor={p:Pt;radius:number;kind:'fixture'|'room'|'door'};
 export type SceneArea={id:string;kind:'room'|'hall'|'exterior';x:number;y:number;w:number;h:number;center:Pt};
-export type ScenePortal={id:string;kind:'door'|'opening'|'window';center:Pt;areas:readonly string[]};
+export type ScenePortal={id:string;kind:'door'|'opening'|'window';center:Pt;a:Pt;b:Pt;areas:readonly string[]};
 export type SceneObservation={p:Pt;areaId:string;kind:'window'|'area'};
 export type AiSiteIndex={anchors:readonly SceneAnchor[];areas:readonly SceneArea[];portals:readonly ScenePortal[];observations:readonly SceneObservation[]};
 const center=(a:Pt,b:Pt):Pt=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
@@ -51,7 +53,7 @@ export function buildAiSiteIndex(site:Site|null,cover:readonly Obstacle[],doors:
     }
    }
   }
-  portals.push({id,kind,center:p,areas:adjacent});
+  portals.push({id,kind,center:p,a:{...a},b:{...b},areas:adjacent});
  };
  for(const d of doors){
   const p=center(d.a,d.b);
@@ -133,4 +135,51 @@ export function groupObservationProposals(index:AiSiteIndex,from:Pt,estimate:Pt,
    reservations.every(q=>distance(q,o.p)>50))
   .map((o,i)=>({o,i,score:distance(o.p,estimate)+distance(o.p,from)*.25}))
   .sort((a,b)=>a.score-b.score||a.i-b.i).slice(0,4).map(({o})=>({...o.p}));
+}
+
+/** A support assignment is only a proposal until a distinct connected area
+ * can be reached without using the opening already being watched. */
+function supportContext(index:AiSiteIndex,from:Pt,estimate:Pt){
+ const current=index.areas.find(a=>contains(a,from));
+ if(!current)return null;
+ const exits=index.portals.filter(p=>p.kind!=='window'&&p.areas.length===2&&p.areas.includes(current.id));
+ const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const primary=exits.slice().sort((a,b)=>distance(a.center,estimate)-distance(b.center,estimate))[0];
+ return exits.length>=2&&primary?{current,exits,primary}:null;
+}
+export function alternateObservationProposals(index:AiSiteIndex,from:Pt,estimate:Pt,reservations:readonly Pt[],maxHops=2):Pt[]{
+ const context=supportContext(index,from,estimate);
+ if(!context)return [];
+ return groupObservationProposals(index,from,estimate,reservations,maxHops)
+  .filter(p=>!contains(context.current,p));
+}
+export function alternateObservationRouteAllowed(index:AiSiteIndex,from:Pt,estimate:Pt,
+ target:Pt,route:readonly Pt[],doors:readonly Door[]):boolean{
+ const context=supportContext(index,from,estimate);
+ if(!routeDoorsUsable(from,route,doors)||!context||!route.length||contains(context.current,target)||
+    !index.areas.some(a=>a.kind!=='exterior'&&contains(a,target)))return false;
+ let previous=from,alternate=false;
+ for(const point of route){
+  for(const portal of index.portals){
+   if(!crossesDoorThreshold(previous,point,{id:portal.id,a:portal.a,b:portal.b,open:false,openedAt:0}))continue;
+   if(portal.id===context.primary.id||portal.kind==='window')return false;
+   if(context.exits.some(e=>e.id===portal.id))alternate=true;
+  }
+  previous=point;
+ }
+ return alternate&&Math.hypot(previous.x-target.x,previous.y-target.y)<=12;
+}
+
+/** Static navigation may include closed leaves; reject known unusable
+ * crossing actions before committing a room-changing task. */
+export function routeDoorsUsable(from:Pt,route:readonly Pt[],doors:readonly Door[]):boolean{
+ let previous=from;
+ for(const point of route){
+  for(const door of doors){
+   if(crossesDoorThreshold(previous,point,door)&&!door.open&&
+      (door.heldBy||door.jammed||door.wedged||doorSecuredFrom(door,previous)))return false;
+  }
+  previous=point;
+ }
+ return true;
 }
