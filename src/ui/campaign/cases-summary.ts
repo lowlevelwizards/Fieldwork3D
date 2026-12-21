@@ -1,3 +1,4 @@
+import {mapSizeLabel} from '../../map-size.ts';
 import {contractEnvironment} from '../../campaign-assignment-policy.ts';
 import {recommendedDeploymentStrength} from '../../campaign-deployment-readiness.ts';
 import {quoteIncidentFunding,projectedCareerFunding} from '../../dispatch-career-economy.ts';
@@ -9,7 +10,7 @@ import {calendarProjection,responseIsDeferred,responseTiming,responseScheduleLab
 import {graphCaseLabel,graphSourceNarrative,validDispatchGraphCase} from '../../dispatch-campaign-graph.ts';
 import {operationEnvironmentLabel} from '../../equipment-operation-environment.ts';
 import {validRecoveredIntelReceipt} from '../../breach-optional-intel.ts';
-import {campaignEnemyContext} from '../../campaign-rules.ts';
+import {campaignDeploymentSettings,campaignEnemyContext} from '../../campaign-rules.ts';
 export const CASE_FILTERS=[['all','All'],['urgent','Priority'],['planned','Planned'],['related','Linked']] as const;
 export type CaseFilter=typeof CASE_FILTERS[number][0];
 export function filterCareerCases(c:CampaignState,filter:string,open=calendarProjection(c).open){
@@ -21,13 +22,19 @@ export function caseStatus(c:CampaignState,k:Contract){
  if(k.responseClosure)return responseScheduleLabel(k,c.day);
  return k.status==='completed'?'Completed':k.status==='failed'?'Unresolved':k.status==='accepted'?'Committed':'Window closed';
 }
+/** Use the same public map-intel setting deployment consumes. This is not
+ * objective certainty, an estimate of opposition, or current room visibility. */
+export function orderPlanningMap(c:CampaignState,k:Contract):string{
+ const {intel}=campaignDeploymentSettings(c,k);
+ return intel==='true-blind'?'No floor plan':intel==='exterior-known'?'Exterior layout only':'Floor plan available';
+}
 export function summarizeCareerCase(c:CampaignState,k:Contract){
  const narrative=publicNarrativeFacts(k);
  const title=campaignIncidentView(c,k).title;
  const window=responseWindowView(k,c.day);
  const environment=contractEnvironment(k,campaignEnemyContext('mission',c));
  return {id:k.id,title,location:k.region,lead:narrative?.report.lead??k.description,
-  site:narrative?.place.label??k.dispatchCase?.archetype.replace(/-/g,' ')??'Site',scale:k.scale,
+  site:narrative?.place.label??k.assignment?.archetype.replace(/-/g,' ')??k.dispatchCase?.archetype.replace(/-/g,' ')??'Site',scale:mapSizeLabel(k.scale),
   conditions:operationEnvironmentLabel(environment),hasDeploymentTime:environment.deploymentMinute!==undefined,
   exceptionalConditions:environment.mode!=='day'||environment.power!=='supplied',
   deadlineLabel:window.deferred?'Scheduled day '+k.deferredUntil:window.priority==='emergency'?'Emergency · today':window.days===0?'Due today':window.days===1?'Due tomorrow':window.days+' days left',

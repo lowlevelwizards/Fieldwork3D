@@ -43,7 +43,7 @@ const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
  * The actual game passes a unique seed on each newly loaded site.
  */
 export function assembleSession(index=0,siteSeed?:number,
-  intelMode:IntelMode='floor-plan',scale:SiteScale='standard',
+  intelMode:IntelMode='floor-plan',scale:SiteScale='medium',
   missionOverride?:OperationKind,prebuiltSite?:Site,
   encounterContext:EncounterContext={}):Session{
   const loadedSite=prebuiltSite??(siteSeed===undefined?undefined:

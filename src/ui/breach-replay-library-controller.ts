@@ -1,3 +1,4 @@
+import {mapSizeLabel} from '../map-size.ts';
 /** Replay library orchestration: playback/save lifecycle, debrief favorites,
  * entry/return navigation and downloads. The library UI owns DOM rows and file
  * picker interactions; breach-replay-library.ts remains the storage authority.
@@ -94,7 +95,7 @@ export function createBreachReplayLibraryController(config:ReplayLibraryHooks){
       const title=document.createElement('strong');title.textContent=saved.label;
       const caption=document.createElement('span');
       caption.textContent=saved.start.missionType.toUpperCase()+
-        ' · '+(saved.start.site?.scale??'standard').toUpperCase();
+        ' · '+mapSizeLabel(saved.start.site?.scale).toUpperCase();
       info.append(title,caption);
       const play=document.createElement('button');play.type='button';
       play.textContent='PLAY';play.disabled=!config.canPlayFavorite();

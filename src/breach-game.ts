@@ -593,7 +593,7 @@ const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
 /** Public tactical Session constructor; creation becomes visible to
  * knowledge/replay only after its complete world context is registered. */
 export function newSession(index=0,siteSeed?:number,
-  intelMode:IntelMode='floor-plan',scale:SiteScale='standard',
+  intelMode:IntelMode='floor-plan',scale:SiteScale='medium',
   missionOverride?:OperationKind,prebuiltSite?:Site,
   encounterContext:EncounterContext={},deploymentSize?:number):Session{
   const state=assembleSession(index,siteSeed,intelMode,scale,

@@ -1,3 +1,4 @@
+import type {LegacyMapSize} from './map-size.ts';
 import {createFailureDebriefDelay} from './breach-failure-debrief-delay.ts';
 import {investigationScope} from './campaign-intelligence.ts';
 import {assignmentGeneration} from './campaign-assignment-policy.ts';
@@ -1421,7 +1422,7 @@ function reset(next=state.variant,siteSeed?:number,
   training?:{squadSize:1|2|3|4;lighting:TrainingConfig['lighting'];
    lightKit?:TrainingConfig['lightKit']},
   dispatchCase?:import('./dispatch-case-contract.ts').DispatchCaseV1,
-  assignment?:import('./campaign-assignment-policy.ts').CampaignAssignmentV1):void{
+  assignment?:import('./campaign-assignment-policy.ts').CampaignAssignmentV1,legacyMapScale?:LegacyMapSize):void{
   const activeCampaign=campaign;
   const oppositionJob=appFlow.mode==='mission'&&activeCampaign&&operationsForce(activeCampaign)?activeCampaign.contracts.find(k=>k.id===activeCampaign.activeContractId):undefined;
   missionController.transition(state,{
@@ -1432,6 +1433,7 @@ function reset(next=state.variant,siteSeed?:number,
     oppositionScope:oppositionJob&&activeCampaign&&!prebuiltSite?investigationScope(activeCampaign,oppositionJob):undefined,
     ambientPersonality:campaignAmbientPersonality(appFlow.mode,activeCampaign,!!prebuiltSite),
     campaignPressure:dispatchCase?graphEncounterPressure(appFlow.mode,campaign,siteSeed,!!prebuiltSite):undefined,
+    legacyMapScale,
     ...assignmentGeneration({assignment,dispatchCase}),
     trainingSquadSize:training?.squadSize,trainingLighting:training?.lighting,
     trainingLightKit:training?.lightKit
@@ -1605,8 +1607,8 @@ const campaignFlow=createBreachCampaignFlow({
   briefingRoster:ui.briefingRoster,refreshHud:refreshTacticalUi,
   captureTerminalHandover:session=>{recorder.capture(session,true);},
   randomSeed:randomSiteSeed,
-  resetContract:job=>reset(0,job.seed,job.kind,undefined,job.risk,
-    false,undefined,undefined,job.dispatchCase,job.assignment),
+  resetContract:(job,legacyMapScale)=>reset(0,job.seed,job.kind,undefined,job.risk,
+    false,undefined,undefined,job.dispatchCase,job.assignment,legacyMapScale),
   launchQuickPlay,
   launchTraining:()=>trainingScreen.show(),
   openReplayLibrary:()=>replayLibrary.openFromMenu(),

@@ -1,3 +1,4 @@
+import type {LegacyMapSize} from './map-size.ts';
 import {requestCampaignRequisition,cancelCampaignRequisition} from './campaign-logistics.ts';
 import {serviceCampaignSquad} from './campaign-workshop.ts';
 import {issuedPrimarySettlement} from './breach-grounded-primary.ts';
@@ -81,7 +82,7 @@ export type CampaignFlowHooks={
  siteSize:HTMLButtonElement;siteSettings:HTMLElement;briefingRoster:HTMLElement;
  handoverAnchor?:HTMLElement;
  refreshHud:()=>void;captureTerminalHandover:(session:Session)=>void;randomSeed:()=>number;
- resetContract:(job:CampaignState['contracts'][number])=>void;
+ resetContract:(job:CampaignState['contracts'][number],legacyMapScale?:LegacyMapSize)=>void;
  launchQuickPlay:()=>void|Promise<void>;
  launchTraining:()=>void;
  openReplayLibrary:()=>void;openMenuStudio:()=>void;
@@ -713,7 +714,7 @@ function deployCampaignContract(){
  model.intel=deployment.intel;
  model.scale=deployment.scale;
  config.siteSize.textContent='MAP SIZE · '+model.scale.toUpperCase();
- try{config.resetContract(job);}catch(error){
+ try{config.resetContract(job,deployment.legacyMapScale);}catch(error){
   console.error('[Campaign] Unable to create deployment',error);
   void showFieldworkNotice('Deployment unavailable','Unable to establish safe staging for this assignment. The committed assignment is retained; no operation has been recorded.');
   showCampaignHome();return;

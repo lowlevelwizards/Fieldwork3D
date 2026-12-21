@@ -1,3 +1,4 @@
+import {MAP_SIZES} from './map-size.ts';
 /** C0.2: pure user-authored campaign draft. This never touches saved state. */
 import {createCampaignRules,readCampaignRules,
  type CampaignIntelRule,type CampaignScaleRule,type CampaignAmbientRule,type CampaignRules}
@@ -29,6 +30,7 @@ export function validateCampaignDraft(value:unknown):CampaignCreationResult{
  const seed=seedText?Number(seedText):null;
  if(seed!==null&&(!Number.isSafeInteger(seed)||seed<1||seed>0xffffffff))
   return {ok:false,error:'Seed must be a whole number from 1 to 4294967295.'};
+ if(draft.scale!=='contract'&&!MAP_SIZES.some(size=>size===draft.scale))return {ok:false,error:'Unsupported map size selection.'};
  const rules=readCampaignRules({version:draft.ambient===undefined||draft.ambient==='standard'?1:2,template:'custom',
   mission:{intel:draft.intel,scale:draft.scale},
   ...(draft.ambient===undefined||draft.ambient==='standard'?{}:{encounter:{ambient:draft.ambient}})});

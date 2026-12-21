@@ -83,10 +83,18 @@ const catalogGroups:readonly (readonly [string,readonly string[]])[]=[
  ['night-vision',['monocular','dual-tube']],['shield',['shield']]
 ];
 const known=new Map(catalogGroups.map(([kind,ids])=>[kind,new Set(ids)]));
+const tierIndex:Record<OperationsForce,Map<string,OperationsTier>>={western:new Map(),eastern:new Map()};
+for(const row of rows){
+ if(!known.get(row.kind)?.has(row.id))continue;
+ const key=row.kind+':'+row.id;
+ for(const force of ['western','eastern'] as const){
+  if(row.affiliation!==force&&row.affiliation!=='shared')continue;
+  const map=tierIndex[force],prior=map.get(key);
+  if(prior===undefined||row.tier<prior)map.set(key,row.tier);
+ }
+}
 export function operationsContentTier(force:OperationsForce,kind:string,id:string):OperationsTier|undefined{
- if(!known.get(kind)?.has(id))return undefined;
- const choices=rows.filter(r=>r.kind===kind&&r.id===id&&(r.affiliation===force||r.affiliation==='shared'));
- return choices.length?Math.min(...choices.map(r=>r.tier)) as OperationsTier:undefined;
+ return tierIndex[force].get(kind+':'+id);
 }
 /** Classify the entire actual catalog, including unassessed rows; never silently authorize unknown assets. */
 export function operationsContentAudit(){

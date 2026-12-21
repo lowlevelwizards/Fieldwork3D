@@ -36,7 +36,7 @@ test('B1–B2: repeatable independent starter identity and existing save round t
    assert.equal(o.loadout.slots.tactical,'tactical-none');
    assert.equal(o.loadout.slots.utility,o.background==='Infantry Team Leader'?'utility-radio':'utility-light');
    assert.equal(quoteUnifiedPreparation(o,{kind:'refit'}).ok,true,o.callsign);
-   assert.equal(o.loadout.slots.medical,o.background==='Field Medical Support'?'medical-trauma':'medical-basic');
+   assert.equal(o.loadout.slots.medical,'medical-basic');
   }
   assert.equal(c.operators.filter(o=>o.background==='Infantry Team Leader').length,1);
   assert.equal(c.operators.filter(o=>o.background==='Field Medical Support').length,1);
@@ -52,7 +52,7 @@ test('B1–B2: repeatable independent starter identity and existing save round t
 test('B3–B5: authorization, quote and mutation agree; milestones are derived not purchased',()=>{
  let c=newOperationsCampaign(124,'western');
  assert.equal(operationsTier(c),1);
- assert.equal(operationsAuthorization(c,'weapon-preset','ar-m4a1').required,7);
+ assert.equal(operationsAuthorization(c,'weapon-preset','ar-m4a1').required,11);
  assert.equal(campaignCatalogDisposition(c,'weapon-preset','ar-m4a1').state,'future');
  assert.equal(catalogWeaponQuote(c,'ar-m4a1').canPurchase,false);
  assert.equal(buyCatalogWeapon(c,'ar-m4a1'),c);
@@ -137,9 +137,9 @@ test('B8: paired 48-operation career settlements, actual purchases and persisten
    assert.ok(operationsTier(next)>=operationsTier(c));
    assert.equal(next.history.at(-1).commandReceipt.successfulAfter,successes);
    c=next;
-   if(success&&operationsTier(c)>=2&&!supplied){supplied=true;c=purchaseAmmo(c);c=purchaseMedical(c);assert.equal(operationsAuthorization(c,'field','smoke').allowed,true);}
-   if(success&&operationsTier(c)>=3&&!modernized){modernized=true;purchase(modern);c=purchaseFlash(c);}
-   if(success&&operationsTier(c)>=5&&!advancedIssue){advancedIssue=true;purchase(advanced);}
+   if(success&&operationsAuthorization(c,'field','smoke').allowed&&!supplied){supplied=true;c=purchaseAmmo(c);c=purchaseMedical(c);assert.equal(operationsAuthorization(c,'field','smoke').allowed,true);}
+   if(success&&catalogWeaponQuote(c,modern)?.canPurchase&&!modernized){modernized=true;purchase(modern);c=purchaseFlash(c);}
+   if(success&&catalogWeaponQuote(c,advanced)?.canPurchase&&!advancedIssue){advancedIssue=true;purchase(advanced);}
    assert.equal(buyCatalogWeapon(c,foreign),c);
    assert.ok(c.funds>=0);
    assert.ok(Object.values(c.inventory.attachments).every(n=>Number.isInteger(n)&&n>=0));
@@ -150,6 +150,7 @@ test('B8: paired 48-operation career settlements, actual purchases and persisten
     assert.equal(operationsSuccessful(saved),successes);c=saved;
    }
   }
+  assert.ok(supplied&&modernized&&advancedIssue,'the staged purchases were exercised');
   assert.equal(successes,40);
   assert.equal(operationsTier(c),6);
   // Retained report history is a bounded UI archive; no capability is lost

@@ -8,6 +8,8 @@ import {applyCampaignRosterToSession} from '../src/breach-campaign-deployment.ts
 import {campaignAmbientPersonality,campaignDeploymentSettings,campaignEnemyContext} from '../src/campaign-rules.ts';
 import {prepareMissionEnvironment} from '../src/equipment-operation-environment.ts';
 import {evidenceReach} from '../src/breach-environment-contact.ts';
+import {bodyClear} from '../src/breach-navigation.ts';
+import {sessionWorldGeometry} from '../src/breach-world-context.ts';
 import {setObjectiveIntelLevel,holdObjectiveBounds} from '../src/breach-objective-intel.ts';
 import {requestSceneHandover,requestWithdrawal} from '../src/breach-operation-outcomes.ts';
 import {HOLD_OBJECTIVE_SECONDS} from '../src/breach-operations.ts';
@@ -15,6 +17,12 @@ import {setCivilianState} from '../src/breach-civilian-types.ts';
 import {operationsMissionBrief} from '../src/briefing/operations-mission-brief.ts';
 
 const ids={intel:'ct-14-1-8f03bbf2',rescue:'ct-1-0-a4f7896c',hold:'ct-1-1-43c5316a'};
+const intelPickupPoint=(s,evidence)=>{
+ const p=evidence.surface?.p??evidence.p, world=sessionWorldGeometry(s);
+ return [16,21,26,30].flatMap(radius=>Array.from({length:24},(_,i)=>({
+  x:p.x+radius*Math.cos(i*Math.PI/12),y:p.y+radius*Math.sin(i*Math.PI/12)
+ }))).find(q=>bodyClear(q,s.doors,undefined,world)&&evidenceReach(s,q,evidence));
+};
 const at=(a,p)=>{a.p={...p};a.priorP={...p};};
 const step=(s,n=1,done=()=>false)=>{
  for(let i=0;i<n&&s.phase==='running'&&!done();i++)stepSession(s,1/30);
@@ -80,9 +88,7 @@ test('Intel offer: physical pickup, interrupted carrier, real delivery, no sweep
  const [lead,backup]=blues;
  const evidence=s.primaryIntel;
  assert.ok(evidence);
- const p=evidence.surface?.p??evidence.p;
- const candidates=Array.from({length:16},(_,i)=>({x:p.x+21*Math.cos(i*Math.PI/8),y:p.y+21*Math.sin(i*Math.PI/8)}));
- const reach=candidates.find(q=>evidenceReach(s,q,evidence));assert.ok(reach);
+ const reach=intelPickupPoint(s,evidence);assert.ok(reach);
  at(lead,reach);
  step(s,24,()=>s.mission==='extract');
  assert.equal(evidence.collectedBy,lead.id);
@@ -93,7 +99,9 @@ test('Intel offer: physical pickup, interrupted carrier, real delivery, no sweep
  assert.equal(s.mission,'secure');
  assert.equal(evidence.collectedBy,null);
  assert.deepEqual(evidence.p,lead.p);
- at(backup,{x:lead.p.x+15,y:lead.p.y});step(s,24,()=>s.mission==='extract');
+ const pickup=intelPickupPoint(s,evidence);
+ assert.ok(pickup,'a second carrier can physically reach the dropped package');
+ at(backup,pickup);step(s,24,()=>s.mission==='extract');
  assert.equal(evidence.collectedBy,backup.id);
  // Restore the controlled casualty for the all-accounted-for success case.
  lead.health=100;exit(s,blues);step(s,6);

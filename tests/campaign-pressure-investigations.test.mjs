@@ -49,7 +49,7 @@ test('actual four-operation investigation escalates independent of two-person au
  assert.deepEqual([root,records,verify,conclusion].map(k=>investigationDepth(c.contracts,k)),[1,2,3,4]);
  assert.deepEqual([root,records,verify,conclusion].map(k=>k.dispatchCase.careerBand),[0,2,3,4]);
  assert.deepEqual([records,verify,conclusion].map(k=>k.risk),[2,3,3]);
- assert.equal(conclusion.scale,'expanded');
+ assert.equal(conclusion.scale,'large');
  for(const [i,k] of [records,verify,conclusion].entries()){
   const p=k.dispatchCase.pressure;assert.equal(p.version,2);assert.equal(p.depth,i+2);assert.equal(p.unresolved,false);
   assert.equal(investigationBand(p),k.dispatchCase.careerBand);

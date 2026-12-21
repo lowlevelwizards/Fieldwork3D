@@ -1,3 +1,4 @@
+import type {LegacyMapSize} from './map-size.ts';
 import type {CampaignMode} from './breach-app-mode.ts';
 import {adoptPresentationWorldSession,setPresentationWorldSession}
  from './breach-world-context.ts';
@@ -43,6 +44,7 @@ export type MissionCreation={
   seed?:number;
   missionOverride?:Session['missionType'];
   prebuiltSite?:Site;
+  legacyMapScale?:LegacyMapSize;
   risk?:1|2|3;
   forceContext?:import('./worldgen/encounter-types.ts').EncounterContext['forceContext'];
   operationsOpposition?:import('./worldgen/encounter-types.ts').EncounterContext['operationsOpposition'];
@@ -112,7 +114,7 @@ export class BreachMissionController{
       request.seed??this.hooks.randomSeed();
     const session=newSession(request.variant,siteSeed,
       request.restartStart?.intelMode??prefs.selectedIntelMode,
-      request.restartStart?.scale??prefs.requestedSiteScale,
+      request.restartStart?.scale??request.legacyMapScale??prefs.requestedSiteScale,
       request.missionOverride,request.prebuiltSite,
       {risk:request.risk,enableCivilians:prefs.civilianPreview,livingNpc:true,
        enableIncidentIntent:true,incidentId:request.incidentId,
@@ -246,6 +248,7 @@ export class BreachMissionController{
     const session=newSession(manifest?.variant??live.variant,
       site?.seed??live.site?.seed,
       manifest?.intelMode??live.intel.mode,
+      // Recordings without a site size predate canonical sizes.
       site?.scale??live.site?.scale??'standard',
       manifest?.missionType,
       site?structuredClone(site):undefined,{},site&&manifest?manifest.actors.filter(a=>a.side==='blue').length:undefined);

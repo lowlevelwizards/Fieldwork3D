@@ -54,8 +54,14 @@ test('full generated detached property is deterministic and physically reachable
  console.log('AD8a property acceptance', {accepted,fallbacks});
  assert.equal(accepted+fallbacks,6);
 });
-test('opt-out and protected small maps do not receive an annex',()=>{
- const opts={archetype:'house',vehiclePlacement:false,detachedStructures:false};
- assert.ok(generateSite(11,'medium',undefined,{},opts).rooms.every(r=>!r.structureId));
- assert.ok(generateSite(11,'small',undefined,{}, {...opts,detachedStructures:true}).rooms.every(r=>!r.structureId));
+test('annex opt-out and protected Small defaults are respected, while explicit Small options can fit',()=>{
+ const opts={archetype:'house',vehiclePlacement:false};
+ for(const scale of ['small','medium','large']){
+  const disabled=generateSite(11,scale,undefined,{}, {...opts,detachedStructures:false,propertyPlanV1:'side-outbuilding'});
+  assert.ok(disabled.rooms.every(r=>!r.structureId),scale+' explicitly disabled');
+ }
+ assert.ok(generateSite(11,'small',undefined,{},opts).rooms.every(r=>!r.structureId),'Small default stays compact');
+ const enabled=generateSite(11,'small',undefined,{}, {...opts,detachedStructures:true});
+ assert.ok(enabled.rooms.some(r=>r.structureId),'Small can opt in');
+ assert.ok(detachedStructuresReachable(enabled));
 });

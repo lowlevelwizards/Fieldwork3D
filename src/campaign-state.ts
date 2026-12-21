@@ -1,3 +1,6 @@
+import {startCommandCatalog} from './operations-command-rewards.ts';
+import {sameCommandCatalog} from './career-command-policy.ts';
+import {legacyMapSize,normalizeMapSize,type MapSize,type LegacyMapSize} from './map-size.ts';
 import {issuePacklessCampaignCarry} from './campaign-starter-carry.ts';
 import {advanceOperationalContinuity,actualContinuationReceipt,operationalArchive,validOperationalBoard,validContinuationReceipt,type OperationLink,type ContinuationReceipt} from './operations-continuity.ts';
 import {compactPersonnelForRecruit,nextRecruitIndex,validPersonnelArchive,type ArchivedPersonnel} from './campaign-personnel-archive.ts';
@@ -149,7 +152,9 @@ export type CampaignOperator={
 import {retainDispatchNarrative,validDispatchNarrative,snapshotDispatchNarrative,validDispatchNarrativeSnapshot,type DispatchNarrative,type DispatchNarrativeSnapshot} from './briefing/dispatch-narrative.ts';
 
 export type Contract={
- id:string;seed:number;kind:OperationKind;scale:'standard'|'expanded'|'small';
+ id:string;seed:number;kind:OperationKind;scale:MapSize;
+ /** Imported saves only: preserve actual legacy geometry when relaunched. */
+ legacyMapScale?:LegacyMapSize;
  region:string;title:string;description:string;risk:1|2|3;
  intel:'floor-plan'|'unknown'|'scouted';reward:number;deadline:number;
  status:'available'|'accepted'|'completed'|'failed'|'expired';followUpOf?:string;
@@ -184,7 +189,20 @@ export type Contract={
  /** CG: revealed investigation node, absent on older and independent calls. */
  graph?:DispatchGraphCaseV1;
 };
+export type OperationContextSnapshot=Readonly<{
+ version:1;title:string;region:string;kind:OperationKind;scale:'small'|'medium'|'large'|'standard'|'expanded';site?:string;
+}>;
+const validReportText=(raw:unknown,max:number)=>typeof raw==='string'&&raw.trim().length>0&&raw.length<=max;
+function validOperationContextSnapshot(raw:unknown):raw is OperationContextSnapshot{
+ if(!raw||typeof raw!=='object')return false;
+ const value=raw as OperationContextSnapshot;
+ return value.version===1&&validReportText(value.title,160)&&validReportText(value.region,96)&&
+  ['clear','intel','rescue','hold','capture'].includes(value.kind)&&
+  ['small','medium','large','standard','expanded'].includes(value.scale)&&
+  (value.site===undefined||validReportText(value.site,64));
+}
 export type CampaignReport={
+ operationContext?:OperationContextSnapshot;
  narrativeSnapshot?:DispatchNarrativeSnapshot;
  id:string;contractId:string;day:number;outcome:'success'|'failure';
  grade:string;elapsed:number;participatingIds:string[];casualties:string[];
@@ -372,7 +390,7 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
   const special=existing.filter(k=>(k.status==='accepted'||k.status==='available'&&k.deadline>=day)&&(k.recoveryOperatorId||k.continuity));
   const capacity=Math.max(1,target-special.length);
   const ordinary=existing.filter(k=>k.status==='available'&&k.deadline>=day&&!k.recoveryOperatorId&&!k.continuity)
-   .sort((a,b)=>(a.risk===1&&!a.followUpOf&&a.scale!=='expanded'&&a.assignment?.environment.power==='supplied'&&(a.assignment.environment.mode==='day'||a.assignment.environment.mode==='evening')?0:1)-(b.risk===1&&!b.followUpOf&&b.scale!=='expanded'&&b.assignment?.environment.power==='supplied'&&(b.assignment.environment.mode==='day'||b.assignment.environment.mode==='evening')?0:1)||a.deadline-b.deadline||a.id.localeCompare(b.id));
+   .sort((a,b)=>(a.risk===1&&!a.followUpOf&&a.scale!=='large'&&a.assignment?.environment.power==='supplied'&&(a.assignment.environment.mode==='day'||a.assignment.environment.mode==='evening')?0:1)-(b.risk===1&&!b.followUpOf&&b.scale!=='large'&&b.assignment?.environment.power==='supplied'&&(b.assignment.environment.mode==='day'||b.assignment.environment.mode==='evening')?0:1)||a.deadline-b.deadline||a.id.localeCompare(b.id));
   const keep=new Set(ordinary.filter(k=>successes>=2||k.risk===1).slice(0,capacity).map(k=>k.id));
   existing=existing.map(k=>k.status==='available'&&(k.deadline<day||!k.recoveryOperatorId&&!k.continuity&&!keep.has(k.id))?{...k,status:'expired' as const}:k);
  }
@@ -394,7 +412,7 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
    title:'Recovery follow-up: '+person.callsign,description:'The previous recovery window closed. The operator remains missing; verify physical evacuation.',
    openingReadiness:undefined});
  }
- const hasAccessible=()=>offers.some(k=>k.status==='available'&&k.deadline>=day&&!k.followUpOf&&k.risk===1&&k.scale!=='expanded'&&!!k.assignment&&k.assignment.environment.power==='supplied'&&(k.assignment.environment.mode==='day'||k.assignment.environment.mode==='evening'));
+ const hasAccessible=()=>offers.some(k=>k.status==='available'&&k.deadline>=day&&!k.followUpOf&&k.risk===1&&k.scale!=='large'&&!!k.assignment&&k.assignment.environment.power==='supplied'&&(k.assignment.environment.mode==='day'||k.assignment.environment.mode==='evening'));
  const needsIndependent=dispatch&&existing.some(k=>k.graph);
  const needsRoutine=!!career?.dispatchCareerProfile;
  const hasRoutine=()=>offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&(responseIsQueued(k)?k.dispatchQueueDays!>0:k.deadline>day)&&(k.responseTiming??'planned')==='planned');
@@ -409,18 +427,24 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
   const s=hash(seed^Math.imul(day+i,0x9e3779b9))||1;
   const id='ct-'+day+'-'+i+'-'+s.toString(16);
   if(existing.some(c=>c.id===id)||offers.some(c=>c.id===id))continue;
-  const kind=CONTRACTS[(i+day+seed%5)%CONTRACTS.length];
+  const kindIndex=(i+day+seed%5)%CONTRACTS.length;
+  const independent=conventional?offers.filter(k=>k.status==='available'&&!k.followUpOf&&!k.recoveryOperatorId&&!k.continuity):[];
+  const first=independent.length===1?independent[0]:undefined;
+  // Only the next new independent offer takes the contrast preference.
+  // The accepted and previously generated offers remain their own snapshots.
+  const rolledKind=CONTRACTS[kindIndex];
+  const kind=first?.kind===rolledKind.kind?CONTRACTS[(kindIndex+1)%CONTRACTS.length]:rolledKind;
   const region=REGIONS[(s>>>5)%REGIONS.length];
   const intensity=(pressure[region]??0)>1?1:0;
   const risk=Math.max(1,Math.min(3,1+(s%3)+intensity)) as 1|2|3;
   const military=isOperationsCareer(career);
   const titles:Record<OperationKind,string>={clear:'Secure contested facility',intel:'Recover intelligence package',rescue:'Recover isolated personnel',hold:'Establish defensive position',capture:'Apprehend designated target'};
-  const offer:Contract={id,seed:s,kind:kind.kind,scale:s%4===0?'expanded':'standard',
+  const offer:Contract={id,seed:s,kind:kind.kind,scale:s%4===0?'large':s%4===1?'small':'medium',
    region,title:military?titles[kind.kind]:kind.title,
    description:kind.description,risk,intel:s%3===0?'unknown':'floor-plan',
    reward:240+risk*230,deadline:day+2+(s%3),status:'available'};
   const band=needsRoutine&&!hasRoutine()?0:careerOfferBand(career,s,false,needsVariety&&!hasVaried());
-  const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):conventional&&career?assignAuthoredCampaignContract(offer,'operations',assignmentBand(operationsTier(career)),[...archive,...offers],day,successes<2||!hasAccessible()):offer;
+  const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):conventional&&career?assignAuthoredCampaignContract(offer,'operations',assignmentBand(operationsTier(career)),[...archive,...offers],day,successes<2||!hasAccessible(),undefined,first?.assignment?.archetype):offer;
   const shaped=shapeIndependentCareerOffer(authored,band,encounterPressure);
   if(dispatch&&day>1&&shaped.dispatchCase)shaped.dispatchCase={...shaped.dispatchCase,environmentPolicy:2};
   if(dispatch&&day>1){
@@ -490,7 +514,7 @@ export function newOperationsCampaign(seed:number,force?:OperationsForce,name?:s
  });
  const career:CampaignState={...base,operationsProfile:force?newOperationsProfile(force):OPERATIONS_PROFILE,
   funds:OPERATIONS_START.funds,operators,inventory:{attachments:readAttachmentStock(null)},contracts:[],
-  ...(force?{command:initialCommandState(),logistics:initialLogistics(),operationsSuccessfulCount:0,supplies:{...base.supplies,flash:0,wedges:0}}:{})};
+  ...(force?{command:{...initialCommandState(),catalog:startCommandCatalog(force)},logistics:initialLogistics(),operationsSuccessfulCount:0,supplies:{...base.supplies,flash:0,wedges:0}}:{})};
  const next=reconcileCampaignWeaponOwnership({...career,contracts:createContracts(career.seed,1,[],career.regionalPressure,false,career)});
  return force?enableCampaignGearEconomy(next):next;
 }
@@ -606,9 +630,13 @@ export function readCampaign(raw:string|null):CampaignState|null{
       !validDispatchForceHistory(report.dispatchForce)))return null;
   }
   for(const contract of c.contracts){
-   if(!contract||typeof contract.id!=='string'||!Number.isInteger(contract.seed)||
+   if(!contract||!normalizeMapSize(contract.scale))return null;
+   const before=contract.scale,canonical=normalizeMapSize(before)!;
+   const alias=legacyMapSize(before),recorded=legacyMapSize(contract.legacyMapScale);
+   if(Object.hasOwn(contract,'legacyMapScale')&&(!recorded||alias||normalizeMapSize(recorded)!==canonical))return null;
+   if(alias){contract.scale=canonical;contract.legacyMapScale=alias;}
+   if(typeof contract.id!=='string'||!Number.isInteger(contract.seed)||
      !CONTRACTS.some(k=>k.kind===contract.kind)||
-     !['standard','expanded','small'].includes(contract.scale)||
      !validResponseSchedule(contract,parsedRules?.template==='dispatch')||
      (contract.responseTiming!==undefined&&(parsedRules?.template!=='dispatch'||!['immediate','urgent','planned'].includes(contract.responseTiming)))||
      (contract.recoveryOperatorId!==undefined&&
@@ -746,6 +774,8 @@ export function readCampaign(raw:string|null):CampaignState|null{
   const smoke=validStock(rawStock.smoke),frag=validStock(rawStock.frag),chargeStock=validStock(rawStock['door-charge']),markerStock=validStock(rawStock['chem-light']);
   if(wedges===null||cuffs===null||smoke===null||frag===null||chargeStock===null||markerStock===null)return null;
   if(c.dispatchCareerProfile&&!validCareerEquipmentInventory({...c,operators}))return null;
+  if(c.command?.catalog&&c.command.catalog.force!==operationsForce(c))return null;
+  if(commandReports.some(report=>[report.commandReceipt!.before.catalog,report.commandReceipt!.after.catalog].some(catalog=>catalog&&catalog.force!==operationsForce(c))))return null;
   if(c.operationsSuccessfulCount!==undefined&&(!operationsForce(c)||!Number.isSafeInteger(c.operationsSuccessfulCount)||c.operationsSuccessfulCount<0||c.operationsSuccessfulCount>=c.day||c.operationsSuccessfulCount<new Set(c.history.filter(r=>r.outcome==='success').map(r=>r.id)).size))return null;
   if(commandReports.length){
    const same=(a:CommandState,b:CommandState)=>a.confidence===b.confidence&&a.merit===b.merit&&a.tier===b.tier;
@@ -753,11 +783,14 @@ export function readCampaign(raw:string|null):CampaignState|null{
    for(let i=0;i<commandReports.length;i++){
     const report=commandReports[i],receipt=report.commandReceipt!,prior=commandReports[i-1]?.commandReceipt;
     const retained=contractIndex.get(report.contractId);
-    if(retained&&retained.reward!==receipt.allocation||prior&&(!same(prior.after,receipt.before)||prior.successfulAfter!==receipt.successfulBefore))return null;
+    if(retained&&retained.reward!==receipt.allocation||prior&&(!same(prior.after,receipt.before)||prior.successfulAfter!==receipt.successfulBefore||
+     (!sameCommandCatalog(prior.after.catalog,receipt.before.catalog)&&
+      !(prior.after.catalog===undefined&&receipt.before.catalog?.baseline===prior.after.tier&&!receipt.before.catalog.earned.length))))return null;
    }
    const last=commandReports.at(-1)!.commandReceipt!;
-   if(!c.command||!same(last.after,c.command)||last.successfulAfter!==operationsSuccessful(c))return null;
+   if(!c.command||!same(last.after,c.command)||!sameCommandCatalog(last.after.catalog,c.command.catalog)||last.successfulAfter!==operationsSuccessful(c))return null;
   }
+  if(c.history.some(report=>report.operationContext!==undefined&&(!isOperationsCareer(c)||!validOperationContextSnapshot(report.operationContext))))return null;
   if(c.history.some(report=>report.narrativeSnapshot!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrativeSnapshot(report.narrativeSnapshot,report.contractId))))return null;
   if(c.contracts.some(k=>responseIsQueued(k))&&!c.dispatchCareerProfile)return null;
    const normalizedBoard=reconcileDispatchCaseBoard({...c,rules:parsedRules??undefined});
@@ -813,7 +846,9 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  if(r.operationScore!==undefined&&!performance)return c;
  if(r.commandEvidence!==undefined&&(!operationsForce(c)||!validCommandEvidence(r.commandEvidence)))return c;
  if(operationsForce(c)&&r.recoveredEvidence!==undefined&&(!Array.isArray(r.recoveredEvidence)||r.recoveredEvidence.length>7||!r.recoveredEvidence.every(validRecoveredIntelReceipt)||new Set(r.recoveredEvidence.map(e=>e.id)).size!==r.recoveredEvidence.length))return c;
- const commandCycle=operationsForce(c)?settleCommand(c.command??initialCommandState(operationsTier(c)),operationsSuccessful(c),contract,r):null;
+ const force=operationsForce(c);
+ const commandBefore=c.command??initialCommandState(operationsTier(c));
+ const commandCycle=force?settleCommand(commandBefore.catalog?commandBefore:{...commandBefore,catalog:startCommandCatalog(force,commandBefore.tier)},operationsSuccessful(c),contract,r):null;
  const gained=commandCycle?commandCycle.receipt.net:r.outcome==='success'?contract.reward:0;
  // Dispatch service settlement is pure and opt-in. Unreviewed historical
  // evidence never becomes a fictitious clean-force finding.
@@ -1132,6 +1167,15 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const recoveredStock=settleRecoveredPrimaryStock(c,r,serials);
  const persistedReport={...r};
  delete persistedReport.continuationOrder;
+ delete persistedReport.operationContext;
+ if(isOperationsCareer(c)){
+  const context:OperationContextSnapshot={
+   version:1,title:contract.title.trim().slice(0,160),region:contract.region.trim().slice(0,96),
+   kind:contract.kind,scale:contract.scale,
+   ...(contract.assignment?{site:contract.assignment.archetype}:{})
+  };
+  if(validOperationContextSnapshot(context))persistedReport.operationContext=context;
+ }
  const continuationOrder=operationsForce(c)?actualContinuationReceipt(contracts,contract):undefined;
  if(r.leftBehindIds)persistedReport.leftBehindIds=[...missing];
  delete persistedReport.routineAllocation;delete persistedReport.commandReceipt;delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;delete persistedReport.dispatchConduct;delete persistedReport.dispatchAuthorization;delete persistedReport.dispatchFunding;delete persistedReport.dispatchProgression;

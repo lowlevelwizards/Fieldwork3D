@@ -1,3 +1,5 @@
+import {orderPlanningMap} from './ui/campaign/cases-summary.ts';
+import {mapSizeLabel} from './map-size.ts';
 import {operationalLinkReason,operationalLinkLabel,continuationReceiptLabel} from './operations-continuity.ts';
 import {careerPersonnelName} from './campaign-personnel-archive.ts';
 import {commandReceiptLabel,commandFundingRange} from './career-command-policy.ts';
@@ -3412,8 +3414,8 @@ export class CampaignScreen{
   const environment=node('div','campaign-contract-environment',operationEnvironmentLabel(conditions));
   if(campaign.dispatchCareerProfile){environment.prepend(campaignNavIcon('environment'));location.querySelector('.campaign-contract-address')?.prepend(campaignNavIcon('site'));}
   location.append(environment);
-  if(c.dispatchCase?.careerBand!==undefined)location.append(node('small','campaign-note',CAREER_CASE_BANDS[c.dispatchCase.careerBand].label+' · '+c.scale+' site'));
-  if(c.assignment)location.append(node('small','campaign-note',c.scale+' site · '+c.assignment.band+' assignment'));
+  if(c.dispatchCase?.careerBand!==undefined)location.append(node('small','campaign-note',CAREER_CASE_BANDS[c.dispatchCase.careerBand].label+' · '+mapSizeLabel(c.scale)+' site'));
+  if(c.assignment)location.append(node('small','campaign-note',mapSizeLabel(c.scale)+' site · '+c.assignment.band+' assignment'));
   card.append(location);
   // Keep contract choice concise. The actionable comparison facts remain
   // visible; technical reference, incident text and prior-response specifics
@@ -3640,9 +3642,10 @@ export class CampaignScreen{
     add('Funding',funding+' · Successful operation: '+range.minimum+'–'+range.maximum+' CR based on grade. Failure earns no completion allocation.');
    }
    primaryInfo.querySelector('[data-briefing-role="objective"]')?.append(node('small','cxr-mission-known',objectiveContext+' · '+threatContext));
+   if(operations&&!contract.recoveryOperatorId&&!contract.continuity)facts.append(node('p','cxr-mission-location','Planning map · '+orderPlanningMap(campaign,contract)));
    panel.append(facts,primaryInfo);
   }else if(dispatch){
-   if(contract.dispatchCase)panel.append(node('p','campaign-briefing-site',contract.dispatchCase.archetype.replace(/-/g,' ')+' · '+({small:'Compact site',standard:'Standard site',expanded:'Large site'} as const)[contract.scale]));
+   if(contract.dispatchCase)panel.append(node('p','campaign-briefing-site',contract.dispatchCase.archetype.replace(/-/g,' ')+' · '+mapSizeLabel(contract.scale)+' site'));
    if(campaign.command){const range=commandFundingRange(contract.reward);caseFacts.append(node('p','campaign-note','Successful operation: '+range.minimum+'–'+range.maximum+' CR based on grade. Failure earns no completion allocation.'))}
    panel.append(caseFacts,primaryInfo);
   }else panel.append(primaryInfo,caseFacts);

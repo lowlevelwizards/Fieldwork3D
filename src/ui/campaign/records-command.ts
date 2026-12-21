@@ -1,3 +1,4 @@
+import {commandRewardChanges,commandRewardRequirement,startCommandCatalog} from '../../operations-command-rewards.ts';
 import type {CampaignState} from '../../campaign-state.ts';
 import {commandProgress,commandConfidenceLabel} from '../../career-command-policy.ts';
 import {operationsForce,OPERATIONS_FORCES} from '../../operations-campaign-profile.ts';
@@ -53,16 +54,15 @@ export function commandCatalogUnlocks(force:OperationsForce,tier:number){
 export function createRecordsCommand(c:CampaignState,openRecord:(id:string)=>void){
  const force=operationsForce(c),root=node('div','cxr-history-list');
  if(force&&c.command){
-  const p=commandProgress(c.command,operationsSuccessful(c)),next=p.next;
+  const p=commandProgress(c.command,operationsSuccessful(c));
+  const next=commandRewardRequirement(c.command.catalog??startCommandCatalog(force,c.command.tier));
   if(next)root.append(nextAuthorization(next.label,[
-   requirement('Merit',p.merit,next.merit,'Merit'),requirement('Successful operations',p.successful,next.successful,'successful operations'),
-   requirement('Command confidence',p.confidence,next.standing,'confidence points')
-  ],[
-   ...(next.deployment>p.current.deployment?[next.deployment+' deployment slots']:[]),
-   ...(next.roster>p.current.roster?[next.roster+' roster slots']:[]),
-   ...commandCatalogUnlocks(force,c.command.tier+1)
-  ],p.underReview?'New authorizations paused while command confidence is under review.':undefined));
-  else root.append(node('p','campaign-note','All equipment tiers authorized.'));
+   requirement('Merit',p.merit,next.merit,'Merit'),requirement('Successful operations',p.successful,next.successful,'successful operations')
+  ],[next.label],p.underReview?'New authorizations paused while command confidence is under review.':undefined));
+  else root.append(node('p','campaign-note','All equipment authorized.'));
+  const last=c.history.at(-1)?.commandReceipt;
+  const earned=last?commandRewardChanges(last.before.catalog,last.after.catalog):[];
+  if(earned.length)root.append(node('p','campaign-note','New authorization: '+earned.map(r=>r.label).join(' · ')));
   const current=node('section','cxr-record-section');
   current.append(node('h3','cxr-hq-kicker','Current authorization'),node('strong','','Tier '+c.command.tier+' · '+p.current.label),
    node('p','campaign-note',OPERATIONS_FORCES[force].label+' · '+p.current.deployment+' field / '+p.current.roster+' roster'),

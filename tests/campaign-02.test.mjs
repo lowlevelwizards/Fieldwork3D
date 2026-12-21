@@ -17,7 +17,7 @@ test('campaign menu and results settlement remain delegated; Quick Play still op
  assert.match(flow,/new CampaignScreen/);
  assert.match(flow,/resolveOperation\(currentCampaign,result\)/);
  assert.match(main,/reset\(0,job.seed,job.kind,undefined,job.risk,/);
- assert.match(main,/job\.dispatchCase,job\.assignment\)/);
+ assert.match(main,/job\.dispatchCase,job\.assignment,legacyMapScale\)/);
  assert.match(main,/assignmentGeneration\(\{assignment,dispatchCase\}\)/);
  // A6 moved after-mission action binding into its presentation owner.
  assert.match(screens,/port\.returnAfterCampaignMission\(\)/);

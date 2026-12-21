@@ -1,3 +1,4 @@
+import {commandCatalogAllows,commandRewardRank,commandRewardRequirement} from './operations-command-rewards.ts';
 import {commandProgress,COMMAND_PROFILES,commandConfidenceLabel} from './career-command-policy.ts';
 /** Shared command entitlements; count-only thresholds retained for legacy migration. */
 import type {CampaignState} from './campaign-state.ts';
@@ -28,7 +29,13 @@ export function operationsAuthorization(c:CampaignState,kind:string,id:string,sl
  if(tier===undefined)return {allowed:false,required:null,reason:'Outside '+force+' conventional equipment pool'};
  const gate=COMMAND_PROFILES.operations.gates[tier-1];
  const required=c.command?gate.successful:OPERATIONS_TIER_THRESHOLDS[tier-1];
- const allowed=operationsTier(c)>=tier;
+ const allowed=c.command?.catalog?commandCatalogAllows(c.command.catalog,kind,id,tier):operationsTier(c)>=tier;
+ if(c.command?.catalog){
+  const next=commandRewardRequirement(c.command.catalog);
+  const upcoming=next?.items.some(([k,i])=>k===kind&&i===id);
+  return {allowed,required:commandRewardRank(c.command.catalog,kind,id)??0,reason:allowed?'AUTHORIZED':upcoming?
+   'Next authorization · '+next!.merit+' merit / '+next!.successful+' successes':'Upcoming command authorization'};
+ }
  return {allowed,required,reason:allowed?'AUTHORIZED · '+OPERATIONS_TIER_LABELS[tier-1]:c.command?'Requires '+gate.label+' · '+gate.merit+' merit / '+gate.successful+' successes / '+gate.standing+' confidence':'Unlock '+OPERATIONS_TIER_LABELS[tier-1]+' · '+required+' successful operations'};
 }
 export function operationsProgressLabel(c:CampaignState):string{

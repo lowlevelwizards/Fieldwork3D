@@ -115,7 +115,7 @@ test('D8.3: impossible strict incident is rejected rather than silently swapped'
 
 test('D8.3–D8.5: source bridge honors case identity and preserves restart prebuilt site',async()=>{
  const text=file=>readFileSync(new URL('../src/'+file,import.meta.url),'utf8');
- assert.match(text('breach-main.ts'),/job\.dispatchCase,job\.assignment\)/);
+ assert.match(text('breach-main.ts'),/job\.dispatchCase,job\.assignment,legacyMapScale\)/);
  assert.match(text('breach-main.ts'),/assignmentGeneration\(\{assignment,dispatchCase\}\)/);
  assert.match(text('breach-mission-controller.ts'),/strictIncident:!!request\.incidentId/);
  assert.match(text('breach-session-factory.ts'),/archetype:encounterContext\.archetype/);

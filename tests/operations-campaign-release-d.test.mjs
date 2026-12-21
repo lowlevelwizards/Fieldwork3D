@@ -58,7 +58,7 @@ test('D3–D5: B-grade service cadence, sequential authorization, larger roster 
   c=resolve(c);
   assert.equal(operationsTier(c),[0,4,9,17,27,39].filter(x=>i>=x).length);
   assert.equal(campaignDeploymentCapacity(c),commandCapacity(c.command).deployment);
-  if(i===9)assert.equal(operationsAuthorization(c,'weapon-preset','ar-m4a1').allowed,true);
+  if(i===9)assert.equal(operationsAuthorization(c,'weapon-preset','ar-m4a1').allowed,false,'Command capacity no longer authorizes a chapter of gear');
  }
  assert.equal(campaignDeploymentCapacity(c),8);assert.equal(rosterCapacity(c),12);
  for(let i=0;i<4;i++){

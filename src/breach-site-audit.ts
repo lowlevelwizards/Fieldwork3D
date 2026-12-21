@@ -68,7 +68,7 @@ export type SiteAudit={seed:number;archetype:string;layout:string;
   sightlineQuality:RoomSightlineQuality[];
   ballisticQuality:RoomBallisticQuality[];errors:string[];
   compositeQuality:CompositeQuality};
-export function auditGeneratedSite(seed:number,scale:SiteScale='standard'):SiteAudit{
+export function auditGeneratedSite(seed:number,scale:SiteScale='medium'):SiteAudit{
   return auditSite(generateSite(seed,scale));
 }
 /** Audit an already-generated site without constructing the entire map twice. */

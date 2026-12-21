@@ -1,3 +1,4 @@
+import {normalizeMapSize} from '../map-size.ts';
 /** Read-only summary of the RESOLVED gameplay state. Never infer from a wishful narrative. */
 import type {Session} from '../breach-game.ts';
 import {operationBrief} from '../breach-operations.ts';
@@ -16,7 +17,7 @@ export function compileMissionFacts(
     return {
     schema:1,seed:site?.seed??s.variant,missionKind:s.missionType,
     building:site?.archetype??'unknown',subtype:site?.identity?.subtype??null,
-    siteName:site?.name??s.scenario.name,scale:site?.scale??'standard',
+    siteName:site?.name??s.scenario.name,scale:normalizeMapSize(site?.scale)??'medium',
     propertyCondition:site?.identity?.condition??site?.condition??null,
     premise:encounter?.premise??'unknown',
     encounterProfile:encounter?.profile??'unknown',

@@ -28,13 +28,13 @@ const defaultEdges:readonly Edge[]=[
 const node=(kind:Contract['kind'],incidentId:string,archetype:BuildingArchetype,
  scale:Contract['scale'],risk:Contract['risk']):NodeSpec=>({kind,incidentId,archetype,scale,risk});
 const commercial=(opening:NodeSpec,label:string):Template=>({label,opening,
- records:node('intel','records-review','warehouse','standard',2),
- contact:node('capture','fugitive-lead','apartment','standard',2),
- conclusion:node('intel','evidence-seizure','office','expanded',3)});
+ records:node('intel','records-review','warehouse','medium',2),
+ contact:node('capture','fugitive-lead','apartment','medium',2),
+ conclusion:node('intel','evidence-seizure','office','large',3)});
 const residential=(opening:NodeSpec,label:string):Template=>({label,opening,
- records:node('intel','records-review','office','standard',2),
- contact:node('rescue','witness-recovery','motel','standard',2),
- conclusion:node('capture','organizer-apprehension','warehouse','expanded',3)});
+ records:node('intel','records-review','office','medium',2),
+ contact:node('rescue','witness-recovery','motel','medium',2),
+ conclusion:node('capture','organizer-apprehension','warehouse','large',3)});
 const TEMPLATES={
  'shop-response':commercial(node('clear','after-hours-sweep','retail','small',1),'Neighborhood retail inquiry'),
  'house-response':residential(node('rescue','welfare-response','house','small',1),'Residential welfare inquiry'),
@@ -49,14 +49,14 @@ const TEMPLATES={
    {from:'records',to:'contact',trigger:'objective'},
    {from:'contact',to:'conclusion',trigger:'objective'}]}
  ,'welfare-trace-v2':{...residential(node('rescue','welfare-response','house','small',1),'Welfare contact trail'),
-  verification:node('rescue','isolated-employee','garage','standard',2),
+  verification:node('rescue','isolated-employee','garage','medium',2),
   edges:[{from:'opening',to:'records',trigger:'records'},
    {from:'opening',to:'contact',trigger:'communications'},
    {from:'records',to:'verification',trigger:'objective'},
    {from:'contact',to:'verification',trigger:'objective'},
    {from:'verification',to:'conclusion',trigger:'objective'}]}
  ,'shipment-trace-v2':{...commercial(node('clear','shipment-security','warehouse','small',1),'Shipment documentation trail'),
-  verification:node('intel','equipment-trace','garage','standard',2),
+  verification:node('intel','equipment-trace','garage','medium',2),
   edges:[{from:'opening',to:'records',trigger:'records'},
    {from:'opening',to:'contact',trigger:'communications'},
    {from:'records',to:'verification',trigger:'records'},
@@ -111,7 +111,8 @@ function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:No
  const dispatchCase={version:1 as const,incidentId:spec.incidentId,archetype:spec.archetype,
   ...(nodeId==='opening'&&base.dispatchCase?.hostileLimit===2?{hostileLimit:2 as const}:{})};
  if(!validDispatchCase(dispatchCase,spec.kind))throw Error('Incompatible authored investigation node');
- const shaped=withCareerCaseBand({...base,narrative:undefined,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
+ const {legacyMapScale:_legacyMapScale,...freshBase}=base;
+ const shaped=withCareerCaseBand({...freshBase,narrative:undefined,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
   title:TEMPLATES[templateId].label,description:descriptions[spec.kind],dispatchCase,graph,
   ...(sources.length?{followUpOf:sources[0].contractId}:{})},band,pressure);
  if((base.offeredDay??1)>1&&shaped.dispatchCase)shaped.dispatchCase={...shaped.dispatchCase,environmentPolicy:2};
@@ -267,7 +268,7 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
   const seed=g.templateId.endsWith('-v2')?
    hash((root?.seed??parent.seed)^hash(nodeIds.indexOf(target.id)+97))||1:
    hash(parent.seed^hash(day)^hash(nodeIds.indexOf(target.id)+97))||1;
-  const base:Contract={id,seed,kind:'intel',scale:'standard',region:parent.region,
+  const base:Contract={id,seed,kind:'intel',scale:'medium',region:parent.region,
    title:'Related inquiry',description:'',risk:2,intel:'scouted',objectiveIntel:'approximate',
    reward:target.id==='conclusion'?930:700,
    deadline:day+(target.id==='conclusion'?GRAPH_PACING.conclusionWindow:

@@ -1,3 +1,4 @@
+import {MAP_SIZES,mapSizeLabel} from '../map-size.ts';
 /** C0.2: lightweight Sandbox Campaign setup. Pure draft validation owns rules. */
 import {defaultCampaignDraft,validateCampaignDraft,type CampaignCreationDraft}
  from '../campaign-creation.ts';
@@ -48,8 +49,7 @@ export function renderCampaignCreator(root:HTMLElement,options:{
   ['exterior-known','Exterior known'],['true-blind','True blind']
  ],draft.intel);
  const scale=makeChoice('MAP SCALE',[
-  ['contract','Follow contract'],['standard','Standard'],
-  ['expanded','Expanded']
+  ['contract','Follow contract'],...MAP_SIZES.map(size=>[size,mapSizeLabel(size)] as [string,string])
  ],draft.scale);
  const ambient=makeChoice('QUIET NPC VARIETY',[
   ['standard','Standard'],['refined','Varied quiet routines and idle poses']

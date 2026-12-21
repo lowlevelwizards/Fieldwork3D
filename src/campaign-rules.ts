@@ -4,14 +4,16 @@
  * Quick Play never reads this module or inherits these rules.
  */
 import type {IntelMode} from './breach-intel.ts';
-import type {SiteScale} from './breach-site.ts';
+import {legacyMapSize,normalizeMapSize,type MapSize,type LegacyMapSize} from './map-size.ts';
 
 export const CAMPAIGN_TEMPLATE_IDS=['dispatch','operations','wasteland','custom'] as const;
 export type CampaignTemplateId=typeof CAMPAIGN_TEMPLATE_IDS[number];
 export type CampaignIntelRule='contract'|'floor-plan'|'exterior-known'|'true-blind';
-export type CampaignScaleRule='contract'|'standard'|'expanded';
+export type CampaignScaleRule='contract'|MapSize;
 export type CampaignMissionRules={
  intel:CampaignIntelRule;scale:CampaignScaleRule;
+ /** Retains the old generator only for imported rules. */
+ legacyMapScale?:LegacyMapSize;
 };
 export type CampaignAmbientRule='standard'|'refined';
 /** Independent of the existing CampaignState.version=1 save envelope.
@@ -66,7 +68,6 @@ export type CampaignFeatureId=keyof typeof CAMPAIGN_FEATURES;
 const intelRules:readonly CampaignIntelRule[]=[
  'contract','floor-plan','exterior-known','true-blind'
 ];
-const scaleRules:readonly CampaignScaleRule[]=['contract','standard','expanded'];
 const record=(value:unknown):value is Record<string,unknown> =>
  typeof value==='object'&&value!==null&&!Array.isArray(value);
 const exactKeys=(value:Record<string,unknown>,keys:readonly string[]) =>
@@ -78,10 +79,14 @@ export function readCampaignRules(value:unknown):CampaignRules|null{
  if(!record(value)||(value.version!==1&&value.version!==2)||
   !exactKeys(value,value.version===1?['version','template','mission']:['version','template','mission','encounter'])||
   !CAMPAIGN_TEMPLATE_IDS.includes(value.template as CampaignTemplateId)||
-  !record(value.mission)||!exactKeys(value.mission,['intel','scale'])||
-  !intelRules.includes(value.mission.intel as CampaignIntelRule)||
-  !scaleRules.includes(value.mission.scale as CampaignScaleRule))return null;
- const mission={intel:value.mission.intel as CampaignIntelRule,scale:value.mission.scale as CampaignScaleRule};
+  !record(value.mission)||!exactKeys(value.mission,Object.hasOwn(value.mission,'legacyMapScale')?['intel','scale','legacyMapScale']:['intel','scale'])||
+  !intelRules.includes(value.mission.intel as CampaignIntelRule))return null;
+ const raw=value.mission.scale,scale=raw==='contract'?'contract':normalizeMapSize(raw);
+ if(!scale)return null;
+ const prior=legacyMapSize(raw),recorded=legacyMapSize(value.mission.legacyMapScale);
+ if(Object.hasOwn(value.mission,'legacyMapScale')&&(!recorded||prior||normalizeMapSize(recorded)!==scale))return null;
+ const legacyMapScale=prior??recorded;
+ const mission:CampaignMissionRules={intel:value.mission.intel as CampaignIntelRule,scale,...(legacyMapScale?{legacyMapScale}:{})};
  if(value.version===1)return {version:1,template:value.template as CampaignTemplateId,mission};
  if(value.template!=='custom'||!record(value.encounter)||!exactKeys(value.encounter,['ambient'])||
   (value.encounter.ambient!=='standard'&&value.encounter.ambient!=='refined'))return null;
@@ -103,9 +108,9 @@ export function effectiveCampaignRules(campaign:{rules?:CampaignRules}|null):Cam
 }
 export type CampaignContractMission={
  intel:'floor-plan'|'unknown'|'scouted';
- scale:'standard'|'expanded'|'small';
+ scale:MapSize;legacyMapScale?:LegacyMapSize;
 };
-export type CampaignDeploymentSettings={intel:IntelMode;scale:SiteScale};
+export type CampaignDeploymentSettings={intel:IntelMode;scale:MapSize;legacyMapScale?:LegacyMapSize};
 /** The first real sandbox rule bridge; it does not alter contract identity,
  * rewards, enemy population, loadouts, or Quick Play generation.
  */
@@ -117,8 +122,10 @@ export function campaignDeploymentSettings(
   contract.intel==='unknown'?'true-blind':
   contract.intel==='scouted'?'exterior-known':'floor-plan':
   rules.intel;
- const scale:SiteScale=rules.scale==='contract'?contract.scale:rules.scale;
- return {intel,scale};
+ const source=rules.scale==='contract'?contract:rules;
+ const scale=normalizeMapSize(source.scale)??'medium';
+ const legacyMapScale=source.legacyMapScale??legacyMapSize(source.scale);
+ return {intel,scale,...(legacyMapScale?{legacyMapScale}:{})};
 }
 
 /** EB20: explicit campaign-context bridge; a retained campaign must never

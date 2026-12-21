@@ -7,11 +7,14 @@ The tactical sandbox remains accessible through **Quick Play**. Campaign has a s
 ## Playing a campaign
 
 1. Choose **New Campaign** or **Continue Campaign** at launch.
-2. Review the operations room: four deployed careers, reserves, available contracts, supplies and funds.
-3. Hire a recruit or change an assignment in the four tactical-slot selectors. Recruits have permanent careers even when they occupy a slot originally named Rook, Moss, Ash or Vale.
-4. Pick a contract and deploy. The site seed and objective belong to that contract, not to the Quick Play random-site selector.
-5. After completing or failing the mission, review operator outcomes, proficiency growth and significant events; return to the operations room.
-6. Heal injured personnel, replenish ammo from finite stock, buy equipment, and accept another contract.
+2. Check **HQ** for squad readiness and the next unlock. Use **Team** to assign or equip operators.
+3. Compare contracts in **Orders** by objective, site, map size, and available planning information. Map sizes are **Small**, **Medium**, and **Large**. Existing accepted offers keep their original site and objective.
+4. After the mission, check the debrief for the outcome and any new authorization. **Records** keeps past mission reports and personnel history.
+5. Heal or replace unavailable operators, replenish ammo, and buy authorized equipment through **Supply** before accepting another contract.
+
+### Operations equipment progression
+
+Equipment is authorized individually, not in chapter-sized batches. The next reward requires both merit and successful missions. A qualifying mission can authorize one new item; the debrief names it, and HQ and **Records → Command** show what comes next. Authorization opens access to the item; it does not automatically buy or equip it. Command tiers still advance career capacity. Existing saves keep equipment authorizations they already earned.
 
 ## Save behavior
 

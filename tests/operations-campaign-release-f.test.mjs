@@ -10,7 +10,7 @@ import {compileMissionFacts} from '../src/briefing/mission-facts.ts';
 import {createOperationDossier} from '../src/briefing/briefing-composer.ts';
 import {attachCampaignDossierContext} from '../src/briefing/campaign-context.ts';
 const evidence={id:'primary-intel:fixture:office',kind:'communications',model:'phone'};
-const safe=c=>c.contracts.some(k=>k.status==='available'&&k.deadline>=c.day&&!k.followUpOf&&k.risk===1&&k.scale!=='expanded'&&k.assignment?.environment.power==='supplied'&&['day','evening'].includes(k.assignment.environment.mode));
+const safe=c=>c.contracts.some(k=>k.status==='available'&&k.deadline>=c.day&&!k.followUpOf&&k.risk===1&&k.scale!=='large'&&k.assignment?.environment.power==='supplied'&&['day','evening'].includes(k.assignment.environment.mode));
 function fixture(force='western',kind='intel',incident='ops-records'){
  const c=newOperationsCampaign(813,force);
  // Deterministically choose an opening seed whose child's objective roll

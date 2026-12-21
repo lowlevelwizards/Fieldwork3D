@@ -1,3 +1,4 @@
+import {mapSizeLabel} from '../../map-size.ts';
 import {CAPABILITIES,authorizationReceiptIds} from '../../dispatch-career-authorizations.ts';
 import {conductLabel} from '../../dispatch-operational-assessment.ts';
 import type {CampaignState,CampaignReport} from '../../campaign-state.ts';
@@ -8,7 +9,7 @@ import {commandReceiptLabel} from '../../career-command-policy.ts';
 import {continuationReceiptLabel} from '../../operations-continuity.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {openRecordsDialog} from './records-dialog.ts';
-import {retainedReportEvents} from './personnel-history.ts';
+import {openPersonnelHistory,retainedReportEvents} from './personnel-history.ts';
 import {careerPersonnelName} from '../../campaign-personnel-archive.ts';
 import {operationTitle,operationOutcome,filterOperationRecords,projectOperationRecord,type OperationFilter} from './career-records-summary.ts';
 import {careerGrantLabel} from './career-progression.ts';
@@ -21,11 +22,17 @@ export function operationImpact(r:CampaignReport):[string,string][]{
   ...(r.dispatchFunding||standing?[['Funding',(r.dispatchFunding?.net??standing?.operatingSupport)+' CR'] as [string,string]]:[])];
 }
 export type OperationRecordState={selected:string|null;filter:OperationFilter;query:string;page:number};
-export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{personnel?:(id:string)=>void}){
+export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{personnel?:(id:string)=>void;history?:(id:string)=>void}){
  const p=projectOperationRecord(c,r),root=node('article','campaign-operation-record cxr-operation-report');
  if(!p)return root;
  const report=p.report,conventional=!!operationsForce(c);root.dataset.reportId=report.id;
  root.append(node('h2','',p.title),node('small','campaign-note','Day '+report.day+' · Mission report'));
+ const context=report.operationContext;
+ if(context){
+  const kind={clear:'Site security',intel:'Intelligence recovery',rescue:'Personnel recovery',hold:'Hold position',capture:'Target recovery'}[context.kind];
+  const place=[context.region,context.site?.replaceAll('-',' '),mapSizeLabel(context.scale)+' site'].filter(Boolean).join(' · ');
+  root.append(node('p','campaign-note',kind+' · '+place));
+ }
  const badges=node('div','cxr-record-badges');
  for(const label of [p.outcome,'Grade '+report.grade]){
   const badge=node('span','cxr-record-badge',label);badge.dataset.outcome=report.outcome;badges.append(badge);
@@ -46,8 +53,8 @@ export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{person
   const row=node('div','cxr-record-person');
   const state=person.deceased?'Deceased':person.leftBehind?'Missing':report.evacuatedIds?.includes(person.id)?'Evacuated':person.casualty?'Casualty recorded':report.extractedIds?.includes(person.id)?'Extracted':report.handedOverIds?.includes(person.id)?'Handed over':'Participated';
   const badge=node('span','cxr-record-badge',state);badge.dataset.outcome=person.deceased||person.leftBehind||person.casualty&&!report.evacuatedIds?.includes(person.id)?'failure':'success';
-  row.append(a.personnel&&c.operators.some(o=>o.id===person.id&&o.status!=='retired'&&o.status!=='lost')?
-   button(person.name,()=>a.personnel?.(person.id),'cxr-record-name'):node('strong','',person.name),badge);
+  const open=person.historical?a.history:a.personnel;
+  row.append(open?button(person.name,()=>open(person.id),'cxr-record-name'):node('strong','',person.name),badge);
   participants.append(row);
  }
  if(!p.participants.length)participants.append(node('p','campaign-note','No participants recorded.'));
@@ -150,7 +157,14 @@ export function openOppositionRecords(host:HTMLElement,c:CampaignState,openRecor
 }
 export function openOperationReport(host:HTMLElement,c:CampaignState,report:CampaignReport,a:{replay?:(id:string)=>void;personnel?:(id:string)=>void;back?:string}={}){
  return openRecordsDialog(host,'Operation report',a.back??'Operations',(body,close,footer)=>{
-  body.append(createOperationRecord(c,report,{personnel:a.personnel?id=>{close();a.personnel?.(id);}:undefined}));
+  body.append(createOperationRecord(c,report,{
+   personnel:a.personnel?id=>{close();a.personnel?.(id);}:undefined,
+   history:operatorId=>openPersonnelHistory(host,c,{operatorId,back:'Operation report',openRecord:id=>{
+    if(id===report.id)return; // Closing Personnel history already reveals this report.
+    const next=c.history.find(r=>r.id===id);
+    if(next)openOperationReport(host,c,next,{...a,back:'Operation report'});
+   }})
+  }));
   const replay=report.replayId;
   if(replay&&a.replay)footer.append(button('Watch replay',()=>{close();a.replay?.(replay);},'campaign-primary'));
   else body.append(node('p','campaign-note',replay?'Replay reference retained · playback unavailable here.':'No replay reference retained.'));

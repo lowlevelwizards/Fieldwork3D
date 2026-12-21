@@ -107,7 +107,7 @@ export function settleCampaignLogistics(before:CampaignState,after:CampaignState
  const tier=latest?.commandReceipt?.after.tier??1,prior=latest?.commandReceipt?.before.tier??tier;
  const sample=({2:'utility-radio',3:'head-helmet',4:'armor-carrier',5:'nvg:monocular',6:'nvg:dual-tube'} as Record<number,string>)[tier];
   let deliveredSample:string|undefined;
- if(tier>prior&&sample&&!(next.equipmentEconomy?.stock[sample]??0)&&!next.operators.some(o=>o.status!=='lost'&&o.status!=='retired'&&issuedGearKeys(o.loadout).includes(sample))){
+ if(!latest?.commandReceipt?.after.catalog&&tier>prior&&sample&&!(next.equipmentEconomy?.stock[sample]??0)&&!next.operators.some(o=>o.status!=='lost'&&o.status!=='retired'&&issuedGearKeys(o.loadout).includes(sample))){
   const grant=deliverCampaignGrant(next,{kind:'gear',id:sample,quantity:1});next=grant.state;if(grant.delivered)deliveredSample=sample;
  }
 

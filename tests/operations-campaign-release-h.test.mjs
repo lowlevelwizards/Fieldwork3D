@@ -366,12 +366,12 @@ test('H8: overlapping disclosed challenge bands keep routine availability, ceili
    assert.equal(offer.risk,risk);
    assert.equal(offer.assignment.hostileLimit,settings.hostileLimit);
    assert.ok(validCampaignAssignment(offer.assignment,offer.kind));
-   assert.equal(offer.reward,240+risk*230+(offer.scale==='expanded'?120:0));
+   assert.equal(offer.reward,240+risk*230+(offer.scale==='large'?120:0));
    assert.equal(assignAuthoredCampaignContract(offer,'operations','veteran',[],7),offer);
    environments.add(offer.assignment.environment.mode);scales.add(offer.scale);
    assert.equal(assignmentRisk({...raw,followUpOf:'prior'},settings),settings.maxRisk);
    const routine=assignAuthoredCampaignContract(raw,'operations',band,[],1,true,'ops-records');
-   assert.equal(routine.risk,1);assert.equal(routine.scale,'standard');
+   assert.equal(routine.risk,1);assert.ok(['small','medium'].includes(routine.scale));
    assert.equal(routine.assignment.hostileLimit,4);
    assert.equal(routine.assignment.environment.power,'supplied');
    assert.ok(['day','evening'].includes(routine.assignment.environment.mode));
@@ -379,7 +379,7 @@ test('H8: overlapping disclosed challenge bands keep routine availability, ceili
   assert.ok(counts[0]>0&&counts[1]>0);
   assert.equal(counts[2]>0,band!=='opening');
   assert.ok(environments.size>1);
-  assert.equal(scales.has('expanded'),band!=='opening');
+  assert.equal(scales.has('large'),band!=='opening');
   means.push((counts[0]+2*counts[1]+3*counts[2])/256);
  }
  assert.ok(means[0]<means[1]&&means[1]<means[2]);
@@ -414,7 +414,7 @@ test('H10: versioned Sandbox quiet-life setting is optional, saved and isolated 
  const {defaultCampaignDraft,validateCampaignDraft}=await import('../src/campaign-creation.ts');
  const {createCampaignRules,readCampaignRules,campaignAmbientPersonality,campaignDeploymentSettings}=await import('../src/campaign-rules.ts');
  const {newCampaign}=await import('../src/campaign-state.ts');
- const draft={...defaultCampaignDraft(),seed:'812',intel:'true-blind',scale:'standard'};
+ const draft={...defaultCampaignDraft(),seed:'812',intel:'true-blind',scale:'medium'};
  const classic=validateCampaignDraft(draft),refined=validateCampaignDraft({...draft,ambient:'refined'});
  assert.ok(classic.ok&&refined.ok);
  assert.equal(classic.rules.version,1);assert.equal(refined.rules.version,2);
@@ -426,7 +426,7 @@ test('H10: versioned Sandbox quiet-life setting is optional, saved and isolated 
  const sandbox=newCampaign(refined.seed,refined.rules,refined.name);
  const loaded=readCampaign(JSON.stringify(sandbox));assert.ok(loaded);
  assert.deepEqual(loaded.rules,sandbox.rules);
- assert.deepEqual(campaignDeploymentSettings(loaded,loaded.contracts[0]),{intel:'true-blind',scale:'standard'});
+ assert.deepEqual(campaignDeploymentSettings(loaded,loaded.contracts[0]),{intel:'true-blind',scale:'medium'});
  assert.equal(campaignAmbientPersonality('mission',loaded),1);
  assert.equal(campaignAmbientPersonality('mission',{rules:classic.rules}),undefined);
  for(const mode of ['quick','training','replay','menu'])assert.equal(campaignAmbientPersonality(mode,loaded),undefined);
@@ -456,4 +456,33 @@ test('H11: shared operation history indexes Operations reports and keeps their s
  assert.deepEqual(projected.report.recoveredEvidence,next.history.at(-1).recoveredEvidence);
  assert.equal(filterOperationRecords(next,'success').length,0);
  assert.equal(filterOperationRecords(next,'all','no such operation').length,0);
+});
+
+
+test('settled Operations facts survive contract pruning and save round-trip',async()=>{
+ const {operationTitle,projectOperationRecord}=await import('../src/ui/campaign/career-records-summary.ts');
+ const c=fixture(),job=c.contracts[0];
+ const settled=resolveOperation(acceptContract(c,job.id),report(c,job,{operationContext:{version:1,title:'Untrusted title'}}));
+ const historical=settled.history.at(-1);
+ assert.deepEqual(historical.operationContext,{version:1,title:job.title,region:job.region,kind:job.kind,scale:job.scale,site:job.assignment.archetype});
+ const pruned={...settled,contracts:settled.contracts.filter(k=>k.id!==job.id)};
+ const loaded=readCampaign(JSON.stringify(pruned));
+ assert.ok(loaded);
+ assert.deepEqual(loaded.history.at(-1).operationContext,historical.operationContext);
+ assert.equal(operationTitle(loaded,loaded.history.at(-1)),job.title);
+ const id=historical.participatingIds[0],person=loaded.operators.find(p=>p.id===id);
+ assert.ok(person);
+ const missing={...loaded,operators:loaded.operators.map(o=>o.id===id?{...o,status:'lost'}:o)};
+ assert.equal(projectOperationRecord(missing,historical).participants.find(p=>p.id===id).historical,true);
+ const retired={...loaded,operators:loaded.operators.map(o=>o.id===id?{...o,status:'retired'}:o)};
+ assert.equal(projectOperationRecord(retired,historical).participants.find(p=>p.id===id).historical,true);
+ const archived={...loaded,operators:loaded.operators.filter(o=>o.id!==id),personnelArchive:[{...person,status:'retired'}]};
+ const archivedRow=projectOperationRecord(archived,historical).participants.find(p=>p.id===id);
+ assert.equal(archivedRow.historical,true);
+ assert.equal(archivedRow.name,person.serviceName??person.callsign);
+ const legacy={...historical};delete legacy.operationContext;
+ const old=readCampaign(JSON.stringify({...pruned,history:[legacy]}));
+ assert.ok(old);
+ assert.equal(old.history[0].operationContext,undefined);
+ assert.match(operationTitle(old,old.history[0]),/original incident unavailable/);
 });
