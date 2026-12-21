@@ -35,7 +35,7 @@ import {CIVILIAN_VOICE_RANGE,civilianCommandEligible} from './breach-civilian-co
 import {SUSPECT_CHALLENGE_RANGE,SUSPECT_CHALLENGE_SECONDS,
  SUSPECT_ESCORT_VOICE_RANGE,
  challengeSuspectDecision,commitSuspectSurrender,suspectMoraleContext,spokenChallengeClear,recordCompletedChallenge} from './breach-suspect-compliance.ts';
-import {attemptNpcWithdrawal} from './breach-ai-task-state.ts';
+import {requestNpcWithdrawal} from './breach-ai-task-state.ts';
 import {canRelocateCover,coverPushDistance} from './breach-movable-cover.ts';
 import {coverTargetIndex} from './worldgen/site-object-identity.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
@@ -240,9 +240,9 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         // Noncompliance keeps the existing acoustic response and AI tasks.
         // Withdrawal shares the normal NPC movement/retreat authority.
         const from=port.inSight(suspect,a,s)?a.p:suspect.heard??suspect.contact??suspect.watch;
-        const withdrawing=decision==='withdraw'&&!!from&&!!port.defensivePosition&&
-          attemptNpcWithdrawal(suspect,s.seconds,()=>port.defensivePosition!(suspect,from,s,'shelter'))==='committed';
-        const text=suspect.name+(withdrawing?' WITHDREW AFTER CHALLENGE':
+        const withdrawing=decision==='withdraw'&&!!from&&
+          requestNpcWithdrawal(suspect,from,s.seconds,'challenge');
+        const text=suspect.name+(withdrawing?' HESITATED AFTER CHALLENGE':
           decision==='hesitate'?' HESITATED AFTER CHALLENGE':' REFUSED CHALLENGE');
         notify(s,text);
         if(text.endsWith(' REFUSED CHALLENGE'))recordSpokenVisual(s,suspect);

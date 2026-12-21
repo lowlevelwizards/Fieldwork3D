@@ -243,6 +243,10 @@ export type TeamActor=Operator & {
   coordinationRole:GroupRole|null;coordinationUntil:number;
   coordinationReportId?:number;coordinationPending?:boolean;coordinationOwnsDefense?:boolean;
   coordinationCandidates?:Pt[];
+  /** A heard report is a proposal, never a movement or watch order. */
+  pendingNpcWithdrawal?:{threat:Pt;at:number;reason:'morale'|'challenge'};
+  pendingNpcSound?:import('./breach-sound-evidence.ts').HeardEvidence;
+  pendingNpcReport?:{id:number;at:number;estimate:Pt;uncertainty:number;role:GroupRole};
   withdrawRetryAt?:number;
   lastMoraleEventAt:number;
   searchOrigin:Pt|null;searchQueue:Pt[];searchPauseUntil:number;
@@ -2210,8 +2214,7 @@ const runOrders=createOrderExecutor({
  approach,
  advanceTraversal:(a,s,dt)=>advanceMotorTraversal(a,s,dt,motorHooks),
  notify,hear,battleEvent,inSight,liveVisibility,pairedLeaves,
- movePhysicalProp,beginReload,
- defensivePosition:(a,from,s,purpose)=>runEnemyAi.defensivePosition(a,from,s,purpose)
+ movePhysicalProp,beginReload
 });
 /** Single enemy decision port; execution continues on the existing 60 Hz clock. */
 /** Shared physical combat authority for both players and enemy AI. */
@@ -2759,7 +2762,6 @@ export function movePhysicalProp(s:Session,index:number,to:Pt):boolean{
  * this facade only provides session-specific AI and order services. */
 const actorSimulationPhasePort:ActorSimulationPhasePort={
  notify,battleEvent,unobstructed,
- defensivePosition:(a,threat,s,purpose)=>runEnemyAi.defensivePosition(a,threat,s,purpose),
  decideEnemy:(s,a,h)=>runEnemyAi.decide(s,a,h),
  runCustody:(s,a,goal,h)=>{approach(a,goal,h,s,.80);},
  runFriendly:runOrders

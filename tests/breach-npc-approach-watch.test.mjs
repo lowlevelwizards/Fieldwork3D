@@ -86,3 +86,134 @@ test('a settled enemy WATCH confirms new contact sooner only in its covered sect
  assert.ok(Number.isFinite(watch)&&watch<idle);
  assert.equal(recognition(true,.76),recognition(false,.76));
 });
+
+import {enableNpcJobTrace,readNpcJobTrace} from '../src/breach-npc-activity-diagnostics.ts';
+test('repeated local alarm retains a physically settled watch and records its outcome',()=>{
+ const {s,guard}=scene(false);
+ try{
+  enableNpcJobTrace(s);
+  const start={...guard.p};
+  s.noise.push({id:9010,p:p(250,120),radius:1000,time:s.seconds,kind:'gunshot'});
+  tick(s,75);
+  assert.equal(guard.intent.kind,'hold');
+  assert.equal(guard.intent.outcome,'completed');
+  const chosen=guard.intent.chosenAt,watch={...guard.watch};
+  s.noise.push({id:9011,p:p(250,120),radius:1000,time:s.seconds,kind:'gunshot'});
+  tick(s,75);
+  assert.equal(guard.intent.chosenAt,chosen);
+  assert.deepEqual(guard.watch,watch);
+  assert.deepEqual(guard.p,start);
+  assert.equal(guard.shots,0);
+  const trace=readNpcJobTrace(s).filter(row=>row.actorId===guard.id&&row.job.kind==='hold');
+  assert.deepEqual(trace.map(row=>row.event),['chosen','first-action','outcome']);
+ }finally{activateSite(null);}
+});
+
+import {interpretSound,soundResponse} from '../src/breach-sound-evidence.ts';
+test('quiet and faint local cues do not become an investigation or a shot',()=>{
+ const {s,guard}=scene(false);
+ try{
+  enableNpcJobTrace(s);
+  // Settle on the authored post before hearing an ambiguous sound.
+  guard.watch=p(110,45);guard.encounterReadiness='relaxed';
+  tick(s,75);
+  const start={...guard.p},watch={...guard.watch};
+  const noise={id:9020,p:p(160,180),radius:100,time:s.seconds,kind:'footstep'};
+  const evidence=interpretSound(noise,guard.id,guard.p,s.doors,s.site.walls,s.windows);
+  assert.equal(soundResponse('footstep',evidence?.intensity??0),'orient');
+  s.noise.push(noise);
+  tick(s,1);
+  assert.equal(guard.intent.kind,'orient');
+  tick(s,100);
+  assert.equal(guard.intent.kind,'routine');
+  assert.deepEqual(guard.watch,watch);
+  assert.deepEqual(guard.p,start);
+  assert.equal(guard.shots,0);
+  assert.ok(readNpcJobTrace(s).some(row=>row.job.kind==='orient'&&row.event==='outcome'&&row.job.outcome==='completed'));
+ }finally{activateSite(null);}
+});
+
+import {requestNpcWithdrawal,commitNpcJob} from '../src/breach-ai-task-state.ts';
+import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
+test('a flashed NPC does not replace its current job until the physical pause ends',()=>{
+ const {s,guard}=scene(false);
+ try{
+  enableNpcJobTrace(s);
+  tick(s,1);
+  const job=guard.intent,watch={...guard.watch};
+  guard.flashUntil=s.seconds+.5;
+  s.noise.push({id:9030,p:p(250,120),radius:1000,time:s.seconds,kind:'gunshot'});
+  tick(s,10);
+  assert.equal(guard.intent,job);
+  assert.deepEqual(guard.watch,watch);
+  assert.equal(guard.velocity,0);
+  tick(s,70);
+  assert.equal(guard.intent.kind,'hold');
+  assert.equal(guard.intent.outcome,'completed');
+  assert.equal(guard.shots,0);
+ }finally{activateSite(null);}
+});
+test('withdrawal request does not change job or route before the controller runs',()=>{
+ const {s,guard}=scene();
+ try{
+  tick(s,1);
+  const job=guard.intent,nav=guard.nav,watch=guard.watch;
+  assert.equal(requestNpcWithdrawal(guard,p(250,120),s.seconds,'challenge'),true);
+  assert.equal(guard.intent,job);assert.equal(guard.nav,nav);assert.equal(guard.watch,watch);
+  assert.equal(guard.retreatPoint,null);
+  tick(s,1);
+  assert.equal(guard.pendingNpcWithdrawal,undefined);
+  // A shelter is either physically chosen or rejected on the existing cooldown.
+  assert.ok(guard.intent?.kind==='withdraw'||guard.withdrawRetryAt>s.seconds);
+ }finally{activateSite(null);}
+});
+test('invalid cover destination fails cleanly with a bounded retry and holding fallback',()=>{
+ const {s,guard}=scene(false);
+ try{
+  enableNpcJobTrace(s);
+  guard.alert='cover';guard.contacted=true;guard.contact=p(250,120);guard.heard=p(250,120);
+  guard.watch=p(216,120);guard.lastNoiseAt=s.seconds;
+  guard.defense=p(-900,-900);guard.defenseUntil=s.seconds+4;guard.nav=[];
+  commitNpcJob(s,guard,'hold','test invalid cover');
+  tick(s,95);
+  const events=readNpcJobTrace(s).filter(row=>row.actorId===guard.id);
+  assert.ok(events.some(row=>row.event==='outcome'&&row.job.outcome==='failed'));
+  assert.equal(events.filter(row=>row.event==='route-retry').length,1);
+  assert.equal(guard.defense,null);assert.equal(guard.intent.kind,'hold');
+  assert.ok(guard.p.x<230);assert.equal(guard.shots,0);
+ }finally{activateSite(null);}
+});
+test('physical downing interrupts a committed NPC task and replay restores visible heading and door state',()=>{
+ const {s,guard}=scene(true);
+ try{
+  enableNpcJobTrace(s);
+  s.noise.push({id:9040,p:p(250,120),radius:1000,time:s.seconds,kind:'gunshot'});
+  tick(s,8);
+  const frame=snapshot(s),before={p:{...guard.p},heading:guard.heading,open:s.doors[0].open};
+  assert.equal(guard.intent.kind,'hold');
+  guard.health=0;tick(s,1);
+  assert.ok(readNpcJobTrace(s).some(row=>row.actorId===guard.id&&row.job.outcome==='interrupted'&&row.job.outcomeReason==='incapacitated'));
+  applyReplayFrame(s,frame);
+  assert.deepEqual(guard.p,before.p);assert.equal(guard.heading,before.heading);assert.equal(s.doors[0].open,before.open);
+ }finally{activateSite(null);}
+});
+
+test('a physical interruption releases a held door and ends its job exactly once',()=>{
+ const {s,guard}=scene(false);
+ try{
+  enableNpcJobTrace(s);
+  const door=s.doors[0];
+  // Install the same lease that the existing door interaction commits.
+  guard.p=p(205,120);guard.priorP={...guard.p};
+  door.heldBy=guard.id;
+  guard.enemyDoorReaction={doorId:door.id,kind:'brace',until:s.seconds+2,point:p(230,120)};
+  guard.alert='cover';guard.watch=p(230,120);guard.contacted=true;
+  commitNpcJob(s,guard,'hold','door brace');
+  guard.flashUntil=s.seconds+.5;tick(s,1);
+  assert.equal(door.heldBy,null);
+  assert.equal(guard.enemyDoorReaction,undefined);
+  tick(s,45);
+  const outcomes=readNpcJobTrace(s).filter(row=>row.event==='outcome'&&row.job.reason==='door brace');
+  assert.equal(outcomes.length,1);assert.equal(outcomes[0].job.outcome,'interrupted');
+ }finally{activateSite(null);}
+});

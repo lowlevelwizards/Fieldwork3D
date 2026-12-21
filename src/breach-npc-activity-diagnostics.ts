@@ -30,3 +30,16 @@ export function readNpcActivityDiagnostics(s:Session){
 }
 
 export function noteNpcSocialReaction(s:Session,a:TeamActor){const r=rowFor(s,a);if(r)r.socialReactions++;}
+
+/** Optional bounded trace; never feeds simulation or player-facing events. */
+type JobTrace={actorId:string;at:number;event:'chosen'|'first-action'|'outcome'|'route-rejected'|'route-retry';job:NonNullable<TeamActor['intent']>};
+const jobTraces=new WeakMap<Session,JobTrace[]>();
+export function enableNpcJobTrace(s:Session,enabled=true){
+ if(enabled)jobTraces.set(s,[]);else jobTraces.delete(s);
+}
+export function noteNpcJob(s:Session,a:TeamActor,event:JobTrace['event']){
+ const trace=jobTraces.get(s);if(!trace||!a.intent)return;
+ trace.push({actorId:a.id,at:s.seconds,event,job:{...a.intent}});
+ if(trace.length>2048)trace.shift();
+}
+export function readNpcJobTrace(s:Session){return (jobTraces.get(s)??[]).slice();}
