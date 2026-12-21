@@ -4880,3 +4880,8 @@ body.nvg-selected-view #nvgOptics{
   width:100%;max-width:none!important;box-sizing:border-box
  }
 }
+
+/* One visible reward handoff from the debrief summary into campaign issue. */
+.fw-debrief-unlocked{display:grid;gap:5px;margin-block:8px;padding:8px 10px;border-inline-start:2px solid currentColor}
+.fw-debrief-unlocked p{margin:0;font-size:.82rem}
+.fw-debrief-unlocked button{justify-self:start;min-height:44px}

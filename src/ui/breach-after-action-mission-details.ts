@@ -1,4 +1,4 @@
-import {commandRewardChanges} from '../operations-command-rewards.ts';
+import {commandUnlockPurpose,latestCommandUnlocks} from './campaign/command-unlocks.ts';
 import {commandCapacity} from '../career-command-policy.ts';
 /** After Action V4-5 — structured, authoritative mission summary.
  * Scores and mission outcomes come from debrief(Session), never inferred from
@@ -74,7 +74,7 @@ export function renderStructuredMissionDetails(input:{
    ['RECOVERY SUPPORT',r.recoverySupport+' CR'],
    ['NET PAYOUT',r.net+' CR'],
    ...(r.seriousHarm?[['CONDUCT','Serious documented harm · advancement suspended'] as [string,string]]:[]),
-   ...commandRewardChanges(r.before.catalog,r.after.catalog).map(reward=>['NEW AUTHORIZATION',reward.label+' · available to buy or equip'] as [string,string]),
+   ...latestCommandUnlocks(campaign).map(reward=>['NEW AUTHORIZATION',reward.label+' · '+commandUnlockPurpose(reward)] as [string,string]),
    ...(r.after.tier>r.before.tier?[['COMMAND CAPACITY',commandCapacity(r.after).label+' · '+commandCapacity(r.after).deployment+' field / '+commandCapacity(r.after).roster+' roster'] as [string,string]]:[])
   ]));
  }

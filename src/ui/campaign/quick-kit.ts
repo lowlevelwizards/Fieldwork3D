@@ -26,7 +26,7 @@ import {catalogWeaponIssueOptions,catalogWeaponOfferings,ownedCatalogWeaponName}
 import {matchingFamilyPreset} from '../../equipment-weapon-families.ts';
 import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
 import {operationalFieldItems,fieldItemEligible} from '../utility-preparation.ts';
-import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,type FieldInventory} from '../../equipment-field-inventory.ts';
+import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,type FieldInventory,type FieldItemId} from '../../equipment-field-inventory.ts';
 import {issuedNightVision,hasIssuedPrimary,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
 import {equipmentRoleHint,equipmentGameplaySummary,equipmentComparisonPips} from '../../equipment-gameplay-role.ts';
 import {quoteCampaignOperatorRefill} from '../../equipment-campaign-squad-refill.ts';
@@ -42,12 +42,13 @@ import {confirmFieldworkAction} from '../fieldwork-controls.ts';
 import {fieldworkSelect,type FieldworkChoice} from '../fieldwork-select.ts';
 import {uiNode as node} from '../dom-elements.ts';
 
-export type QuickKitFocus='primary-ammo'|'secondary-ammo'|'medical-kit'|'medical'|'light';
+export type QuickKitFocus='primary-ammo'|'secondary-ammo'|'medical-kit'|'medical'|'light'|'armor'|'headgear'|'backpack'|'primary'|'secondary'|'attachments'|'night-vision'|`field:${FieldItemId}`;
 
 export function focusCampaignQuickKit(scope:HTMLElement,target:QuickKitFocus){
  const row=scope.querySelector<HTMLElement>('[data-quick-kit-target="'+target+'"]');
  if(!row?.isConnected)return;
- const control=row.matches('button:not(:disabled)')?row:row.querySelector<HTMLElement>('button:not(:disabled)')??row;
+ for(let parent:HTMLElement|null=row;parent&&parent!==scope;parent=parent.parentElement)if(parent instanceof HTMLDetailsElement)parent.open=true;
+ const control=row.matches('button:not(:disabled)')?row:row.querySelector<HTMLElement>('button:not(:disabled), summary')??row;
  if(control===row&&!control.matches('button:not(:disabled)'))control.tabIndex=-1;
  row.scrollIntoView({block:'center'});control.focus({preventScroll:true});
 }
@@ -148,6 +149,12 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const field=(label:string,trigger:HTMLButtonElement,destination=grid)=>{
   const row=node('div','campaign-quick-kit-field');
   if(label==='UTILITY')row.dataset.quickKitTarget='light';
+  if(label==='ARMOR')row.dataset.quickKitTarget='armor';
+  if(label==='HEAD PROTECTION')row.dataset.quickKitTarget='headgear';
+  if(label==='BACKPACK')row.dataset.quickKitTarget='backpack';
+  if(label==='PRIMARY')row.dataset.quickKitTarget='primary';
+  if(label==='SECONDARY'||label==='SERVICE PISTOL')row.dataset.quickKitTarget='secondary';
+  if(label==='NIGHT VISION')row.dataset.quickKitTarget='night-vision';
   if(label==='MEDICAL KIT')row.dataset.quickKitTarget='medical-kit';
   trigger.disabled=locked||trigger.disabled;
   trigger.classList.add('campaign-kit-slot');
@@ -304,7 +311,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  }
  if(primaryIssued&&actions.equipAttachment){
   const accessories=node('details','campaign-kit-section');accessories.dataset.campaignDetail='kit-attachments:'+p.id;
-  accessories.append(node('summary','','EDIT EQUIPPED ATTACHMENTS'));
+  accessories.append(node('summary','','EDIT EQUIPPED ATTACHMENTS'));accessories.dataset.quickKitTarget='attachments';
   const mount=()=>{if(accessories.open&&!accessories.querySelector('.campaign-cp-attachments'))accessories.append(createAttachmentBrowser(c,p,{commit:(slot,id,buy)=>actions.equipAttachment?.(p.id,slot,id,buy),paint:actions.paintAssets}));};
   accessories.addEventListener('toggle',()=>{if(accessories.open)mount();else accessories.querySelector('.campaign-cp-attachments')?.remove();});customization.append(accessories);
  }
@@ -348,6 +355,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const current=fieldQuantity(inventory,kind);
   const label=kind==='flashbang'?'FLASHBANGS · '+(c.squadIds.includes(p.id)?flashAvailable+' AVAILABLE':'SQUAD RESERVATION'):kind==='wedge'?'WEDGES · HQ '+c.supplies.wedges:FIELD_ITEMS[kind].name.toUpperCase()+' · HQ '+(kind==='smoke'?c.supplies.smoke??0:kind==='frag'?c.supplies.frag??0:kind==='door-charge'?c.supplies['door-charge']??0:kind==='chem-light'?c.supplies['chem-light']??0:0);
   const row=node('div','campaign-quick-kit-field campaign-quick-kit-utility-count');
+  row.dataset.quickKitTarget='field:'+kind;
   row.append(node('small','',label));
   const controls=node('div','campaign-quick-kit-utility-controls');
   const count=node('span','',String(current));

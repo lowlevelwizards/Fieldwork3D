@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newOperationsCampaign,readCampaign,acceptContract,resolveOperation,standDownCampaignDay} from '../src/campaign-state.ts';
+import {newOperationsCampaign,readCampaign,acceptContract,resolveOperation,standDownCampaignDay,purchaseFlash} from '../src/campaign-state.ts';
 import {operationsAuthorization} from '../src/operations-content-policy.ts';
 import {commandRewardChanges} from '../src/operations-command-rewards.ts';
 const allows=(c,kind,id)=>operationsAuthorization(c,kind,id)?.allowed;
@@ -53,4 +53,33 @@ test('established saves keep tier entitlements, receive no migration receipt, an
   assert.equal(allows(next,'equipment','armor-carrier'),true);
   assert.ok(readCampaign(JSON.stringify(next)));
  }
+});
+
+import {commandUnlockOperator,commandUnlockPurpose,commandUnlockTarget,latestCommandUnlocks} from '../src/ui/campaign/command-unlocks.ts';
+test('new authorization explains capability and uses actual campaign fit and stock',()=>{
+ let c=play(newOperationsCampaign(515,'western'),1);
+ const reward=latestCommandUnlocks(c)[0];
+ const person=()=>c.operators.find(o=>o.id===c.squadIds[0]);
+ const light=commandUnlockTarget(reward);
+ assert.match(commandUnlockPurpose(reward),/without occupying a hand/);
+ const raw=JSON.stringify(c);
+ const slot=commandUnlockOperator(c,person(),light,'unified');
+ assert.equal(slot.focus,'light');
+ assert.equal(slot.enabled,true);
+ assert.match(slot.label,/Replaces/);
+ assert.equal(JSON.stringify(c),raw,'Review must not perform a purchase or issue');
+ c=play(c,2);
+ assert.equal(commandUnlockTarget(latestCommandUnlocks(c)[0]),undefined);
+ c=play(c,3);
+ const flash=commandUnlockTarget(latestCommandUnlocks(c)[0]);
+ assert.equal(commandUnlockOperator(c,person(),flash,'unified').enabled,false);
+ c=purchaseFlash(c);
+ const issue=commandUnlockOperator(c,person(),flash,'unified');
+ assert.equal(issue.enabled,true);
+ assert.equal(issue.focus,'field:flashbang');
+ const noReward={...c,history:[...c.history,{id:'without-reward'}]};
+ assert.deepEqual(latestCommandUnlocks(noReward),[]);
+ assert.equal(latestCommandUnlocks(noReward,true)[0].id,'flash');
+ const locked={...c,activeContractId:'running'};
+ assert.equal(commandUnlockOperator(locked,person(),flash,'unified').enabled,false);
 });

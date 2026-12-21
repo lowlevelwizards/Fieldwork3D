@@ -213,5 +213,5 @@ export function createCareerTeam(c:CampaignState,a:{
   root.prepend(inspector);
   openProfile(a.quickKit,'loadout',a.quickKitFocus);
  }else refresh();
- return {root,select:(id:string)=>openProfile(id)};
+ return {root,select:(id:string,focus?:QuickKitFocus)=>openProfile(id,focus?'loadout':'personnel',focus)};
 }

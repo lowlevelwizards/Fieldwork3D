@@ -95,7 +95,7 @@ export type TacticalSessionPresentation={
  displayRouteCache:DisplayRouteCache;
  reducedMotion:boolean;weaponChooser:HTMLElement;hideWeaponChooser:()=>void;
  favoriteActive:boolean;recorder:MissionRecorder;campaign:CampaignState|null;
- incident?:DispatchIncidentContext|null;operationsLogged:number;
+ incident?:DispatchIncidentContext|null;operationsLogged:number;reviewCommandUnlock?:(id:string)=>void;
  captureAfterActionModels?:(identities:readonly ReplayActorIdentity[],statuses?:ReadonlyMap<string,import('../breach-debrief-pose.ts').DebriefPortraitStatus>)=>ReadonlyMap<string,THREE.Group>;
 };
 
@@ -800,7 +800,7 @@ export function createTacticalHudController(
   ui.retry.disabled=mode==='mission';
   if(!ui.debrief.hidden)renderMissionDebrief({
     ui,state,brief,recorder,campaign,campaignMode:mode,
-    incident,operationsLogged:operationsLogged,captureAfterActionModels
+    incident,operationsLogged:operationsLogged,captureAfterActionModels,reviewCommandUnlock:input.reviewCommandUnlock
   });
   // Geometry follows the currently displayed live or recorded roster, not a
   // particular callsign. Retain each card for keyboard focus and stable identity.
