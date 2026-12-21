@@ -244,9 +244,9 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
           attemptNpcWithdrawal(suspect,s.seconds,()=>port.defensivePosition!(suspect,from,s,'shelter'))==='committed';
         const text=suspect.name+(withdrawing?' WITHDREW AFTER CHALLENGE':
           decision==='hesitate'?' HESITATED AFTER CHALLENGE':' REFUSED CHALLENGE');
-        notify(s,text);
+        notify(s,text,{p:suspect.p});
         if(text.endsWith(' REFUSED CHALLENGE'))recordSpokenVisual(s,suspect);
-        battleEvent(s,'interaction',a,a.p,text,
+        battleEvent(s,'interaction',a,suspect.p,text,
           {action:'suspect-refusal',targetId:suspect.id,contributorId:a.id});
       }
       clearCurrentOrderIssue(a);pop(a);return true;
@@ -484,6 +484,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         s.rescue.following=null;s.rescue.p=clone(person.p);
       }
       notify(s,'PERSON RELEASED — REASSIGN TO CONTINUE');
+      battleEvent(s,'interaction',a,person.p,'PERSON RELEASED',{targetId:person.id,audioAction:'casualty-release'});
       clearCurrentOrderIssue(a);pop(a);return true;
     }
     if(n.objectId.startsWith('civ:')&&

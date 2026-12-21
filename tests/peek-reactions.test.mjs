@@ -1,3 +1,4 @@
+import {criticalBattleAudioAction} from '../src/breach-audio-event-cues.ts';
 import {createEnemyDecisionController} from '../src/breach-enemy-decision-controller.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,12 +13,12 @@ import {coveringVisible} from '../src/breach-window-covering-interaction.ts';
 import {rememberDoorObservation} from '../src/breach-intel.ts';
 
 function fixture(extra={}){
- const s=newSession(),a=team(s)[0],sounds=[],messages=[];
+ const s=newSession(),a=team(s)[0],sounds=[],messages=[],recorded=[];
  const door={id:'P',a:{x:200,y:250},b:{x:238,y:250},open:false,openedAt:-1,
    hinge:'a',swing:1,openFraction:0,...extra};
  s.doors=[door];a.p={x:236,y:271};s.intel.mode='full-view';rememberDoorObservation(s.intel,door);
  const handle=createDoorOrderHandler({notify:(_,text)=>messages.push(text),approach:()=>false,
-   hear:(_,p,r,k)=>sounds.push([k,r]),battleEvent:()=>{},pairedLeaves:(_,d)=>[d]});
+   hear:(_,p,r,k)=>sounds.push([k,r]),battleEvent:(_s,kind,_a,p,text,meta)=>recorded.push({kind,p,text,meta}),pairedLeaves:(_,d)=>[d]});
  function order(action){
   const result=dispatchTacticalContextCommand({state:s,selected:a.id,actor:a,door,action,
     selectedActiveWatch:false,medicalCandidate:()=>null});
@@ -30,7 +31,7 @@ function fixture(extra={}){
   assert.notEqual(a.plan[0],node,messages.join());
   advanceDoor(door,1);rememberDoorObservation(s.intel,door);
  }
- return {s,a,door,order,sounds,messages};
+ return {s,a,door,order,sounds,messages,recorded};
 }
 test('quiet peek settles at the gap and can close, open more, push or kick',()=>{
  const {door,order,sounds,messages}=fixture();
@@ -47,11 +48,12 @@ test('quiet peek settles at the gap and can close, open more, push or kick',()=>
 });
 test('pane break opens locked glazing once and respects other barriers',()=>{
  for(const style of ['glazed','french']){
-  const {order,door,sounds,messages}=fixture({style,locked:true});
+  const {order,door,sounds,messages,recorded}=fixture({style,locked:true});
   order('ctxDoorGlass');
   assert.equal(door.glassShattered,true,messages.join());assert.equal(door.locked,false);
   assert.ok(door.open);assert.equal(door.glassIntegrity,0);assert.ok(door.glassShatteredAt>0);
   assert.deepEqual(sounds.filter(x=>x[0]==='glass'),[['glass',260]]);
+  assert.equal(recorded.filter(e=>criticalBattleAudioAction(e)==='glass-break').length,1);
  }
  for(const extra of [{style:'wood'},{style:'glazed',wedged:true},{style:'glazed',heldBy:'other'}]){
   const {door,order}=fixture({...extra,locked:true});order('ctxDoorGlass');

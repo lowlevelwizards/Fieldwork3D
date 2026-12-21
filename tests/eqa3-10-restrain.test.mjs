@@ -78,6 +78,9 @@ test('EQA3.10 RESTRAIN completes at physical GO without consuming supplies',()=>
   for(let i=0;i<105&&s.phase==='running'&&!c.restrained;i++)
     stepSession(s,1/60);
   assert.equal(c.restrained,true);
+  const cues=s.semanticAudioEvents.filter(e=>e.detail?.action==='restraint');
+  assert.equal(cues.length,1);
+  assert.deepEqual(cues[0].detail.p,c.p);
   assert.equal(civilianPose(c),'restrained');
   assert.equal(a.restraintRemaining,0,'physical GO leaves stock untouched');
   assert.equal(c.state,'compliant','restraint is not a forced FOLLOW');

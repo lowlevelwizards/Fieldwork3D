@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createBreachAudioController,LIVE_MIX_PREF,ROOM_AUDIO_PREF,
   UI_SOUND_PREF} from '../src/breach-audio-controller.ts';
-import {liveAudioCuesForEvent,unheardLiveAudioEvents,missionMilestoneForEvents}
+import {liveAudioCuesForEvent,criticalBattleAudioAction,unheardLiveAudioEvents,missionMilestoneForEvents}
   from '../src/breach-audio-event-cues.ts';
 import {newSession,notify} from '../src/breach-game.ts';
 import {MissionRecorder} from '../src/breach-replay.ts';
@@ -248,4 +248,41 @@ test('committed semantic event stores a snapshot of its actual source',()=>{
  notify(s,'ROOK PUSHED DESK',{action:'furniture-push',p});
  p.x=99;
  assert.deepEqual(s.semanticAudioEvents.at(-1).detail,{action:'furniture-push',p:{x:12,y:34}});
+});
+
+test('critical tactical outcomes map to enabled, non-silent procedural cues',()=>{
+ const cases=[
+  ['impact','GLASS SHATTERED',{},['impacts.glass_break']],
+  ['impact','GLASS DOOR SHATTERED',{},['impacts.glass_break']],
+  ['wound','ROOK INJURED',{audioAction:'injury'},['combat.injured']],
+  ['wound','ROOK HEAVY',{audioAction:'heavy-injury'},['combat.heavy_wound']],
+  ['down','ROOK DOWN',{audioAction:'collapse'},['combat.incapacitated','combat.body_fall']],
+  ['interaction','RESTRAINED',{action:'suspect-restrained'},['equipment.restraint']],
+  ['interaction','CIVILIAN RESTRAINTS REMOVED',{},['equipment.restraint_release']],
+  ['interaction','KIT ACCESSED',{audioAction:'medical-start'},['equipment.med_kit']],
+  ['interaction','TREATED',{action:'medical-treatment'},['equipment.bandage']],
+  ['interaction','DRAGGING',{audioAction:'casualty-drag'},['combat.casualty_drag']],
+  ['interaction','CARRYING',{audioAction:'casualty-carry'},['movement.casualty_lift']],
+  ['interaction','RELEASED',{action:'capture-target-released'},['movement.casualty_set_down']],
+  ['interaction','STARTLED',{audioAction:'civilian-startled'},['people.civilian_gasp']],
+  ['interaction','FLEEING',{audioAction:'civilian-panic'},['people.civilian_scream']],
+  ['interaction','COMPLIANT',{audioAction:'civilian-compliance'},['people.civilian_compliance']],
+  ['interaction','CIVILIAN REASSURED',{},['people.operator_reassure']],
+  ['interaction','ESCORT',{action:'civilian-escort'},['people.operator_command']]
+ ];
+ const pack=defaultSoundPack();
+ for(const [kind,text,meta,ids] of cases){
+  const action=criticalBattleAudioAction({kind,text,meta});
+  assert.ok(action,text);
+  assert.deepEqual(liveAudioCuesForEvent(text,action).map(c=>c.id),ids);
+  for(const id of ids){
+   assert.equal(SOUND_BY_ID.get(id)?.status,'live');
+   const settings=packPlaybackSettings(pack,id);
+   assert.ok(settings,id);
+   const pcm=renderSound(id,settings,8000);
+   assert.ok(pcm.every(Number.isFinite)&&pcm.some(v=>Math.abs(v)>.001),id);
+  }
+ }
+ assert.equal(criticalBattleAudioAction({kind:'down',text:'ROOK CONFIRMED DECEASED'}),undefined);
+ assert.equal(criticalBattleAudioAction({kind:'impact',text:'GLASS HIT'}),undefined);
 });

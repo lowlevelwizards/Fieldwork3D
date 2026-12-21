@@ -55,3 +55,19 @@ test('recorded actions share live cue identities without mistaking throws for de
   ['doors.breach_charge'],['doors.kick','doors.kick_resisted'],[]
  ]);
 });
+
+test('critical replay events retain exactly committed and disclosed injury, glass and care cues',()=>{
+ const timeline=new ReplaySoundTimeline([],[
+  {id:1,t:1,kind:'impact',text:'GLASS SHATTERED',p:{x:20,y:30}},
+  {id:2,t:2,kind:'down',text:'GUARD DOWN',meta:{audioAction:'collapse',audioDisclosed:false}},
+  {id:3,t:3,kind:'down',text:'ROOK DOWN',meta:{audioAction:'collapse',audioDisclosed:true}},
+  {id:4,t:4,kind:'down',text:'ROOK CONFIRMED DECEASED'},
+  {id:5,t:5,kind:'interaction',text:'ROOK TREATED MOSS',meta:{action:'medical-treatment'}},
+  {id:6,t:6,kind:'interaction',text:'CIVILIAN STARTLED',meta:{audioAction:'civilian-startled',audioDisclosed:false}}
+ ]);
+ assert.deepEqual(timeline.events.map(e=>replayEventCues(e).map(c=>c.id)),[
+  ['impacts.glass_break'],['combat.incapacitated','combat.body_fall'],['equipment.bandage']
+ ]);
+ assert.deepEqual(timeline.events[0].p,{x:20,y:30});
+ assert.equal(timeline.between(3,5).length,1);
+});

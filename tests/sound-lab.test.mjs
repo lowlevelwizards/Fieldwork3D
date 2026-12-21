@@ -24,7 +24,8 @@ test('Defaults do not play unconnected candidate sounds in game',()=>{
  assert.equal(pack.choices['weapons.rifle_suppressed'].enabled,true);
  assert.equal(pack.choices['doors.close'].enabled,true);
  assert.equal(pack.choices['environment.rain'].enabled,false);
- assert.equal(pack.choices['people.civilian_scream'].enabled,false);
+ assert.equal(pack.choices['people.civilian_cry'].enabled,false);
+ assert.equal(pack.choices['people.civilian_scream'].enabled,true);
  assert.equal(pack.choices['ui.select'].choice,'B');
 });
 test('A B C are distinct, and imported settings cannot escape safe bounds',()=>{
