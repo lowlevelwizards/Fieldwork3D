@@ -1,3 +1,4 @@
+import {mapSizeLabel} from './map-size.ts';
 /** D14.1: read-only Dispatch case dossier and bounded related-operation trail.
  * Authored text is a reported lead, never confirmed game-world truth.
  * No contracts, incident IDs, mission objectives or saves are created here.
@@ -96,7 +97,7 @@ export function dispatchCaseDossier(campaign:CampaignState,
   situation:Object.freeze({
    emphasis:EMPHASIS[current.kind],
    riskAssessment:RISK[current.risk]+' CONTRACT RISK · not a verified threat count',
-   siteScale:current.scale==='small'?'COMPACT MISSION FOOTPRINT':current.scale==='expanded'?'EXPANDED MISSION FOOTPRINT':'STANDARD MISSION FOOTPRINT',
+   siteScale:mapSizeLabel(current.scale).toUpperCase()+' MISSION FOOTPRINT',
    due:'REGION '+current.region+' · DEADLINE DAY '+current.deadline
   }),
   related:Object.freeze(related),

@@ -55,7 +55,7 @@ export function civilianBudget(site:Site,seed:number,
   if(site.training||mission==='rescue'||
     premise==='vacant'||premise==='defensive'||premise==='after-hours')
     return 0;
-  const rng=encounterRng(seed,34),cap=pressure?(site.scale==='small'?3:site.scale==='standard'?5:7):Math.min(maxScale(site.scale),careerBand===0?1:careerBand===1?2:6);
+  const rng=encounterRng(seed,34),cap=pressure?(site.scale==='small'?3:(site.scale==='standard'||site.scale==='medium')?5:7):Math.min(maxScale(site.scale),careerBand===0?1:careerBand===1?2:6);
   const occupancy=site.identity?.activity==='busy'?3:
     site.identity?.activity==='quiet'?1:2;
   const sampled=Math.floor(rng()*(occupancy+1+(pressure&&site.identity?.activity==='busy'?2:pressure?1:0)))+

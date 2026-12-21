@@ -12,16 +12,16 @@ import {validDeploymentMinute} from './environment-conditions.ts';
 import {campaignEnvironment,withDeploymentTime,operationEnvironmentLabel,type OperationEnvironment,type EnvironmentWeights} from './equipment-operation-environment.ts';
 export type AssignmentBand='opening'|'established'|'veteran';
 export type CampaignAssignmentV1=Readonly<{version:1;profile:'operations';incidentId:string;archetype:BuildingArchetype;band:AssignmentBand;environment:OperationEnvironment;hostileLimit:number;propertyPlanV1?:PropertyPlanV1;encounterPacingV1?:true}>;
-export type AssignmentSettings=Readonly<{maxRisk:1|2|3;riskMix:readonly [number,number,number];expandedChance:number;hostileLimit:number;environment:EnvironmentWeights;window:number}>;
+export type AssignmentSettings=Readonly<{maxRisk:1|2|3;riskMix:readonly [number,number,number];largeChance:number;hostileLimit:number;environment:EnvironmentWeights;window:number}>;
 export const ASSIGNMENT_SETTINGS:Readonly<Record<AssignmentBand,AssignmentSettings>>={
- opening:{maxRisk:2,riskMix:[.46,.54,0],expandedChance:0,hostileLimit:4,environment:{night:.08,evening:.22,failure:.06,deliberate:0},window:4},
- established:{maxRisk:3,riskMix:[.30,.45,.25],expandedChance:.20,hostileLimit:7,environment:{night:.20,evening:.25,failure:.14,deliberate:.08},window:3},
- veteran:{maxRisk:3,riskMix:[.22,.38,.40],expandedChance:.35,hostileLimit:10,environment:{night:.35,evening:.22,failure:.23,deliberate:.18},window:3}
+ opening:{maxRisk:2,riskMix:[.46,.54,0],largeChance:0,hostileLimit:4,environment:{night:.08,evening:.22,failure:.06,deliberate:0},window:4},
+ established:{maxRisk:3,riskMix:[.30,.45,.25],largeChance:.20,hostileLimit:7,environment:{night:.20,evening:.25,failure:.14,deliberate:.08},window:3},
+ veteran:{maxRisk:3,riskMix:[.22,.38,.40],largeChance:.35,hostileLimit:10,environment:{night:.35,evening:.22,failure:.23,deliberate:.18},window:3}
 };
 /** Settings are data; the same authoring/selection service can consume another
  * profile when a playable Wasteland or sandbox assignment pool is authored. */
-export type AssignmentProfile=Readonly<{definitions:readonly IncidentDefinition[];settings:Readonly<Record<AssignmentBand,AssignmentSettings>>;forceContext:'military'|'civilian'|'survival';routineEnvironment:EnvironmentWeights;reward:Readonly<{base:number;perRisk:number;expanded:number}>}>;
-export const ASSIGNMENT_PROFILES=Object.freeze({operations:{definitions:OPERATIONS_ASSIGNMENTS,settings:ASSIGNMENT_SETTINGS,forceContext:'military',routineEnvironment:{night:0,evening:.22,failure:0,deliberate:0},reward:{base:240,perRisk:230,expanded:120}}} satisfies Record<string,AssignmentProfile>);
+export type AssignmentProfile=Readonly<{definitions:readonly IncidentDefinition[];settings:Readonly<Record<AssignmentBand,AssignmentSettings>>;forceContext:'military'|'civilian'|'survival';routineEnvironment:EnvironmentWeights;reward:Readonly<{base:number;perRisk:number;large:number}>}>;
+export const ASSIGNMENT_PROFILES=Object.freeze({operations:{definitions:OPERATIONS_ASSIGNMENTS,settings:ASSIGNMENT_SETTINGS,forceContext:'military',routineEnvironment:{night:0,evening:.22,failure:0,deliberate:0},reward:{base:240,perRisk:230,large:120}}} satisfies Record<string,AssignmentProfile>);
 export type AssignmentProfileId=keyof typeof ASSIGNMENT_PROFILES;
 export const assignmentBand=(tier:number):AssignmentBand=>tier<3?'opening':tier<5?'established':'veteran';
 const sample=(seed:number,salt:number)=>assignmentHash(seed^salt)/0x100000000;
@@ -38,14 +38,18 @@ export function assignmentRisk(contract:Pick<Contract,'seed'|'risk'|'followUpOf'
  const [low,medium]=settings.riskMix;
  return Math.min(settings.maxRisk,roll<low?1:roll<low+medium?2:3) as 1|2|3;
 }
-export function assignAuthoredCampaignContract(contract:Contract,profileId:AssignmentProfileId,band:AssignmentBand,recent:readonly Contract[],day:number,routine=false,preferredIncidentId?:string):Contract{
+export function assignAuthoredCampaignContract(contract:Contract,profileId:AssignmentProfileId,band:AssignmentBand,recent:readonly Contract[],day:number,routine=false,preferredIncidentId?:string,preferDifferentSite?:BuildingArchetype):Contract{
  if(contract.assignment||contract.recoveryOperatorId)return contract;
  const profile:AssignmentProfile=ASSIGNMENT_PROFILES[profileId];
- const selected=selectCampaignAssignment(contract,preferredIncidentId?profile.definitions.filter(d=>d.id===preferredIncidentId):profile.definitions,recent.flatMap(k=>k.assignment?.profile===profileId?[k.assignment.incidentId]:[]));
+ const selected=selectCampaignAssignment(contract,preferredIncidentId?profile.definitions.filter(d=>d.id===preferredIncidentId):profile.definitions,recent.flatMap(k=>k.assignment?.profile===profileId?[k.assignment.incidentId]:[]),preferDifferentSite);
  const settings=profile.settings[routine?'opening':band];
  const actualBand=routine?'opening':band;
  const risk=assignmentRisk(contract,settings,routine);
- const scale=sample(contract.seed,0x11734)<settings.expandedChance?'expanded':'standard';
+ const sizeRoll=sample(contract.seed,0x11734);
+ // Keep the opening light without making every first site identical.
+ // Large stays at the authored chance for established/veteran careers.
+ const smallChance=routine?.42:band==='opening'?.27:band==='established'?.17:.12;
+ const scale=sizeRoll<settings.largeChance?'large':sizeRoll<settings.largeChance+smallChance?'small':'medium';
  const environment=withDeploymentTime(campaignEnvironment(contract.seed,profile.forceContext,undefined,undefined,undefined,routine?profile.routineEnvironment:settings.environment),contract.seed);
  const independent=!contract.followUpOf&&!contract.continuity;
  const propertyPlanV1=!independent?undefined:rotationPlan(
@@ -54,7 +58,7 @@ export function assignAuthoredCampaignContract(contract:Contract,profileId:Assig
  const assignment:CampaignAssignmentV1={version:1,profile:profileId,incidentId:selected.definition.id,archetype:selected.archetype,band:actualBand,environment,hostileLimit:settings.hostileLimit,...(propertyPlanV1?{propertyPlanV1}:{}),...(independent?{encounterPacingV1:true}:{})};
  return {...contract,assignment,risk,scale,title:selected.definition.name,
   description:selected.definition.leads[0]+' '+selected.definition.contexts[0]+(contract.followUpOf?' This order follows a previous assignment.':''),
-  reward:profile.reward.base+risk*profile.reward.perRisk+(scale==='expanded'?profile.reward.expanded:0),deadline:day+settings.window+(sample(contract.seed,0x7882)<.5?1:0),
+  reward:profile.reward.base+risk*profile.reward.perRisk+(scale==='large'?profile.reward.large:0),deadline:day+settings.window+(sample(contract.seed,0x7882)<.5?1:0),
   intel:routine?'floor-plan':contract.intel};
 }
 export function validCampaignAssignment(value:unknown,kind:OperationKind):value is CampaignAssignmentV1{

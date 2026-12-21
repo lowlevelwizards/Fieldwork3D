@@ -1,3 +1,4 @@
+import {normalizeMapSize} from '../map-size.ts';
 import {pressurePopulation} from '../dispatch-career-pressure.ts';
 import {CAREER_CASE_BANDS,validCareerCaseBand} from '../dispatch-career-case-band.ts';
 /** Contextual armed population budgets independent of number of room cells.
@@ -17,7 +18,7 @@ export function operationsPopulationBonus(site:Pick<Site,'scale'|'seed'>,
  const band=context.operationsPacing;
  if(!band||band==='opening'||validCareerCaseBand(context.careerBand)||(context.risk??1)===1||
     premise==='vacant'||premise==='after-hours')return 0;
- if(band==='veteran'&&site.scale==='expanded'&&context.risk===3)
+ if(band==='veteran'&&normalizeMapSize(site.scale)==='large'&&context.risk===3)
   return encounterRng(context.seed??site.seed,317)()<.30?3:2;
  return 1;
 }

@@ -1,17 +1,15 @@
+import {MAP_SIZES,normalizeMapSize,type MapSize} from './map-size.ts';
 /** One immutable tactical-entry startup snapshot.
  * Parsing is pure: standalone Labs and render-specific QA keep their own
  * entrypoints, and no browser globals are touched when this module imports.
  * A2 does not own mutable mission preferences or application navigation.
  */
-import type {SiteScale} from './breach-site.ts';
 import type {LightingMode} from './equipment-site-lighting.ts';
 
 export const BREACH_LIGHTING_MODES:readonly LightingMode[]=[
  'day','evening','night','blackout','emergency'
 ];
-export const BREACH_SITE_SCALES:readonly SiteScale[]=[
- 'standard','expanded','small','medium','large'
-];
+export const BREACH_SITE_SCALES=MAP_SIZES;
 
 export type BreachBootConfig=Readonly<{
  briefingPreviewEnabled:boolean;
@@ -22,7 +20,7 @@ export type BreachBootConfig=Readonly<{
  requestedSeed:number|null;
  requestedCondition:number|null;
  lighting:LightingMode;
- scale:SiteScale;
+ scale:MapSize;
  replayDirectorDiagnostics:boolean;
  navDiagnostics:boolean;
  auditRouteMode:boolean;
@@ -65,7 +63,7 @@ export function parseBreachBootConfig(query:string|URLSearchParams):BreachBootCo
   ...(params.get('electrical')==='1'?{electricalPreview:true as const}:{}),
   requestedSeed,requestedCondition,
   lighting:BREACH_LIGHTING_MODES.find(mode=>mode===rawLighting)??'day',
-  scale:BREACH_SITE_SCALES.find(scale=>scale===rawScale)??'standard',
+  scale:normalizeMapSize(rawScale)??'medium',
   replayDirectorDiagnostics:params.has('directorDebug'),
   navDiagnostics:params.has('nav'),
   auditRouteMode:params.has('audit'),

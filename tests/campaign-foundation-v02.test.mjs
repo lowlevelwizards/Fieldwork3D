@@ -23,14 +23,14 @@ test('C0.2 pure drafts validate names, seeds and only real mission rules',()=>{
  assert.deepEqual(defaultCampaignDraft(),{name:'My Sandbox',seed:'',
   intel:'contract',scale:'contract'});
  const input={name:' A Campaign ',seed:'4294967295',
-  intel:'true-blind',scale:'expanded'};
+  intel:'true-blind',scale:'large'};
  const valid=validateCampaignDraft(input);
  assert.equal(valid.ok,true);assert.equal(valid.name,'A Campaign');
  assert.equal(valid.seed,0xffffffff);assert.equal(valid.rules.template,'custom');
- assert.deepEqual(valid.rules.mission,{intel:'true-blind',scale:'expanded'});
+ assert.deepEqual(valid.rules.mission,{intel:'true-blind',scale:'large'});
  for(const changes of [{name:' '},{name:'x'.repeat(41)},{seed:'0'},
   {seed:'4294967296'},{seed:'1.2'},{seed:'NaN'},
-  {intel:'full-view'},{scale:'large'}]){
+  {intel:'full-view'},{scale:'standard'},{scale:'expanded'},{scale:'huge'}]){
   assert.equal(validateCampaignDraft({...input,...changes}).ok,false,JSON.stringify(changes));
  }
  assert.equal(validateCampaignDraft({...input,seed:''}).seed,null);
@@ -44,7 +44,7 @@ test('C0.2 legacy save remains in its original key, Sandbox is isolated',()=>{
  assert.equal(activeCampaignSlot(storage),'legacy');
  assert.deepEqual(loadActiveCampaign(storage),{slot:'legacy',campaign:legacy});
  const input=validateCampaignDraft({...defaultCampaignDraft(),
-  name:'Harbor Sandbox',seed:'9',intel:'true-blind',scale:'expanded'});
+  name:'Harbor Sandbox',seed:'9',intel:'true-blind',scale:'large'});
  assert.equal(input.ok,true);
  const sandbox=newCampaign(input.seed,input.rules,input.name);
  assert.equal(commitCampaignToSlot(sandbox,'sandbox',storage),true);
@@ -54,7 +54,7 @@ test('C0.2 legacy save remains in its original key, Sandbox is isolated',()=>{
  assert.deepEqual(loadCampaignSlot('legacy',storage),legacy);
  const contract=sandbox.contracts[0];
  assert.deepEqual(campaignDeploymentSettings(sandbox,contract),{
-  intel:'true-blind',scale:'expanded'
+  intel:'true-blind',scale:'large'
  });
  assert.equal(activateCampaignSlot('legacy',storage),true);
  assert.deepEqual(loadActiveCampaign(storage),{slot:'legacy',campaign:legacy});

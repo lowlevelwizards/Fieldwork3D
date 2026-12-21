@@ -102,15 +102,25 @@ function cutPaired(wall:Segment,id:string,walls:Segment[],doors:Door[],fraction=
  return true;
 }
 export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
- scale:SiteScale='expanded',subtype='',mission?:OperationKind,
+ scale:SiteScale='medium',subtype='',mission?:OperationKind,
  expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false,circulationDesign=false,residentialDesign=false,publicDesign=false,industrialDesign=false,wholeZoneFurnishing=false,specializedInstallations=false,propertyPlan?:PropertyPlanV1):Site{
  const baseline=architecturalBlueprint(kind,seed,propertyPlan);
- const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale,architecturalDiversity):
+ // Preserve a small motel courtyard when its four guest units can still
+ // meet their minimum footprint; the ordinary retry owns impossible fits.
+ const compactCourt=scale==='small'&&propertyPlan==='two-wing-court';
+ const compactHall=scale==='small'&&propertyPlan==='domestic-hall';
+ const compactPlan=(plan:Blueprint,width:number,depth:number)=>({...plan,
+   family:plan.family+' / compact',
+   widths:plan.widths.map(w=>Math.max(w<90?62:104,Math.round(w*width))),
+   depths:plan.depths.map(d=>Math.max(d<90?64:102,Math.round(d*depth)))});
+ const selected:Blueprint=compactCourt?compactPlan(baseline,.9,.87):
+   compactHall?compactPlan(baseline,.79,.81):kind==='apartment'?apartmentUnitBlueprint(seed,scale,architecturalDiversity):
    scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline,architecturalDiversity):baseline;
  // AD4 uses purpose-authored physical circulation as a separate seed cohort.
  // Keep its hall/hub structure intact instead of optimizing it back into a
  // generic room arrangement. Legacy, small and large sizes remain unchanged.
- const circulationPlan=propertyPlan==='living-hub'?circulationBlueprint(kind,seed,'hub'):
+ const plannedHub=propertyPlan==='living-hub'?circulationBlueprint(kind,seed,'hub'):null;
+ const circulationPlan=plannedHub?(scale==='small'?compactPlan(plannedHub,.79,.81):plannedHub):
    !propertyPlan&&architecturalDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===3?
    circulationBlueprint(kind,seed):null;
  const program=ensureFacilityProgram(specializeBlueprint(circulationPlan??selected,subtype,seed),scale);
@@ -142,8 +152,8 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  // Guest units must reserve enough physical area for a real private wet room.
  // Never scale a compact motel into a bed-only cube without a bathroom.
  const twoWing=propertyPlan==='two-wing-court';
- const guestMinWidth=twoWing?176:publicDesign?150:112;
- const guestMinDepth=twoWing?238:publicDesign?225:145;
+ const guestMinWidth=twoWing?(compactCourt?150:176):publicDesign?150:112;
+ const guestMinDepth=twoWing?(compactCourt?185:238):publicDesign?225:145;
  const b:Blueprint=fitFunctionalBaySizes(kind==='motel'?{
   ...basePlan,
   widths:basePlan.widths.map((w,col)=>basePlan.cells.some(row=>row[col]==='guest')?

@@ -1,3 +1,5 @@
+import {operationsForce} from '../../operations-campaign-profile.ts';
+import {commandRewardChanges,commandRewardRequirement,startCommandCatalog} from '../../operations-command-rewards.ts';
 import {campaignDutyPolicy,personnelReadiness} from '../../campaign-personnel-readiness.ts';
 import {committedCampaignOrder,createCommittedOrder} from './committed-order.ts';
 import {commandProgress} from '../../career-command-policy.ts';
@@ -49,16 +51,19 @@ function teamReadiness(c:CampaignState){
  return {counts,label:c.squadIds.length?[counts.fit+' ready',counts.restricted?counts.restricted+' restricted':'',counts.unavailable?counts.unavailable+' unavailable':''].filter(Boolean).join(' · '):'No operators assigned'};
 }
 function createNextCommandUnlock(c:CampaignState,open:()=>void){
- if(!c.command)return null;
- const p=commandProgress(c.command,operationsSuccessful(c)),next=p.next;
+ const force=operationsForce(c);if(!c.command||!force)return null;
+ const p=commandProgress(c.command,operationsSuccessful(c)),next=commandRewardRequirement(c.command.catalog??startCommandCatalog(force,c.command.tier));
+ const latest=c.history.at(-1)?.commandReceipt;
  const panel=node('section','cxr-hq-progress cxr-next-unlock');
  panel.append(node('div','cxr-hq-kicker',next?'Next unlock':'Progression'),
-  node('h2','cxr-unlock-title',next?.label??'All equipment tiers authorized'));
+  node('h2','cxr-unlock-title',next?.label??'All equipment authorized'));
+ const earned=latest?commandRewardChanges(latest.before.catalog,latest.after.catalog):[];
+ if(earned.length)panel.append(node('p','campaign-note','New authorization: '+earned.map(r=>r.label).join(' · ')));
  if(next){
   const missing=[
    p.merit<next.merit?next.merit-p.merit+' Merit':'',
    p.successful<next.successful?next.successful-p.successful+' successful '+(next.successful-p.successful===1?'operation':'operations'):'',
-   p.confidence<next.standing?next.standing-p.confidence+' confidence points':''
+   p.underReview?35-p.confidence+' confidence points':''
   ].filter(Boolean);
   panel.append(node('p','cxr-hq-description',missing.length?'Still needed · '+missing.join(' · '):'Requirements met · complete a qualifying operation'));
  }

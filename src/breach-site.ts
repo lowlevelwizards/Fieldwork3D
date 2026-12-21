@@ -1,3 +1,4 @@
+import {legacyMapSize,type MapSize,type LegacyMapSize} from './map-size.ts';
 /**
  * Build 085–088: one seeded architectural description for rules and renderers.
  * Every wall is explicitly cut around a real Door; no visual-only shortcuts.
@@ -61,7 +62,8 @@ export type WindowOpening={
  covering?:WindowCovering;
 };
 export type WorldBounds={minX:number;minY:number;maxX:number;maxY:number};
-export type SiteScale='standard'|'expanded'|'small'|'medium'|'large';
+/** Legacy profile IDs are internal to old seeds/sites, not public map options. */
+export type SiteScale=MapSize|LegacyMapSize;
 export type Site={
   /** EIC: new generated hardware; absent retains archived electrical topology. */
   electricalLayout?:1;
@@ -127,7 +129,7 @@ export {seeded} from './worldgen/seeded-rng.ts';
 /** Every live map now uses the building-specific architectural compiler,
  * regardless of scale. Older square-grid layouts are not in active rotation.
  */
-export function generateSite(seed:number,scale:SiteScale='standard',
+export function generateSite(seed:number,scale:SiteScale='medium',
  onProgress?:(phase:'layout'|'furnishing'|'scoring',attempt:number)=>void,
  encounterContext:EncounterContext={},
  generationOptions:{archetype?:BuildingArchetype;vehiclePlacement?:boolean;streetInfrastructure?:boolean;expandedDoorFamilies?:boolean;
@@ -162,8 +164,15 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
   [(seed>>>0)%11];
+ const campaignLarge=scale==='large'&&encounterContext.forceContext!==undefined;
+ const architectureCohort=scale==='medium'||scale==='expanded'||campaignLarge;
+ // Explicit opt-ins can try the fit on any current size; only automatic
+ // sample frequency is size-dependent. Old geometry profiles stay exact.
+ const explicitArchitecture=!legacyMapSize(scale) &&
+  (generationOptions.connectedAnnexes===true||generationOptions.detachedStructures===true);
+ const explicitChamfer=!legacyMapSize(scale)&&generationOptions.chamferPilot===true;
  const requestedPlan=generationOptions.propertyPlanV1;
- const plan=(scale==='standard'||scale==='expanded')&&requestedPlan&&
+ const plan=requestedPlan&&
   propertyPlans(kind).includes(requestedPlan)?requestedPlan:undefined;
  // Keep one semantic building identity and a reproducible sequence of
  // massing variants when a furniture arrangement blocks the critical route.
@@ -222,17 +231,17 @@ export function generateSite(seed:number,scale:SiteScale='standard',
        mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity,spatialDesign,functionalProgram,architecturalTransitions,circulationDesign,residentialDesign,publicDesign,industrialDesign,wholeZoneFurnishing,specializedInstallations,propertyPlan));
    const pilot=propertyPlan?propertyPlan==='angled-wing':
     allowDiversity&&(generationOptions.chamferPilot??((seed>>>0)%23===13))&&
-     (scale==='medium'||scale==='expanded')&&attempt<5;
+     (architectureCohort||explicitChamfer)&&attempt<5;
    const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973,propertyPlan==='angled-wing')??compiled):compiled;
    // Separate property grammar from polygon pilots and preserve a final
    // ordinary-layout retry. Keep the historical cohort off compact maps.
-   const propertyCohort=!propertyPlan&&allowDiversity&&!pilot&&(scale==='medium'||scale==='expanded')&&attempt<5;
+   const propertyCohort=!propertyPlan&&allowDiversity&&!pilot&&(architectureCohort||explicitArchitecture)&&attempt<5;
    const connected=propertyCohort&&(generationOptions.connectedAnnexes??
     (generationOptions.detachedStructures===undefined&&(seed>>>0)%19===12));
    const detached=propertyPlan==='side-outbuilding'||propertyCohort&&(generationOptions.detachedStructures??((seed>>>0)%19===11));
    const propertySeed=seed+attempt*9973;
    const geometry=(connected?addConnectedAnnex(chamfered,propertySeed):null)??
-    (detached?addDetachedStructure(chamfered,propertySeed,propertyPlan==='side-outbuilding'&&scale==='standard'):null)??chamfered;
+    (detached?addDetachedStructure(chamfered,propertySeed,propertyPlan==='side-outbuilding'&&(scale==='standard'||scale==='medium'||scale==='small')):null)??chamfered;
    if((propertyPlan==='angled-wing'&&!geometry.rooms.some(r=>r.polygon))||
       (propertyPlan==='side-outbuilding'&&!geometry.rooms.some(r=>r.structureId)))
     throw Error('Requested property feature did not fit');
@@ -242,7 +251,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    // Unintentional loose furniture must not block the approach to a real
    // door. Keep this deterministic, conservative and pre-spawn: essential
    // fixtures are never deleted to manufacture a route.
-   const furnished=applyArchetype(orientArchitecturalSite(geometry,seed),seed);
+   const furnished=applyArchetype(orientArchitecturalSite(geometry,seed),seed,false,campaignLarge);
    const tidied=repairDoorwayClutter(furnished).site;
    // Only new architectural cohorts receive the bounded corrective pass.
    const newGeometry=tidied.rooms.some(r=>r.polygon||r.structureId)||
@@ -250,7 +259,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const accessible=newGeometry||circulationDesign?reconcileFurnishingFlow(tidied).site:tidied;
    // AD7a: use actual furnished geometry, never insert a wall through a
    // fixture or change the rectangular floor/roof disclosure contract.
-   const partitioned=!propertyPlan&&allowDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%17===7?
+   const partitioned=!propertyPlan&&allowDiversity&&architectureCohort&&(seed>>>0)%17===7?
      addAngledInteriorPartition(accessible,seed):accessible;
    // New independent partitions must preserve access to every room, not
    // merely the current objective. Reject before encounter placement.

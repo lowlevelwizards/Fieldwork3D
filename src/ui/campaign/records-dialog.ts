@@ -14,7 +14,8 @@ export function openRecordsDialog(host:HTMLElement,title:string,back:string,rend
  if(footer.childElementCount)dialog.append(footer);
  dialog.addEventListener('close',()=>{
   dialog.remove();
-  if(!document.querySelector('dialog[open]')&&origin?.isConnected&&origin.getClientRects().length)origin.focus({preventScroll:true});
+  const active=Array.from(document.querySelectorAll('dialog[open]')).at(-1);
+  if(origin?.isConnected&&origin.getClientRects().length&&(!active||active.contains(origin)))origin.focus({preventScroll:true});
  },{once:true});
  host.append(dialog);dialog.showModal();heading.focus({preventScroll:true});
  return dialog;

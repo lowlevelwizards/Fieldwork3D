@@ -13,7 +13,7 @@ export type OperationFilter='all'|'success'|'unresolved'|'replay';
 export function operationTitle(c:CampaignState,r:CampaignReport){
  const incident=historicalDispatchIncident(c,r);
  const contract=c.contracts.find(k=>k.id===r.contractId);
- return r.narrativeSnapshot?.title??incident?.title??(contract?campaignIncidentView(c,contract).title:'Retained operation · original incident unavailable');
+ return r.operationContext?.title??r.narrativeSnapshot?.title??incident?.title??(contract?campaignIncidentView(c,contract).title:'Retained operation · original incident unavailable');
 }
 export function operationOutcome(r:CampaignReport){
  return r.disposition==='withdrawn'?'Withdrawn':r.outcome==='success'?'Completed':'Unresolved';
@@ -26,8 +26,13 @@ export function filterOperationRecords(c:CampaignState,filter:OperationFilter='a
 export function projectOperationRecord(c:CampaignState,r:CampaignReport){
  const report=c.history.find(h=>h.id===r.id);if(!report)return null;
  return {report,title:operationTitle(c,report),outcome:operationOutcome(report),closeout:dispatchCaseCloseout(c,report),
- participants:report.participatingIds.map(id=>({id,name:c.operators.find(o=>o.id===id)?.serviceName??c.operators.find(o=>o.id===id)?.callsign??'Personnel record unavailable',
- casualty:report.casualties.includes(id),deceased:report.deceasedIds?.includes(id)??false,leftBehind:report.leftBehindIds?.includes(id)??false})),
+ participants:report.participatingIds.map(id=>{
+  const active=c.operators.find(o=>o.id===id),person=active??c.personnelArchive?.find(o=>o.id===id);
+  const deceased=report.deceasedIds?.includes(id)??false,leftBehind=report.leftBehindIds?.includes(id)??false;
+  return {id,name:person?.serviceName??person?.callsign??'Personnel record unavailable',
+   historical:!active||active.status==='lost'||active.status==='retired'||deceased||leftBehind,
+   casualty:report.casualties.includes(id),deceased,leftBehind};
+ }),
  milestones:DISPATCH_CAREER_MILESTONES.filter(m=>report.dispatchProgression?.milestones.includes(m.id)),
  delivered:report.dispatchGrants??null,standing:report.dispatchCareer??null,
  evidence:report.intelRecovered??null};

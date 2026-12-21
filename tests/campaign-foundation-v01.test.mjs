@@ -44,12 +44,12 @@ test('C0.1 legacy campaigns retain equivalent data and no automatic migration',(
 });
 
 test('C0.1 mission rule overrides resolve against the actual accepted contract',()=>{
- const rules=createCampaignRules('custom',{intel:'true-blind',scale:'expanded'});
+ const rules=createCampaignRules('custom',{intel:'true-blind',scale:'large'});
  const state=newCampaign(512,rules);
  const job=state.contracts[0];
  const accepted=acceptContract(state,job.id);
  assert.deepEqual(campaignDeploymentSettings(accepted,job),{
-  intel:'true-blind',scale:'expanded'
+  intel:'true-blind',scale:'large'
  });
  assert.deepEqual(readCampaign(JSON.stringify(accepted)),accepted);
  assert.deepEqual(importCampaign(exportCampaign(accepted)),accepted);
@@ -70,15 +70,15 @@ test('C0.1 mission rule overrides resolve against the actual accepted contract',
 });
 
 test('C0.1 independently configurable intel and scale do not change contract data',()=>{
- const job={intel:'scouted',scale:'standard'};
+ const job={intel:'scouted',scale:'medium'};
  assert.deepEqual(campaignDeploymentSettings({rules:createCampaignRules('dispatch')},job),
-  {intel:'exterior-known',scale:'standard'});
+  {intel:'exterior-known',scale:'medium'});
  assert.deepEqual(campaignDeploymentSettings({rules:createCampaignRules('operations',{
-  intel:'floor-plan',scale:'standard'})},job),
-  {intel:'floor-plan',scale:'standard'});
+  intel:'floor-plan',scale:'medium'})},job),
+  {intel:'floor-plan',scale:'medium'});
  assert.deepEqual(campaignDeploymentSettings({rules:createCampaignRules('wasteland',{
-  intel:'exterior-known'})},job),{intel:'exterior-known',scale:'standard'});
- assert.deepEqual(job,{intel:'scouted',scale:'standard'});
+  intel:'exterior-known'})},job),{intel:'exterior-known',scale:'medium'});
+ assert.deepEqual(job,{intel:'scouted',scale:'medium'});
 });
 
 test('C0.1 invalid, unknown and future rule versions fail closed, without data loss',()=>{
@@ -86,8 +86,8 @@ test('C0.1 invalid, unknown and future rule versions fail closed, without data l
  for(const bad of [null,{},[],{...good,version:2},
   {...good,template:'unknown'}, {...good,loot:true},
   {...good,mission:{intel:'contract',scale:'huge'}},
-  {...good,mission:{intel:'full-view',scale:'standard'}},
-  {...good,mission:{intel:'contract',scale:'standard',gas:true}}]){
+  {...good,mission:{intel:'full-view',scale:'medium'}},
+  {...good,mission:{intel:'contract',scale:'medium',gas:true}}]){
   assert.equal(readCampaignRules(bad),null);
   assert.equal(readCampaign(JSON.stringify({...newCampaign(3),rules:bad})),null);
  }

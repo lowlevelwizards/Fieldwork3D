@@ -95,7 +95,7 @@ export function advanceOperationalContinuity(contracts:readonly Contract[],paren
  ...(!useObjective&&receipt?{receiptId:receipt.id,receiptKind:receipt.kind}:{})};
  if(!validOperationLink(link))return [...contracts];
  const seed=assignmentHash(parent.seed^0x698f4c13)||1;
- const base:Contract={id:childId(parent.id),seed,kind:def.missions[0]!,scale:'standard',region:parent.region,title:def.name,description:'',
+ const base:Contract={id:childId(parent.id),seed,kind:def.missions[0]!,scale:'medium',region:parent.region,title:def.name,description:'',
  risk:parent.risk,intel:'scouted',objectiveIntel:'approximate',reward:0,deadline:at+3,status:'available',followUpOf:parent.id,continuity:link};
  const authored=assignAuthoredCampaignContract(base,'operations',assignmentBand(operationsTier(career)),contracts,at,false,incidentId);
  return [...contracts,{...authored,description:authored.description+' '+operationalLinkReason(link)}];

@@ -35,13 +35,13 @@ export function pressureCaseShape(seed:number,band:CareerCaseBand,p?:CareerPress
  if(!p)return {scale:spec.scale,risk:spec.risk,reward:spec.reward};
  const size=encounterRng(seed,1152)(),risk=encounterRng(seed,1153)();
  if(p.version===2){
-  const scale:'standard'|'expanded'=p.depth===4||size<(band===4?.80:band===3?.55:.18)?'expanded':'standard';
+  const scale:'medium'|'large'=p.depth===4||size<(band===4?.80:band===3?.55:.18)?'large':'medium';
   const risk:2|3=p.depth>=3||band>=3?3:2;
   return {scale,risk,reward:spec.reward};
  }
- const scale: 'small'|'standard'|'expanded'=band===0?'small':band===1?size<.65?'small':'standard':
-  band===2?size<.25?'small':size<.93||p.tier===1?'standard':'expanded':
-  band===3?size<.55?'standard':'expanded':size<.25?'standard':'expanded';
+ const scale: 'small'|'medium'|'large'=band===0?'small':band===1?size<.65?'small':'medium':
+  band===2?size<.25?'small':size<.93||p.tier===1?'medium':'large':
+  band===3?size<.55?'medium':'large':size<.25?'medium':'large';
  const disclosedRisk:1|2|3=band<=1?1:band===2?risk<.20?1:2:band===3?risk<.35?2:3:3;
  return {scale,risk:disclosedRisk,reward:spec.reward};
 }

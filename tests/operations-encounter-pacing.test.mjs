@@ -51,7 +51,8 @@ test('new assignment pacing survives save/acceptance but legacy C1 offers stay l
 
 test('same-count Operations encounter uses more zones without losing objective or actors',()=>{
  const state=newOperationsCampaign(12,'western');
- const job=state.contracts.find(j=>j.seed===2934924068);
+ const job=state.contracts.find(j=>j.seed===3928667181);
+ assert.equal(job.scale,'small');
  const {operationsPacing,archetype,propertyPlanV1,...policy}=assignmentGeneration(job);
  const options={archetype,propertyPlanV1,electricalInfrastructure:true};
  const context={...policy,mission:job.kind,risk:job.risk,forceContext:'military',operationsOpposition:'eastern',
@@ -64,14 +65,14 @@ test('same-count Operations encounter uses more zones without losing objective o
  assert.deepEqual(auditSite(after).errors,[]);
 });
 
-test('a live Expanded veteran offer can add three without changing the map or objective',()=>{
+test('a live Large veteran offer can add three without changing the map or objective',()=>{
  const fresh=newOperationsCampaign(15,'western');
  const state={...fresh,day:42,operationsSuccessfulCount:32,command:{...fresh.command,tier:5}};
  const board={...state,contracts:createContracts(15,42,[],state.regionalPressure,false,state)};
  const accepted=acceptContract(board,'ct-42-1-1ee6746');
  assert.equal(accepted.activeContractId,'ct-42-1-1ee6746');
  const job=accepted.contracts.find(j=>j.id===accepted.activeContractId);
- assert.equal(job.scale,'expanded');
+ assert.equal(job.scale,'large');
  const {operationsPacing,archetype,propertyPlanV1,...policy}=assignmentGeneration(job);
  const context={...policy,mission:job.kind,risk:job.risk,forceContext:'military',operationsOpposition:'eastern',
   enableIncidentIntent:true,strictIncident:true};

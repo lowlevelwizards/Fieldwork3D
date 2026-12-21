@@ -65,7 +65,7 @@ function reachable(site:Site):boolean{
   routeCheckCache.set(key,valid);
   return valid;
 }
-export function applyArchetype(site:Site,seed:number,vehiclePlacement=false):Site{
+export function applyArchetype(site:Site,seed:number,vehiclePlacement=false,campaignLarge=false):Site{
   // An explicitly compiled building identity must not be overridden by the
   // seed during furnishing. Legacy callers without an identity still use
   // the original seed-selected default.
@@ -93,7 +93,7 @@ export function applyArchetype(site:Site,seed:number,vehiclePlacement=false):Sit
       {minX:0,minY:0,maxX:640,maxY:740}};
   };
   // Controlled rollout: keep standard maps fast and proven while sampling
-  // the new spatial grammar. Expanded sites always exercise semantic zoning.
+  // the new spatial grammar. Large sites always exercise semantic zoning.
   if(site.programLocked){
     const authored=new Map(site.rooms.filter(r=>r.kind==='room').map(r=>
       [r.id,r.purpose??'storage']));
@@ -101,7 +101,7 @@ export function applyArchetype(site:Site,seed:number,vehiclePlacement=false):Sit
     if(!reachable(candidate))throw Error('architectural grammar failed circulation audit');
     return candidate;
   }
-  const useZoning=site.scale==='expanded'||seed%3===2;
+  const useZoning=site.scale==='expanded'||campaignLarge||seed%3===2;
   const sorted=site.rooms.filter(r=>r.kind==='room').slice().sort(
     (a,b)=>(b.y+b.h/2)-(a.y+a.h/2)||
       (a.x+a.w/2)-(b.x+b.w/2));
