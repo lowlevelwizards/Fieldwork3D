@@ -161,7 +161,7 @@ export function alternateObservationRouteAllowed(index:AiSiteIndex,from:Pt,estim
  let previous=from,alternate=false;
  for(const point of route){
   for(const portal of index.portals){
-   if(!crossesDoorThreshold(previous,point,{...portal,open:false,openedAt:0}))continue;
+   if(!crossesDoorThreshold(previous,point,{id:portal.id,a:portal.a,b:portal.b,open:false,openedAt:0}))continue;
    if(portal.id===context.primary.id||portal.kind==='window')return false;
    if(context.exits.some(e=>e.id===portal.id))alternate=true;
   }
