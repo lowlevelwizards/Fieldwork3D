@@ -75,10 +75,12 @@ try{
    assert.equal(await history.getByText(/Raw spotting entry/).count(),0);
    const personOption=await history.getByLabel('Filter by operator').locator('option').filter({hasText:person}).first().getAttribute('value');
    await history.getByLabel('Filter by operator').selectOption(personOption);
-   assert.equal(await history.locator('.cxr-history-person').count(),1);
+   const filteredNames=await history.locator('.cxr-history-person summary strong').allTextContents();
+   assert.ok(filteredNames.length>0);assert.ok(filteredNames.every(name=>name===person));
    await history.getByRole('button',{name:'‹ Records'}).click();
    await page.locator('#campaign-tab-personnel').click();
-   await page.locator('.cxr-team [data-operator-id]').filter({visible:true}).first().click();
+   await page.getByRole('button',{name:/^Select .* · squad slot 1$/}).click();
+   await page.getByRole('button',{name:'Profile',exact:true}).click();
    await page.getByRole('tab',{name:'Profile',exact:true}).click();
    await page.getByRole('button',{name:'Personnel history',exact:true}).click();
    assert.notEqual(await history.getByLabel('Filter by operator').inputValue(),'');
