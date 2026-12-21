@@ -479,7 +479,7 @@ export type SquadPlanTransaction={
  interruptionsAfter?:Record<string,import('./breach-door-interruption.ts').InterruptedDoorPlan|null>;
 };
 /** Audio delivery is not the deduplicated 12-line narrative HUD history. */
-export type LiveSemanticAudioEvent={id:number;t:number;text:string};
+export type LiveSemanticAudioEvent={id:number;t:number;text:string;detail?:import('./breach-audio-event-cues.ts').AudioEventDetail};
 export type Session=Omit<TacticalState,'operators'> & {
   trainingHits?:Record<string,import('./training/training-targets.ts').TrainingTargetStrike>;
   /** L1.1 live electrical authority; absent in historical sessions. */
@@ -2055,10 +2055,11 @@ export function completeSceneHandover(s:Session,allowPaused=false):boolean{
   battleEvent(s,'objective',null,s.scenario.objective,'SCENE HANDED OVER');
   return true;
 }
-export function notify(s:Session,event:string){
+export function notify(s:Session,event:string,detail?:import('./breach-audio-event-cues.ts').AudioEventDetail){
   // Each emission is a distinct sound opportunity, even when the display
   // text is identical to the preceding narrative entry. Keep memory bounded.
-  s.semanticAudioEvents.push({id:s.nextSemanticAudioId++,t:s.seconds,text:event});
+  s.semanticAudioEvents.push({id:s.nextSemanticAudioId++,t:s.seconds,text:event,
+    ...(detail?{detail:{...detail,...(detail.p?{p:clone(detail.p)}:{})}}:{})});
   if(s.semanticAudioEvents.length>96)s.semanticAudioEvents.shift();
   if(s.events.at(-1)===event)return;
   s.events.push(event);if(s.events.length>12)s.events.shift();
@@ -2673,7 +2674,7 @@ function stepFlashbangs(s:Session,h:number){
     if(item==='smoke'){
       (s.smokeRegions??=[]).push({id:g.id,p:clone(g.to),age:0,ownerSide:g.ownerSide});
       battleEvent(s,'interaction',null,g.to,'SMOKE ACTIVE');
-      notify(s,throwableLabel(item)+' ACTIVE');
+      notify(s,throwableLabel(item)+' ACTIVE',{p:g.to});
       continue;
     }
     if(item==='frag'){
@@ -2706,7 +2707,7 @@ function stepFlashbangs(s:Session,h:number){
           severity:harm.down?'incapacitated':'injured',p:clone(c.p),source:'utility'});
         if(liveVisibility(s,c.p))notify(s,'CIVILIAN INJURED');
       }
-      notify(s,'FRAG EFFECT COMPLETE');continue;
+      notify(s,'FRAG EFFECT COMPLETE',{p:g.to});continue;
     }
     if(item!=='flashbang')continue;
     s.flashBursts.push({id:g.id,p:clone(g.to),age:0});
@@ -2725,7 +2726,7 @@ function stepFlashbangs(s:Session,h:number){
       a.aim=0;a.suppression=Math.max(a.suppression,.68);
       if(a.side==='red'){a.alert='cover';a.nav=[];}
     }
-    notify(s,'FLASH DETONATED');
+    notify(s,'FLASH DETONATED',{p:g.to});
   }
   s.grenades=active;
 }

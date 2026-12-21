@@ -1,3 +1,4 @@
+import type {Pt} from './breach-core.ts';
 import {readObjectiveNotice} from './breach-objective-notice.ts';
 
 /** Pure semantic cue selection for already-emitted tactical events.
@@ -9,42 +10,62 @@ export type LiveAudioCue={
   scale:number;
   fallback?:readonly [hz:number,seconds:number,noise?:boolean];
 };
-export function liveAudioCuesForEvent(event:string):LiveAudioCue[]{
+/** Optional committed outcome details disambiguate display text and retain
+ * the physical source at emission time. Old events remain readable. */
+export type AudioAction='furniture-push'|'window-open'|'window-close';
+export type AudioEventDetail={action?:AudioAction;p?:Pt};
+export function liveCueRadius(id:string):number{
+ return id==='combat.flash'||id==='combat.frag_effect'||id==='doors.breach_charge'?420:
+  id.startsWith('doors.')?265:id.startsWith('equipment.')?145:190;
+}
+export function liveAudioCuesForEvent(event:string,action?:AudioAction):LiveAudioCue[]{
   const cues:LiveAudioCue[]=[];
   const warning=hostileWarningCue(event);
   if(warning)cues.push({id:warning,scale:.65});
-  if(event.includes('OPENED')||event.includes('CLOSING'))
-    cues.push({id:event.includes('CLOSING')?'doors.close':'doors.open',
+  // One physical action family per event. Tool strikes are not kicks.
+  const tool=event.match(/(?:^| )(PRY|CUT|BREACH) · (FORCED OPEN|LATCH DAMAGED)$/);
+  if(action==='furniture-push')cues.push({id:'impacts.furniture_push',scale:.75});
+  else if(action==='window-close')cues.push({id:'doors.window_close',scale:.65});
+  else if(action==='window-open'||event.endsWith('OPENED WINDOW')||
+    event.endsWith('MOVED WINDOW'))
+    cues.push({id:'doors.window_open',scale:.65});
+  else if(tool){
+    cues.push({id:tool[1]==='PRY'?'doors.pry':tool[1]==='CUT'?'doors.cut':'doors.battering_ram',scale:1});
+    if(tool[2]==='FORCED OPEN')cues.push({id:'doors.forced_open',scale:.33});
+  }else if(event.endsWith(' PICK · UNLOCKED'))cues.push({id:'doors.unlock',scale:.45});
+  else if(event.endsWith(' WEDGE · SECURED'))cues.push({id:'doors.wedge',scale:.45});
+  else if(/ UNWEDGE · (RECOVERED|REMOVED \/ NO CARRY SPACE)$/.test(event))
+    cues.push({id:'doors.unwedge',scale:.45});
+  else if(/(?:^| )(OPENED|CLOSING)$/.test(event)||/ OPENED [^ ]+$/.test(event))
+    cues.push({id:event.endsWith('CLOSING')?'doors.close':'doors.open',
       scale:1,fallback:[160,.16]});
-  if(event.includes('KICK RESISTED')){
+  else if(event.endsWith('KICK RESISTED')){
     cues.push({id:'doors.kick',scale:1,fallback:[90,.25,true]});
     cues.push({id:'doors.kick_resisted',scale:.30});
-  }
-  if(event.includes('FORCED OPEN')){
+  }else if(event.endsWith('FORCED OPEN')){
     cues.push({id:'doors.kick',scale:1,fallback:[90,.25,true]});
     cues.push({id:'doors.forced_open',scale:.33});
-  }
-  if(event.includes('KICKED'))
+  }else if(/ KICKED(?:$| WIDER$| · FULL SWING$)/.test(event))
     cues.push({id:'doors.kick',scale:1,fallback:[90,.25,true]});
-  if(event.includes('FLASH DETONATED'))
+  else if(event.endsWith('FLASH DETONATED'))
     cues.push({id:'combat.flash',scale:1,fallback:[1350,.65,true]});
-  if(event.endsWith('LOCATION MARKED'))cues.push({id:'equipment.location_marked',scale:.45,fallback:[380,.08]});
-  if(event.includes(' INSPECTION · '))cues.push({id:'equipment.inspection_recorded',scale:.45,fallback:[520,.1]});
-  if(event.endsWith('UTILITY PREPARED'))cues.push({id:'equipment.utility_ready',scale:.5,fallback:[380,.08]});
-  if(event.endsWith('UTILITY COMPLETE'))cues.push({id:'equipment.utility_complete',scale:.65,fallback:[160,.16]});
-  if(event==='SMOKE ACTIVE')cues.push({id:'utility.smoke_active',scale:.5,fallback:[500,.32,true]});
-  if(event==='FRAG EFFECT COMPLETE')cues.push({id:'utility.frag_effect',scale:.65,fallback:[110,.2,true]});
-  if(event.includes('RELOADED'))
+  else if(event.endsWith('LOCATION MARKED'))cues.push({id:'equipment.location_marked',scale:.45});
+  else if(event.includes(' INSPECTION · ')||event.startsWith('INSPECTION · '))cues.push({id:'equipment.inspection_recorded',scale:.45});
+  else if(event.endsWith('UTILITY PREPARED'))cues.push({id:'equipment.utility_ready',scale:.5});
+  else if(event.endsWith('UTILITY COMPLETE'))cues.push({id:'doors.breach_charge',scale:.8});
+  else if(event==='SMOKE ACTIVE')cues.push({id:'combat.smoke_active',scale:.5});
+  else if(event==='FRAG EFFECT COMPLETE'||event==='FRAG EFFECT')cues.push({id:'combat.frag_effect',scale:.65});
+  else if(event.endsWith('RELOADED'))
     cues.push({id:'equipment.reload',scale:1,fallback:[280,.09]});
-  if(event.includes('FLASH OUT')||/(?:SMOKE|FRAG) OUT$/.test(event))
+  else if(/(?:^| )(FLASH|SMOKE|FRAG) OUT$/.test(event))
     cues.push({id:'equipment.flash_throw',scale:1,fallback:[420,.07]});
-  if(event.includes(' CHALLENGED '))
+  else if(event.includes(' CHALLENGED '))
     cues.push({id:'people.operator_contact',scale:.75,fallback:[320,.14]});
-  if(event.includes(' REFUSED CHALLENGE'))
+  else if(event.endsWith(' REFUSED CHALLENGE'))
     cues.push({id:'people.enemy_callout',scale:.55,fallback:[190,.12]});
-  if(event.includes(' PUSHED '))
+  else if(event.includes(' PUSHED '))
     cues.push({id:'combat.melee',scale:.75,fallback:[105,.12,true]});
-  if(event.includes('SURRENDERED'))
+  else if(/ SURRENDERED(?: AFTER CHALLENGE)?$/.test(event))
     cues.push({id:'people.surrender',scale:1,fallback:[210,.22]});
   return cues;
 }

@@ -42,27 +42,27 @@ const data:RawGroup[]=[
 select|Select operator;confirm|Confirm command;go|GO / execute;pause|Pause;warning|Warning;cancel|Cancel;back|Back;toggle|Toggle;tab|Switch tab;open_sheet|Open panel;close_sheet|Close panel;hover|Hover / focus;slider|Slider tick;error|Invalid action;success|Success;notification|Notification;save|Save;delete|Delete;undo|Undo;redo|Redo;zoom|Camera zoom;camera|Camera reset;intel|Intel mode;timer|Countdown tick
 `},
  {group:'orders',family:'ui',live:'waypoint,look,watch,wait,sync,stance,undo,redo',items:`
-waypoint|Add waypoint;move_node|Move waypoint;remove_node|Remove waypoint;route_draw|Draw route;look|Look direction;watch|Watch angle;release_watch|Release watch;wait|Wait order;sync|Sync order;stack|Stack ready;engage|Engage policy;return_fire|Return fire;suppress|Suppress;hold_fire|Hold fire;stance|Posture change;run|Run order;walk|Walk order;order_accepted|Order accepted;order_failed|Order rejected
+waypoint|Add waypoint;move_node|Move waypoint;remove_node|Remove waypoint;route_draw|Draw route;look|Look direction;watch|Watch angle;release_watch|Release watch;wait|Wait order;undo|Undo order;redo|Redo order;sync|Sync order;stack|Stack ready;engage|Engage policy;return_fire|Return fire;suppress|Suppress;hold_fire|Hold fire;stance|Posture change;run|Run order;walk|Walk order;order_accepted|Order accepted;order_failed|Order rejected
 `},
  {group:'movement',family:'step',live:'boot',items:`
 boot|Generic boot step;tile|Tile step;wood_floor|Wood floor step;concrete|Concrete step;carpet|Carpet step;metal_floor|Metal grating step;gravel|Gravel step;dirt|Dirt step;mud|Mud step;water_shallow|Shallow water step;glass_shards|Glass crunch;stairs|Stair step;sprint|Sprint step;crouch|Crouched footfall;shuffle|Shuffle / stack;turn|Pivot step;stop|Hard stop;land|Landing;vault|Vault / mantle;climb|Climb;gear_rattle|Running gear rattle;cloth|Clothing rustle;armor_shift|Armor shift;breath|Breathing
 `},
- {group:'equipment',family:'mechanism',live:'reload,flash_throw,flashlight_click',items:`
-reload|Reload cycle;mag_out|Magazine out;mag_in|Magazine seat;bolt_release|Bolt release;charging_handle|Charging handle;safety|Safety selector;dry_fire|Dry trigger;empty_click|Empty magazine click;weapon_raise|Weapon raise;weapon_lower|Weapon lower;weapon_swap|Weapon swap;flash_throw|Flashbang throw;flash_pin|Flash pin;flash_bounce|Flash bounce;radio_click|Radio PTT;radio_static|Radio static;med_kit|Medical kit;bandage|Bandage wrap;plate_impact|Armor strike;kit_pickup|Pick up equipment;rig_buckle|Buckle;zipper|Zipper;holster|Holster;flashlight_click|Weapon light switch;mag_drop|Dropped magazine;case_drop|Casing bounce
+ {group:'equipment',family:'mechanism',live:'reload,flash_throw,flashlight_click,location_marked,inspection_recorded,utility_ready',items:`
+reload|Reload cycle;mag_out|Magazine out;mag_in|Magazine seat;bolt_release|Bolt release;charging_handle|Charging handle;safety|Safety selector;dry_fire|Dry trigger;empty_click|Empty magazine click;weapon_raise|Weapon raise;weapon_lower|Weapon lower;weapon_swap|Weapon swap;flash_throw|Flashbang throw;flash_pin|Flash pin;flash_bounce|Flash bounce;radio_click|Radio PTT;radio_static|Radio static;med_kit|Medical kit;bandage|Bandage wrap;plate_impact|Armor strike;kit_pickup|Pick up equipment;rig_buckle|Buckle;zipper|Zipper;holster|Holster;flashlight_click|Weapon light switch;mag_drop|Dropped magazine;case_drop|Casing bounce;location_marked|Location marked;inspection_recorded|Inspection recorded;utility_ready|Charge prepared
 `},
  {group:'weapons',family:'shot',live:'smg,carbine,rifle,shotgun,smg_suppressed,carbine_suppressed,rifle_suppressed,shotgun_suppressed',items:`
 smg|SMG shot;carbine|Carbine shot;rifle|Rifle shot;shotgun|Shotgun blast;smg_suppressed|Suppressed SMG;carbine_suppressed|Suppressed carbine;rifle_suppressed|Suppressed rifle;shotgun_suppressed|Suppressed shotgun;pistol|Pistol shot;pistol_suppressed|Suppressed pistol;burst|Short burst;automatic|Automatic fire;distant_fire|Distant gunfire;indoor_tail|Indoor gunfire tail;outdoor_tail|Outdoor gunfire tail;ricochet|Ricochet;bullet_whiz|Bullet flyby;subsonic|Subsonic shot;shotgun_pump|Shotgun pump;bolt_cycle|Rifle bolt;mech_cycle|Action cycling;muzzle_pop|Muzzle pop
 `},
- {group:'impacts',family:'impact',live:'body_hit',items:`
-body_hit|Audible close impact;concrete|Concrete bullet impact;brick|Brick chip;drywall|Drywall impact;plaster|Plaster crumble;wood|Wood splinter;metal|Metal strike;glass|Glass hit;glass_break|Glass shatter;car_glass|Vehicle glass;tile|Tile break;dirt|Dirt strike;water|Water splash;armor|Ballistic armor impact;furniture|Furniture hit;debris|Falling debris;ricochet|Metal ricochet;bullet_thud|Low-frequency bullet impact
+ {group:'impacts',family:'impact',live:'body_hit,furniture_push',items:`
+body_hit|Audible close impact;concrete|Concrete bullet impact;brick|Brick chip;drywall|Drywall impact;plaster|Plaster crumble;wood|Wood splinter;metal|Metal strike;glass|Glass hit;glass_break|Glass shatter;car_glass|Vehicle glass;tile|Tile break;dirt|Dirt strike;water|Water splash;armor|Ballistic armor impact;furniture|Furniture hit;furniture_push|Furniture push;debris|Falling debris;ricochet|Metal ricochet;bullet_thud|Low-frequency bullet impact
 `},
- {group:'doors',family:'door',live:'open,close,kick_resisted,forced_open,kick',items:`
-open|Door open;close|Door close;creak|Door creak;handle|Handle turn;latch|Latch;unlock|Unlock;lock|Lock;hinge|Hinge squeak;kick|Door kick;kick_resisted|Failed door kick;forced_open|Force door open;battering_ram|Ram strike;breach_charge|Breaching charge;wood_break|Door wood fracture;metal_door|Heavy metal door;double_door|Double doors;glass_door|Glass door;window_open|Open window;window_break|Break window;wedge|Door wedge;door_bump|Body pushes door;door_slam|Door slam
+ {group:'doors',family:'door',live:'open,close,kick_resisted,forced_open,kick,window_open,window_close,battering_ram,pry,cut,unlock,wedge,unwedge,breach_charge',items:`
+open|Door open;close|Door close;creak|Door creak;handle|Handle turn;latch|Latch;unlock|Unlock;lock|Lock;hinge|Hinge squeak;kick|Door kick;kick_resisted|Failed door kick;forced_open|Force door open;battering_ram|Ram strike;breach_charge|Breaching charge;wood_break|Door wood fracture;metal_door|Heavy metal door;double_door|Double doors;glass_door|Glass door;window_open|Open window;window_close|Close window;pry|Pry door;cut|Cut fastener;unwedge|Remove wedge;window_break|Break window;wedge|Door wedge;door_bump|Body pushes door;door_slam|Door slam
 `},
- {group:'combat',family:'impact',live:'flash',items:`
-flash|Flashbang detonation;flash_out|Flashbang thrown;hit|Visible impact;injured|Injury grunt;heavy_wound|Heavy wound;incapacitated|Incapacitated;death|Death fall;melee|Melee shove;buttstroke|Weapon butt strike;stagger|Stagger;knockback|Knockback;body_fall|Body falls;helmet_hit|Helmet impact;suppression|Suppression near miss;stun|Stun reaction;recover|Recovery;casualty_drag|Drag casualty;revive|Medical intervention;blood_drop|Blood drip;spent_casing|Casing scatter
+ {group:'combat',family:'impact',live:'flash,melee,frag_effect,smoke_active',items:`
+flash|Flashbang detonation;frag_effect|Frag detonation;smoke_active|Smoke activation;flash_out|Flashbang thrown;hit|Visible impact;injured|Injury grunt;heavy_wound|Heavy wound;incapacitated|Incapacitated;death|Death fall;melee|Melee shove;buttstroke|Weapon butt strike;stagger|Stagger;knockback|Knockback;body_fall|Body falls;helmet_hit|Helmet impact;suppression|Suppression near miss;stun|Stun reaction;recover|Recovery;casualty_drag|Drag casualty;revive|Medical intervention;blood_drop|Blood drip;spent_casing|Casing scatter
 `},
- {group:'people',family:'voice',live:'surrender,enemy_callout,enemy_suspicious',items:`
+ {group:'people',family:'voice',live:'surrender,enemy_callout,enemy_suspicious,operator_contact',items:`
 surrender|Surrender cue;enemy_alert|Enemy alerted;enemy_suspicious|Suspicion;enemy_spot|Enemy spots operator;enemy_callout|Enemy callout;enemy_pain|Enemy pain;enemy_flee|Enemy flees;enemy_reloading|Enemy reload;enemy_search|Enemy searching;civilian_gasp|Civilian gasp;civilian_scream|Civilian scream;civilian_cry|Civilian distress;civilian_compliance|Civilian complies;civilian_restrained|Civilian restrained;civilian_release|Civilian released;operator_contact|Contact call;operator_clear|Room clear;operator_reloading|Reloading call;operator_injured|Operator wounded;operator_stack|Stack up;radio_report|Radio report
 `},
  {group:'environment',family:'ambient',items:`
@@ -84,7 +84,8 @@ const familyOverrides:Record<string,SoundFamily>={
  'doors.glass_door':'glass','doors.window_break':'glass','doors.wood_break':'wood',
  'impacts.glass':'glass','impacts.glass_break':'glass','impacts.car_glass':'glass',
  'impacts.wood':'wood','impacts.water':'water','impacts.ricochet':'metal',
- 'combat.flash':'blast','combat.flash_out':'mechanism','combat.injured':'voice',
+ 'combat.flash':'blast','combat.frag_effect':'blast','combat.smoke_active':'ambient',
+ 'doors.breach_charge':'blast','doors.cut':'metal','doors.pry':'metal','impacts.furniture_push':'wood','combat.flash_out':'mechanism','combat.injured':'voice',
  'combat.heavy_wound':'voice','combat.incapacitated':'voice','combat.death':'voice',
  'people.surrender':'voice','environment.alarm':'electronic',
  'environment.smoke_alarm':'electronic',

@@ -759,7 +759,9 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       }
       a.velocity=0;a.actionTimer+=dt;
       if(a.actionTimer<duration)return true;
-      notify(s,a.name+' PUSHED '+(o.fixture??'OBJECT'));
+      const text=a.name+' PUSHED '+(o.fixture??'OBJECT'),p={x:o.x,y:o.y};
+      notify(s,text,{action:'furniture-push',p});
+      battleEvent(s,'interaction',a,p,text,{action:'furniture-push'});
     }else if(kind==='window'){
       // A pane cannot swing shut through somebody currently occupying the
       // opening. Preserve this CLOSE order until their landing completes.
@@ -802,8 +804,10 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
          manipulateWindow(window,n.interaction==='open-window'?'open':'close')){
         s.objectRevision++;
         hear(s,{x:window.x,y:window.y},85,'window');
-        notify(s,a.name+' MOVED WINDOW');
-        battleEvent(s,'interaction',a,a.p,a.name+' MOVED WINDOW');
+        const action=n.interaction==='open-window'?'window-open':'window-close';
+        const p={x:window.x,y:window.y},text=a.name+' MOVED WINDOW';
+        notify(s,text,{action,p});
+        battleEvent(s,'interaction',a,p,text,{action,objectId:window.id});
       }else{
         failCurrentOrder(s,a,n,'WINDOW UNAVAILABLE');return true;
       }

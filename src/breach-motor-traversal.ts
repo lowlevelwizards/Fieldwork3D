@@ -167,8 +167,8 @@ export function prepareMotorTraversal(
         if(manipulateWindow(pane,'open')){
           s.objectRevision++;
           hooks.hear(s,{x:pane.x,y:pane.y},85,'window');
-          hooks.notify(s,a.name+' OPENED WINDOW');
-          hooks.battleEvent(s,'interaction',a,a.p,a.name+' OPENED WINDOW',
+          hooks.notify(s,a.name+' OPENED WINDOW',{action:'window-open',p:{x:pane.x,y:pane.y}});
+          hooks.battleEvent(s,'interaction',a,{x:pane.x,y:pane.y},a.name+' OPENED WINDOW',
             {action:'window-open',objectId:pane.id});
         }
         return true;

@@ -7,6 +7,8 @@ import {liveAudioCuesForEvent,unheardLiveAudioEvents,missionMilestoneForEvents}
   from '../src/breach-audio-event-cues.ts';
 import {newSession,notify} from '../src/breach-game.ts';
 import {MissionRecorder} from '../src/breach-replay.ts';
+import {defaultSoundPack,normalizeSoundPack,SOUND_BY_ID} from '../src/sound-catalog.ts';
+import {packPlaybackSettings,renderSound} from '../src/sound-synth.ts';
 
 class FakeButton extends EventTarget{
  constructor(){super();this.textContent='';this.attrs=new Map();}
@@ -201,3 +203,49 @@ test('suspended WebAudio consumes shot and event IDs without scheduling a delaye
 });
 
 
+
+test('committed interaction outcomes resolve to distinct registered audible cues',()=>{
+ const cases=[
+  ['DOOR-1 PRY · FORCED OPEN',undefined,['doors.pry','doors.forced_open']],
+  ['DOOR-1 CUT · LATCH DAMAGED',undefined,['doors.cut']],
+  ['DOOR-1 BREACH · FORCED OPEN',undefined,['doors.battering_ram','doors.forced_open']],
+  ['DOOR-1 PICK · UNLOCKED',undefined,['doors.unlock']],
+  ['DOOR-1 WEDGE · SECURED',undefined,['doors.wedge']],
+  ['DOOR-1 UNWEDGE · RECOVERED',undefined,['doors.unwedge']],
+  ['ROOK OPENED WINDOW',undefined,['doors.window_open']],
+  ['ROOK MOVED WINDOW','window-close',['doors.window_close']],
+  ['ROOK PUSHED DESK','furniture-push',['impacts.furniture_push']],
+  ['ROOK PUSHED GUARD',undefined,['combat.melee']],
+  ['ROOK CHALLENGED GUARD',undefined,['people.operator_contact']],
+  ['GUARD SURRENDERED AFTER CHALLENGE',undefined,['people.surrender']],
+  ['ROOK LOCATION MARKED',undefined,['equipment.location_marked']],
+  ['ROOK INSPECTION · CLEAR',undefined,['equipment.inspection_recorded']],
+  ['DOOR-1 UTILITY PREPARED',undefined,['equipment.utility_ready']],
+  ['DOOR-1 UTILITY COMPLETE',undefined,['doors.breach_charge']],
+  ['SMOKE ACTIVE',undefined,['combat.smoke_active']],
+  ['FRAG EFFECT COMPLETE',undefined,['combat.frag_effect']],
+  ['ROOK KICK RESISTED · CHECK ENTRY SIDE',undefined,[]]
+ ];
+ const pack=defaultSoundPack();
+ for(const [text,action,expected] of cases){
+  const actual=liveAudioCuesForEvent(text,action).map(c=>c.id);
+  assert.deepEqual(actual,expected,text);
+  for(const id of actual){
+   assert.equal(SOUND_BY_ID.get(id)?.status,'live',id);
+   const settings=packPlaybackSettings(pack,id);
+   assert.ok(settings,id);
+   const pcm=renderSound(id,settings,8000);
+   assert.ok(pcm.some(v=>Math.abs(v)>.001),id);
+  }
+ }
+ for(const id of ['orders.undo','orders.redo'])
+  assert.ok(packPlaybackSettings(pack,id),id);
+ const muted=normalizeSoundPack({version:1,choices:{'combat.melee':{enabled:false}}});
+ assert.equal(packPlaybackSettings(muted,'combat.melee'),null);
+});
+test('committed semantic event stores a snapshot of its actual source',()=>{
+ const s=newSession(0,98),p={x:12,y:34};
+ notify(s,'ROOK PUSHED DESK',{action:'furniture-push',p});
+ p.x=99;
+ assert.deepEqual(s.semanticAudioEvents.at(-1).detail,{action:'furniture-push',p:{x:12,y:34}});
+});
