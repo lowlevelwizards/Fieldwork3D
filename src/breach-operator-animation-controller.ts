@@ -127,7 +127,7 @@ import {selectedReloadPouchSlot,v4MagazineInHand,v4SelectedPouchVisible,v4Author
  from './breach-reload-v4-magazine-handoff.ts';
 import {buildWeaponSilhouette,clearWeaponSilhouette} from './breach-weapon-geometry.ts';
 import {buildWeaponAccessories} from './breach-weapon-accessories.ts';
-import {weaponLandmarks} from './breach-weapon-presentation.ts';
+import {hasShoulderStock,weaponLandmarks} from './breach-weapon-presentation.ts';
 import {resolveWeaponAssembly,sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {steepCarryDepth,weaponGrips,clampReach,shortStockSourceHandling,fitWeaponPose,liveShortStockPose,liveReadyCarryPose,type WeaponFit}
   from './breach-weapon-pose.ts';
@@ -1477,8 +1477,29 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       return arms.valid?{adjusted,arms}:undefined;
     };
     const previous=pathOwned&&handling==='short'?lastDisplayedCarry(r,p):null;
-    const accepted=resolve(beforeSolids)??(fit!==beforeSolids?resolve(fit):undefined)??
+    let accepted=resolve(beforeSolids)??(fit!==beforeSolids?resolve(fit):undefined)??
       resolve(authoredDestinationFit)??(previous?.handling==='short'?resolve(previous):undefined);
+    // The clearance selector already prefers a tuck. Recheck a small
+    // number of fitted options if the published chest rejected its sample.
+    // Prefer the same route, then the other authored route when available.
+    // These probes never relax reach, elbow, silhouette or person checks.
+    if(!accepted&&pathOwned&&placement.visualCompact&&placement.shortRoute&&
+       !placement.blocked&&placement.encountered&&placement.encountered!=='friendly'&&
+       aimLevel<.01&&!p.aiming&&p.threatRange==null){
+      const refit=(shortRoute:NonNullable<typeof placement.shortRoute>,compression:number)=>{
+        const candidate=fitWeaponPose({weapon:p.weapon,configuration:config,
+          handling:'short',shortFrom:placement.shortFrom,shortRoute,
+          shortCompression:compression,visualCompact:true,yaw:relativeYaw,recoil:0,aimBlend:0,
+          shoulderOffset:p.shoulderOffset,shoulderPullback:placement.shoulderPullback,armorPush:armor});
+        return resolve(candidate)??(clearPrimary?resolve(clearCarriedStock(candidate,clearPrimary)):undefined);
+      };
+      const depth=placement.compression, deeper=Math.min(1,depth+.12);
+      if(deeper>depth)accepted=refit(placement.shortRoute,deeper);
+      if(!accepted&&hasShoulderStock(config)){
+        const alternate=placement.shortRoute==='over'?'under':'over';
+        accepted=refit(alternate,depth)??(deeper>depth?refit(alternate,deeper):undefined);
+      }
+    }
     if(accepted){
       fit=beforeSolids=accepted.adjusted;
       compactArms=accepted.arms;

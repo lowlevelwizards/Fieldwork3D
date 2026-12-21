@@ -64,6 +64,7 @@ export function sampleHandlingTransition(
 type StationaryCarry={
  x:number;z:number;heading:number;bearing:number;posture:OperatorPose['posture'];
  intent:OperatorPose['handlingIntent'];desired:Handling|undefined;courtesy:boolean;
+ compactSince?:number;
 };
 const yawDifference=(a:number,b:number)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 type CarryBlendState={
@@ -220,8 +221,16 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
         held.desired===desired&&held.courtesy===courtesy&&
         Math.hypot(held.x-p.x,held.z-p.z)<.35&&yawDifference(held.heading,p.heading)<.045&&
         yawDifference(held.bearing,bearing)<.035&&path.valid(from)){
-       bridge.lastSeconds=p.seconds;bridge.lastVisualSeconds=visualSeconds;
-       return {fit:from,active:false,alpha:1,compact:previousCompact,bends:null,hands:null};
+       // A fallback can yield to a compact fit only after it remains
+       // valid across frames. Once tucked, other valid blocked carries
+       // do not pull a stationary actor back out of that tuck.
+       const betterCompact=!courtesy&&from.handling!=='short'&&compactTarget&&
+         !!placement?.visualCompact&&!placement.blocked&&path.valid(fit);
+       held.compactSince=betterCompact?(held.compactSince??visualSeconds):undefined;
+       if(held.compactSince===undefined||visualSeconds-held.compactSince<.10){
+         bridge.lastSeconds=p.seconds;bridge.lastVisualSeconds=visualSeconds;
+         return {fit:from,active:false,alpha:1,compact:previousCompact,bends:null,hands:null};
+       }
      }
      bridge.stationary=undefined;
      const target=fit;
