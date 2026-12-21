@@ -128,7 +128,7 @@ try {
    await page.locator('.cxr-career').waitFor();
    if(mode!=='dispatch'){
     await page.getByRole('tab',{name:'Command',exact:true}).click();
-    await page.locator('#career-workspace-progression-panel .campaign-command-progress').waitFor();
+    await page.locator('#career-workspace-progression-panel .cxr-record-command-next').waitFor();
    }
    assert.equal(await snapshot(),before,mode+' browse-only actions changed the save');
    await clickTab('Orders');

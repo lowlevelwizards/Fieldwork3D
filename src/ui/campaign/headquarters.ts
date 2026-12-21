@@ -1,8 +1,7 @@
 import {campaignDutyPolicy,personnelReadiness} from '../../campaign-personnel-readiness.ts';
 import {committedCampaignOrder,createCommittedOrder} from './committed-order.ts';
-import {commandReceiptLabel,commandProgress,commandConfidenceLabel} from '../../career-command-policy.ts';
-import {operationsSuccessful,operationsProgressLabel} from '../../operations-content-policy.ts';
-import {operationsForce,OPERATIONS_FORCES} from '../../operations-campaign-profile.ts';
+import {commandProgress} from '../../career-command-policy.ts';
+import {operationsSuccessful} from '../../operations-content-policy.ts';
 import {operationalLinkLabel} from '../../operations-continuity.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 import {incidentFundingLabel} from '../../dispatch-career-economy.ts';
@@ -41,26 +40,6 @@ function createHeadquartersLayout(){
  };
  return {root,primary,links,support,row,action,heading};
 }
-export function createOperationsCommandSummary(c:CampaignState){
- const conventional=operationsForce(c);
- const commandSummary=node('div','campaign-overview-command');
- if(conventional){
-  commandSummary.append(node('p','campaign-note',OPERATIONS_FORCES[conventional].label.toUpperCase()+' · '+(c.command?'TIER '+c.command.tier+' · '+commandProgress(c.command,operationsSuccessful(c)).current.label:operationsProgressLabel(c))));
-  if(c.command){
-   const p=commandProgress(c.command,operationsSuccessful(c)),progress=node('details','campaign-command-progress');
-   progress.append(node('summary','','COMMAND · '+commandConfidenceLabel(p.confidence).toUpperCase()+' · '+p.confidence+'/100'));
-   if(p.next)progress.append(node('p','campaign-note','NEXT AUTHORIZATION · '+p.next.label),
-    node('p','campaign-note','MERIT '+p.merit+'/'+p.next.merit+' · SERVICE '+p.successful+'/'+p.next.successful+' · CONFIDENCE '+p.confidence+'/'+p.next.standing),
-    node('p','campaign-note',p.next.deployment+' FIELD / '+p.next.roster+' ROSTER CAPACITY'));
-   else progress.append(node('p','campaign-note','All equipment tiers authorized.'));
-   if(p.underReview)progress.append(node('p','campaign-note','New authorizations paused. Earn confidence through successful operations; existing capabilities retained.'));
-   const latest=c.history.at(-1)?.commandReceipt;
-   if(latest)progress.append(node('p','campaign-note',commandReceiptLabel(latest)));
-   commandSummary.append(progress);
-  }
- }
- return commandSummary.childElementCount?commandSummary:null;
-}
 function teamReadiness(c:CampaignState){
  const counts={fit:0,restricted:0,unavailable:0},policy=campaignDutyPolicy(c);
  for(const id of c.squadIds){
@@ -69,13 +48,6 @@ function teamReadiness(c:CampaignState){
  }
  return {counts,label:c.squadIds.length?[counts.fit+' ready',counts.restricted?counts.restricted+' restricted':'',counts.unavailable?counts.unavailable+' unavailable':''].filter(Boolean).join(' · '):'No operators assigned'};
 }
-const addRequirement=(parent:HTMLElement,label:string,value:number,goal:number)=>{
- const met=value>=goal;
- const row=node('li','cxr-unlock-requirement');row.dataset.met=String(met);
- const mark=node('span','',met?'✓':'○');mark.setAttribute('aria-hidden','true');
- const status=met?value+' / '+goal+' · Met':value+' / '+goal;
- row.append(mark,node('span','',label),node('span','',status));parent.append(row);
-};
 function createNextCommandUnlock(c:CampaignState,open:()=>void){
  if(!c.command)return null;
  const p=commandProgress(c.command,operationsSuccessful(c)),next=p.next;
@@ -83,13 +55,12 @@ function createNextCommandUnlock(c:CampaignState,open:()=>void){
  panel.append(node('div','cxr-hq-kicker',next?'Next unlock':'Progression'),
   node('h2','cxr-unlock-title',next?.label??'All equipment tiers authorized'));
  if(next){
-  const requirements=node('ul','cxr-unlock-requirements');
-  addRequirement(requirements,'Merit',p.merit,next.merit);
-  addRequirement(requirements,'Successful operations',p.successful,next.successful);
-  addRequirement(requirements,'Command confidence',p.confidence,next.standing);
-  panel.append(requirements);
-  const changes=[next.deployment>p.current.deployment?next.deployment+' deployment slots':'',next.roster>p.current.roster?next.roster+' roster slots':''].filter(Boolean);
-  if(changes.length)panel.append(node('p','cxr-hq-description',changes.join(' · ')));
+  const missing=[
+   p.merit<next.merit?next.merit-p.merit+' Merit':'',
+   p.successful<next.successful?next.successful-p.successful+' successful '+(next.successful-p.successful===1?'operation':'operations'):'',
+   p.confidence<next.standing?next.standing-p.confidence+' confidence points':''
+  ].filter(Boolean);
+  panel.append(node('p','cxr-hq-description',missing.length?'Still needed · '+missing.join(' · '):'Requirements met · complete a qualifying operation'));
  }
  if(p.underReview)panel.append(node('p','cxr-hq-description','New authorizations are paused while command confidence is under review.'));
  panel.append(button('View command progression ›',open,'cxr-hq-text-action'));return panel;
@@ -128,6 +99,13 @@ export function createOperationsHeadquarters(c:CampaignState,actions:Headquarter
  if(command)support.append(command);
  root.append(accepted?createCommittedOrder(c,accepted,actions.resume):primary,links,support);return root;
 }
+const addRequirement=(parent:HTMLElement,label:string,value:number,goal:number)=>{
+ const met=value>=goal;
+ const row=node('li','cxr-unlock-requirement');row.dataset.met=String(met);
+ const mark=node('span','',met?'✓':'○');mark.setAttribute('aria-hidden','true');
+ const status=met?value+' / '+goal+' · Met':value+' / '+goal;
+ row.append(mark,node('span','',label),node('span','',status));parent.append(row);
+};
 export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersActions){
  const p=projectHeadquarters(c);if(!p)throw Error('Department Career HQ requires a valid career');
  const {root,primary,links,support,row,action,heading}=createHeadquartersLayout();

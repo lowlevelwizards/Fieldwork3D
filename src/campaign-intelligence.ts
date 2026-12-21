@@ -151,7 +151,7 @@ export function analyzeHistoricalIntel(facts:readonly HistoricalIntelFact[]){
   row.sources.add(fact.sourceCaseId);row.receipts.add(key(fact.sourceCaseId,fact.receiptId));
   groups.set(signature,row);
  }
- return [...groups.values()].map(({fact,sources,receipts})=>({fact,sourceOperations:sources.size,records:receipts.size}));
+ return [...groups.values()].map(({fact,sources,receipts})=>({fact,sourceOperations:sources.size,records:receipts.size,sourceCaseIds:[...sources]}));
 }
 export type HistoricalIntelReport=Readonly<{
  id:string;source:'records';confidence:ClaimConfidence;freshness:'historical';
@@ -177,6 +177,7 @@ export function historicalIntelReports(facts:readonly HistoricalIntelFact[],limi
 export type OrganizationHistory=Readonly<{
  id:OppositionOrganizationId;label:string;latestDay:number;records:number;
  sourceOperations:number;lineages:number;reports:HistoricalIntelReport[];
+ entries:{fact:HistoricalIntelFact;sourceOperations:number;records:number;sourceCaseIds:string[]}[];
 }>;
 export function organizationHistoricalIntel(c:CampaignState):OrganizationHistory[]{
  if(!operationsForce(c))return [];
@@ -190,7 +191,7 @@ export function organizationHistoricalIntel(c:CampaignState):OrganizationHistory
  return [...byOrganization].map(([id,facts])=>({
   id,label:oppositionOrganization(id)!.label,latestDay:facts[0]!.recordedDay!,
   records:facts.length,sourceOperations:new Set(facts.map(f=>f.sourceCaseId)).size,
-  lineages:new Set(facts.map(f=>f.scopeId)).size,reports:historicalIntelReports(facts)
+  lineages:new Set(facts.map(f=>f.scopeId)).size,reports:historicalIntelReports(facts),entries:analyzeHistoricalIntel(facts)
  })).sort((a,b)=>b.latestDay-a.latestDay||a.label.localeCompare(b.label));
 }
 export function historicalIntelNotes(facts:readonly HistoricalIntelFact[],limit=4):string[]{
