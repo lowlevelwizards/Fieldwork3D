@@ -13,7 +13,7 @@ import {advanceNpcMorale,witnessShock,countNearbyEnemyAllies,countRecentlySeenTh
 import {commitSuspectSurrender,suspectMoraleContext} from './breach-suspect-compliance.ts';
 import {confirmedSight} from './breach-visual-perception.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
-import {attemptNpcWithdrawal} from './breach-ai-task-state.ts';
+import {requestNpcWithdrawal,interruptUnavailableNpc} from './breach-ai-task-state.ts';
 import {advanceSurrenderOpportunity,canAttemptSuspectEscape,
  suspectIsSupervised} from './breach-suspect-opportunity.ts';
 import {physicalFollowGoal,physicalFollowerSeparated}
@@ -32,7 +32,6 @@ export type ActorSimulationPhasePort={
  battleEvent:(s:Session,kind:BattleEvent['kind'],actor:TeamActor|null,
    p:Pt,text:string,meta?:BattleEvent['meta'])=>void;
  unobstructed:(from:Pt,to:Pt,s:Session,lowBlocks:boolean)=>boolean;
- defensivePosition:(a:TeamActor,threat:Pt,s:Session,purpose?:'observe'|'shelter')=>Pt|null;
  decideEnemy:(s:Session,a:TeamActor,h:number)=>void;
  /** Existing actor motor is the ONLY physical executor for surrendered followers. */
  runCustody:(s:Session,a:TeamActor,goal:Pt,h:number)=>void;
@@ -103,7 +102,7 @@ export function advanceSimulationActors(s:Session,h:number,
       if(resolve==='withdraw'&&a.alert!=='retreat'&&s.seconds>=(a.withdrawRetryAt??0)){
         const threat=a.contact??a.heard??a.watch;
         if(threat){
-          attemptNpcWithdrawal(a,s.seconds,()=>port.defensivePosition(a,threat,s,'shelter'));
+          requestNpcWithdrawal(a,threat,s.seconds,'morale');
         }
       }
       if(resolve==='surrender')
@@ -115,6 +114,7 @@ export function advanceSimulationActors(s:Session,h:number,
     // TeamActor. Advance only explicit restraint custody through the existing
     // 60 Hz motor, never hostile AI or a second follower controller.
     if(a.side==='red'&&a.health>0&&a.surrendered){
+      interruptUnavailableNpc(s,a,'surrendered');
       // Surrendered suspects can walk hands-up before restraint. The
       // existing custody motor remains their sole movement authority.
       // Unrestrained followers can break away when no longer supervised.
@@ -158,7 +158,7 @@ export function advanceSimulationActors(s:Session,h:number,
       });
       continue;
     }
-    if(!activeCombatant(a))continue;
+    if(!activeCombatant(a)){if(a.side==='red')interruptUnavailableNpc(s,a,'incapacitated');continue;}
     if((a.doorStunUntil??0)>s.seconds){
       // Retain authored orders; no movement or firing while physically stunned.
       a.velocity=0;a.motorPause='contact';

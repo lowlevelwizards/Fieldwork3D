@@ -88,7 +88,7 @@ test('D2.6.3 no-clone collision arbitration matches original exact algorithm',()
 });
 test('D2.6.2 no LOS never builds expensive scene light field',()=>{
  const a={id:'blue',side:'blue',health:4,p:{x:0,y:0},heading:0,
-  velocity:0,posture:'stand',awareness:{visualProgress:{red:1}}};
+  velocity:0,posture:'stand',plan:[],awareness:{visualProgress:{red:1}}};
  const b={id:'red',side:'red',health:4,p:{x:5,y:0},heading:0,
   velocity:0,posture:'stand',awareness:{visualProgress:{blue:1}}};
  const s={operators:[a,b],seconds:2,

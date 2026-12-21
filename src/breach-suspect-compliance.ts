@@ -11,7 +11,7 @@ import {challengeResolve,countNearbyEnemyAllies,countRecentlySeenThreats,type Mo
 import {confirmedSight} from './breach-visual-perception.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {angleDifference,targetAngle} from './breach-plan.ts';
-import {clearNpcTasks} from './breach-ai-task-state.ts';
+import {clearNpcTasks,interruptUnavailableNpc} from './breach-ai-task-state.ts';
 import {segmentsCross,type Pt} from './breach-core.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 
@@ -120,7 +120,7 @@ export function commitSuspectSurrender(
  target.velocity=0;target.nav=[];target.plan=[];
  target.reload=0;target.reloadMode=null;target.secondaryReload=null;
  target.aim=0;target.targetId=null;target.combatChoice=null;
- target.intent=null;clearNpcTasks(target);
+ interruptUnavailableNpc(s,target,'surrendered');target.intent=null;clearNpcTasks(target);
  target.suspectEscapeMode=null;target.suspectEscapeGoal=null;
  target.suspectEscapeWeaponId=null;target.suspectEscapeStartedAt=-100;
  target.suspectEscapeCooldownUntil=s.seconds+3;

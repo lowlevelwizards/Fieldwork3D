@@ -63,9 +63,14 @@ jobs:
             --progress --route-transitions \
             --trace-actor=rook --trace-mode=authored \
             > "$RUNNER_TEMP/retail.json"
+          node --experimental-strip-types scripts/audit-r7-squad-execution.mjs 11 2700 \
+            --site-index=3 --audit-seed=5412896 --audit-scale=small \
+            --audit-site-fixture=scripts/fixtures/d3-retail-5412896.json \
+            --progress --route-transitions --trace-actor=rook --trace-mode=authored \
+            > "$RUNNER_TEMP/retail-archived.json"
           node scripts/verification/ci-d3-physical-truth.mjs \
             "$RUNNER_TEMP/release45.json" "$RUNNER_TEMP/frozen22.json" \
-            "$RUNNER_TEMP/court.json" "$RUNNER_TEMP/retail.json"
+            "$RUNNER_TEMP/court.json" "$RUNNER_TEMP/retail-archived.json" "$RUNNER_TEMP/retail.json"
       - name: Diagnose failed physical gate against unchanged PR base
         if: ${{ failure() && github.event_name == 'pull_request' }}
         env:

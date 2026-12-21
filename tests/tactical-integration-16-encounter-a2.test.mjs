@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chooseAiIntent} from '../src/breach-ai-policy.ts';
 import {chooseCombatAction} from '../src/breach-ai-combat.ts';
 import {settledEnemyPosture} from '../src/breach-ai-posture.ts';
 import {chooseEncounterProfile} from '../src/worldgen/encounter-profiles.ts';
@@ -10,15 +9,15 @@ import {clearOfInsertion} from '../src/worldgen/encounter-spawn-safety.ts';
 import {activateSite,passable} from '../src/breach-core.ts';
 
 test('A4 enemy temperament changes resolve thresholds, not observation rules',()=>{
- const state={visible:true,hasBelief:false,recentSound:false,
+ const state={visible:true,remembered:false,laneClear:true,ammunition:10,
   suppression:.62,morale:.57};
- assert.equal(chooseAiIntent(null,{...state,temperament:'cautious'},3).kind,'withdraw');
- assert.equal(chooseAiIntent(null,{...state,temperament:'aggressor'},3).kind,'engage');
+ assert.equal(chooseCombatAction({...state,temperament:'cautious'}),'withdraw');
+ assert.equal(chooseCombatAction({...state,temperament:'aggressor'}),'engage');
  assert.equal(chooseCombatAction({visible:false,remembered:true,
   laneClear:true,ammunition:10,suppression:0,morale:1,
   temperament:'aggressor'}),'investigate');
- const unseen={...state,visible:false,hasBelief:false,recentSound:false};
- assert.notEqual(chooseAiIntent(null,{...unseen,temperament:'guard'},3).kind,'engage');
+ const unseen={...state,visible:false};
+ assert.notEqual(chooseCombatAction({...unseen,temperament:'guard'}),'engage');
 });
 test('A5 enemy stand/crouch cannot flicker but legal muzzle can instantly stand',()=>{
  assert.equal(settledEnemyPosture('crouch','stand',3,2.8),'crouch');

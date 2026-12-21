@@ -27,16 +27,29 @@ export function coldSweptDoorWaypointJoin(
     distance(from,goal)<30)return [];
  const join=original[0];
  const span=distance(from,join);
- if(span<14||span>145||distance(join,goal)<18)return [];
+ // A cold, observed repeat may join a long corridor, but never browse the
+ // whole plan. Keep the candidate and verification distance bounded.
+ if(span<14||span>250||distance(join,goal)<18)return [];
  const costLimit=span*2.35+38;
  const accepts=(prefix:readonly Pt[],tail:readonly Pt[]):Pt[]=>{
   if(!tail.length||distance(tail[tail.length-1],join)>3)return [];
-  if(!fullBodyMotorRouteClear(from,[...prefix,...tail],
-    sweep,costLimit))return [];
+  // One coarse route node can span a long open corridor. Normalize
+  // those legs before the existing 120-unit microstride verifier instead
+  // of discarding an otherwise valid join or bypassing the verifier.
+  let at=from,traveled=0;
+  const bounded:Pt[]=[];
+  for(const end of [...prefix,...tail]){
+   const leg=distance(at,end);
+   if(!Number.isFinite(leg)||(traveled+=leg)>costLimit)return [];
+   const pieces=Math.max(1,Math.ceil(leg/96));
+   for(let i=1;i<=pieces;i++)bounded.push({
+    x:at.x+(end.x-at.x)*i/pieces,y:at.y+(end.y-at.y)*i/pieces});
+   at=end;
+  }
+  if(!fullBodyMotorRouteClear(from,bounded,sweep,costLimit))return [];
   // Avoid copying/validating the old tail: this route does not grant
   // clearance through any future still-closed door.
-  return [...prefix.map(clone),...tail.map(clone),
-    ...original.slice(1).map(clone)];
+  return [...bounded,...original.slice(1).map(clone)];
  };
  const direct=accepts([],search(from,join));
  if(direct.length)return direct;

@@ -4,7 +4,7 @@
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import type {Session,TeamActor} from './breach-game.ts';
 import {bestBelief} from './breach-awareness.ts';
-import {chooseAiIntent,hasRecentSound} from './breach-ai-policy.ts';
+import {hasRecentSound} from './breach-ai-policy.ts';
 import {chooseCombatAction} from './breach-ai-combat.ts';
 import {directionalCoverFrom} from './breach-cover-direction.ts';
 import {settledEnemyPosture} from './breach-ai-posture.ts';
@@ -20,10 +20,6 @@ export function reconcileEnemyIntent(s:Session,a:TeamActor,visibleCount:number):
   if(visibleCount===0)a.combatChoice=chooseCombatAction({
     visible:false,remembered:!!belief,ammunition:a.magazine,
     laneClear:false,suppression:a.suppression,morale:a.morale,temperament:a.personality});
-  a.intent=chooseAiIntent(a.intent,{
-    visible:visibleCount>0,hasBelief:!!belief,recentSound:recentNoise,
-    suppression:a.suppression,morale:a.morale,
-    temperament:a.personality},s.seconds);
   if(visibleCount===0){
     // The controller owns an active search destination. A remembered
     // estimate is evidence, not an instruction to restart that search.
@@ -33,9 +29,11 @@ export function reconcileEnemyIntent(s:Session,a:TeamActor,visibleCount:number):
     // While committed to a validated route, keep its destination rather
     // than replacing it with the earlier uncertain estimate each tick.
     if(a.alert==='investigating'&&a.contact&&a.nav.length)return;
-    if(belief&&belief.lastAt>=s.seconds-24)
-      a.contact={...belief.estimate};
-    else if(!recentNoise){
+    if(belief&&belief.lastAt>=s.seconds-24){
+      // A committed defensive job owns its focus. Not replacing its focus
+      // does not mean the evidence has expired.
+      if(a.alert!=='cover'&&a.alert!=='retreat')a.contact={...belief.estimate};
+    }else if(!recentNoise){
       a.contact=null;a.heard=null;a.contacted=false;
       if(a.alert==='investigating')a.alert='idle';
       // Defensive postures may linger after contact, but cease indefinite

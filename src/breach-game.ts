@@ -243,6 +243,10 @@ export type TeamActor=Operator & {
   coordinationRole:GroupRole|null;coordinationUntil:number;
   coordinationReportId?:number;coordinationPending?:boolean;coordinationOwnsDefense?:boolean;
   coordinationCandidates?:Pt[];
+  /** A heard report is a proposal, never a movement or watch order. */
+  pendingNpcWithdrawal?:{threat:Pt;at:number;reason:'morale'|'challenge'};
+  pendingNpcSound?:import('./breach-sound-evidence.ts').HeardEvidence;
+  pendingNpcReport?:{id:number;at:number;estimate:Pt;uncertainty:number;role:GroupRole};
   withdrawRetryAt?:number;
   lastMoraleEventAt:number;
   searchOrigin:Pt|null;searchQueue:Pt[];searchPauseUntil:number;
@@ -1512,15 +1516,36 @@ export function planSquadEntry(s:Session,doorId:string,
  // A squeeze is legal THROUGH the doorway, but not as a terminal
  // clearing footprint. Repair generated candidates only inside the
  // bounded original sector; preserve separate operator assignments.
- const candidateLanes=entryLanes(door,start,alive.length,
-   p=>intelPassable(p,s.intel,SQUEEZE_RADIUS),reachable);
  const standing=(p:Pt,index:number)=>intelPassable(p,s.intel,OPERATOR_RADIUS)&&
    pointToSegment(p,knownLeaf)>=OPERATOR_RADIUS+1&&reachable(index,p);
- const corrected=candidateLanes.length===alive.length?
-   settleKnownEntryLandings(door,candidateLanes,standing):null;
- const slots=corrected??entryLanes(door,start,alive.length,
-   p=>intelPassable(p,s.intel,OPERATOR_RADIUS)&&
-     pointToSegment(p,knownLeaf)>=OPERATOR_RADIUS+1,reachable);
+ const center=doorCenter(door);
+ // Prefer landings clear of a nearby, known adjacent door's final open
+ // leaf. The lane may become obstructed during ordinary movement even
+ // when the selected entry door is the only door in the authored order.
+ // Unknown geometry never takes part in planning; real clearance and
+ // the existing physical alternate landing still own execution.
+ const adjacentRestingLeaves=s.doors.filter(other=>other!==door&&
+   d(doorCenter(other),center)<=180&&doorKnown(s.intel,other.id)&&
+   (other.kind===undefined||other.kind==='hinged')).map(other=>
+     doorLeafSegment({...other,openFraction:PUSHED_OPEN_LIMIT}));
+ const clearRestingLeaf=(p:Pt)=>adjacentRestingLeaves.every(leaf=>
+   pointToSegment(p,leaf)>=OPERATOR_RADIUS+1);
+ const laneSet=(avoidRestingLeaves:boolean)=>{
+  const predictsClear=(p:Pt)=>!avoidRestingLeaves||clearRestingLeaf(p);
+  const candidate=entryLanes(door,start,alive.length,p=>
+    predictsClear(p)&&intelPassable(p,s.intel,SQUEEZE_RADIUS),reachable);
+  const corrected=candidate.length===alive.length?
+    settleKnownEntryLandings(door,candidate,(p,index)=>
+      predictsClear(p)&&standing(p,index)):null;
+  return corrected??entryLanes(door,start,alive.length,p=>
+    predictsClear(p)&&intelPassable(p,s.intel,OPERATOR_RADIUS)&&
+      pointToSegment(p,knownLeaf)>=OPERATOR_RADIUS+1,reachable);
+ };
+ let slots=laneSet(false);
+ if(slots.some(slot=>!clearRestingLeaf(slot.point))){
+  const alternative=laneSet(true);
+  if(alternative.length===alive.length)slots=alternative;
+ }
  if(slots.length!==alive.length){
   notify(s,'SQUAD ENTRY BLOCKED · NO DISTINCT REACHABLE INTERIOR LANES');
   return false;
@@ -2210,8 +2235,7 @@ const runOrders=createOrderExecutor({
  approach,
  advanceTraversal:(a,s,dt)=>advanceMotorTraversal(a,s,dt,motorHooks),
  notify,hear,battleEvent,inSight,liveVisibility,pairedLeaves,
- movePhysicalProp,beginReload,
- defensivePosition:(a,from,s,purpose)=>runEnemyAi.defensivePosition(a,from,s,purpose)
+ movePhysicalProp,beginReload
 });
 /** Single enemy decision port; execution continues on the existing 60 Hz clock. */
 /** Shared physical combat authority for both players and enemy AI. */
@@ -2759,7 +2783,6 @@ export function movePhysicalProp(s:Session,index:number,to:Pt):boolean{
  * this facade only provides session-specific AI and order services. */
 const actorSimulationPhasePort:ActorSimulationPhasePort={
  notify,battleEvent,unobstructed,
- defensivePosition:(a,threat,s,purpose)=>runEnemyAi.defensivePosition(a,threat,s,purpose),
  decideEnemy:(s,a,h)=>runEnemyAi.decide(s,a,h),
  runCustody:(s,a,goal,h)=>{approach(a,goal,h,s,.80);},
  runFriendly:runOrders

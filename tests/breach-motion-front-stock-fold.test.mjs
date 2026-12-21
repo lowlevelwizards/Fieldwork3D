@@ -150,16 +150,19 @@ test('short-stock and run keep both elbows forward/down without stretching',()=>
 test('classic weapons use a compact support grip on the same rigid gun',()=>{
  for(const weapon of ['carbine','smg','rifle','shotgun']){
   const fit=fitWeaponPose({weapon,handling:'short',yaw:0,recoil:0});
-  const grip=weaponGrips(weapon,undefined,'ready');
+  const grip=weaponGrips(weapon,undefined,'short');
+  const ready=weaponGrips(weapon,undefined,'ready');
+  assert.ok(grip.supportX<ready.supportX,weapon+' compact socket is not inset');
   const p=V(grip.supportX*grip.lengthScale,grip.supportY,-1.6)
     .applyEuler(fit.rotation).add(fit.origin);
   assert.ok(fit.support.distanceTo(p)<1e-6,weapon+' wrist detached');
-  // Real support sockets stay on each physical handguard. The operator's
-  // authored wrist target follows that actual socket (with at most the
-  // transferred 3-unit manual offset), rather than making up an attachment
-  // behind the receiver just to satisfy the abandoned short-stock solver.
+  // The authored transfer uses the fore-end reference; live compression
+  // slides the hand inward on the same rigid assembly. Check each against
+  // its own contact so the test does not require the two sockets to coincide.
+  const reference=V(ready.supportX*ready.lengthScale,ready.supportY,-1.6)
+    .applyEuler(fit.rotation).add(fit.origin);
   const pose=liveShortStockPose(weapon);
-  assert.ok(V(...pose.targets.supportHand).distanceTo(fit.support)<=3.001,
-   weapon+' authored hand is too far from its actual gun grip');
+  assert.ok(V(...pose.targets.supportHand).distanceTo(reference)<=3.001,
+   weapon+' authored hand is too far from its fore-end reference');
  }
 });

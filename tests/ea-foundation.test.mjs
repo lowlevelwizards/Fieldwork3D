@@ -42,6 +42,12 @@ test('EA1 only eligible group members receive a semantic warning task',()=>{
   estimate:point(sender.p.x+25,sender.p.y),uncertainty:35,deliveredTo:[]};
  s.reports=[report];controller.distributeReports(s);
  assert.deepEqual(report.deliveredTo,[member.id]);
+ // Delivery must not mutate the live commitment or its route.
+ assert.equal(member.coordinationRole,null);
+ assert.deepEqual(member.searchOrigin,point(1,1));
+ assert.deepEqual(member.searchQueue,[point(2,2)]);
+ assert.equal(member.pendingNpcReport.role,'investigate');
+ controller.decide(s,member,1/60);
  assert.equal(member.coordinationRole,'investigate');
  assert.equal(member.searchOrigin,null);
  assert.deepEqual(member.searchQueue,[]);
@@ -273,7 +279,7 @@ test('Step 4: expired observations remain in memory but no longer authorize a ta
  addObservation(a.awareness,{id:'stale',observerId:a.id,subjectId:'observed',
  source:'visual',kind:'contact',at:1,estimate:point(20,20),uncertainty:0});
  reconcileEnemyIntent(s,a,0);
- assert.equal(a.intent.kind,'watch');assert.equal(a.combatChoice,'hold');
+ assert.equal(a.intent,null);assert.equal(a.combatChoice,'hold');
  assert.equal(a.contact,null);assert.ok(bestBelief(a.awareness));
 });
 test('Step 4: existing curiosity traits vary approach tempo within a modest deterministic range',()=>{

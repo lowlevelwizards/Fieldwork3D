@@ -26,6 +26,7 @@ import {chooseDefense,chooseFiringDefense,watchPoint,suspectedApproach,probeInve
 import {scanEnemyVisualEvidence} from './breach-ai-visual-evidence.ts';
 import {scanEnemySoundEvidence} from './breach-ai-acoustic-perception.ts';
 import {npcSoundResponse} from './breach-ai-identity.ts';
+import {soundPriority} from './breach-sound-evidence.ts';
 import {observeSuspicion,exhaustSuspicionSearch} from './breach-ai-suspicion.ts';
 import {bestBelief,addObservation} from './breach-awareness.ts';
 import {reconcileEnemyIntent,reconcileEnemyPosture} from './breach-ai-reconciliation.ts';
@@ -42,7 +43,7 @@ import {routineDwellSeconds,contextualRoutineDwell,ambientStationary,individualR
 import {pressureAdvanceOpportunity} from './breach-ai-initiative.ts';
 import {captureTargetMayWithdraw,missionObjectiveResponse} from './breach-ai-mission-response.ts';
 import {retreatDoorClosureEligible,routineDoorClosureEligible,contestedDoorChoice} from './breach-ai-door-response.ts';
-import {noteNpcActivity,noteNpcElectiveWork} from './breach-npc-activity-diagnostics.ts';
+import {noteNpcActivity,noteNpcElectiveWork,noteNpcJob} from './breach-npc-activity-diagnostics.ts';
 import {retireNpcAmbientRoute} from './breach-npc-routine-state.ts';
 import {routineFailurePause} from './breach-ai-routine-dwell.ts';
 import {updateNpcAmbientLight} from './breach-npc-ambient-light.ts';
@@ -52,7 +53,7 @@ import {enemyPeersByGroup} from './breach-ai-morale.ts';
 import {encounterDoctrine} from './breach-ai-doctrine.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {aiSiteIndex,connectedAreaCenters,groupObservationProposals} from './breach-ai-site-index.ts';
-import {clearNpcSearch,clearNpcCoordination,commitNpcWithdrawal,attemptNpcWithdrawal,canAcceptNpcAssignment} from './breach-ai-task-state.ts';
+import {clearNpcSearch,clearNpcCoordination,commitNpcWithdrawal,attemptNpcWithdrawal,canAcceptNpcAssignment,commitNpcJob as commitJob,finishNpcJob as finishJob} from './breach-ai-task-state.ts';
 import {recentlyChecked,rememberChecked,canRecordInspection} from './breach-ai-search-memory.ts';
 
 /** The authoritative simulation owns the motor, shot/geometry, visibility and
@@ -150,20 +151,81 @@ function exteriorWatch(s:Session,p:Pt,world:SessionWorldGeometry):Pt|null{
  return best;
 }
 function enemyDecisions(s:Session,a:TeamActor,dt:number){
+  const x=a.p.x,y=a.p.y,heading=a.heading,doorAt=a.lastDoorAt,priorAttempts=a.recoveryAttempts;
+  executeDecision(s,a,dt);
+  const job=a.intent;if(!job||job.outcome)return;
+  if(!activeCombatant(a)){finishJob(s,a,'interrupted','unavailable');return;}
+  if(a.flashUntil>s.seconds){job.settledAt=undefined;return;}
+  if(a.recoveryAttempts>priorAttempts){noteNpcJob(s,a,'route-rejected');noteNpcJob(s,a,'route-retry');}
+  if(job.firstActionAt===undefined&&(Math.hypot(a.p.x-x,a.p.y-y)>.05||
+      Math.abs(angleDifference(heading,a.heading))>.005||doorAt!==a.lastDoorAt||job.kind==='engage'&&a.lastShotAt>=job.chosenAt||
+      job.kind==='hold'&&a.watch&&Math.abs(angleDifference(a.heading,angle(a.p,a.watch)))<.18)){
+    job.firstActionAt=s.seconds;noteNpcJob(s,a,'first-action');
+  }
+  if(job.kind==='engage'&&a.lastShotAt>=job.chosenAt){finishJob(s,a,'completed','engaged confirmed contact');return;}
+  if((job.kind==='hold'||job.kind==='routine'&&!a.encounterRoutine?.length&&a.alert==='idle')&&a.watch&&!a.enemyDoorReaction&&a.flashUntil<=s.seconds&&(!a.defense||d(a.p,a.defense)<=10)&&
+      a.velocity<10&&Math.abs(angleDifference(a.heading,angle(a.p,a.watch)))<.18){
+    job.settledAt??=s.seconds;
+    if(s.seconds-job.settledAt>=.35)finishJob(s,a,'completed','watch maintained');
+  }else job.settledAt=undefined;
+}
+function executeDecision(s:Session,a:TeamActor,dt:number){
  const world=sessionWorldGeometry(s);
   updateNpcAmbientLight(s,a);
   if(!activeCombatant(a)){noteNpcActivity(s,a,'unavailable');return;}
   noteNpcActivity(s,a,'decision');
-  if(a.coordinationRole&&s.seconds>=a.coordinationUntil)clearNpcCoordination(a,true);
+  if(!a.intent)commitJob(s,a,'routine','authored post or routine');
+  if(a.coordinationRole&&s.seconds>=a.coordinationUntil){
+    if(a.intent?.kind==='relocate'){
+      finishJob(s,a,'failed','coordination lease expired');
+      commitJob(s,a,'hold','coordination expired');
+    }
+    clearNpcCoordination(a,true);
+  }
   const priorRole=a.coordinationRole;
   // Sound events expire quickly. The optional muzzle-clearance early return
   // must not consume away an actionable noise before the guard can react.
-  const strongest=scanEnemySoundEvidence(s,a);
+  const newlyHeard=scanEnemySoundEvidence(s,a);
+  const pending=a.pendingNpcSound&&s.seconds-a.pendingNpcSound.at<=2?a.pendingNpcSound:null;
+  let strongest=newlyHeard??pending;
+  if(pending&&newlyHeard&&
+      soundPriority(npcSoundResponse(pending.kind,pending.intensity,a.npcIdentity))>
+      soundPriority(npcSoundResponse(newlyHeard.kind,newlyHeard.intensity,a.npcIdentity))){
+    strongest=pending;
+  }
+  a.pendingNpcSound=undefined;
+  // A physical action already in progress has priority over choosing
+  // another task. Keep recent evidence for the first free decision tick.
+  if(a.flashUntil>s.seconds||a.traversal){
+    if(strongest)a.pendingNpcSound=strongest;
+    if(a.enemyDoorReaction){
+      const reaction=a.enemyDoorReaction,door=s.doors.find(d=>d.id===reaction.doorId);
+      if(door?.heldBy===a.id)door.heldBy=null;
+      a.enemyDoorReaction=undefined;
+      finishJob(s,a,'interrupted','physical interruption');commitJob(s,a,'hold','resume after physical interruption',true);
+    }
+    if(a.flashUntil>s.seconds){a.velocity=0;a.aim=0;return;}
+    if(a.traversal)approach(a,a.nav.at(-1)??a.traversal.landing,dt,s);return;
+  }
+  const withdrawal=a.pendingNpcWithdrawal;
+  if(withdrawal){
+    a.pendingNpcWithdrawal=undefined;
+    if(s.seconds-withdrawal.at<=3&&attemptNpcWithdrawal(a,s.seconds,
+      ()=>defensivePosition(a,withdrawal.threat,s,'shelter'))==='committed'){
+      pendingInvestigation.delete(a);cancelFireCorrection(a);
+      a.combatChoice='withdraw';commitJob(s,a,'withdraw',withdrawal.reason+' withdrawal',true);
+    }
+  }
   const noiseDisposition=strongest?
     npcSoundResponse(strongest.kind,strongest.intensity,a.npcIdentity):'ignore';
   const activeSearch=a.alert==='investigating'?(a.searchOrigin??a.contact):null;
-  const freshAlarm=!!strongest&&actionableSound(noiseDisposition,strongest.estimate,strongest.uncertainty,activeSearch);
-  if(a.npcRoutineV2&&(freshAlarm||a.contacted||a.contact||a.alert!=='idle'))retireNpcAmbientRoute(a,s.seconds);
+  const sameHeldArea=!!strongest&&a.alert==='cover'&&!!a.heard&&
+    d(a.heard,strongest.estimate)<=Math.max(45,Math.min(110,strongest.uncertainty+25))&&
+    s.seconds-a.lastNoiseAt<8;
+  const freshAlarm=!!strongest&&!sameHeldArea&&actionableSound(noiseDisposition,strongest.estimate,strongest.uncertainty,activeSearch);
+  if(sameHeldArea&&strongest&&(noiseDisposition==='alarm'||noiseDisposition==='investigate'))
+    a.lastNoiseAt=strongest.at;
+  if(a.npcRoutineV2&&(freshAlarm||a.contacted||a.contact||a.alert!=='idle'&&a.alert!=='suspicious'))retireNpcAmbientRoute(a,s.seconds);
   // The same local clearance motor is available to red and blue, but
   // never outranks a defensive withdrawal or interrupts a timed traversal.
   if(a.fireRetreatTarget){
@@ -213,13 +275,38 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     // Continue collecting physical evidence while orienting. Only an
     // actually heard NEW event interrupts this head-turn, not distant
     // hidden gunfire or a globally visible noise event.
-    if(s.seconds<a.alertUntil&&!strongest){
+    if(s.seconds<a.alertUntil&&!freshAlarm&&!a.pendingNpcReport){
       a.velocity=0;rotate(a,angle(a.p,a.heard),dt,s,'attention','npc');return;
     }
-    if(s.seconds>=a.alertUntil){a.alert='idle';a.heard=null;}
+    if(s.seconds>=a.alertUntil){finishJob(s,a,'completed','orientation elapsed');a.alert='idle';a.heard=null;commitJob(s,a,'routine','resume post or routine');}
+  }
+  // Delivery only records evidence and a proposed role. The live owner
+  // accepts it after local perception and physical constraints are known.
+  const proposal=a.pendingNpcReport;
+  if(proposal){
+    a.pendingNpcReport=undefined;
+    if(!visible.length&&!freshAlarm&&canAcceptNpcAssignment(a,s.seconds)&&
+       s.seconds-proposal.at<=1.5&&!a.traversal&&!a.traversalPending&&
+       !a.squeeze&&!a.doorTraversal&&!a.enemyDoorReaction&&a.flashUntil<=s.seconds&&
+       !(a.alert==='cover'&&a.heard&&d(a.heard,proposal.estimate)<Math.max(45,proposal.uncertainty))){
+      a.heard=clone(proposal.estimate);a.contact=clone(proposal.estimate);
+      a.lastNoiseAt=proposal.at;a.contacted=true;
+      pendingInvestigation.delete(a);clearNpcSearch(a);a.nav=[];
+      a.coordinationRole=proposal.role;a.coordinationReportId=proposal.id;
+      const group=s.site?.encounter?.groups.find(g=>g.id===a.encounterGroupId);
+      a.coordinationUntil=renewCoordinationUntil(s.seconds,a.coordinationUntil,
+        proposal.role,proposal.uncertainty,encounterDoctrine(group),a.npcIdentity);
+      a.watch=clone(proposal.estimate);
+      const covering=proposal.role==='watch'||proposal.role==='support';
+      a.alert=covering?'cover':'investigating';
+      commitJob(s,a,proposal.role==='support'?'relocate':covering?'hold':'investigate','heard local warning',true);
+      a.coordinationPending=covering;a.coordinationOwnsDefense=false;
+      a.defense=null;
+    }
   }
   reconcileEnemyIntent(s,a,visible.length);
-  if(visible.length||freshAlarm||a.contacted||a.contact||a.alert!=='idle'){
+  if(a.alert==='idle'&&!visible.length&&!freshAlarm)commitJob(s,a,'routine','resume routine');
+  if(visible.length||freshAlarm||a.contacted||a.contact||a.alert!=='idle'&&a.alert!=='suspicious'){
     if(a.npcRoutineV2)retireNpcAmbientRoute(a,s.seconds);
     noteNpcActivity(s,a,'interrupted');
   }
@@ -240,8 +327,9 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     // A fresh surprise first makes the defender orient. The observed target
     // may update WATCH, but no cover sprint or radio report happens before
     // they register contact. Firing remains gated through READY.
-    if(encounterReactionPhase(s.seconds,a.encounterReactionStartedAt,
+    if(a.alert!=='retreat'&&encounterReactionPhase(s.seconds,a.encounterReactionStartedAt,
         a.encounterReactionUntil)==='orient'){
+      commitJob(s,a,'orient','confirmed contact reaction');
       a.contact=clone(b.p);a.watch=clone(b.p);
       a.contacted=true;a.alert='suspicious';a.velocity=0;
       rotate(a,angle(a.p,b.p),dt,s,'attention','npc');return;
@@ -269,7 +357,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       if(ally!==a&&ally.health>0)friends.push(safetyBodyFor(ally));
     const lane=assessFireLane(a.p,effectiveEyeHeight(a),
       b.p,effectiveAimHeight(b),world.cover,world.walls,s.doors,friends);
-    a.combatChoice=chooseCombatAction({visible:true,remembered:true,
+    a.combatChoice=a.alert==='retreat'?'withdraw':chooseCombatAction({visible:true,remembered:true,
       laneClear:lane.blocker==='clear',ammunition:a.magazine,
       suppression:a.suppression,morale:a.morale,temperament:a.personality});
     if(a.combatChoice==='withdraw'&&a.alert!=='retreat'&&s.seconds>=(a.withdrawRetryAt??0)){
@@ -331,13 +419,16 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
        a.combatChoice!=='hold'&&a.combatChoice!=='withdraw'){
       a.alert='engaging';if(a.nav.length)a.nav=[];
     }
+    commitJob(s,a,a.alert==='retreat'?'withdraw':a.alert==='cover'?'hold':'engage',
+      a.alert==='retreat'?'danger withdrawal':a.alert==='cover'?'contact cover':'confirmed contact');
   }else if(s.seconds>a.alertUntil&&a.alert!=='idle'&&
     a.alert!=='retreat'&&a.alert!=='cover'){
-    a.alert='investigating';a.contact=a.heard??a.contact;
+    a.alert='investigating';a.contact=a.heard??a.contact;commitJob(s,a,'investigate','contact lost');
   }
   reconcileEnemyPosture(s,a,visible);
   if(strongest&&noiseDisposition==='orient'&&!visible.length&&
-     !a.contacted&&a.alert!=='retreat'){
+     !a.contacted&&a.alert==='idle'){
+    commitJob(s,a,'orient','weak local sound');
     a.heard=clone(strongest.estimate);a.alert='suspicious';
     a.alertUntil=s.seconds+1.15;a.velocity=0;
     rotate(a,angle(a.p,a.heard),dt,s,'attention','npc');
@@ -373,7 +464,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     a.heard=heard;a.contact=heard;a.watch=clone(heard);
     pendingInvestigation.delete(a);
     clearNpcSearch(a);
-    a.defense=null;
+    a.defense=null;a.nav=[];
     a.alertUntil=s.seconds+(a.personality==='aggressor'?.5:1.4);
     a.contacted=true;
     const objectiveResponse=missionObjectiveResponse({
@@ -407,7 +498,8 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       if(safe)commitNpcWithdrawal(a,safe,s.seconds);
       else{a.alert='cover';a.nav=[];}
     }else a.alert='investigating';
-    rotate(a,angle(a.p,heard),dt,s,'attention','npc');
+    commitJob(s,a,a.retreatPoint?'withdraw':a.alert==='cover'?'hold':'investigate','credible local disturbance',true);
+    rotate(a,angle(a.p,a.watch??heard),dt,s,'attention','npc');
   }
   // The designated capture target has a different *purpose*, not secret
   // knowledge. Only real direct sight or its own recent audible warning
@@ -430,11 +522,8 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
        d(safe,threatEstimate)>d(a.p,threatEstimate)+15){
       pendingInvestigation.delete(a);
       commitNpcWithdrawal(a,safe,s.seconds);
-      a.combatChoice='withdraw';
+      a.combatChoice='withdraw';commitJob(s,a,'withdraw','capture target withdrawal');
     }
-  }
-  if(a.flashUntil>s.seconds){
-    a.velocity=0;a.aim=0;a.alert='cover';return;
   }
   // IR5: finite environmental action lease. Confirmed contact or a retreat
   // preempts the lease; the actual hinge remains the only collision owner.
@@ -445,15 +534,20 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       a.alert==='retreat'||!door||
       reaction.kind==='brace'&&door.heldBy!==a.id;
     if(expired){
+      const lostDoor=!door||reaction.kind==='brace'&&door.heldBy!==a.id;
       if(door?.heldBy===a.id)door.heldBy=null;
       a.enemyDoorReaction=undefined;
+      if(a.intent?.reason==='door brace'||a.intent?.reason==='brief existing door response'){
+        finishJob(s,a,visible.length||a.alert==='retreat'?'interrupted':lostDoor?'failed':'completed','door action lease ended');
+        commitJob(s,a,a.alert==='retreat'?'withdraw':a.alert==='investigating'?'investigate':a.alert==='engaging'?'engage':'hold','resume after door action',true);
+      }
     }else{
       a.velocity=0;rotate(a,angle(a.p,reaction.point),dt,s,'physical','npc');
       if(reaction.kind==='brace')a.aim=0;
       return;
     }
   }
-  if(strongest&&!visible.length&&a.alert!=='retreat'&&!a.retreatPoint&&
+  if(strongest&&freshAlarm&&!visible.length&&a.alert!=='retreat'&&!a.retreatPoint&&
      !a.traversal&&!a.traversalPending&&!a.squeeze&&!a.carryingId&&
      (a.encounterReactionUntil??0)<=s.seconds){
     const selected=contestedDoorChoice(a.p,s.doors,strongest,{
@@ -468,18 +562,21 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
         target:door,actorId:a.id,actorPosition:a.p,action}).allowed;
       if(choice==='brace'&&allowed('hold')){
         clearNpcSearch(a);clearNpcCoordination(a,true);a.nav=[];a.velocity=0;
+        commitJob(s,a,'hold','door brace',true);
         door.heldBy=a.id;a.aim=0;a.lastDoorAt=s.seconds;
         a.lastDoorId=door.id;a.lastDoorMethod='hold';
         a.enemyDoorReaction={doorId:door.id,kind:'brace',until:s.seconds+profile.braceDuration,point};
         battleEvent(s,'door',a,point,a.name+' BRACED '+door.id);
         return;
       }
-      if(choice==='area'&&a.reload<=0&&a.pace!=='run'){
+      if(choice==='area'&&a.reload<=0&&a.pace!=='run'&&
+          Object.values(a.awareness.contacts).some(b=>b.source==='visual'&&b.lastSeenAt!==null&&s.seconds>=b.lastSeenAt&&s.seconds-b.lastSeenAt<=2&&d(b.estimate,point)<=44)){
         clearNpcSearch(a);clearNpcCoordination(a,true);a.nav=[];a.velocity=0;
+        commitJob(s,a,'hold','brief existing door response',true);
         a.enemyDoorReaction={doorId:door.id,kind:'area',until:s.seconds+profile.doorAreaDuration,point};
         rotate(a,angle(a.p,point),dt,s,'attention','npc');return;
       }
-      if(electiveAiWork(s,a,'contested-door-withdrawal')){
+      if(choice!=='area'&&electiveAiWork(s,a,'contested-door-withdrawal')){
         const safe=defensivePosition(a,strongest.estimate,s,'shelter');
         if(safe&&d(a.p,safe)>11){
           if(choice==='open-withdraw'&&allowed('open')&&
@@ -490,7 +587,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
             hear(s,point,90,'door');
             battleEvent(s,'door',a,point,a.name+' OPENED '+door.id+' BEFORE WITHDRAWING');
           }
-          commitNpcWithdrawal(a,safe,s.seconds);a.velocity=0;return;
+          commitNpcWithdrawal(a,safe,s.seconds);commitJob(s,a,'withdraw','door withdrawal');a.velocity=0;return;
         }
       }
     }
@@ -578,6 +675,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
         a.watch=localFixtureObservation(a.p,world.cover,s.site?.rooms??[])??watchPoint(a.p,s.doors,world);
       }
       if(a.npcRoutineV2){a.routineTravelIndex=undefined;a.routineTravelStartedAt=undefined;a.routineFailures=0;}
+      finishJob(s,a,'completed','routine stop reached');
       noteNpcActivity(s,a,'arrived');
       a.routineIndex=visit+1;
       const dwell=a.encounterGroupId?contextualRoutineDwell:routineDwellSeconds;
@@ -589,6 +687,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     }
     if(a.blockedTime>=2.7&&(!a.npcRoutineV2||a.routineTravelIndex===index&&a.nav.length&&d(a.nav.at(-1)!,target)<=13&&s.seconds-(a.routineTravelStartedAt??0)>=2.7)){
       if(a.npcRoutineV2){a.routineTravelIndex=undefined;a.routineTravelStartedAt=undefined;a.routineFailures=(a.routineFailures??0)+1;}
+      finishJob(s,a,'failed','routine motor blocked');
       noteNpcActivity(s,a,'motor-blocked');
       a.nav=[];a.routineIndex=visit+1;a.routinePauseUntil=s.seconds+(a.npcRoutineV2?routineFailurePause(a.routineFailures??1):4);
       a.velocity=0;return;
@@ -602,10 +701,12 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     }
     if(!a.nav.length){
       if(a.npcRoutineV2){a.routineTravelIndex=undefined;a.routineTravelStartedAt=undefined;a.routineFailures=(a.routineFailures??0)+1;}
+      finishJob(s,a,'failed','no routine route');
       noteNpcActivity(s,a,'no-route');
       a.routineIndex=visit+1;
       a.routinePauseUntil=s.seconds+(a.npcRoutineV2?routineFailurePause(a.routineFailures??1):4);a.velocity=0;return;
     }
+    if(a.intent?.outcome)commitJob(s,a,'routine','next routine stop',true);
     noteNpcActivity(s,a,'travel');approach(a,target,dt,s,.52);return;
   }
   // Generated stationary people retain their assigned post or quiet activity.
@@ -650,15 +751,18 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');
   }
   if(a.alert==='retreat'&&a.retreatPoint){
+    commitJob(s,a,'withdraw','withdraw to shelter');
     if(d(a.p,a.retreatPoint)>9&&(a.blockedTime>=3||s.seconds>=a.defenseUntil)){
-      a.retreatPoint=null;a.nav=[];a.alert='cover';a.velocity=0;
+      finishJob(s,a,'failed','withdrawal route blocked or expired');
+      a.retreatPoint=null;a.nav=[];a.alert='cover';a.velocity=0;commitJob(s,a,'hold','withdrawal fallback');
       a.withdrawRetryAt=s.seconds+1.5;return;
     }
     if(d(a.p,a.retreatPoint)>9){
       approach(a,a.retreatPoint,dt,s);
       if(a.nav.length&&!a.squeeze)rotate(a,angle(a.p,a.nav[0]),dt,s,'travel','npc');
     }else{
-      a.alert='cover';a.retreatPoint=null;a.nav=[];
+      finishJob(s,a,'completed','shelter reached');
+      a.alert='cover';a.retreatPoint=null;a.nav=[];commitJob(s,a,'hold','remain at shelter');
       a.defense=clone(a.p);a.withdrawRetryAt=s.seconds+1.5;
       // This internal AI decision is not a player-facing event.
       // Only upon REAL physical arrival, and only after a genuinely
@@ -714,10 +818,11 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       a.defenseUntil=Math.min(a.coordinationUntil,s.seconds+9);
     }
     if(a.defense&&d(a.p,a.defense)>10){
-      if(a.blockedTime>=2.7){clearNpcCoordination(a,true);a.velocity=0;return;}
+      if(a.blockedTime>=2.7){finishJob(s,a,'failed','coordination route blocked');clearNpcCoordination(a,true);commitJob(s,a,'hold','blocked route fallback');a.velocity=0;return;}
       approach(a,a.defense,dt,s,a.coordinationRole==='support'?.82:.65);
     }else{
       a.velocity=0;
+      if(a.intent?.kind==='relocate'){const arrived=!!a.defense&&!!a.intent.origin&&d(a.p,a.intent.origin)>10;finishJob(s,a,arrived?'completed':'failed',arrived?'observation area reached':'no alternate route');commitJob(s,a,'hold','settle observation');}
       if(a.watch)rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');
     }
     return;
@@ -734,10 +839,12 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     }
     const recovery=stalledInvestigationAction(a.blockedTime,a.searchQueue.length);
     if(recovery==='inspect-next'){
+      if(!recoveringSearch){noteNpcJob(s,a,'route-rejected');noteNpcJob(s,a,'route-retry');}
       recoveringSearch=true;a.searchRecoveryPending=true;
       a.nav=[];a.contact=clone(a.p);
       a.searchPauseUntil=s.seconds-.01;
     }else if(recovery==='stand-down'){
+      finishJob(s,a,'failed','investigation stalled');commitJob(s,a,'hold','search fallback');
       clearNpcSearch(a);a.nav=[];a.contact=null;a.alert='cover';
       exhaustSuspicionSearch(a.suspicion,s.seconds);
       a.defenseUntil=s.seconds+2;
@@ -764,6 +871,8 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
           }
           a.contact=clone(result.point);
         }else{
+          noteNpcJob(s,a,'route-rejected');
+          finishJob(s,a,'failed','no investigation route');commitJob(s,a,'hold','search fallback');
           a.alert='cover';a.contact=null;a.defense=null;
           clearNpcSearch(a);
           exhaustSuspicionSearch(a.suspicion,s.seconds);
@@ -820,6 +929,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
         // Inspect only after arriving at the next search point.
         a.searchPauseUntil=0;a.searchRecoveryPending=false;
       }else if(!a.searchQueue.length){
+        finishJob(s,a,recoveringSearch?'failed':'completed',recoveringSearch?'search routes exhausted':'search exhausted');commitJob(s,a,'hold','search finished');
         a.alert='cover';a.contact=null;clearNpcSearch(a);
         exhaustSuspicionSearch(a.suspicion,s.seconds);
         a.searchPauseUntil=0;
@@ -835,17 +945,26 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
   if(a.alert==='cover'&&a.defense&&d(a.p,a.defense)>10){
     // A destination has a finite physical commitment. Don't retry a
     // blocked elective cover route sixty times a second.
-    if(a.encounterGroupId&&defensiveTravelState(d(a.p,a.defense),a.blockedTime,s.seconds,a.defenseUntil)==='expired'){
+    if(defensiveTravelState(d(a.p,a.defense),a.blockedTime,s.seconds,a.defenseUntil)==='expired'){
+      finishJob(s,a,'failed','cover route blocked or expired');commitJob(s,a,'hold','hold in place',true);
       a.defense=null;a.nav=[];a.velocity=0;a.defenseUntil=s.seconds+.8;
     }else{
       if(!a.nav.length){
+        if(s.seconds<(a.intent?.retryAt??0)){a.velocity=0;return;}
         if(a.encounterGroupId&&!visible.length&&!electiveAiWork(s,a,'cover-route')){
           a.velocity=0;return;
         }
         a.nav=cachedEnemyRoute(s,a.p,a.defense);
       }
       if(a.nav.length)approach(a,a.defense,dt,s,.7);
-      else{a.defense=null;a.defenseUntil=s.seconds+.8;}
+      else{
+        noteNpcJob(s,a,'route-rejected');
+        if(a.intent&&(a.intent.routeRetries??0)<1&&s.seconds+.4<a.defenseUntil){
+          a.intent.routeRetries=(a.intent.routeRetries??0)+1;a.intent.retryAt=s.seconds+.4;
+          noteNpcJob(s,a,'route-retry');a.velocity=0;return;
+        }
+        finishJob(s,a,'failed','no cover route');commitJob(s,a,'hold','hold in place',true);a.defense=null;a.defenseUntil=s.seconds+.8;
+      }
     }
   }
   if(!visible.length&&a.alert==='cover'&&(!a.defense||d(a.p,a.defense)<=10)){
@@ -889,16 +1008,7 @@ function distributeReports(s:Session){
      id:observation.id,at:s.seconds,kind:'report',
      cause:'heard-verbal-warning'
    });
-   if(canAcceptNpcAssignment(recipient,s.seconds)){
-    recipient.heard=clone(observation.estimate);
-    recipient.contact=clone(observation.estimate);
-    recipient.lastNoiseAt=s.seconds;
-    recipient.contacted=true;
-    recipient.alert='investigating';
-    pendingInvestigation.delete(recipient);
-    clearNpcSearch(recipient);
-    recipient.nav=[];
-   }
+
   }
   // A report may reach another ally on a later tick. The earlier
   // investigator keeps their role; only newcomers receive fresh orders.
@@ -922,26 +1032,16 @@ function distributeReports(s:Session){
       committed,s.missionType,s.scenario.objective,sender.encounterGroupId?sender.npcIdentity?.groupKind:undefined);
   report.assignedRoles=roles;report.coordinated=true;
   for(const a of listeners){
-   if(!newlyInformed.has(a.id)||!canAcceptNpcAssignment(a,s.seconds))continue;
-   a.coordinationRole=roles[a.id];a.coordinationReportId=report.id;
+   if(!newlyInformed.has(a.id))continue;
    const heard=a.awareness.observations.find(observation=>
      observation.id==='report/'+report.id+'/'+a.id);
-   const group=s.site?.encounter?.groups.find(g=>g.id===a.encounterGroupId);
-   a.coordinationUntil=renewCoordinationUntil(s.seconds,a.coordinationUntil,
-     roles[a.id],heard?.uncertainty??report.uncertainty,
-     encounterDoctrine(group),a.npcIdentity);
-   const covering=roles[a.id]==='watch'||roles[a.id]==='support';
-   if(covering&&a.intent?.kind!=='engage'&&a.alert!=='retreat'&&
-      !a.retreatPoint){
-     a.watch=clone(report.estimate);
-     // Queue expensive selection on the NPC's existing work slot instead
-     // of doing every listener's position query inside report delivery.
-     a.coordinationPending=true;a.coordinationOwnsDefense=false;
-     a.defense=null;a.alert='cover';a.nav=[];
-   }
+   if(heard&&roles[a.id])a.pendingNpcReport={
+     id:report.id,at:heard.at,estimate:clone(heard.estimate),
+     uncertainty:heard.uncertainty,role:roles[a.id]
+   };
   }
  }
 }
 
- return {decide:enemyDecisions,distributeReports,defensivePosition};
+ return {decide:enemyDecisions,distributeReports};
 }
