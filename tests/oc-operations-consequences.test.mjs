@@ -217,7 +217,8 @@ test('Step 2 confirmed deaths are permanent; unverified downed personnel remain 
  assert.equal(projectCareerReturn(settled).missing[0].id,'moss');
  assert.equal(treatOperator(settled,'rook'),settled);
  assert.equal(assignOperatorToSlot(settled,0,'rook'),settled);
- assert.equal(campaignSquadPresent(settled),false);
+ assert.deepEqual(settled.squadIds,['vale'],'deceased, missing and nondeployable Recovery leave no phantom assignment');
+ assert.equal(campaignSquadPresent(settled),true,'the remaining ready operator can take an assignment');
  assert.equal(resolveOperation(settled,report),settled);
  const roundtrip=readCampaign(JSON.stringify(settled));assert.ok(roundtrip);
  assert.equal(roundtrip.operators.find(o=>o.id==='rook').confirmedDeathOperationId,report.id);

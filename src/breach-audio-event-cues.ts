@@ -1,3 +1,5 @@
+import {readObjectiveNotice} from './breach-objective-notice.ts';
+
 /** Pure semantic cue selection for already-emitted tactical events.
  * These sound intents never change visibility, AI hearing or mission results.
  * Multiple independent matches intentionally preserve the old layered kicks.
@@ -60,7 +62,7 @@ export function missionMilestoneForEvents(events:readonly {text:string}[]):Missi
     text==='SCENE HANDED OVER — OPERATION COMPLETE'||
     text==='INTELLIGENCE SECURED — EXTRACTION COMPLETE')next='closed';
   else if(text==='SQUAD WITHDRAWN — OPERATION CLOSED')next='withdrawn';
-  else if(/^(OBJECTIVE SECURED|PERSON FOUND|POSITION HELD|DOCUMENTS RECOVERED|TARGET SECURED) — (EXTRACT|CONTINUE OR HAND OVER SCENE)$/.test(text))next='objective';
+  else if(readObjectiveNotice(text))next='objective';
   else if(text.startsWith('INTEL RECOVERED · '))next='evidence';
   if(next&&(!best||rank[next]>=rank[best]))best=next;
  }

@@ -174,6 +174,7 @@ test('UI milestone audio is exact, non-spatial and chooses terminal over concurr
  for(const terminal of ['MISSION COMPLETE','SQUAD EXTRACTION COMPLETE',
   'SCENE HANDED OVER — OPERATION COMPLETE','INTELLIGENCE SECURED — EXTRACTION COMPLETE'])
   assert.equal(cue('INTEL RECOVERED · ROOK','OBJECTIVE SECURED — EXTRACT',terminal),'closed');
+ assert.equal(cue('PERSON FOUND — ESCORT OR TRANSPORT TO EXIT'),'objective');
  assert.equal(cue('SQUAD WITHDRAWN — OPERATION CLOSED'),'withdrawn');
  assert.equal(cue('CLEAR — SECURE OBJECTIVE','OBJECTIVE NEARBY','NOISE HEARD','TARGET SECURED?'),undefined);
  assert.equal(cue(),undefined);

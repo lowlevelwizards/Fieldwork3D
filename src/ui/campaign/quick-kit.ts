@@ -42,6 +42,16 @@ import {confirmFieldworkAction} from '../fieldwork-controls.ts';
 import {fieldworkSelect,type FieldworkChoice} from '../fieldwork-select.ts';
 import {uiNode as node} from '../dom-elements.ts';
 
+export type QuickKitFocus='primary-ammo'|'secondary-ammo'|'medical-kit'|'medical'|'light';
+
+export function focusCampaignQuickKit(scope:HTMLElement,target:QuickKitFocus){
+ const row=scope.querySelector<HTMLElement>('[data-quick-kit-target="'+target+'"]');
+ if(!row?.isConnected)return;
+ const control=row.matches('button:not(:disabled)')?row:row.querySelector<HTMLElement>('button:not(:disabled)')??row;
+ if(control===row&&!control.matches('button:not(:disabled)'))control.tabIndex=-1;
+ row.scrollIntoView({block:'center'});control.focus({preventScroll:true});
+}
+
 type QuickKitActions={
  carryMode?:'unified';
  equipCatalogWeapon:(id:string,serial:string)=>void;
@@ -55,6 +65,7 @@ type QuickKitActions={
  equipAttachment?:(id:string,slot:WeaponAttachmentSlot,partId:string,acquire:boolean)=>void;
  paintAssets?:(scope?:HTMLElement)=>void;
  initialOptionsSection?:string;
+ focusTarget?:QuickKitFocus;
  onOptionsSection?:(id:string)=>void;
  equipSecondary?:(id:string,model:GlockAppearanceId|null)=>void;
  equipSecondaryRecipe?:(id:string,recipe:GlockRecipe)=>void;
@@ -136,6 +147,8 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  lighting.append(lightGrid);
  const field=(label:string,trigger:HTMLButtonElement,destination=grid)=>{
   const row=node('div','campaign-quick-kit-field');
+  if(label==='UTILITY')row.dataset.quickKitTarget='light';
+  if(label==='MEDICAL KIT')row.dataset.quickKitTarget='medical-kit';
   trigger.disabled=locked||trigger.disabled;
   trigger.classList.add('campaign-kit-slot');
   trigger.dataset.presentation='kit-tiles';
@@ -359,11 +372,16 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const row=node('div','campaign-quick-kit-field');
   const button=node('button','campaign-quick-kit-refill',detail);
   button.type='button';button.disabled=locked||!enabled;
+  if(label.startsWith('AMMUNITION'))row.dataset.quickKitTarget='primary-ammo';
+  if(label.startsWith('SECONDARY AMMUNITION'))row.dataset.quickKitTarget='secondary-ammo';
+  if(label.startsWith('MEDICAL'))row.dataset.quickKitTarget='medical';
   button.setAttribute('aria-label',label.startsWith('AMMUNITION')?'Resupply ammunition for '+p.callsign:
    label.startsWith('MEDICAL')?'Reissue medical supplies for '+p.callsign:label+' for '+p.callsign);
   button.addEventListener('click',action);
   row.append(node('small','',label),button);
-  if(label.startsWith('AMMUNITION')&&(refill?.roundsWanted??0)>0){row.classList.add('campaign-kit-urgent-refill');root.append(row);}else supplies.append(row);
+  if((actions.focusTarget&&row.dataset.quickKitTarget===actions.focusTarget)||label.startsWith('AMMUNITION')&&(refill?.roundsWanted??0)>0){
+   row.classList.add('campaign-kit-urgent-refill');root.append(row);
+  }else supplies.append(row);
  };
  const capacity=medicalSupplyCount(kitMedicalSupplies(p.loadout));
  if(primaryIssued)issue('AMMUNITION · HQ '+c.supplies.ammo,

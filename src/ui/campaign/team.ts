@@ -5,13 +5,14 @@ import {personnelProfile} from '../../campaign-personnel.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {projectCareerTeam,projectOperatorCondition} from './team-summary.ts';
 import {operatorPortrait} from './team-assignment.ts';
+import {focusCampaignQuickKit,type QuickKitFocus} from './quick-kit.ts';
 import {createCareerOperatorInspector} from './team-inspector.ts';
 import {campaignPerfEnabled,recordCampaignMeasure} from './workspace-lifecycle.ts';
 import './team-touch.css';
 
 type Target={slot:number}|{reserve:string};
 export function createCareerTeam(c:CampaignState,a:{
- handlers:CampaignHandlers;selected:string|null;quickKit?:string|null;onSelect:(id:string|null)=>void;paint:(scope?:HTMLElement)=>void;
+ handlers:CampaignHandlers;selected:string|null;quickKit?:string|null;quickKitFocus?:QuickKitFocus;onSelect:(id:string|null)=>void;paint:(scope?:HTMLElement)=>void;
  sections:Map<string,string>;kitSections:Map<string,string>;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;
 }){
  const dispatch=c.rules?.template==='dispatch';
@@ -60,16 +61,17 @@ export function createCareerTeam(c:CampaignState,a:{
   selected=id;armed=p.locked?null:id;recruitChoice=null;a.onSelect(id);
   inspector.hidden=true;inspector.replaceChildren();refresh();
  }
- function openProfile(id:string,section:'personnel'|'loadout'='personnel'){
+ function openProfile(id:string,section:'personnel'|'loadout'='personnel',focus?:QuickKitFocus){
   const o=p.active.find(o=>o.id===id);if(!o)return;
   selected=id;armed=null;a.onSelect(id);refresh();
   a.sections.set(id,section);
   const start=performance.now();
   inspector.replaceChildren(button('Close profile',()=>{inspector.hidden=true;inspector.replaceChildren();profile.focus({preventScroll:true});},'cec-profile-back'),
-   createCareerOperatorInspector(c,o,{handlers:a.handlers,paint:a.paint,openLoadout:a.openLoadout,openRecord:a.openRecord,sections:a.sections,kitSections:a.kitSections}));
+   createCareerOperatorInspector(c,o,{handlers:a.handlers,paint:a.paint,openLoadout:a.openLoadout,openRecord:a.openRecord,sections:a.sections,kitSections:a.kitSections,quickKitFocus:focus}));
   inspector.hidden=false;
   if(campaignPerfEnabled())recordCampaignMeasure('mount:operator',performance.now()-start,inspector.querySelectorAll('*').length);
   a.paint();inspector.scrollIntoView({block:'nearest'});
+  if(focus)requestAnimationFrame(()=>focusCampaignQuickKit(inspector,focus));
  }
  function assignment(id:string,target:Target):{slot:number;id:string}|null{
   if(p.locked)return null;
@@ -209,7 +211,7 @@ export function createCareerTeam(c:CampaignState,a:{
  overview.append(deployment,controls,management);root.append(overview,inspector);
  if(a.quickKit&&p.active.some(o=>o.id===a.quickKit)){
   root.prepend(inspector);
-  openProfile(a.quickKit,'loadout');
+  openProfile(a.quickKit,'loadout',a.quickKitFocus);
  }else refresh();
  return {root,select:(id:string)=>openProfile(id)};
 }

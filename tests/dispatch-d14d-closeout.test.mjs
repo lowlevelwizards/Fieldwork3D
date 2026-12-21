@@ -74,5 +74,7 @@ test('D14.7-8 UI keeps Dispatch summaries optional and existing accept boundary'
  assert.match(ui,/REPORTED \/ UNCONFIRMED/);
  assert.match(ui,/RECORDED OUTCOME/);
  assert.match(ui,/this\.handlers\.chooseContract\(contract\.id,opening\)/);
- assert.match(ui,/deploy\.disabled=.*!responseIsActionable\(contract,campaign\.day\)/);
+ assert.match(ui,/const windowBlock=!responseIsActionable\(contract,campaign\.day\)/);
+ assert.match(ui,/const blocked=[^;]+windowBlock/);
+ assert.match(ui,/deploy\.disabled=sharedIntelligence\?blocked:[^;]+windowBlock/);
 });

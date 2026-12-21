@@ -1153,7 +1153,10 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
     ...(operationsForce(c)&&((r.recoveredEvidence?.length??0)>0||c.investigationEvidence!==undefined)?{investigationEvidence:retainInvestigationEvidence(c,contract,r,true)}:{})}),
   funds:c.funds+(funding?funding.net:gained+(departmentCycle?.receipt.operatingSupport??0)),
   operators:settledOperators,regionalPressure:pressure,
-  ...(c.rules?.template==='dispatch'||isOperationsCareer(c)?{squadIds:c.squadIds.filter(id=>settledOperators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'))}:{}),
+  // Assignments and roster ownership are separate. Keep eligible Restricted
+  // personnel in their slots, and leave vacancies for the player to manage.
+  ...(c.rules?.template==='dispatch'||isOperationsCareer(c)?{squadIds:c.squadIds.filter(id=>
+   settledOperators.some(o=>o.id===id&&canDeployPersonnel(o,campaignDutyPolicy(c))))}:{}),
    serviceLinks:advanceServiceLinks(campaignServiceLinks(c),r,c.operators.map(o=>o.id),rescuedId),
   inventory:{...c.inventory,attachments:returnedPrimaryAttachments,serializedWeapons:serials?[...serials,...recoveredStock.additions]:serials,...(recoveredShields?{shields:recoveredShields}:{})},
   supplies:{...c.supplies,ammo:c.supplies.ammo+returnedPrimaryAmmo+recoveredStock.rounds,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},

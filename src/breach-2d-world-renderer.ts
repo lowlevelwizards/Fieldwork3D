@@ -306,6 +306,10 @@ function architecture(){
   // remains authoritative and these marks never disclose unvisited rooms.
   if(state.site&&state.sitePower){
     for(const control of visibleElectricalDevices(state)){
+      // The live shared interaction overlay owns the switch marker in
+      // every view, including whether it should be absent at this distance.
+      // Preserve the small physical indicator in replay and keep breakers.
+      if(!replaying&&control.kind==='switch')continue;
       const on=electricalDeviceState(control,state);
       const size=control.kind==='breaker'?6:3.6;
       rect(control.p.x-size/2,control.p.y-size/2,size,size,
