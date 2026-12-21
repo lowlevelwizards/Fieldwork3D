@@ -1516,15 +1516,36 @@ export function planSquadEntry(s:Session,doorId:string,
  // A squeeze is legal THROUGH the doorway, but not as a terminal
  // clearing footprint. Repair generated candidates only inside the
  // bounded original sector; preserve separate operator assignments.
- const candidateLanes=entryLanes(door,start,alive.length,
-   p=>intelPassable(p,s.intel,SQUEEZE_RADIUS),reachable);
  const standing=(p:Pt,index:number)=>intelPassable(p,s.intel,OPERATOR_RADIUS)&&
    pointToSegment(p,knownLeaf)>=OPERATOR_RADIUS+1&&reachable(index,p);
- const corrected=candidateLanes.length===alive.length?
-   settleKnownEntryLandings(door,candidateLanes,standing):null;
- const slots=corrected??entryLanes(door,start,alive.length,
-   p=>intelPassable(p,s.intel,OPERATOR_RADIUS)&&
-     pointToSegment(p,knownLeaf)>=OPERATOR_RADIUS+1,reachable);
+ const center=doorCenter(door);
+ // Prefer landings clear of a nearby, known adjacent door's final open
+ // leaf. The lane may become obstructed during ordinary movement even
+ // when the selected entry door is the only door in the authored order.
+ // Unknown geometry never takes part in planning; real clearance and
+ // the existing physical alternate landing still own execution.
+ const adjacentRestingLeaves=s.doors.filter(other=>other!==door&&
+   d(doorCenter(other),center)<=180&&doorKnown(s.intel,other.id)&&
+   (other.kind===undefined||other.kind==='hinged')).map(other=>
+     doorLeafSegment({...other,openFraction:PUSHED_OPEN_LIMIT}));
+ const clearRestingLeaf=(p:Pt)=>adjacentRestingLeaves.every(leaf=>
+   pointToSegment(p,leaf)>=OPERATOR_RADIUS+1);
+ const laneSet=(avoidRestingLeaves:boolean)=>{
+  const predictsClear=(p:Pt)=>!avoidRestingLeaves||clearRestingLeaf(p);
+  const candidate=entryLanes(door,start,alive.length,p=>
+    predictsClear(p)&&intelPassable(p,s.intel,SQUEEZE_RADIUS),reachable);
+  const corrected=candidate.length===alive.length?
+    settleKnownEntryLandings(door,candidate,(p,index)=>
+      predictsClear(p)&&standing(p,index)):null;
+  return corrected??entryLanes(door,start,alive.length,p=>
+    predictsClear(p)&&intelPassable(p,s.intel,OPERATOR_RADIUS)&&
+      pointToSegment(p,knownLeaf)>=OPERATOR_RADIUS+1,reachable);
+ };
+ let slots=laneSet(false);
+ if(slots.some(slot=>!clearRestingLeaf(slot.point))){
+  const alternative=laneSet(true);
+  if(alternative.length===alive.length)slots=alternative;
+ }
  if(slots.length!==alive.length){
   notify(s,'SQUAD ENTRY BLOCKED · NO DISTINCT REACHABLE INTERIOR LANES');
   return false;

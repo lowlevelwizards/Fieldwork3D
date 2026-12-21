@@ -278,7 +278,8 @@ export function repairBlockedTransientWorldLeg(from:Pt,next:Pt,
  * This function never moves an actor, learns hidden intel, or rewrites plans.
  */
 export function routeToNextOperableDoor(
- from:Pt,to:Pt,doors:Door[],world?:SessionWorldGeometry
+ from:Pt,to:Pt,doors:Door[],world?:SessionWorldGeometry,
+ allowColdFineFallback=false
 ):Pt[]{
  if(!doors.some(d=>!d.locked&&!d.jammed&&!d.wedged&&!d.heldBy&&
     (d.openFraction??(d.open?1:0))<.72))return [];
@@ -290,8 +291,14 @@ export function routeToNextOperableDoor(
  // A distant alternate portal can lie outside the ordinary local
  // 8-unit fallback corridor; this cold, bounded search has no padding.
  // Start-anchor repair is scoped to this cold recovery request.
- const proposal=routeExtendedPortalRecovery(from,to,
-   p=>canStand(p,OPERATOR_RADIUS));
+ const canStandNormally=(p:Pt)=>canStand(p,OPERATOR_RADIUS);
+ const proposal=routeExtendedPortalRecovery(from,to,canStandNormally);
+ // Only the existing backed-off, route-empty recovery may request
+ // a fine fallback. The same first-contact swept certificate below
+ // still decides whether any proposal can be used.
+ if(!proposal.length&&allowColdFineFallback){
+   proposal.push(...routeColdFineGrid(from,to,canStandNormally));
+ }
  if(!proposal.length)return [];
  const prefix:Pt[]=[];
  let previous=from;
