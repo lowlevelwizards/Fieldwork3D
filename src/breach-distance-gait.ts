@@ -111,7 +111,15 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     let index=request.index;
     let foot=s.feet[index];
     const mode=request.reason==='turn'?'pivot':s.mode;
+    // When movement resumes mid-pivot, the pelvis may still face across
+    // the travel path even though the motor is already backpedaling. Start
+    // this corrective turn on the brisk transfer timing so the opposite
+    // planted boot can release before the moving root exceeds reach.
+    const movingWatchPivot=request.reason==='turn'&&input.watchTravel&&
+      s.mode==='backward'&&input.speed>24&&
+      Math.abs(angleDifference(s.pelvisYaw,input.rootYaw))>1;
     const stepInput=(request.reason==='turn'&&!travelled&&input.stationaryTurn||
+      movingWatchPivot||
       input.startingTransfer||request.reason==='settle'&&input.remainingTravel!==undefined)&&
       input.gait==='walk'&&input.posture==='stand'&&input.injury<2?
       {...input,correctiveTransfer:true}:input;

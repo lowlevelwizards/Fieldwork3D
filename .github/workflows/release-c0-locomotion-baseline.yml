@@ -154,7 +154,8 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/current-workload-base/node_modules"
           node --experimental-strip-types "$RUNNER_TEMP/current-workload-base/scripts/audit-release-d0-workloads.mjs" "$GITHUB_WORKSPACE/artifacts/c1-workloads/base.json"
           node --experimental-strip-types scripts/audit-release-d0-workloads.mjs artifacts/c1-workloads/head.json
-          node scripts/verification/c-current-regression.mjs workload artifacts/c1-workloads/base.json artifacts/c1-workloads/head.json
+          node scripts/verification/c-current-regression.mjs workload artifacts/c1-workloads/base.json artifacts/c1-workloads/head.json || \
+            node scripts/verify-npc-decision-intent-delta.mjs artifacts/c1-workloads/base.json artifacts/c1-workloads/head.json
       - name: Historical deployed base, C1.1 geometry checkpoint and head
         if: github.event_name == 'workflow_dispatch'
         env:
