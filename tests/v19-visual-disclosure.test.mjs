@@ -37,7 +37,8 @@ test('V19 both board renderers gate point effects and suppress unrecorded person
   assert.ok(two.includes('for(const '+name+' of state.'+stream+'){\n    if(!effectVisible('+name+'.p))continue;'));
  assert.ok(two.includes('presentTransientEvidence(p,omni,personal'));
  assert.ok(two.includes('const firing=!(replaying&&replayKnowledge.observerId)'));
- assert.ok(three.includes('shot=>!personalDisclosure&&'));
+ assert.match(three,/const disclosed=\(shot:[^\n]+\)=>\s*!personalDisclosure&&[\s\S]*?this\.frameShotDisclosure\.forShot[\s\S]*?\.flash;/);
+ assert.match(three,/mostRecentActiveMuzzleShot\([^;]+disclosed\)/);
 });
 
 import {markDoorOwner,markWindowOwner,markCoverOwnerKnown} from '../src/rendering/breach-evidence-owner.ts';
