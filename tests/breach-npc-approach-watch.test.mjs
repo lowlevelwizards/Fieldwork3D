@@ -153,6 +153,23 @@ test('a flashed NPC does not replace its current job until the physical pause en
   assert.equal(guard.shots,0);
  }finally{activateSite(null);}
 });
+test('a weaker later sound cannot erase a pending alarm during the physical pause',()=>{
+ const {s,guard}=scene(false);
+ try{
+  tick(s,1);
+  guard.encounterReadiness='relaxed';
+  guard.flashUntil=s.seconds+.5;
+  s.noise.push({id:9040,p:p(250,120),radius:1000,time:s.seconds,kind:'gunshot'});
+  tick(s,4);
+  assert.equal(guard.pendingNpcSound?.id,9040);
+  s.noise.push({id:9041,p:p(160,180),radius:100,time:s.seconds,kind:'footstep'});
+  tick(s,4);
+  assert.equal(guard.pendingNpcSound?.id,9040);
+  tick(s,70);
+  assert.equal(guard.intent.kind,'hold');
+  assert.equal(guard.intent.outcome,'completed');
+ }finally{activateSite(null);}
+});
 test('withdrawal request does not change job or route before the controller runs',()=>{
  const {s,guard}=scene();
  try{
