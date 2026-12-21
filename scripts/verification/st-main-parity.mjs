@@ -20,13 +20,22 @@ const cases=[...['clear','hold','intel','rescue','capture'].flatMap(mission=>[16
 const rows=[];let modernWitness;
 const structuralWindows=windows=>windows?.map(({covering,...w})=>({...w,treatment:w.treatment==='open-curtains'?'none':w.treatment}));
 const structuralSite=site=>({...site,windows:structuralWindows(site.windows)});
+// Each base artifact owns the policy that actually produced it. In
+// particular, a newer base can already have specialized installations;
+// forcing them off changes the exact fixture we intend to preserve.
+const historicalPolicy=site=>({
+ spatialDesign:site.spatialDesign===1,functionalProgram:site.functionalProgram===1,
+ architecturalTransitions:site.architecturalTransitions===1,circulationDesign:site.circulationDesign===1,
+ residentialDesign:site.residentialDesign===1,publicDesign:site.publicDesign===1,
+ industrialDesign:site.industrialDesign===1,wholeZoneFurnishing:site.wholeZoneFurnishing===1,
+ specializedInstallations:site.specializedInstallations===1
+});
 for(const {seed,mission,scale} of cases){
  const context={mission,premise:'routine'};
  const old=oldGenerate(seed,scale,undefined,context);
  const oldLegacy=oldGenerate(seed,scale,undefined,context,{streetInfrastructure:false});
- const basePolicy={spatialDesign:old.spatialDesign===1,functionalProgram:old.functionalProgram===1,architecturalTransitions:old.architecturalTransitions===1,circulationDesign:old.circulationDesign===1,residentialDesign:old.residentialDesign===1,publicDesign:old.publicDesign===1,industrialDesign:old.industrialDesign===1,wholeZoneFurnishing:old.wholeZoneFurnishing===1,specializedInstallations:false};
- const legacy=generateSite(seed,scale,undefined,context,{streetInfrastructure:false,...basePolicy});
- const historicalStreet=generateSite(seed,scale,undefined,context,basePolicy);
+ const legacy=generateSite(seed,scale,undefined,context,{streetInfrastructure:false,...historicalPolicy(oldLegacy)});
+ const historicalStreet=generateSite(seed,scale,undefined,context,historicalPolicy(old));
  const next=generateSite(seed,scale,undefined,context);
  const sameArchitecture=generateSite(seed,scale,undefined,context,{streetInfrastructure:false});
  assert.deepEqual(structuralSite(legacy),structuralSite(oldLegacy),'exact base legacy layout '+seed+':'+mission+':'+scale);

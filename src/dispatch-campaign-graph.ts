@@ -111,7 +111,8 @@ function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:No
  const dispatchCase={version:1 as const,incidentId:spec.incidentId,archetype:spec.archetype,
   ...(nodeId==='opening'&&base.dispatchCase?.hostileLimit===2?{hostileLimit:2 as const}:{})};
  if(!validDispatchCase(dispatchCase,spec.kind))throw Error('Incompatible authored investigation node');
- const shaped=withCareerCaseBand({...base,legacyMapScale:undefined,narrative:undefined,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
+ const {legacyMapScale:_legacyMapScale,...freshBase}=base;
+ const shaped=withCareerCaseBand({...freshBase,narrative:undefined,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
   title:TEMPLATES[templateId].label,description:descriptions[spec.kind],dispatchCase,graph,
   ...(sources.length?{followUpOf:sources[0].contractId}:{})},band,pressure);
  if((base.offeredDay??1)>1&&shaped.dispatchCase)shaped.dispatchCase={...shaped.dispatchCase,environmentPolicy:2};

@@ -172,8 +172,9 @@ export function generateSite(seed:number,scale:SiteScale='medium',
   (generationOptions.connectedAnnexes===true||generationOptions.detachedStructures===true);
  const explicitChamfer=!legacyMapSize(scale)&&generationOptions.chamferPilot===true;
  const requestedPlan=generationOptions.propertyPlanV1;
- const plan=requestedPlan&&
-  propertyPlans(kind).includes(requestedPlan)?requestedPlan:undefined;
+ const plan=requestedPlan&&propertyPlans(kind).includes(requestedPlan)&&
+  !(requestedPlan==='side-outbuilding'&&generationOptions.detachedStructures===false)&&
+  !(requestedPlan==='angled-wing'&&generationOptions.chamferPilot===false)?requestedPlan:undefined;
  // Keep one semantic building identity and a reproducible sequence of
  // massing variants when a furniture arrangement blocks the critical route.
  const subtype=buildingIdentity(kind,seed,scale,0).subtype;

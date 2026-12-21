@@ -37,7 +37,7 @@ test('A2: default boot values reproduce the existing tactical entry',()=>{
  assert.equal(x.requestedSeed,null);
  assert.equal(x.requestedCondition,null);
  assert.equal(x.lighting,'day');
- assert.equal(x.scale,'standard');
+ assert.equal(x.scale,'medium');
  assert.equal(x.replayDirectorDiagnostics,false);
  assert.equal(x.navDiagnostics,false);
  assert.equal(x.auditRouteMode,false);
@@ -52,7 +52,7 @@ test('A2: default boot values reproduce the existing tactical entry',()=>{
  assert.equal(parseBreachBootConfig('?idle3d=30').idle3dExperiment,true);
  assert.equal(parseBreachBootConfig('?idle3d=anything').idle3dExperiment,false);
  assert.deepEqual(BREACH_LIGHTING_MODES,['day','evening','night','blackout','emergency']);
- assert.deepEqual(BREACH_SITE_SCALES,['standard','expanded','small','medium','large']);
+ assert.deepEqual(BREACH_SITE_SCALES,['small','medium','large']);
 });
 
 test('A2: URL switches preserve presence, disabled and specialist QA semantics',()=>{
@@ -67,7 +67,7 @@ test('A2: URL switches preserve presence, disabled and specialist QA semantics',
  assert.equal(x.requestedSeed,0xffffffff);
  assert.equal(x.requestedCondition,100);
  assert.equal(x.lighting,'night');
- assert.equal(x.scale,'expanded');
+ assert.equal(x.scale,'large');
  for(const flag of ['replayDirectorDiagnostics','navDiagnostics',
    'auditRouteMode','bodycamQa','fogDebugPalette','perfOverlay'])
   assert.equal(x[flag],true,flag);
@@ -94,7 +94,7 @@ test('A2: boot parser preserves legacy Number, repeated-key and invalid fallback
  assert.equal(parseBreachBootConfig('?condition=Infinity').requestedCondition,null);
  assert.equal(parseBreachBootConfig('?lighting=legacy').lighting,'day',
   'render scene still owns the graphic lighting QA comparison');
- assert.equal(parseBreachBootConfig('?scale=huge').scale,'standard');
+ assert.equal(parseBreachBootConfig('?scale=huge').scale,'medium');
  assert.equal(parseBreachBootConfig('?fogDebug=other').fogDebugPalette,false);
  assert.equal(parseBreachBootConfig('?gpuWarmup=1').gpuWarmupEnabled,true);
  assert.equal(parseBreachBootConfig(new URLSearchParams('?focusFx=replay')).focusFx,'replay');
