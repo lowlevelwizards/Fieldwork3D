@@ -29,9 +29,11 @@ export function reconcileEnemyIntent(s:Session,a:TeamActor,visibleCount:number):
     // While committed to a validated route, keep its destination rather
     // than replacing it with the earlier uncertain estimate each tick.
     if(a.alert==='investigating'&&a.contact&&a.nav.length)return;
-    if(belief&&belief.lastAt>=s.seconds-24&&a.alert!=='cover'&&a.alert!=='retreat')
-      a.contact={...belief.estimate};
-    else if(!recentNoise){
+    if(belief&&belief.lastAt>=s.seconds-24){
+      // A committed defensive job owns its focus. Not replacing its focus
+      // does not mean the evidence has expired.
+      if(a.alert!=='cover'&&a.alert!=='retreat')a.contact={...belief.estimate};
+    }else if(!recentNoise){
       a.contact=null;a.heard=null;a.contacted=false;
       if(a.alert==='investigating')a.alert='idle';
       // Defensive postures may linger after contact, but cease indefinite
