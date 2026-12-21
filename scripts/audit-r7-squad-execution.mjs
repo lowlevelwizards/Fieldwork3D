@@ -80,6 +80,11 @@ const coreCFixtureArg=process.argv.find(arg=>arg.startsWith('--core-c-site-fixtu
 const coreCFixtures=coreCFixtureArg?JSON.parse(readFileSync(
  coreCFixtureArg.slice('--core-c-site-fixtures='.length),'utf8')):null;
 const siteHash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// An explicit single-case archive keeps a historical obstacle reproducible even
+// when the current generator produces a different map for the same seed.
+const exactFixtureArg=process.argv.find(arg=>arg.startsWith('--audit-site-fixture='));
+const exactFixture=exactFixtureArg?JSON.parse(readFileSync(
+ exactFixtureArg.slice('--audit-site-fixture='.length),'utf8')):null;
 // D3.25D: strictly read-only endpoint feasibility for known failed entry.
 const d325StallFeasibility=process.argv.includes('--d325-stall-feasibility');
 // D3.26B: strictly cold end-state microstride truth for the three physical
@@ -1573,6 +1578,13 @@ function run(site,seed,kind){
 }
 const rows=[];
 let exceptions=0;
+if(exactFixture&&(
+ coreCFixtures||requestedSite===null||!requestedSeedArg||!requestedScaleArg||
+ exactFixture.schema!==1||exactFixture.site?.seed!==exactFixture.seed||
+ exactFixture.site?.archetype!==exactFixture.archetype||
+ exactFixture.site?.scale!==exactFixture.scale||
+ siteHash(exactFixture.site)!==exactFixture.siteHash))
+ throw Error('Incompatible exact archived site fixture');
 if(coreCFixtures){
  const expected=d318Fresh22?'fresh22':d315b4Blind22?'frozen22':'historical11';
  if(coreCFixtures.schema!==1||coreCFixtures.cohort!==expected||
@@ -1596,9 +1608,9 @@ for(let i=requestedSite??(clinicOnly?10:0);
  const archetype=cohort?.archetype??names[i%names.length];
  const scale=requestedScale??cohort?.scale??(i%2===0?'small':'standard');
  try{
-  const fixture=coreCFixtures?.rows[i];
+  const fixture=exactFixture??coreCFixtures?.rows[i];
   if(fixture&&(fixture.seed!==seed||fixture.scale!==scale||fixture.archetype!==archetype))
-   throw Error('CORE C archived site seed/scale/archetype mismatch');
+   throw Error('Archived site seed/scale/archetype mismatch');
   const site=fixture?structuredClone(fixture.site):
    generateSite(seed,scale,undefined,{mission:'intel'},{archetype});
   const modes=['authored','entry'].map(mode=>run(site,seed,mode));
@@ -1699,6 +1711,8 @@ console.log(JSON.stringify({kind:'R7.1 real generated four-operator execution',
    d314bBlind22?{corpus:D314B_HOLDOUT_ID}:
    h2Fresh22?{corpus:D313H2_HOLDOUT_ID}:
    g2Fresh22?{corpus:D313G2_HOLDOUT_ID}:{}),
+ ...(exactFixture?{exactSiteProvenance:{commit:exactFixture.commit,
+  siteHash:exactFixture.siteHash}}:{}),
  ...(coreCFixtures?{archivedSiteProvenance:{commit:coreCFixtures.commit,
   cohort:coreCFixtures.cohort,hashes:coreCFixtures.rows.map(row=>row.siteHash)}}:{}),
  ticks,summary,...(progress?{progressSummary}:{}),

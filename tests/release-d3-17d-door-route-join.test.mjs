@@ -45,3 +45,17 @@ test('D3.17D: never joins an implausibly long portal route',()=>{
  assert.deepEqual(coldSweptDoorWaypointJoin(from,goal,original,[],
   search,()=>true),[]);
 });
+test('D3.17D: a coarse corridor connector is split and every real stride checked',()=>{
+ const downstream=pt(240,0),authored=pt(250,40),stage=[pt(8,0)];
+ const connector=()=>[...stage,downstream];
+ const checked=[];
+ const result=coldSweptDoorWaypointJoin(from,authored,[downstream,authored],
+  [],connector,(a,b)=>{checked.push([a,b]);return true;});
+ assert.deepEqual(result.slice(-2),[downstream,authored]);
+ assert.ok(result.length>3,'long leg is split into bounded motor waypoints');
+ assert.ok(checked.every(([a,b])=>Math.hypot(a.x-b.x,a.y-b.y)<=.300001));
+ assert.deepEqual(coldSweptDoorWaypointJoin(from,authored,[downstream,authored],
+  [],connector,(a,b)=>!(a.x<141&&b.x>=141)),[]);
+ assert.deepEqual(coldSweptDoorWaypointJoin(from,authored,[downstream,authored],
+  [],()=>[pt(Infinity,0),downstream],()=>true),[]);
+});

@@ -102,3 +102,10 @@ test('A3 original retail 45s physical portal rejoin remains a real required gate
  r.rows[0].modes[0].routeTransitions.byActor={};
  assert.equal(verifyRetailPhysicalTruth(r).ok,false);
 });
+test('generated retail must reach each goal but need not manufacture a recovery',()=>{
+ const r=oneCase(5412896,'retail','rook','initial-intel');
+ assert.equal(verifyRetailPhysicalTruth(r).ok,false);
+ assert.equal(verifyRetailPhysicalTruth(r,{currentGenerated:true}).ok,true);
+ r.rows[0].modes[0].operators[1].failedOrders=1;
+ assert.equal(verifyRetailPhysicalTruth(r,{currentGenerated:true}).ok,false);
+});
