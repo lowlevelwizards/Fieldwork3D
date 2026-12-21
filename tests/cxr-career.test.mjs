@@ -49,3 +49,32 @@ test('CXR6 lifetime statistics and service identity survive bounded records and 
  assert.equal(projectPersonnelRecord(c,dead).condition.label,'Deceased');
  assert.equal(projectDepartmentRecord({...c,operators:[lost,...c.operators.slice(1)]}).archive.length,1);
 });
+
+test('Records use immutable campaign impact and the effective force-specific catalog',async()=>{
+ const {newOperationsCampaign}=await import('../src/campaign-state.ts');
+ const {commandCatalogUnlocks}=await import('../src/ui/campaign/records-command.ts');
+ const {operationImpact}=await import('../src/ui/campaign/career-records.ts');
+ const c=settled(1),r=c.history[0];
+ assert.deepEqual(operationImpact({...r,dispatchFunding:undefined}),[
+  ['Standing','0'],['Funding',r.dispatchCareer.operatingSupport+' CR']
+ ].map(row=>row[0]==='Standing'?[row[0],r.dispatchCareer.standingDelta>0?'+'+r.dispatchCareer.standingDelta:r.dispatchCareer.standingDelta<0?'−'+Math.abs(r.dispatchCareer.standingDelta):'0']:row));
+ assert.deepEqual(operationImpact({...r,dispatchFunding:undefined,dispatchCareer:undefined,dispatchAuthorization:undefined}),[]);
+ assert.ok(commandCatalogUnlocks('eastern',2).some(n=>/aks-?74/i.test(n)));
+ assert.ok(!commandCatalogUnlocks('eastern',2).some(n=>/g3/i.test(n)));
+ assert.ok(commandCatalogUnlocks('western',2).some(n=>/g3/i.test(n)));
+ assert.ok(newOperationsCampaign(503,'eastern').command);
+});
+
+test('Personnel history retains mission consequences and later recovery without exposing raw telemetry',async()=>{
+ const {projectPersonnelHistory}=await import('../src/ui/campaign/personnel-history.ts');
+ const before=settled(1),r=before.history[0],operatorId=r.participatingIds[0];
+ const e=(kind,id=operatorId,day=r.day)=>({id:kind+'-'+id,operatorId:id,operationId:r.id,kind,day,detail:kind});
+ const c={...before,history:[{...r,leftBehindIds:[operatorId],events:[e('wounded'),e('spotted'),e('operator-missing')]}],
+  journal:[e('wounded'),e('operator-missing'),e('operator-recovered',operatorId,r.day+2)]};
+ const raw=JSON.stringify(c);
+ const [later,operation]=projectPersonnelHistory(c,operatorId);
+ assert.equal(later.rows[0].headline,'operator-recovered');
+ assert.equal(operation.rows[0].headline,'operator-missing');
+ assert.deepEqual(operation.rows[0].entries.map(x=>x.kind).sort(),['operator-missing','wounded']);
+ assert.equal(JSON.stringify(c),raw);
+});

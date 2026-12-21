@@ -8,7 +8,7 @@ import {createCampaignWorkspaceRegistry,recordCampaignMeasure,campaignPerfEnable
 import {campaignNavIcon} from './ui/campaign/section-switcher.ts';
 import {committedCampaignOrder} from './ui/campaign/committed-order.ts';
 import {createCareerWorkspace} from './ui/campaign/career.ts';
-import {createOperationRecord,createOrganizationRecords,type OperationRecordState} from './ui/campaign/career-records.ts';
+import {openOperationReport,createOrganizationRecords,type OperationRecordState} from './ui/campaign/career-records.ts';
 import {createCaseIntelligence} from './ui/campaign/case-intelligence.ts';
 import {assignmentHistoricalReports} from './campaign-intelligence.ts';
 import {createCareerCases} from './ui/campaign/cases.ts';
@@ -204,7 +204,7 @@ export class CampaignScreen{
  private selectedSupplyIndex=0;
  private selectedProcurementPreset='';
  private readonly armoryCatalogState:CatalogViewState={filter:'available',query:'',category:'all',page:0,selected:''};
- private careerWorkspace='progression';
+ private careerWorkspace='records';
  private selectedRecordId:string|null=null;
  private readonly operationRecordState:OperationRecordState={selected:null,filter:'all',query:'',page:0};
  private lastPresentedReturn:string|null=null;
@@ -564,7 +564,7 @@ export class CampaignScreen{
   if(!sameCampaign){
    this.displayedCampaignId=c.id;this.homeTab='overview';
    this.workspaceScroll.clear();this.operatorSections.clear();this.kitOptionSections.clear();
-   Object.assign(this.armoryCatalogState,{filter:'available',query:'',category:'all',page:0,selected:''});this.careerWorkspace='progression';this.briefingDraft=null;
+   Object.assign(this.armoryCatalogState,{filter:'available',query:'',category:'all',page:0,selected:''});this.careerWorkspace='records';this.briefingDraft=null;
    this.selectedSquadOperatorId=null;this.selectedCaseId=null;
    Object.assign(this.operationRecordState,{selected:null,filter:'all',query:'',page:0});
    this.selectedSupplyIndex=0;this.selectedRecordId=null;this.selectedProcurementPreset='';
@@ -697,7 +697,13 @@ export class CampaignScreen{
   let selectOperator=(id:string)=>{this.selectedSquadOperatorId=id;};
   let careerView:ReturnType<typeof createCareerWorkspace>|null=null;
   const openCareerRecord=(id:string)=>{
-   if(c.dispatchCareerProfile){const report=c.history.find(r=>r.id===id);if(!report)return;const origin=document.activeElement instanceof HTMLElement?document.activeElement:null;const dialog=node('dialog','campaign-focused-detail cec-context-record');dialog.setAttribute('aria-label','Operation record');const head=node('header');const close=()=>dialog.close();head.append(node('h2','','Operation record'),button('Back',close,'campaign-detail-back'));const body=node('div','campaign-focused-body');body.append(createOperationRecord(c,report,{replay:this.handlers.openCampaignReplay,personnel:person=>{close();this.operatorSections.set(person,'personnel');activateTab('personnel');selectOperator(person);}}));dialog.append(head,body);dialog.addEventListener('close',()=>{dialog.remove();if(origin?.isConnected&&origin.getClientRects().length)origin.focus({preventScroll:true});},{once:true});dialog.addEventListener('cancel',e=>{e.preventDefault();close();});this.root.append(dialog);dialog.showModal();return;}
+   if(sharedCareerNavigation){
+    const report=c.history.find(r=>r.id===id);if(!report)return;
+    if(this.homeTab==='chronicle'&&careerView){careerView.openRecord(id);return;}
+    openOperationReport(this.root,c,report,{back:this.homeTab==='personnel'?'Profile':'HQ',replay:this.handlers.openCampaignReplay,
+     personnel:person=>{this.operatorSections.set(person,'personnel');activateTab('personnel');selectOperator(person);this.root.querySelector<HTMLButtonElement>('#operator-'+person+'-personnel-tab')?.click();}});
+    return;
+   }
    this.selectedRecordId=id;this.operationRecordState.selected=id;this.careerWorkspace='records';activateTab('chronicle');if(careerView)careerView.openRecord(id);else Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-report-id]')).find(el=>el.dataset.reportId===id)?.click();
   };
   const sharedCareerTeam=!!c.dispatchCareerProfile||isOperationsCareer(c);

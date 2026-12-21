@@ -91,7 +91,7 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
   }
   const medical=personnelMedicalCompetency(p);
   skills.append(node('p','campaign-note',medical.level+' · '+medical.episodes+' credited treatments'+(medical.proficiency?' · '+Math.round(medical.proficiency*12)+'% faster application':'')));
-  pane.append(skills,createPersonnelRecord(c,p,{record:a.openRecord,replay:h.openCampaignReplay,compact:true}));return pane;
+  pane.append(skills,createPersonnelRecord(c,p,{record:a.openRecord,replay:h.openCampaignReplay,compact:true,paint:a.paint}));return pane;
  }
 
  const inspector=createCampaignSectionSwitcher('operator-'+p.id,[{id:'personnel',label:'Profile',content:personnel},{id:'loadout',label:'Loadout',content:loadout}],a.sections.get(p.id)==='loadout'?'loadout':'personnel',section=>{a.sections.set(p.id,section);a.paint();});
