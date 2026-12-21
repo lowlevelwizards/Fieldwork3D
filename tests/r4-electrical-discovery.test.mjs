@@ -67,3 +67,26 @@ test('R4 sighted electrical markers support wider finger taps but still need phy
   assert.equal(a.plan.length,0);
  }
 });
+
+test('a visible switch is a white location hint until direct contact and disappears behind the selected operator',()=>{
+ const s=make('house',42);
+ s.intel.mode='full-view'; // isolate selected-actor direction from team fog
+ s.civilians=[];s.operators=team(s).slice(0,1);
+ const a=team(s)[0];
+ const d=electricalDevices(s.site).find(d=>d.kind==='switch'&&d.id.startsWith('eic:'));
+ assert.ok(d);
+ const hw=s.site.wallDetails.find(w=>w.id===d.id);
+ const place=(distance,away=false)=>{
+  a.p={x:hw.x+Math.sin(hw.angle)*distance,y:hw.y+Math.cos(hw.angle)*distance};
+  a.priorP={...a.p};
+  a.heading=Math.atan2(hw.y-a.p.y,hw.x-a.p.x)+(away?Math.PI:0);
+  return interactionTargets(s,a.id).find(t=>t.id===d.id);
+ };
+ const hint=place(40);
+ assert.equal(hint?.glyph,'switch-hint');
+ assert.equal(hint?.powerState,undefined);
+ assert.equal(hint?.radius,2);
+ assert.equal(place(20)?.glyph,'switch');
+ assert.equal(place(20,true),undefined);
+ assert.equal(place(66),undefined);
+});

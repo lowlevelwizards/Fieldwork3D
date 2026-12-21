@@ -6,14 +6,14 @@ import {personnelProfile,personnelCompetencies,personnelMedicalCompetency} from 
 import {effectiveDispatchSetup} from '../../dispatch-campaign-setup.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {createCampaignSectionSwitcher} from './section-switcher.ts';
-import {createCampaignQuickKit} from './quick-kit.ts';
+import {createCampaignQuickKit,type QuickKitFocus} from './quick-kit.ts';
 import {projectOperatorCondition,projectCareerTeam} from './team-summary.ts';
 import {createPersonnelRecord} from './personnel-record.ts';
 import {operatorPortrait} from './team-assignment.ts';
 
 export type TeamInspectorActions={
  handlers:CampaignHandlers;paint:(scope?:HTMLElement)=>void;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;
- sections:Map<string,string>;kitSections:Map<string,string>;
+ sections:Map<string,string>;kitSections:Map<string,string>;quickKitFocus?:QuickKitFocus;
 };
 export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator,a:TeamInspectorActions){
  const dispatch=c.rules?.template==='dispatch';
@@ -33,7 +33,7 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
  identity.append(operatorPortrait(c,p,true),copy);card.append(identity);
  function loadout(){
   const pane=node('div','campaign-inspector-loadout');
-  pane.append(createCampaignQuickKit(c,p,{...h,paintAssets:a.paint,initialOptionsSection:a.kitSections.get(p.id),onOptionsSection:id=>a.kitSections.set(p.id,id)}));
+  pane.append(createCampaignQuickKit(c,p,{...h,paintAssets:a.paint,initialOptionsSection:a.kitSections.get(p.id),focusTarget:a.quickKitFocus,onOptionsSection:id=>a.kitSections.set(p.id,id)}));
   const actions=node('div','campaign-person-actions cxr-team-actions');
   const full=button('Edit equipment in Studio',()=>a.openLoadout(p.id));full.disabled=team.locked;full.setAttribute('aria-label','Open '+p.callsign+' loadout');
   actions.append(full,studio);pane.append(actions);return pane;

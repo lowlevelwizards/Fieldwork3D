@@ -5,7 +5,7 @@ export type ContextAction={id:string;label:string;group:'primary'|'advanced'|'st
   pressed?:boolean;disabled?:boolean;title?:string};
 export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smokeRemaining?:number;fragRemaining?:number;
   posture:'stand'|'crouch';pace:'walk'|'run';firePolicy:string;
-  reserve:number;magazine:number;doorOpen?:boolean;doorPartial?:boolean;
+  reserve:number;magazine:number;doorOpen?:boolean;doorPartial?:boolean;doorLocked?:boolean;
   doorLatchBroken?:boolean;doorKickable?:boolean;doorPeek?:boolean;doorGlass?:'intact'|'broken';
   formationEditable?:boolean;stackFormation?:StackFormation;
   primaryIssued?:boolean;primaryGrounded?:boolean;primaryPlacementQueued?:boolean;secondaryIssued?:boolean;secondaryHand?:import('../secondary-switching.ts').WeaponHand;
@@ -77,6 +77,12 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
      title:method==='wedge'&&o.wedgesRemaining!==undefined&&o.wedgesRemaining<=0?
        'No wedges remaining for selected operator':'Use equipped '+method+' tool at door'})),
   ];
+  if(o.doorLocked&&!o.doorOpen&&!o.doorPartial){
+   // Keep OPEN available (its command owns the locked feedback), but put
+   // actions that can resolve a known lock ahead of trying the latch again.
+   const ready=doorActions.filter(a=>a.id==='ctxTool-pick'||a.id==='ctxDoorGlass');
+   if(ready.length)doorActions.splice(0,doorActions.length,...ready,...doorActions.filter(a=>!ready.includes(a)));
+  }
   return doorActions.some(a=>a.id==='ctxTool-inspect')?doorActions:[...doorActions,...inspect];
  }
   return [

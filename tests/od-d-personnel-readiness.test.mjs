@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newDispatchPilotCampaign} from '../src/dispatch-campaign-starter.ts';
-import {acceptContract,resolveOperation,campaignSquadPresent,readCampaign,standDownCampaignDay,treatOperator,assignOperatorToSlot,removeDeploymentMember,hireRecruit,campaignRecruitBlock,newOperationsCampaign,campaignRecruitCost} from '../src/campaign-state.ts';
+import {acceptContract,resolveOperation,campaignSquadPresent,readCampaign,standDownCampaignDay,treatOperator,assignOperatorToSlot,hireRecruit,campaignRecruitBlock,newOperationsCampaign,campaignRecruitCost} from '../src/campaign-state.ts';
 import {projectCareerTeam,projectOperatorCondition} from '../src/ui/campaign/team-summary.ts';
 import {personnelReadiness,restrictedInjuryStage,updatedAftercare,validPersonnelAftercare,rosterCapacity} from '../src/campaign-personnel-readiness.ts';
 import {newSession,team} from '../src/breach-game.ts';
@@ -37,13 +37,15 @@ test('OD-D verified minor wound allows restricted deployment without resetting r
 test('OD-D severe cases remain unavailable until the restricted recovery threshold',()=>{
  let c=report(fresh(),'severe',3,{casualties:['rook'],evacuatedIds:['rook'],criticalIds:['rook'],stabilizedIds:['rook']});
  const op=c.operators[0];assert.equal(op.recoveryDays,6);assert.equal(personnelReadiness(op),'unavailable');
- assert.equal(campaignSquadPresent(c),false);
+ assert.deepEqual(c.squadIds,fresh().squadIds.filter(id=>id!==op.id));
+ assert.ok(projectCareerTeam(c).reserves.some(o=>o.id===op.id));
+ assert.equal(campaignSquadPresent(c),true);
  assert.equal(assignOperatorToSlot(c,1,op.id),c);
- const reserve=removeDeploymentMember(c,op.id);assert.equal(campaignSquadPresent(reserve),true);
  const treated=treatOperator(c,op.id);assert.notEqual(treated,c);assert.equal(treated.funds,c.funds-90);assert.equal(treated.operators[0].recoveryDays,5);
  assert.equal(treatOperator(treated,op.id),treated);
  c=treated;for(let i=0;i<4;i++)c=standDownCampaignDay(c);
  assert.equal(c.operators[0].recoveryDays,1);assert.equal(personnelReadiness(c.operators[0]),'restricted');
+ assert.ok(!c.squadIds.includes(op.id),'recovery must not silently reassign the operator');
  assert.equal(campaignSquadPresent(c),true);
  assert.ok(c.journal.some(e=>e.kind==='restricted-duty'));
  c=standDownCampaignDay(c);assert.equal(personnelReadiness(c.operators[0]),'fit');
@@ -91,5 +93,19 @@ test('the shared Team projection includes Operations restricted duty and preserv
   assert.equal(projectCareerTeam(injured).restricted,1);
   assert.equal(projectCareerTeam(injured).recruitCost,campaignRecruitCost(injured));
   assert.equal(projectCareerTeam({...injured,activeContractId:'fixture'}).locked,true);
+ }
+});
+
+test('mission return moves Operations Recovery to reserves, but leaves Restricted assigned',()=>{
+ for(const force of [undefined,'western','eastern']){
+  const start=newOperationsCampaign(503,force);
+  const id=start.squadIds[0];
+  const restricted=report(start,'ops-restricted-'+force,1);
+  assert.deepEqual(restricted.squadIds,start.squadIds);
+  const severe=report(start,'ops-recovery-'+force,2);
+  assert.deepEqual(severe.squadIds,start.squadIds.slice(1));
+  const reserve=projectCareerTeam(severe).reserves.find(o=>o.id===id);
+  assert.equal(reserve.recoveryDays,4);
+  assert.deepEqual(readCampaign(JSON.stringify(severe)).squadIds,severe.squadIds);
  }
 });

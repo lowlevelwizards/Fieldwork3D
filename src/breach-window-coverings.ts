@@ -3,6 +3,8 @@ import type {WindowOpening} from './breach-site.ts';
 import {windowVisualHeadHeight} from './breach-opening-proportions.ts';
 export const COVERING_FAMILIES=['curtain','vertical-blind','horizontal-blind','roller-shade','hinged-shutter','rolling-shutter'] as const;
 export type CoveringFamily=typeof COVERING_FAMILIES[number];
+export const windowCoveringLabel=(family:CoveringFamily)=>family.includes('blind')?'BLINDS':
+ family==='curtain'?'CURTAINS':family.includes('shutter')?'SHUTTER':'SHADE';
 export const COVERING_POSITIONS=[0,.25,.5,1] as const;
 export type CoveringPosition=typeof COVERING_POSITIONS[number];
 export type CoveringPalette='linen'|'sand'|'sage'|'slate';

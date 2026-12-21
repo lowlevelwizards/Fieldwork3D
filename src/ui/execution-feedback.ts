@@ -1,3 +1,4 @@
+import {readObjectiveNotice} from '../breach-objective-notice.ts';
 import {recoveryAdviceFor} from './recovery-guidance.ts';
 import type {ExecutionEvent} from '../breach-execution-events.ts';
 import {liveNoticeEligible,type LiveNoticeScope} from './execution-notice-provenance.ts';
@@ -13,14 +14,13 @@ export type ExecutionNotice={
   eventId?:number;eventAt?:number;reason?:string;
 };
 type Classified={label:string;severity:FeedbackSeverity;priority:number;duration:number};
-// Exact objective-transition messages already emitted by the mission.
-const objectiveMilestone=/^(OBJECTIVE SECURED|PERSON FOUND|POSITION HELD|DOCUMENTS RECOVERED|TARGET SECURED) — (EXTRACT|CONTINUE OR HAND OVER SCENE)$/;
 export function classifyExecutionNotice(message:string):Classified{
   const text=message.toUpperCase();
   if(/\b(DOWN|HEAVY WOUND|INCAPACITATED|BLEEDING|CRITICAL|MISSION FAILED|TEAM LOST)\b/.test(text))
     return {label:'URGENT',severity:'danger',priority:5,duration:5200};
-  if(objectiveMilestone.test(text))
-    return {label:'OBJECTIVE SECURED',severity:'objective',priority:4.5,duration:6500};
+  const objective=readObjectiveNotice(text);
+  if(objective)
+    return {label:objective.label,severity:'objective',priority:4.5,duration:6500};
   if(/\b(CONTACT|SPOTTED|UNSEEN GUNFIRE)\b/.test(text))
     return {label:'CONTACT',severity:'contact',priority:4,duration:4100};
   if(/NO UNQUEUED FLASH ALLOWANCE|FLASH UNAVAILABLE|NO FLASH GRENADES REMAINING|SMOKE UNAVAILABLE|FRAG UNAVAILABLE/.test(text))
@@ -155,8 +155,7 @@ export class ExecutionNoticeFeed{
       {label:'STATE',severity:'state',priority:1,duration:1600}:
       classifyExecutionNotice(text);
     const recovery=c.severity==='warning'?recoveryAdviceFor(text)?.next:undefined;
-    const copy=c.severity==='objective'?
-      text.endsWith(' — EXTRACT')?'Move to extraction.':'Continue or hand over the scene.':text;
+    const copy=(c.severity==='objective'?readObjectiveNotice(text)?.instruction:undefined)??text;
     this.queue.push({text:copy,label:c.label,severity:c.severity,recovery,
       origin:phase?'state':'narrative',
       priority:c.priority,born:now,expires:now+c.duration});

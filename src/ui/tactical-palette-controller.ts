@@ -2,6 +2,7 @@ import {canRetrieveHandheldFlashlight} from '../breach-handheld-flashlight.ts';
 import {hasIssuedPrimary} from '../equipment-loadouts.ts';
 import {canEquipDroppedPrimary} from '../breach-firearm-transfer.ts';
 import {projectedShieldState,shieldIsHeld,requestShieldState,type ShieldCommand} from '../breach-shield-state.ts';
+import {windowCoveringLabel} from '../breach-window-coverings.ts';
 import {hardCoveringBlocksPaneContact} from '../breach-window-covering-physical.ts';
 import {nearestCoveringInteraction,coveringActorAvailable,COVERING_ACTION_LABELS} from '../breach-window-covering-interaction.ts';
 import {casualtyCondition} from '../breach-casualty-status.ts';
@@ -23,7 +24,7 @@ import {currentControlState,plannedPowerControlState,powerControlLabel} from '..
 import {visibleTacticalPerson} from './tactical-person-status.ts';
 import {interactionTargets,type InteractionTarget} from './interaction-targets.ts';
 import {coverTargetToken} from '../worldgen/site-object-identity.ts';
-import {nearbyElectricalDevices,visibleElectricalDevices,electricalDeviceState,electricalDeviceLabel,type ElectricalDevice} from './electrical-presentation.ts';
+import {nearbyElectricalDevices,visibleElectricalDevices,electricalDeviceLabel,type ElectricalDevice} from './electrical-presentation.ts';
 import {clearsWatch} from '../breach-plan.ts';
 import {equippedEntryMethods} from '../equipment-entry-tools.ts';
 import {entryToolVerdict} from '../breach-entry-tools.ts';
@@ -65,7 +66,7 @@ export function availablePaletteActions(watchSelected:boolean,options:ContextOpt
 export type PaletteContext={
   state:Session;actor:TeamActor;selected:string;
   node:TeamActor['plan'][number]|undefined;
-  selectedWatch:Pt|null;door:Door|undefined;
+  selectedWatch:Pt|null;door:Door|undefined;doorStatus?:string;powerMarker?:InteractionTarget;
   personFocusId?:string|null;
   powerDevice?:ElectricalDevice;
   objectTarget?:InteractionTarget;
@@ -195,7 +196,7 @@ export function createTacticalPaletteController(config:{
     }
   }
   function show({
-    state,actor:a,selected,node,selectedWatch,door,personFocusId,powerDevice,objectTarget,
+    state,actor:a,selected,node,selectedWatch,door,doorStatus,personFocusId,powerDevice,powerMarker,objectTarget,
     actions,medicalChoices=[],width:cssW,height:cssH,lastAuthoringAt
   }:PaletteContext){
     setPresentation(placement);
@@ -276,7 +277,7 @@ export function createTacticalPaletteController(config:{
     const heading=context.querySelector<HTMLElement>('.fw-context-heading');
     if(heading){
       const index=node?a.plan.findIndex(n=>n.id===node.id)+1:0;
-      const title=objectTarget?objectTarget.label:powerDevice?electricalDeviceLabel(powerDevice)+' · '+electricalDeviceState(powerDevice,state).toUpperCase():door?'DOOR · '+(door.open?'OPEN':'CLOSED'):
+      const title=objectTarget?objectTarget.label:powerDevice?(powerMarker?.label??electricalDeviceLabel(powerDevice)):door?'DOOR · '+(doorStatus??'CLOSED'):
         node?'WAYPOINT '+String(index).padStart(2,'0'):
         selectedWatch?'WATCH TARGET':'OPERATOR / HERE';
       const scope=objectTarget?'Actions for the selected object':powerDevice?(actions.some(x=>x.id.startsWith('ctxPower:'))?'Choose which circuit or light state to queue':'Plan a waypoint within reach of this control') :door?'Door interactions':
@@ -489,7 +490,9 @@ export function createTacticalPaletteController(config:{
       width:cssW,height:cssH,lastAuthoringAt}=input;
   const current=plannedControl(state,selected,node?.id);
   const at=node?.p??finalPoint(a);
-  const objectTarget=input.objectFocusId?interactionTargets(state,selected).find(t=>t.kind==='object'&&t.id===input.objectFocusId):undefined;
+  const focusedTargets=input.objectFocusId||input.powerFocusId?interactionTargets(state,selected):[];
+  const objectTarget=focusedTargets.find(t=>t.kind==='object'&&t.id===input.objectFocusId);
+  const powerMarker=focusedTargets.find(t=>t.kind==='electrical'&&t.id===input.powerFocusId);
   const targetWindowId=input.objectFocusId?.startsWith('window:')?input.objectFocusId.slice(7):undefined;
   const focusedEnemies=enemies(state).filter(e=>!input.personFocusId||e.id===input.personFocusId);
   const focusedCivilians=state.civilians.filter(c=>!input.personFocusId||c.id===input.personFocusId);
@@ -512,12 +515,12 @@ export function createTacticalPaletteController(config:{
   const nearCovering=coveringActorAvailable(a,state)?nearestCoveringInteraction(state,at,p=>liveVisibility(state,p),current.posture==='crouch',a,targetWindowId):undefined;
   const coveringActions:ContextAction[]=nearCovering?nearCovering.actions.map(method=>({
     id:'ctxCovering:'+method+':'+nearCovering.window.id,
-    label:COVERING_ACTION_LABELS[method]+' '+(nearCovering.covering.family.includes('blind')?'BLINDS':nearCovering.covering.family==='curtain'?'CURTAINS':nearCovering.covering.family.includes('shutter')?'SHUTTER':'SHADE'),
+    label:COVERING_ACTION_LABELS[method]+' '+windowCoveringLabel(nearCovering.covering.family),
     group:'advanced',title:'Queue a physical covering adjustment; glazing remains independent'
   })):[];
   const powerActions:ContextAction[]=[];
   const nearbyPower=nearbyElectricalDevices(state,a,at);
-  const powerDevice=door||selectedWatch||input.personFocusId||objectTarget?undefined:visibleElectricalDevices(state).find(d=>d.id===input.powerFocusId);
+  const powerDevice=door||selectedWatch||input.personFocusId||objectTarget||!powerMarker?undefined:visibleElectricalDevices(state,d=>d.id===powerMarker.id)[0];
   if(state.site&&state.sitePower&&state.sitePower.mode===state.lightingMode){
     const power=state.sitePower;
     // Only physically nearby and currently seen hardware can enter the
@@ -598,6 +601,8 @@ export function createTacticalPaletteController(config:{
   const smoke=availableThrowableOrders('smoke',state.flashRemaining,team(state),a.id);
   const frag=availableThrowableOrders('frag',state.flashRemaining,team(state),a.id);
   const knownDoor=door?knownEntryDoor(state.intel,door,liveVisibility(state,doorCenter(door))):null;
+  const doorFraction=knownDoor?.openFraction??(knownDoor?.open?1:0);
+  const doorStatus=doorFraction>=.98?'OPEN':doorFraction>.08?'AJAR':knownDoor?.locked?'LOCKED':'CLOSED';
   const choices=availableActions(!!selectedWatch,{
     // An interrupted destination is known from a real failed order. Show
     // the OPTION regardless of any unseen subsequent lock state; only the
@@ -639,13 +644,12 @@ export function createTacticalPaletteController(config:{
     primaryIssued:hasIssuedPrimary(a.equipment),primaryGrounded:a.groundedPrimaryId!=null,primaryPlacementQueued:a.plan.some(n=>n.interaction==='place-primary'),secondaryIssued:!!secondaryKit?.weapon,secondaryHand,
     secondaryReloadAvailable:!!secondaryKit?.weapon&&
       !!selectAccessibleSecondaryMagazine(secondaryKit),
-    doorOpen:!!knownDoor&&(knownDoor.openFraction??(knownDoor.open?1:0))>=.98,
+    doorOpen:doorStatus==='OPEN',doorLocked:doorStatus==='LOCKED',
     // Do not disclose damage on an unobserved distant door.
     doorLatchBroken:!!door&&(brokenDoorKnown(state.intel,door)||
       !!door.latchBroken&&liveVisibility(state,doorCenter(door))),
     doorKickable:!!door&&door.kind!=='sliding'&&door.kind!=='shutter',
-    doorPartial:!!knownDoor&&(knownDoor.openFraction??(knownDoor.open?1:0))>.08&&
-      (knownDoor.openFraction??(knownDoor.open?1:0))<.98,
+    doorPartial:doorStatus==='AJAR',
     doorPeek:!!knownDoor&&!knownDoor.locked&&knownDoor.kind!=='shutter'&&knownDoor.kind!=='sliding'&&knownDoor.operatingMode!=='automatic',
     doorGlass:knownDoor&&knownDoor.operatingMode!=='automatic'&&
       (knownDoor.style==='glazed'||knownDoor.style==='french')&&(!knownDoor.glassShattered||knownDoor.locked)?
@@ -683,7 +687,7 @@ export function createTacticalPaletteController(config:{
   // require the explicit person surface (no combined nearest-person commands).
   const generalChoices=input.personFocusId?choices:choices.filter(c=>!(/Civilian|Suspect|Capture/.test(c.id)&&!c.id.startsWith('ctxRelease')));
   show({
-    state,actor:a,selected,node,selectedWatch,door,personFocusId:input.personFocusId,powerDevice,objectTarget,actions:powerDevice?choices.filter(c=>c.id.startsWith('ctxPower:')):objectActions??generalChoices,
+    state,actor:a,selected,node,selectedWatch,door,doorStatus,personFocusId:input.personFocusId,powerDevice,powerMarker,objectTarget,actions:powerDevice?choices.filter(c=>c.id.startsWith('ctxPower:')):objectActions??generalChoices,
     medicalChoices:treatmentCandidates,
     width:cssW,height:cssH,lastAuthoringAt
   });

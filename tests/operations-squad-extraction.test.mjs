@@ -6,12 +6,14 @@ import {stage1ContactSite} from './fixtures/breach-stage1-contract-runner.mjs';
 import {confirmableSquadDeparture,requestDepartureWithoutSquad,requestIndividualExtraction,deriveOperationOutcome} from '../src/breach-operation-outcomes.ts';
 import {newOperationsCampaign,acceptContract,resolveOperation,standDownCampaignDay,readCampaign} from '../src/campaign-state.ts';
 import {applyCampaignRosterToSession} from '../src/breach-campaign-deployment.ts';
+import {ExecutionNoticeFeed} from '../src/ui/execution-feedback.ts';
+import {missionMilestoneForEvents} from '../src/breach-audio-event-cues.ts';
 
 const tick=s=>stepSession(s,1/60);
 const setAt=(a,p)=>{a.p={...p};a.priorP={...p};};
-function active(kind='intel',slots=2,keepEnemy=false){
+function active(kind='intel',slots=2,keepEnemy=false,encounter={}){
  const site={...stage1ContactSite(),spawn:stage1ContactSite().spawn.slice(0,slots),enemies:keepEnemy?[{x:235,y:225}]:[]};
- const s=newSession(0,undefined,'full-view','small',kind,site);
+ const s=newSession(0,undefined,'full-view','small',kind,site,encounter);
  const extra=new Set(team(s).slice(slots).map(a=>a.id));s.operators=s.operators.filter(a=>!extra.has(a.id));
  applyCampaignRosterToSession(s,newOperationsCampaign(272,'western'));
  assert.equal(s.squadExtractionRequired,true);
@@ -93,6 +95,27 @@ test('a delivered captive transfers to support before the rest of the squad come
  setAt(partner,{x:s.scenario.extract.x+15,y:s.scenario.extract.y});tick(s);
  assert.equal(s.phase,'won');
  assert.equal(debrief(s).interventionCounts.suspectsExtracted,1);
+});
+test('the live Operations rescue milestone asks for transport without claiming extraction',()=>{
+ const s=active('rescue',2,false,{enableCivilians:true}),[rescuer]=team(s);
+ const person=s.civilians.find(c=>c.rescueTarget);
+ assert.ok(person);
+ s.mission='secure';
+ person.state='compliant';
+ setAt(rescuer,person.p);
+ const feed=new ExecutionNoticeFeed();
+ const scope=()=>({session:s,actors:team(s),phase:s.phase,seconds:s.seconds,mission:s.mission});
+ feed.update(s.events,s.phase,0,[],scope());
+ const beforeAudio=s.semanticAudioEvents.length;
+ tick(s);
+ assert.equal(s.mission,'extract');
+ assert.equal(s.phase,'running');
+ assert.equal(deriveOperationOutcome(s).objectiveSecured,false);
+ const milestone=feed.update(s.events,s.phase,100,[],scope());
+ assert.equal(milestone?.label,'PERSON FOUND');
+ assert.equal(milestone?.text,'Escort or carry them to extraction.');
+ assert.equal(feed.update(s.events,s.phase,4500,[],scope())?.severity,'objective');
+ assert.equal(missionMilestoneForEvents(s.semanticAudioEvents.slice(beforeAudio)),'objective');
 });
 test('recovering a missing veteran records custody, then waits for the rest of the squad',()=>{
  const s=active('rescue'),[carrier,partner]=team(s);

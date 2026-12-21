@@ -5,6 +5,8 @@ import {COVERING_ACTION_SECONDS,desiredCovering,coveringMotion,coveringContactPo
 import {validPhysicalContact,contactAllowedByOwners,releasePhysicalContact} from '../src/breach-physical-contact-anchor.ts';
 import {windowCoveringPieces,normalizeWindowCovering} from '../src/breach-window-coverings.ts';
 import {buildWindowCovering,syncWindowCoveringVisual} from '../src/rendering/window-covering-visual.ts';
+import {interactionTargets} from '../src/ui/interaction-targets.ts';
+import {pickTacticalTarget} from '../src/breach-tactical-picking.ts';
 import {contextActionChoices} from '../src/ui/context-actions.ts';
 const c=normalizeWindowCovering({covering:{family:'horizontal-blind',side:1,opening:1,palette:'linen'}});
 const w={id:'W',x:50,y:50,width:48,vertical:false,sillHeight:14,headHeight:43,covering:c};
@@ -129,4 +131,27 @@ test('deleting active covering order releases its support contact without commit
   a.plan=[];a.actionTimer=0;s.seconds+=1/60;advanceContextualSupportContacts(s);
   assert.ok(a.physicalContact?.releasedAt!==null);assert.equal(s.windows[0].covering.opening,1);
  }finally{activateSite(null);}
+});
+
+test('closed blinds get one labeled marker and a larger touch target through the tactical picker',()=>{
+ const {s,a}=makeSession();
+ const w=s.windows[0];w.operable=true;w.covering={...w.covering,opening:0};
+ const marker=interactionTargets(s,a.id).find(t=>t.id==='window:'+w.id);
+ assert.equal(marker?.glyph,'covering');
+ assert.equal(marker?.label,'BLINDS');
+ const project=p=>p.x===marker.p.x&&p.y===marker.p.y?{x:100,y:100}:{x:900+p.x,y:900+p.y};
+ const pick=pointerKind=>pickTacticalTarget({screen:{x:120,y:100},pointerKind,state:s,
+  replaying:false,selected:a.id,selectedNode:null,doorFocusId:null,viewMode:'plan2d',
+  worldToScreen:project,executionProblemStatus:()=>null,executionMarkerPoint:()=>({x:0,y:0}),displayRouteCache:null});
+ assert.equal(pick('touch')?.objectId,marker.id);
+ assert.equal(pick('mouse'),null);
+});
+
+test('known lock promotes existing unlock actions but preserves an explicit open attempt',()=>{
+ const options={door:true,node:false,flashRemaining:0,posture:'stand',pace:'walk',
+  firePolicy:'hold',reserve:0,magazine:0,doorLocked:true,doorGlass:'broken',availableTools:['pick']};
+ const actions=contextActionChoices(options);
+ assert.deepEqual(actions.slice(0,3).map(a=>a.id),['ctxDoorGlass','ctxTool-pick','ctxOpen']);
+ assert.equal(actions[0].label,'REACH IN');
+ assert.equal(contextActionChoices({...options,doorLocked:false})[0].id,'ctxOpen');
 });

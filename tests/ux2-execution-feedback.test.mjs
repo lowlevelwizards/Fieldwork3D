@@ -134,7 +134,7 @@ test('securing the primary objective gets a readable extraction popup above rout
   const log=[...old,verb+' — EXTRACT','ROOK RELOADED'];
   const secured={...scope,mission:'extract'};
   const notice=feed.update(log,'running',100,[],secured);
-  assert.equal(notice?.label,'OBJECTIVE SECURED');
+  assert.equal(notice?.label,verb==='PERSON FOUND'?'PERSON FOUND':'OBJECTIVE SECURED');
   assert.equal(notice?.text,'Move to extraction.');
   assert.equal(feed.update(log,'running',4500,[],secured)?.severity,'objective');
   assert.equal(feed.update(log,'running',6600,[],secured),null);
