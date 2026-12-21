@@ -19,7 +19,7 @@ try{
     const {commitCampaignToSlot,campaignSlotKey}=await import('/src/campaign-save-slots.ts');
     const {organizationHistoricalIntel}=await import('/src/campaign-intelligence.ts');
     const dispatch=mode==='dispatch',slot=dispatch?'dispatch':'operations';
-    let c=dispatch?newDispatchPatrolCareer(812):d.newOperationsCampaign(813,mode);
+    let c=dispatch?newDispatchPatrolCareer(812,false):d.newOperationsCampaign(813,mode);
     const job=c.contracts.find(k=>k.status==='available');
     const person=c.operators.find(o=>o.id===c.squadIds[0]);
     const evidence=mode==='eastern'?[{id:'smoke-record',kind:'communications',model:'phone',evidence:{group:'regular-force',topic:'equipment',equipment:['Recorded issue'],organizationId:'ops-east-ironwood'}}]:[];
