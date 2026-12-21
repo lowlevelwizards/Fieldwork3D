@@ -13,7 +13,7 @@ import {focusCampaignDetail} from './focused-detail.ts';
 import {projectOperatorCondition} from './team-summary.ts';
 import {operatorPortrait} from './team-assignment.ts';
 
-type Actions={section:string;onSection:(id:string)=>void;records:OperationRecordState;supply:()=>void;personnel:()=>void;cases:()=>void;paint:()=>void;replay?:(id:string)=>void;inspectPerson:(id:string)=>void};
+type Actions={section:string;onSection:(id:string)=>void;records:OperationRecordState;supply:()=>void;personnel:()=>void;cases:()=>void;paint:(scope?:HTMLElement)=>void;replay?:(id:string)=>void;inspectPerson:(id:string)=>void};
 export function createCareerWorkspace(c:CampaignState,a:Actions){
  const operationsCareer=isOperationsCareer(c);
  const root=node('section','campaign-section campaign-chronicle cxr-career');
@@ -24,8 +24,8 @@ export function createCareerWorkspace(c:CampaignState,a:Actions){
   root.querySelector<HTMLButtonElement>('#career-workspace-records-tab')?.click();
   operations?.openRecord(id);
  };
- const progression=()=>{const pane=node('div','campaign-career-progression-pane');const p=createRecordsCommand(c,id=>{const report=c.history.find(r=>r.id===id);if(report)openOperationReport(root,c,report,{replay:a.replay,personnel:a.inspectPerson,back:'Command'});})??createCareerProgression(c,a,'career-page');if(p)pane.append(p);return pane;};
- const records=()=>{operations=createOperationHistory(c,{state:a.records,replay:a.replay,personnel:a.inspectPerson});const pane=node('div','cec-career-records');pane.append(operations.root,archives());return pane;};
+ const progression=()=>{const pane=node('div','campaign-career-progression-pane');const p=createRecordsCommand(c,id=>{const report=c.history.find(r=>r.id===id);if(report)openOperationReport(root,c,report,{replay:a.replay,personnel:a.inspectPerson,paint:a.paint,back:'Command'});})??createCareerProgression(c,a,'career-page');if(p)pane.append(p);return pane;};
+ const records=()=>{operations=createOperationHistory(c,{state:a.records,replay:a.replay,personnel:a.inspectPerson,paint:a.paint});const pane=node('div','cec-career-records');pane.append(operations.root,archives());return pane;};
  const archives=()=>{
   const p=projectDepartmentRecord(c),d=p.department,pane=node('div','campaign-career-department-pane cxr-record-archives');
   pane.append(node('h2','cxr-hq-kicker','Archives'));
@@ -48,7 +48,7 @@ export function createCareerWorkspace(c:CampaignState,a:Actions){
     row.dataset.operatorId=person.id;row.setAttribute('aria-pressed','false');
     const copy=node('div','cxr-team-copy');copy.append(node('strong','',person.serviceName??person.callsign),node('small','',state.label+(person.confirmedDeathDay!==undefined?' · Day '+person.confirmedDeathDay:'')+' · '+person.missions+' operations'));
     row.append(operatorPortrait(c,person),copy);list.append(row);
-   }shown+=8;if(shown<p.archive.length)list.append(more);a.paint();}
+   }shown+=8;if(shown<p.archive.length)list.append(more);a.paint(list);}
    body.append(list,inspector);draw();
    if(archived.length){
     const compact=node('section','cxr-record-section');compact.append(node('h3','','Earlier service records'));
@@ -57,8 +57,8 @@ export function createCareerWorkspace(c:CampaignState,a:Actions){
     body.append(compact);drawArchived();
    }
   });
-  archive.addEventListener('toggle',()=>{if(archive.open)a.paint();});pane.append(archive);
-  pane.append(routeButton('Personnel history','',()=>openPersonnelHistory(root,c,{openRecord,paint:()=>a.paint()})));
+  archive.addEventListener('toggle',()=>{if(route?.dialog.open)a.paint(route.body);});pane.append(archive);
+  pane.append(routeButton('Personnel history','',()=>openPersonnelHistory(root,c,{openRecord,paint:a.paint})));
   if(!operationsCareer){
    const department=node('details','campaign-career-archive-route');
    department.append(node('summary','','Department record'));
@@ -80,6 +80,6 @@ export function createCareerWorkspace(c:CampaignState,a:Actions){
  const sections=[{id:'records',label:'Operations',content:records}];
  if(!operationsCareer||operationsForce(c))sections.push({id:'progression',label:'Command',content:progression});
  const initial=a.section==='progression'?'progression':'records';
- root.append(createCampaignSectionSwitcher('career-workspace',sections,initial,id=>{a.onSection(id);a.paint();}));
+ root.append(createCampaignSectionSwitcher('career-workspace',sections,initial,id=>{a.onSection(id);a.paint(root);}));
  return {root,openRecord};
 }

@@ -93,15 +93,21 @@ export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{person
   detail.addEventListener('toggle',()=>{if(!detail.open||detail.childElementCount>1)return;for(const [label,value] of [['Reported / unconfirmed',closeout.reported],['Recorded outcome',closeout.recorded],['Force review',closeout.forceEvidence],['Case relationship',closeout.relationship]])detail.append(node('h4','',label),node('p','campaign-note',value));});
   detailBody.append(detail);
  }
- const events=retainedReportEvents(c,report);
- const log=node('section','cxr-record-section');log.append(node('h3','','Retained event log'));
- let shown=0;
- const more=button('Show more events',()=>drawEvents());
- function drawEvents(){
-  more.remove();for(const event of events.slice(shown,shown+20))log.append(node('p','campaign-note',careerPersonnelName(c,event.operatorId)+' · '+event.detail));
-  shown+=20;if(shown<events.length)log.append(more);
+ function mountEventLog(){
+  if(!detailBlock.open)return;
+  detailBlock.removeEventListener('toggle',mountEventLog);
+  const events=retainedReportEvents(c,report);
+  const log=node('section','cxr-record-section');log.append(node('h3','','Retained event log'));
+  let shown=0;
+  const more=button('Show more events',()=>drawEvents());
+  function drawEvents(){
+   more.remove();for(const event of events.slice(shown,shown+20))log.append(node('p','campaign-note',careerPersonnelName(c,event.operatorId)+' · '+event.detail));
+   shown+=20;if(shown<events.length)log.append(more);
+  }
+  if(events.length)drawEvents();else log.append(node('p','campaign-note','No detailed events retained.'));
+  detailBody.append(log);
  }
- detailBlock.addEventListener('toggle',()=>{if(detailBlock.open&&!shown){if(events.length)drawEvents();else log.append(node('p','campaign-note','No detailed events retained.'));detailBody.append(log);shown=Math.max(shown,1);}});
+ detailBlock.addEventListener('toggle',mountEventLog);
  root.append(detailBlock);
  return root;
 }
@@ -155,11 +161,12 @@ export function openOppositionRecords(host:HTMLElement,c:CampaignState,openRecor
   }
  });
 }
-export function openOperationReport(host:HTMLElement,c:CampaignState,report:CampaignReport,a:{replay?:(id:string)=>void;personnel?:(id:string)=>void;back?:string}={}){
+type ReportActions={replay?:(id:string)=>void;personnel?:(id:string)=>void;paint?:(scope:HTMLElement)=>void};
+export function openOperationReport(host:HTMLElement,c:CampaignState,report:CampaignReport,a:ReportActions&{back?:string}={}){
  return openRecordsDialog(host,'Operation report',a.back??'Operations',(body,close,footer)=>{
   body.append(createOperationRecord(c,report,{
    personnel:a.personnel?id=>{close();a.personnel?.(id);}:undefined,
-   history:operatorId=>openPersonnelHistory(host,c,{operatorId,back:'Operation report',openRecord:id=>{
+   history:operatorId=>openPersonnelHistory(host,c,{operatorId,paint:a.paint,back:'Operation report',openRecord:id=>{
     if(id===report.id)return; // Closing Personnel history already reveals this report.
     const next=c.history.find(r=>r.id===id);
     if(next)openOperationReport(host,c,next,{...a,back:'Operation report'});
@@ -170,7 +177,7 @@ export function openOperationReport(host:HTMLElement,c:CampaignState,report:Camp
   else body.append(node('p','campaign-note',replay?'Replay reference retained · playback unavailable here.':'No replay reference retained.'));
  });
 }
-export function createOperationHistory(c:CampaignState,a:{state:OperationRecordState;replay?:(id:string)=>void;personnel?:(id:string)=>void}){
+export function createOperationHistory(c:CampaignState,a:ReportActions&{state:OperationRecordState}){
  const state=a.state,root=node('div','campaign-career-records-pane cxr-operation-history');
  const head=node('div','cxr-record-list-heading');head.append(node('h2','cxr-hq-kicker','Recent operations'));
  const tools=node('details','cxr-record-search-tools');tools.open=!!state.query||state.filter!=='all';

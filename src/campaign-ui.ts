@@ -704,7 +704,7 @@ export class CampaignScreen{
    if(sharedCareerNavigation){
     const report=c.history.find(r=>r.id===id);if(!report)return;
     if(this.homeTab==='chronicle'&&careerView){careerView.openRecord(id);return;}
-    openOperationReport(this.root,c,report,{back:this.homeTab==='personnel'?'Profile':'HQ',replay:this.handlers.openCampaignReplay,
+    openOperationReport(this.root,c,report,{back:this.homeTab==='personnel'?'Profile':'HQ',replay:this.handlers.openCampaignReplay,paint:scope=>this.portraits.paint(scope,c),
      personnel:person=>{this.operatorSections.set(person,'personnel');activateTab('personnel');selectOperator(person);this.root.querySelector<HTMLButtonElement>('#operator-'+person+'-personnel-tab')?.click();}});
     return;
    }
@@ -1539,7 +1539,7 @@ export class CampaignScreen{
   };
   const buildCareer=()=>{
   if(c.dispatchCareerProfile||sharedOperationsWorkspaces){
-   careerView=createCareerWorkspace(c,{section:this.careerWorkspace,onSection:id=>{this.careerWorkspace=id;},records:this.operationRecordState,supply:()=>openDepartmentRoute('logistics','weapon-procurement'),personnel:()=>activateTab('personnel'),cases:()=>activateTab('contracts'),paint:()=>this.portraits.paint(this.root,c),replay:this.handlers.openCampaignReplay,inspectPerson:id=>{this.operatorSections.set(id,'personnel');activateTab('personnel');selectOperator(id);this.root.querySelector<HTMLButtonElement>('#operator-'+id+'-personnel-tab')?.click();}});return careerView.root;
+   careerView=createCareerWorkspace(c,{section:this.careerWorkspace,onSection:id=>{this.careerWorkspace=id;},records:this.operationRecordState,supply:()=>openDepartmentRoute('logistics','weapon-procurement'),personnel:()=>activateTab('personnel'),cases:()=>activateTab('contracts'),paint:scope=>this.portraits.paint(scope??this.root,c),replay:this.handlers.openCampaignReplay,inspectPerson:id=>{this.operatorSections.set(id,'personnel');activateTab('personnel');selectOperator(id);this.root.querySelector<HTMLButtonElement>('#operator-'+id+'-personnel-tab')?.click();}});return careerView.root;
   }
   let serviceRecord:HTMLElement|null=null;
   if(isDispatchPilot(c)){
