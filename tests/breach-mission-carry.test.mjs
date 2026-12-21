@@ -93,3 +93,51 @@ test('stationary mission rig commits through competing valid carry choices, rele
   assert.equal(draw(courtesy,{x:5.4,posePeople:[person]}),'high');
  }finally{rig.dispose();}
 });
+
+
+test('a real wall keeps a valid rendered tuck before a tilted fallback',()=>{
+ const weapon='carbine',weaponConfiguration=selectWeaponFamilyPreset(initialWeaponConfiguration(weapon),'ar-m4a1');
+ const base={x:0,z:0,heading:0,weaponYaw:0,velocity:0,weapon,weaponConfiguration,
+  equipment:initialEquipmentLoadout(weapon),aim:0,recoil:0,down:false,surrender:false,
+  firing:false,aiming:false,travelYaw:0,turning:0,aimBlend:0,posture:'stand',
+  handlingIntent:'look',stride:0,reload:0,reloadDuration:2,lastThrowAt:-100,
+  lastDoorAt:-100,shotHeading:0,attentionHeading:0,injury:0};
+ const walls=[{a:{x:30,y:-60},b:{x:30,y:60}}];
+ const world={someWallNearPoint:(_p,_r,visit)=>walls.some(visit),someCoverNearPoint:()=>false};
+ const place=(x,velocity=0)=>resolveHandlingDecision({...base,x,velocity},[],[],walls,[],{view:'display'});
+ const tuck=place(0);
+ assert.equal(tuck.placement.shortRoute,'over');
+ assert.equal(tuck.placement.blocked,false);
+ const fall={...tuck,handling:'low',placement:{...tuck.placement,carryOverride:'low',
+  obstruction:false,visualCompact:false,shortRoute:undefined,compression:0,
+  progressiveReady:true,carryFrom:'ready',carryBlend:1}};
+ const rig=createOperatorRig('wall-tuck-before-tilt','blue');
+ let frame=0;
+ const draw=(handlingDecision,actor=rig,solids=world)=>{
+  poseOperator(actor,{...base,handlingDecision,seconds:1+frame++/60,poseContactAudit:true,
+   poseSolids:{doors:[],world:solids},posePeople:[]},1/60);
+  return actor.root.userData.fieldHandling;
+ };
+ try{
+  const first=draw(tuck);
+  assert.equal(first.renderedCarry,'short');
+  assert.ok(first.compactFit);
+  const q=rig.weapon.quaternion.clone();
+  for(let i=0;i<24;i++){
+   const h=draw(i%2?tuck:fall);
+   assert.equal(h.renderedCarry,'short');
+   assert.ok(h.compactFit);
+   const g=rig.root.userData.fieldworkGripWitness;
+   assert.ok(g.supportGap!=null&&g.firingGap!=null&&g.supportGap<.15&&g.firingGap<.15);
+   assert.ok(q.angleTo(rig.weapon.quaternion)<.015,'stationary orientation changed');
+  }
+  const cramped=createOperatorRig('tuck-cannot-fit','blue');
+  try{
+   const nearer=[{a:{x:22,y:-60},b:{x:22,y:60}}];
+   const denied=draw(resolveHandlingDecision(base,[],[],nearer,[],{view:'display'}),cramped,
+    {...world,someWallNearPoint:(_p,_r,visit)=>nearer.some(visit)});
+   assert.equal(denied.renderedCarry,'low');
+   assert.equal(denied.compactFit,null);
+  }finally{cramped.dispose();}
+ }finally{rig.dispose();}
+});
