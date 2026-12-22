@@ -1,4 +1,5 @@
 import {Mesh,Vector3,type Object3D} from 'three';
+import {updateVisibleRigidWorldMatrices} from './rendering/tactical-visible-rig-matrices.ts';
 import type {OperatorRig} from './breach-operator-rig.ts';
 import type {TransportPatientPose} from './breach-transport-patient-pose.ts';
 
@@ -47,7 +48,8 @@ export function placeGroundedBodyOnFloor(rig:OperatorRig,patient?:TransportPatie
  const release=patient?.release??1;
  if(release<=.35||!rig.root.visible)return 0;
  const t=Math.min(1,(release-.35)/.65);
- rig.root.updateWorldMatrix(true,true);
+ // Floor contact only samples currently displayed anatomy and clothing.
+ updateVisibleRigidWorldMatrices(rig.root,true);
  contact.anatomy=contact.silhouette=Infinity;
  sampleFloorContact(rig.root,rig);
  if(!Number.isFinite(contact.silhouette))return 0;

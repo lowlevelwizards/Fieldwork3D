@@ -1,7 +1,7 @@
 /** Build 141D: CPU occlusion rays produce a continuous directional visibility
  * polygon. The renderer only composites it; intelligence remains authoritative
  * in breach-game. Endpoints and cone edges are included for crisp corners. */
-import {WALLS,COVER,type Pt,type Segment,type Door} from './breach-core.ts';
+import {WALLS,COVER,type Pt,type Segment,type Door,type Obstacle} from './breach-core.ts';
 import {opticalBlockerSegments} from './breach-optical-occlusion.ts';
 import {angularRayBuckets} from './breach-ray-angle-buckets.ts';
 export const VISION_HALF_ANGLE=1.15;
@@ -16,9 +16,26 @@ function rayHit(p:Pt,dx:number,dy:number,s:Segment,range:number){
 }
 export function visionPolygon(origin:Pt,heading:number,range=240,
   walls:readonly Segment[]=WALLS,doors:readonly Door[]=[],lowObstructs=false,
-  cover:readonly import('./breach-core.ts').Obstacle[]=COVER,
+  cover:readonly Obstacle[]=COVER,
   coveringSegments:readonly Segment[]=[]):Pt[]{
-  const blockers=opticalBlockerSegments(walls,doors,cover,lowObstructs,coveringSegments);
+  return visionPolygonFromBlockers(origin,heading,range,
+    opticalBlockerSegments(walls,doors,cover,lowObstructs,coveringSegments));
+}
+
+/** One fresh optical setup per height band in a single synchronous
+ * presentation paint. No cross-frame geometry/door cache or stale LOS. */
+export function createVisionPolygonSampler(walls:readonly Segment[],
+  doors:readonly Door[],cover:readonly Obstacle[],coverings:(low:boolean)=>readonly Segment[]){
+  let standing:readonly Segment[]|undefined,low:readonly Segment[]|undefined;
+  return (origin:Pt,heading:number,range:number,lowObstructs:boolean):Pt[]=>{
+    const blockers=lowObstructs?(low??=opticalBlockerSegments(walls,doors,cover,true,coverings(true))):
+      (standing??=opticalBlockerSegments(walls,doors,cover,false,coverings(false)));
+    return visionPolygonFromBlockers(origin,heading,range,blockers);
+  };
+}
+
+function visionPolygonFromBlockers(origin:Pt,heading:number,range:number,
+  blockers:readonly Segment[]):Pt[]{
   // Preserve every original angle sample and resulting polygon vertex.
   // Only the ray intersection loop is culled: segments outside the
   // enclosing square cannot intersect a finite ray of this range.

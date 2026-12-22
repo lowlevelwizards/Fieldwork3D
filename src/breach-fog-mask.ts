@@ -6,7 +6,7 @@ import {sessionWorldGeometry} from './breach-world-context.ts';
 import type {Site,Room,WorldBounds} from './breach-site.ts';
 import {team,type Session} from './breach-game.ts';
 import {exteriorKnownFogRects,exteriorKnownFogPaths} from './breach-fog-domain.ts';
-import {visionPolygon} from './breach-vision-polygon.ts';
+import {createVisionPolygonSampler} from './breach-vision-polygon.ts';
 import {effectiveEyeHeight} from './breach-cover-height.ts';
 import {NEAR_FINE_SIGHT_RANGE,sightRangeForSite} from './breach-visibility-range-policy.ts';
 import {forEachRememberedMicroCell,rememberedFineCells} from './breach-fog-memory.ts';
@@ -182,10 +182,11 @@ export function paintFogVisibility(ctx:CanvasRenderingContext2D,s:Session){
   const world=s.coverState?sessionWorldGeometry(s):null;
   const walls=world?.walls??s.site?.walls??WALLS;
   const cover=world?.cover??s.site?.cover??COVER;
+  const sight=createVisionPolygonSampler(walls,s.doors,cover,low=>windowCoveringSightSegments(s,low));
   for(const a of team(s)){
     if(a.health<=0)continue;
     const low=a.posture==='crouch'||effectiveEyeHeight(a)<25;
-    const poly=visionPolygon(a.p,a.heading,range,walls,s.doors,low,cover,windowCoveringSightSegments(s,low));
+    const poly=sight(a.p,a.heading,range,low);
     if(poly.length<3)continue;
     if(canGrade&&range>NEAR_FINE_SIGHT_RANGE){
       // Fixed *presentation* distance, rather than stretching the gradient

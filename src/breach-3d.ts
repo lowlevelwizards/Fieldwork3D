@@ -6,6 +6,7 @@ import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.
 import {presentedWeaponSeat} from './rendering/breach-presented-weapon-seat.ts';
 import {authoredAttentionHeading,boundedAttentionBearing,npcAttentionHeading} from './breach-order-lifecycle.ts';
 import {placeGroundedBodyOnFloor} from './breach-grounded-body-presentation.ts';
+import {installTacticalVisibleRigMatrices,withTacticalVisibleRigMatrices} from './rendering/tactical-visible-rig-matrices.ts';
 import {ShotEffectPools} from './rendering/breach-shot-effect-pools.ts';
 import {fixtureTemplatePolicy} from './rendering/breach-fixture-template.ts';
 import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
@@ -98,7 +99,7 @@ import {MiniatureAttentionMask,type AttentionPolygon,type AttentionDisc}
  from './rendering/miniature-attention-mask.ts';
 import {focusZoomMultiplier,recentRevealWeight,FOCUS_PROTECTION}
  from './rendering/miniature-attention-policy.ts';
-import {visionPolygon} from './breach-vision-polygon.ts';
+import {createVisionPolygonSampler} from './breach-vision-polygon.ts';
 import {sightRangeForSite} from './breach-visibility-range-policy.ts';
 import {projectedOperatorHeightPx,operatorShadowDetail,
  applyOperatorShadowLod,cavityQualityForDetail}
@@ -606,12 +607,11 @@ export class TacticalScene3D{
       discs.push({x:p.x,y:p.y,radiusX:rx,radiusY:ry,importance});
     };
     if(!this.miniFocusIsReplay){
+      const world=sessionWorldGeometry(s),range=sightRangeForSite(s.site);
+      const sight=createVisionPolygonSampler(world.walls,s.doors,world.cover,low=>windowCoveringSightSegments(s,low));
       for(const friendly of team(s)){
         if(friendly.health<=0)continue;
-        const world=sessionWorldGeometry(s);
-        const polygon=visionPolygon(friendly.p,friendly.heading,sightRangeForSite(s.site),
-          world.walls,s.doors,friendly.posture==='crouch',world.cover,
-          windowCoveringSightSegments(s,friendly.posture==='crouch'));
+        const polygon=sight(friendly.p,friendly.heading,range,friendly.posture==='crouch');
         const projected:FocusPoint[]=[];
         for(const p of polygon){
           const xy=this.miniatureScreenPoint(camera,p.x,p.y,13);
@@ -702,6 +702,9 @@ export class TacticalScene3D{
   isContextLost():boolean{return this.renderer.getContext().isContextLost();}
   /** Optional compositing must never own the only playable world image. */
   private renderHealthyFrame(camera:THREE.Camera):void{
+    withTacticalVisibleRigMatrices(()=>this.submitHealthyFrame(camera));
+  }
+  private submitHealthyFrame(camera:THREE.Camera):void{
     if(this.isContextLost())throw Error('Tactical WebGL context lost');
     const validate=this.firstFramePending&&camera===this.camera&&!this.photoPerspective;
     const native=()=>{
@@ -2145,6 +2148,7 @@ export class TacticalScene3D{
     if(this.profileSceneUpdate)
      physical.root.userData.fieldworkProfilePose=true;
     const {root,weapon,pack}=physical;
+    installTacticalVisibleRigMatrices(root);
     if(this.graphicLookEnabled)
      weapon.userData.fieldworkWeaponPresentation=true;
     const flash=new THREE.Mesh(this.muzzleFlashGeometry,this.muzzleFlashMaterial);
@@ -3544,7 +3548,8 @@ export class TacticalScene3D{
        this.shadowUpdates.invalidate();
        this.shadowLodTransitions++;
       }
-      object.root.updateMatrixWorld(true);
+      // No eager whole-rig update: each shoe reads its current parent chain,
+      // and the submission owner updates the visible hierarchy once.
       for(let i=0;i<2;i++){
         const shadow=object.contactShadows[i];
         shadow.visible=actor.health>0&&object.root.visible;
