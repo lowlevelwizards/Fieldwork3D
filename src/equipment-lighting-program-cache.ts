@@ -32,6 +32,11 @@ type Geometry={
  revision:number;doorKey:string;windowKey:string;blockers:ReturnType<typeof buildIlluminationBlockers>;
 };
 const geometryCache=new WeakMap<Session,Geometry>();
+/** Historical seeks can change cover at the same recorded revision while
+ * retaining the Session's cover array identity. Explicitly retire blockers. */
+export function invalidateLightingGeometry(s:Session):void{
+ geometryCache.delete(s);
+}
 /** Exact apertures, including replay interpolation: no rounding aliases.
  * World edits already advance objectRevision; array identity catches replacement. */
 export function lightingApertureKey(s:Session):string{

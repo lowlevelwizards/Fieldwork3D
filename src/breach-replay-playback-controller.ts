@@ -12,7 +12,7 @@ import {REPLAY_SPEED_STOPS,smoothReplaySpeed,speedFromIndex,speedIndex}
 import {stepReplaySample,stepReplayPresentation,type TimeSample}
   from './breach-replay-transport.ts';
 import {clampReplayTime} from './breach-replay-ui-state.ts';
-import {applyReplayFrame,type ReplayFrame,type MissionRecorder}
+import {applyReplayFrame,type ReplayFrame,type MissionRecorder,type ReplayRestoreCache}
   from './breach-replay.ts';
 import type {Session} from './breach-game.ts';
 import {directorTempoJump,type DirectorTempoEdit}
@@ -28,6 +28,8 @@ export type PlaybackStep={
 export type PlaybackFrameStep=PlaybackStep&{frame:ReplayFrame|null};
 
 export class ReplayPlaybackController{
+ private restoreCache:ReplayRestoreCache={};
+ private restoreRecorder:MissionRecorder|null=null;
  private readonly authoredTransitions:boolean;
  private readonly authoredPosture:boolean;
  constructor(authoredTransitions=false,authoredPosture=false){
@@ -41,6 +43,7 @@ export class ReplayPlaybackController{
  loopEnabled=false;
 
  reset():void{
+   this.restoreCache={};this.restoreRecorder=null;
    this.playing=false;this.time=0;this.rate=1;this.effectiveRate=1;
    this.incident=null;this.savedIncidentRange=null;
    this.loopIn=null;this.loopOut=null;this.loopEnabled=false;
@@ -136,7 +139,10 @@ export class ReplayPlaybackController{
  /** Only recorded outcomes are ever applied; no historical simulation tick. */
  applyRecordedFrame(recorder:MissionRecorder,state:Session):ReplayFrame|null{
    const frame=recorder.sample(this.time,this.authoredTransitions,this.authoredPosture);
-   if(frame)applyReplayFrame(state,frame);
+   if(this.restoreRecorder!==recorder){
+     this.restoreCache={};this.restoreRecorder=recorder;
+   }
+   if(frame)applyReplayFrame(state,frame,this.restoreCache);
    return frame;
  }
  /** Single transport/frame boundary for the main animation loop. */
