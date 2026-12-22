@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newOperationsCampaign,readCampaign,hireRecruit,buyCatalogWeapon,buyWeaponAttachment,purchaseFlash,purchaseUtilityStock,purchaseAmmo,purchaseMedical,acceptContract,resolveOperation,standDownCampaignDay,campaignCatalogWeaponPrice} from '../src/campaign-state.ts';
 import {operationsForce,validOperationsProfile} from '../src/operations-campaign-profile.ts';
-import {operationsContentAudit,operationsContentTier} from '../src/operations-content-foundation.ts';
+import {OPERATIONS_CONTENT,operationsContentAudit,operationsContentTier,operationsUnknownPolicyIds} from '../src/operations-content-foundation.ts';
 import {operationsAuthorization,operationsTier,operationsSuccessful} from '../src/operations-content-policy.ts';
 import {campaignCatalogDisposition} from '../src/dispatch-campaign-selection.ts';
 import {catalogWeaponQuote} from '../src/campaign-weapon-procurement.ts';
@@ -21,6 +21,18 @@ test('B0: every named long gun is classified, both forces share specialist acces
  assert.equal(operationsContentTier('eastern','weapon-preset','ak-ak74'),1);
  assert.equal(operationsContentTier('eastern','weapon-preset','ar-m16a2'),undefined);
  assert.equal(operationsContentTier('eastern','weapon-preset','r870-police-synthetic'),4);
+});
+test('B0: indexed issue policy matches the row scan for every catalog item and force',()=>{
+ const catalog=operationsContentAudit();
+ for(const force of ['western','eastern']){
+  for(const {kind,id} of catalog){
+   const matches=OPERATIONS_CONTENT.filter(row=>row.kind===kind&&row.id===id&&(row.affiliation===force||row.affiliation==='shared'));
+   const expected=matches.length?Math.min(...matches.map(row=>row.tier)):undefined;
+   assert.equal(operationsContentTier(force,kind,id),expected,[force,kind,id].join(':'));
+  }
+  for(const {kind,id} of operationsUnknownPolicyIds())assert.equal(operationsContentTier(force,kind,id),undefined);
+  assert.equal(operationsContentTier(force,'equipment','not-in-catalog'),undefined);
+ }
 });
 test('B1–B2: repeatable independent starter identity and existing save round trip',()=>{
  for(const [force,preset,head] of [['western','ar-m16a2','pasgt'],['eastern','ak-ak74','soviet-steel']]){

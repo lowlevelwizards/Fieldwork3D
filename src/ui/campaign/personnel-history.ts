@@ -80,7 +80,7 @@ export function createPersonnelHistory(c:CampaignState,a:{operatorId?:string;ope
    content.append(section);
   }
   if((page+1)*8<groups.length)content.append(more);
-  a.paint?.(root);
+  a.paint?.(content);
  }
  selection.addEventListener('change',()=>{page=0;draw(true);});
  draw(true);return root;
@@ -89,5 +89,5 @@ export function openPersonnelHistory(host:HTMLElement,c:CampaignState,a:{operato
  const dialog=openRecordsDialog(host,'Personnel history',a.back??(a.operatorId?'Profile':'Records'),(body,close)=>{
   body.append(createPersonnelHistory(c,{...a,openRecord:a.openRecord?id=>{close();a.openRecord?.(id);}:undefined}));
  });
- a.paint?.(dialog);return dialog;
+ return dialog;
 }
