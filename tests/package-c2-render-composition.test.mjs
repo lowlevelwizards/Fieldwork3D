@@ -238,3 +238,20 @@ test('C2 fog helper is geometry-only, not a second disclosure or simulation owne
  assert.match(scene,/composeFogLayers\(this\.fogContext,this\.fogMemoryContext,s,/);
  assert.match(scene,/this\.fogTexture\.needsUpdate=true/);
 });
+
+test('C2 static floor fragments share one batch with exact authored positions',async()=>{
+ const {planInteriorFragments}=await import('../src/worldgen/interior-fragments.ts');
+ const site=generateSite(23,'large');
+ site.conditionLevel=98;site.scenarioStyle='disrupted';
+ const expected=planInteriorFragments(site),h=harness();
+ assert.ok(expected.length>1);
+ assert.ok(new Set(expected.map(f=>f.roomId)).size>1);
+ composeBreachSiteRender(site,h,false);
+ const batches=h.root.children.filter(m=>m.userData.fieldworkDrawFamily==='interior-ground-fragments');
+ assert.equal(batches.length,1);assert.equal(batches[0].count,expected.length);
+ const matrix=new THREE.Matrix4(),position=new THREE.Vector3();
+ for(const [i,f] of expected.entries()){
+  batches[0].getMatrixAt(i,matrix);position.setFromMatrixPosition(matrix);
+  assert.ok(position.distanceTo(new THREE.Vector3(f.x,.65,f.y))<.0001);
+ }
+});

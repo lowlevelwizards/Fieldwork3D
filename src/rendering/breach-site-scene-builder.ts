@@ -218,6 +218,15 @@ export function finalizeStaticSiteBatches(host:SiteSceneBuildPort):void {
         node.renderOrder=0;
       });
       host.root.userData.fieldworkW5OpaqueFacadeMaterials=converted.size;
+      // Fixed window and door frames can now share ordinary opaque draws.
+      // The owning window/door root still decides which triangles exist
+      // in the active index prefix; glass and moving parts never join it.
+      host.staticBatches.packOpaqueFacades(host.root,[
+        ...[...host.windowGlass.values()].flatMap(glass=>glass.parent?.userData.fogFacade===true?
+          [{owner:glass.parent,parent:glass.parent,exclude:new Set<THREE.Object3D>([glass])}]:[]),
+        ...[...host.doors.values()].map(door=>({owner:door.root,parent:door.frame,
+          exclude:new Set<THREE.Object3D>([door.threshold,door.wedge,...(door.chargeMarker?[door.chargeMarker]:[])])}))
+      ]);
     }
     // Bake immobile exterior/ground fixtures per spatial cell. Keep owner-
     // scoped doors, cover and fog groups independent; never touch descendants.
@@ -339,33 +348,24 @@ export function buildGeneratedSite(site:Site,host:SiteSceneBuildPort):void {
       // Pixel tile/board joints are already in the shared repeating texture.
       // Avoid redundant grout meshes and draw calls.
     }
-    // Sparse, instanced fragments collect against physical room boundaries.
-    // These are tiny render-only fragments, never new cover or navigation.
+    // All physical floors and their tiny static fragments are already under
+    // the same ground fog overlay; the room groups themselves never change
+    // visibility. One site batch preserves every position/color without a
+    // separate GPU submission and instance buffer for every affected room.
     const fragments=planInteriorFragments(site);
-    const fragmentMaterial=host.solid(0x9b8e78,.98,'gravel');
-    const fragmentGeometry=new THREE.BoxGeometry(1,1,1);
-    const transform=new THREE.Object3D();
-    // Group fragment instances once, instead of rescanning the complete
-    // fragment list for every separate floor rectangle on large maps.
-    const fragmentsByRoom=new Map<string,typeof fragments>();
-    for(const fragment of fragments){
-      const group=fragmentsByRoom.get(fragment.roomId)??[];
-      group.push(fragment);fragmentsByRoom.set(fragment.roomId,group);
-    }
-    // A fixed color palette instead of a THREE.Color allocation for each
-    // fragment instance. Instancing, batches and fog groups are unchanged.
-    const fragmentColors:Record<InteriorFragment['kind'],THREE.Color>={
-      flake:new THREE.Color(0xb6a893),dust:new THREE.Color(0x8b816d),
-      plaster:new THREE.Color(0xc9bbaa),leaf:new THREE.Color(0x647257),
-      paper:new THREE.Color(0xe3dccc),glass:new THREE.Color(0x8fbac0)
-    };
-    for(const room of site.rooms){
-      const entries=fragmentsByRoom.get(room.id)??[];
-      if(!entries.length)continue;
-      const group=decorativeRoomGroups.get(room.id);if(!group)continue;
-      const batch=new THREE.InstancedMesh(fragmentGeometry,fragmentMaterial,entries.length);
+    if(fragments.length){
+      const fragmentGeometry=new THREE.BoxGeometry(1,1,1);
+      const fragmentMaterial=host.solid(0x9b8e78,.98,'gravel');
+      const transform=new THREE.Object3D();
+      const fragmentColors:Record<InteriorFragment['kind'],THREE.Color>={
+        flake:new THREE.Color(0xb6a893),dust:new THREE.Color(0x8b816d),
+        plaster:new THREE.Color(0xc9bbaa),leaf:new THREE.Color(0x647257),
+        paper:new THREE.Color(0xe3dccc),glass:new THREE.Color(0x8fbac0)
+      };
+      const batch=new THREE.InstancedMesh(fragmentGeometry,fragmentMaterial,fragments.length);
       batch.frustumCulled=false;batch.castShadow=false;batch.receiveShadow=false;
-      for(const [i,f] of entries.entries()){
+      batch.userData.fieldworkDrawFamily='interior-ground-fragments';
+      for(const [i,f] of fragments.entries()){
         transform.position.set(f.x,.65,f.y);
         transform.rotation.set(0,f.angle,0);
         transform.scale.set(f.size,.5,f.size*.6);
@@ -374,9 +374,8 @@ export function buildGeneratedSite(site:Site,host:SiteSceneBuildPort):void {
       }
       batch.instanceMatrix.needsUpdate=true;
       if(batch.instanceColor)batch.instanceColor.needsUpdate=true;
-      group.add(batch);
+      host.root.add(batch);
     }
-    if(!fragments.length)fragmentGeometry.dispose();
     // Condition-dependent floor patina stays inside its room's fog group.
     // Decals are decorative only; they create no collision or cover.
     for(const detail of floorAtlas?[]:host.currentWear){

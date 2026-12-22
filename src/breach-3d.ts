@@ -6,6 +6,8 @@ import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.
 import {presentedWeaponSeat} from './rendering/breach-presented-weapon-seat.ts';
 import {authoredAttentionHeading,boundedAttentionBearing,npcAttentionHeading} from './breach-order-lifecycle.ts';
 import {placeGroundedBodyOnFloor} from './breach-grounded-body-presentation.ts';
+import {installTacticalVisibleRigMatrices,withTacticalVisibleRigMatrices} from './rendering/tactical-visible-rig-matrices.ts';
+import {TacticalCosmeticBatches,tacticalCosmeticOwners} from './rendering/tactical-cosmetic-batches.ts';
 import {ShotEffectPools} from './rendering/breach-shot-effect-pools.ts';
 import {fixtureTemplatePolicy} from './rendering/breach-fixture-template.ts';
 import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
@@ -98,7 +100,7 @@ import {MiniatureAttentionMask,type AttentionPolygon,type AttentionDisc}
  from './rendering/miniature-attention-mask.ts';
 import {focusZoomMultiplier,recentRevealWeight,FOCUS_PROTECTION}
  from './rendering/miniature-attention-policy.ts';
-import {visionPolygon} from './breach-vision-polygon.ts';
+import {createVisionPolygonSampler} from './breach-vision-polygon.ts';
 import {sightRangeForSite} from './breach-visibility-range-policy.ts';
 import {projectedOperatorHeightPx,operatorShadowDetail,
  applyOperatorShadowLod,cavityQualityForDetail}
@@ -606,12 +608,11 @@ export class TacticalScene3D{
       discs.push({x:p.x,y:p.y,radiusX:rx,radiusY:ry,importance});
     };
     if(!this.miniFocusIsReplay){
+      const world=sessionWorldGeometry(s),range=sightRangeForSite(s.site);
+      const sight=createVisionPolygonSampler(world.walls,s.doors,world.cover,low=>windowCoveringSightSegments(s,low));
       for(const friendly of team(s)){
         if(friendly.health<=0)continue;
-        const world=sessionWorldGeometry(s);
-        const polygon=visionPolygon(friendly.p,friendly.heading,sightRangeForSite(s.site),
-          world.walls,s.doors,friendly.posture==='crouch',world.cover,
-          windowCoveringSightSegments(s,friendly.posture==='crouch'));
+        const polygon=sight(friendly.p,friendly.heading,range,friendly.posture==='crouch');
         const projected:FocusPoint[]=[];
         for(const p of polygon){
           const xy=this.miniatureScreenPoint(camera,p.x,p.y,13);
@@ -697,11 +698,18 @@ export class TacticalScene3D{
       this.miniatureFrameRoomCoverage(camera,s));
   }
   private outlinePass:OperatorOutlinePass|null=null;
+  private readonly cosmeticBatches=new TacticalCosmeticBatches();
   private firstFramePending=true;
   private optionalEffectsFailed=false;
   isContextLost():boolean{return this.renderer.getContext().isContextLost();}
   /** Optional compositing must never own the only playable world image. */
   private renderHealthyFrame(camera:THREE.Camera):void{
+    this.staticBatches.syncOpaqueFacades();
+    const cosmeticOwners=[...this.actors.values()].flatMap(a=>tacticalCosmeticOwners(a.physical));
+    this.cosmeticBatches.withBatches(cosmeticOwners,()=>
+      withTacticalVisibleRigMatrices(()=>this.submitHealthyFrame(camera)));
+  }
+  private submitHealthyFrame(camera:THREE.Camera):void{
     if(this.isContextLost())throw Error('Tactical WebGL context lost');
     const validate=this.firstFramePending&&camera===this.camera&&!this.photoPerspective;
     const native=()=>{
@@ -1195,6 +1203,7 @@ export class TacticalScene3D{
     this.scene.add(this.sun,this.sun.target);
     // E6.17: semantic debug labels only, never alter rendering.
     this.root.userData.fieldworkRenderCategory='environment';
+    installTacticalVisibleRigMatrices(this.root);
     this.effects.userData.fieldworkRenderCategory='effects';
     this.scene.add(this.root,this.effects);
     if(this.vfxPreview.lights)
@@ -1283,6 +1292,7 @@ export class TacticalScene3D{
       this.miniFocusPass?.dispose();this.miniFocusPass=null;
       this.miniFocusAttention?.dispose();this.miniFocusAttention=null;
       this.outlinePass?.dispose();this.outlinePass=null;
+      this.cosmeticBatches.clear();
       this.localIllumination.dispose();this.transientLights?.dispose();
       this.transientLights=null;
       this.fixtureLights.dispose(this.scene);this.contactShadowBatch.dispose(this.scene);
@@ -1524,6 +1534,7 @@ export class TacticalScene3D{
     this.preparedColdFrame=null;
     this.firstFramePending=true;delete this.canvas.dataset.frameHealth;
     this.outlineActors.length=0;this.outlineOpacity.clear();this.outlinePass?.clear();
+    this.cosmeticBatches.clear();
     // Scene persists across missions; retire read-only indices of the old
     // encounter immediately instead of keeping previous shot/actor objects
     // alive until a later scene update.
@@ -2145,6 +2156,7 @@ export class TacticalScene3D{
     if(this.profileSceneUpdate)
      physical.root.userData.fieldworkProfilePose=true;
     const {root,weapon,pack}=physical;
+    installTacticalVisibleRigMatrices(root);
     if(this.graphicLookEnabled)
      weapon.userData.fieldworkWeaponPresentation=true;
     const flash=new THREE.Mesh(this.muzzleFlashGeometry,this.muzzleFlashMaterial);
@@ -3544,7 +3556,8 @@ export class TacticalScene3D{
        this.shadowUpdates.invalidate();
        this.shadowLodTransitions++;
       }
-      object.root.updateMatrixWorld(true);
+      // No eager whole-rig update: each shoe reads its current parent chain,
+      // and the submission owner updates the visible hierarchy once.
       for(let i=0;i<2;i++){
         const shadow=object.contactShadows[i];
         shadow.visible=actor.health>0&&object.root.visible;
@@ -4067,9 +4080,12 @@ export class TacticalScene3D{
         const p={x:object.root.position.x,y:object.root.position.z};
         const ray=camera instanceof THREE.OrthographicCamera?this.outlineDirection:
           {x:camera.position.x-p.x,y:camera.position.y-15,z:camera.position.z-p.y};
-        const obstructed=operatorObstructed(p,actor.posture==='crouch'?26:38,
+        // The selected actor's .48 contour already dominates both the
+        // obstruction and darkness contributions. Avoid its redundant rays.
+        const isSelected=actor.id===selected;
+        const obstructed=!isSelected&&operatorObstructed(p,actor.posture==='crouch'?26:38,
           ray,walls,cover,peerPoints,WALL_VISUAL_HEIGHT);
-        const target=outlineStrength(actor.id===selected,obstructed,levels.get(actor.id)??1);
+        const target=outlineStrength(isSelected,obstructed,levels.get(actor.id)??1);
         const previous=this.outlineOpacity.get(actor.id)??target;
         const opacity=previous+(target-previous)*(1-Math.exp(-12*Math.max(0,dt)));
         present.add(actor.id);this.outlineOpacity.set(actor.id,opacity);

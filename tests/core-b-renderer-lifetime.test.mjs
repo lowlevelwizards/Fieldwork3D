@@ -97,3 +97,46 @@ test('B8 palette-derived gear variants share one release owner even when only th
  for(const owner of new Set([a,b,source].map(gearMaterialOwner)))owner.dispose();
  assert.equal(sourceDisposed,1);assert.equal(variantDisposals,2);
 });
+
+test('outline matrix batches retain visible part geometry and reuse buffers across poses',async()=>{
+ const {ActorOutlineMask}=await import('../src/rendering/breach-operator-outline-pass.ts');
+ const scene=new THREE.Scene(),root=new THREE.Group(),mask=new ActorOutlineMask();
+ const source=new THREE.BoxGeometry(2,2,2),material=new THREE.MeshBasicMaterial();
+ const camera=new THREE.PerspectiveCamera();
+ camera.position.set(4,8,30);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+ let sourceDisposed=0;source.addEventListener('dispose',()=>sourceDisposed++);
+ const meshes=Array.from({length:98},(_,i)=>{
+  const mesh=new THREE.Mesh(source,material);
+  mesh.position.x=i;root.add(mesh);return mesh;
+ });
+ const hidden=new THREE.Group();hidden.visible=false;root.add(hidden);
+ hidden.add(new THREE.Mesh(source,material));
+ const omitted=meshes[0];
+ const actor={root,omit:omitted,color:'#aabbcc',opacity:.48};
+ try{
+  root.updateMatrixWorld(true);mask.prepare(actor,camera,scene);
+  assert.equal(scene.children.length,3);
+  const draw=scene.children[0],geometry=draw.geometry;
+  assert.equal(geometry.index.count,48*source.index.count);
+  assert.equal(geometry.getAttribute('part').getX(source.getAttribute('position').count),1);
+  const palette=draw.material.uniforms.partView.value;
+  const expected=new THREE.Matrix4().multiplyMatrices(camera.matrixWorldInverse,meshes[1].matrixWorld);
+  assert.deepEqual(palette[0].elements,expected.elements);
+  let disposed=0;geometry.addEventListener('dispose',()=>disposed++);
+  scene.clear();meshes[1].position.x=13;root.updateMatrixWorld(true);
+  mask.prepare({...actor,opacity:.32},camera,scene);
+  assert.equal(scene.children[0].geometry,geometry);
+  assert.equal(draw.material.uniforms.maskOpacity.value,.32);
+  assert.deepEqual(palette[0].elements,expected.multiplyMatrices(camera.matrixWorldInverse,meshes[1].matrixWorld).elements);
+  assert.equal(disposed,0);
+  scene.clear();meshes[1].scale.x=-1;meshes[2].visible=false;root.updateMatrixWorld(true);
+  mask.prepare(actor,camera,scene);
+  assert.equal(disposed,1);
+  assert.equal(scene.children.length,2);
+  const index=scene.children[0].geometry.index;
+  assert.deepEqual(Array.from(index.array.slice(0,3)),
+   [source.index.getX(0),source.index.getX(2),source.index.getX(1)]);
+  assert.equal(sourceDisposed,0);
+ }finally{mask.dispose();source.dispose();material.dispose();}
+ assert.equal(sourceDisposed,1);
+});

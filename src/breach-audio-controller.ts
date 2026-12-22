@@ -13,7 +13,7 @@ import {weaponAudioCue,audibleImpact} from './breach-combat-audio.ts';
 import {defaultSoundPack,readSoundPack,SOUND_STORAGE_KEY}
   from './sound-catalog.ts';
 import {playPackSound} from './sound-synth.ts';
-import {createWeaponAudioPrewarm,PLANNING_AUDIO_SAMPLE_RATE,type CreateWeaponWarmWorker}
+import {createWeaponAudioPrewarm,PLANNING_AUDIO_SAMPLE_RATE,COMMON_AUDIO_PREWARM_IDS,type CreateWeaponWarmWorker}
   from './sound-weapon-prewarm.ts';
 import {hashString} from './sound-live-tactility.ts';
 import {withFieldworkLiveMix} from './breach-live-sound-pack.ts';
@@ -93,7 +93,8 @@ export function createBreachAudioController(config:{
     // Player equipment first; common cue IDs are generic, not enemy data.
     const ids=team(state).map(actor=>'weapons.'+actor.weapon+
       (actor.weaponConfiguration?.slots.muzzle==='muzzle-suppressor'?'_suppressed':''));
-    ids.push('weapons.rifle','weapons.carbine','weapons.smg','weapons.shotgun');
+    ids.push('weapons.rifle','weapons.carbine','weapons.smg','weapons.shotgun',
+      ...COMMON_AUDIO_PREWARM_IDS);
     weaponWarm.start(approvedSoundPack,[...new Set(ids)],
       audio?.sampleRate??PLANNING_AUDIO_SAMPLE_RATE,liveMixEnabled);
   }
