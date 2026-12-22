@@ -30,7 +30,7 @@ import {RESTRAINT_CONTACT_SECONDS} from './equipment-interaction-timings.ts';
 import {makeTransportContact,transportContactDuration} from './breach-transport-contact.ts';
 import {releaseTransport} from './breach-transport-custody.ts';
 import {dropCivilianCustody} from './breach-civilian-transport.ts';
-import {canSecureRescuePerson} from './breach-civilian-mission.ts';
+import {canSecureRescuePerson,civilianReassuranceFeedback} from './breach-civilian-mission.ts';
 import {CIVILIAN_VOICE_RANGE,civilianCommandEligible} from './breach-civilian-context-selection.ts';
 import {SUSPECT_CHALLENGE_RANGE,SUSPECT_CHALLENGE_SECONDS,
  SUSPECT_ESCORT_VOICE_RANGE,
@@ -576,7 +576,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
             person.orderedDown=true;person.goal=null;person.nav=[];
           }
         }
-        notify(s,'CIVILIAN REASSURED');
+        notify(s,civilianReassuranceFeedback(person.fear));
         recordSpokenVisual(s,a);
         battleEvent(s,'interaction',a,person.p,'CIVILIAN REASSURED',{targetId:person.id,contributorId:a.id});
       }else if(command==='evacuate'||command==='approach'||command==='down'){

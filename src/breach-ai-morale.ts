@@ -18,11 +18,17 @@ export type MoraleContext={nearbyAllies?:number;motivation?:AiMotivation;
  recentlySeenThreats?:number;retreatBlocked?:boolean;
  perceivedPressure?:number;surprised?:boolean;commanded?:boolean;
  directedCommand?:boolean;commandClarity?:number;collectiveCommandCount?:number;
+ /** Fictional capture objective dialogue temperament. No effect on routine resolve. */
+ capturePersona?:import('./worldgen/encounter-objective-character.ts').CapturePersona;
  identity?:Partial<Pick<NpcIdentity,'composure'|'loyalty'>>};
 export function moraleResponse(morale:number,suppression:number,
  injury:number,personality:Temperament,
  context:MoraleContext={}):Resolve{
  const {courage}=npcPressurePolicy(personality);
+ // These bounded dialogue choices do not alter persistent morale or
+ // automatic resolve. Existing eligibility/cooldown still gates commands.
+ const dialogueOffset=context.commanded?
+   context.capturePersona==='receptive'?-.075:context.capturePersona==='reluctant'?.075:0:0;
  // Only actual nearby friends supplied by the runtime provide reassurance.
  // This changes resolve, never who the opponent can see or shoot.
  const support=Math.min(.30,Math.max(0,context.nearbyAllies??0)*.06);
@@ -51,7 +57,7 @@ export function moraleResponse(morale:number,suppression:number,
    const readiness=context.surprised?.16*(1.25-composure*.5):0;
    // Directed commands are a stronger game compliance cue than a generic order.
    const command=context.commanded?(context.directedCommand?.40:.19)*Math.max(0,Math.min(1,context.commandClarity??1)):0;
-   const threshold=.62+effectiveMorale*.25+courage+social;
+   const threshold=.62+effectiveMorale*.25+courage+social+dialogueOffset;
    // Additional distinct completed commands are an abstract game de-escalation cue.
    // Never contribute to visual awareness, targeting, or physical pressure.
    const collective=context.commanded?Math.min(.18,Math.max(0,(context.collectiveCommandCount??1)-1)*.10):0;
@@ -63,7 +69,7 @@ export function moraleResponse(morale:number,suppression:number,
    const raw=context.identity?.composure;
    const individual=typeof raw==='number'&&Number.isFinite(raw)?
      (Math.max(0,Math.min(1,raw))-.5)*.08:0;
-   const resolve=Math.max(0,Math.min(1,morale+commitment+individual+
+   const resolve=Math.max(0,Math.min(1,morale+commitment+individual+dialogueOffset+
      support-outnumbered*.045));
    if(resolve<=.34||resolve<=.62&&suppression+Math.min(2,injury)*.11>=.22)
      return 'surrender';

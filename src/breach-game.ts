@@ -128,7 +128,7 @@ import {TacticalRouteCache} from './breach-tactical-route-cache.ts';
 
 
 import {setCivilianState,type CivilianActor} from './breach-civilian-types.ts';
-import {rescueEscortSeparated,rescueFollowGoal} from './breach-civilian-mission.ts';
+import {rescueEscortSeparated,rescueFollowGoal,civilianDirectedWaitReason} from './breach-civilian-mission.ts';
 import {assessTacticalAction} from './breach-action-assessment.ts';
 import {CIVILIAN_VOICE_RANGE,civilianCommandEligible,civilianCommandRange,civilianVoiceCommand,civilianInteraction,type CivilianCommand} from './breach-civilian-context-selection.ts';
 import {PHYSICAL_CONTACT_PROFILES} from './breach-physical-contact-episode.ts';
@@ -2375,21 +2375,27 @@ function mission(s:Session,dt:number){
         person.directedMovement=undefined;setCivilianState(person,'compliant',s.seconds);
         notify(s,command.kind==='approach'?'PERSON ARRIVED — HOLDING':'PERSON AT EXIT');
       }else if(s.seconds-person.lastEscortRouteAt>=.55){
-        const path=cachedEnemyRoute(s,person.p,command.destination,true);
+        // A frightened person will not independently evacuate yet. Don't
+        // continually search paths we know they won't use.
+        const tooAfraid=civilianDirectedWaitReason(person,command.kind,true)==='fear';
+        const path=tooAfraid?[]:cachedEnemyRoute(s,person.p,command.destination,true);
         // Only proceed across physically clear, previously observed ground.
         const known=(p:Pt)=>s.seenGround.has(microKeyAt(Math.floor(p.x/10),Math.floor(p.y/10)))||
           s.seenGround.has('fine:'+Math.floor(p.x/20)+','+Math.floor(p.y/20))||
           liveVisibility(s,p)||pointInExtraction(p,s.scenario.extract);
         const safe=safeCivilianRoutePrefix(person.p,path,known,(from,to)=>sweptBodyClear(from,to,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s)));
         const meaningful=safe.length>0&&d(person.p,safe.at(-1)!)>2;
-        if(!meaningful||(command.kind==='evacuate'&&person.fear>.85)){
+        const waitReason=civilianDirectedWaitReason(person,command.kind,meaningful);
+        if(waitReason){
           person.nav=[];person.goal=null;person.velocity=0;
-          // Keep an assigned command through temporary obstructions; retry boundedly.
-          if(!command.waiting)notify(s,'PERSON WAITING — SAFE ROUTE UNAVAILABLE');
-          command.waiting=true;person.lastEscortRouteAt=s.seconds+.65;
+          // Notify on a genuine change, not every bounded retry.
+          if(!command.waiting||command.waitingReason!==waitReason)
+            notify(s,waitReason==='fear'?'PERSON TOO FRIGHTENED — REASSURE OR ESCORT':
+              'PERSON WAITING — SAFE ROUTE UNAVAILABLE');
+          command.waiting=true;command.waitingReason=waitReason;person.lastEscortRouteAt=s.seconds+.65;
         }else{
           if(command.waiting)notify(s,'PERSON RESUMING MOVEMENT');
-          command.waiting=false;
+          command.waiting=false;delete command.waitingReason;
           person.nav=safe.filter(point=>d(point,person.p)>.1).map(clone);
           person.goal=clone(safe.at(-1)!);person.lastEscortRouteAt=s.seconds;
         }

@@ -81,6 +81,7 @@ export function suspectMoraleContext(s:Session,target:TeamActor,
  return {nearbyAllies,recentlySeenThreats,perceivedPressure,surprised,directedCommand,
    commandClarity:speaker?spokenChallengeClarity(Math.hypot(speaker.p.x-target.p.x,speaker.p.y-target.p.y)):undefined,
    identity:target.npcIdentity,motivation:target.npcIdentity?.motivation,
+   capturePersona:s.missionType==='capture'&&s.captureTarget===target.id?s.site?.encounter?.capturePersona:undefined,
    retreatBlocked:target.alert==='retreat'&&target.blockedTime>=2.5};
 }
 export function challengeSuspectDecision(target:Pick<TeamActor,

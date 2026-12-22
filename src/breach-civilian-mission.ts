@@ -5,6 +5,18 @@ import type {CivilianActor} from './breach-civilian-types.ts';
 import {physicalFollowGoal,physicalFollowerSeparated,
  physicalEscortWalkMultiplier} from './breach-follow-physical-policy.ts';
 const dist=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
+/** Independent EVACUATE already pauses for severe fear or unavailable
+ * routes. Distinguish those reasons instead of implying a blocked path
+ * when the actual remedy is reassurance or assigning an escort. */
+export function civilianDirectedWaitReason(
+ person:Pick<CivilianActor,'fear'>,kind:'evacuate'|'approach',meaningful:boolean
+):'fear'|'route'|null{
+ return kind==='evacuate'&&person.fear>.85?'fear':!meaningful?'route':null;
+}
+export function civilianReassuranceFeedback(fear:number):string{
+ return fear>=.45?'PERSON STILL DISTRESSED — REASSURE AGAIN OR ASSIST':
+   'CIVILIAN REASSURED';
+}
 export function canSecureRescuePerson(
  person:CivilianActor,rescuer:{p:Pt;health:number},
  clear:(a:Pt,b:Pt)=>boolean):boolean{

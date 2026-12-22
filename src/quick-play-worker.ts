@@ -22,7 +22,7 @@ scope.onmessage=({data:req})=>{
         'Checking routes and site quality',
         'Layout candidate '+(attempt+1)+' / 6');
     },{
-      enableIncidentIntent:true,mission:req.mission,livingNpc:true,latePhaseVariety:1,
+      enableIncidentIntent:true,mission:req.mission,livingNpc:true,latePhaseVariety:1,objectiveCharacterVariety:1,
       presence:req.presence,civilianPolicy:req.civilians,
       incidentId:req.incidentId
     },{archetype:req.archetype,electricalInfrastructure:true});

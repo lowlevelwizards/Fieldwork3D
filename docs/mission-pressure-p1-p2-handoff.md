@@ -42,8 +42,25 @@ controller, new hidden information, or a second mission-completion condition.
     is in critical condition. No generic time bonus.
   - Record the timer snapshot and actual power state in replay. Seek
     restores the historical countdown or prior lighting, not future events.
-- P3–P5 character dispositions, optional arrivals and campaign continuity
-  remain subsequent stages. No universal escalation or extra waves.
+- **P3 objective characters:** independent versioned scenario lanes save
+  neutral rescue personas (steady, cautious, easily startled) and capture
+  dialogue personas (receptive, reserved, reluctant) for new Operations and
+  Quick Play sites. Opening and historical sites retain their original
+  behavior. Rescue personas reuse existing fear/response, movement and
+  interaction ownership. Reassurance reports when distress persists. An
+  independent evacuation pauses for genuine fear separately from an
+  unavailable route, retains the order, and avoids unnecessary route work.
+  The selected person heading explains the wait. Physical secure, follow
+  and transport remain available under existing constraints.
+  Capture dialogue persona affects only the completed challenge's existing
+  surrender evaluation, not automatic resolve, acquisition, combat
+  statistics, movement permissions or custody. No new global information.
+  Reports distinguish actual objective delivery from overall squad failure
+  and capture disposition from clinical condition. Persona is saved with
+  the encounter (neutral persona already recorded in replay); no new
+  outcome authority or forced escape mechanic.
+- P4–P5 optional arrivals and campaign continuity remain subsequent stages.
+  No universal escalation or extra waves.
 
 Focused checks: objective-attention, mission-pressure-pacing,
 operations-squad-extraction, tactical-mission-quality-operations,
@@ -51,3 +68,5 @@ gameplay-g4d-replay-validity, ux2-execution-feedback (41 passing).
 Initial typecheck and build passed; P2 adds 7 focused behavioral tests;
 36 combined critical checks passed before the final compatibility refinement.
 Physical iPhone validation remains pending.
+
+P3: 31 focused character/dialogue, rescue transport and clinical checks passed; a sixth P3 test covers actual evacuation waiting and resumed reassurance (6/6 P3 checks).
