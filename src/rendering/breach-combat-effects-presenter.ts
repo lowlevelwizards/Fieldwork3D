@@ -1,3 +1,4 @@
+import {visualReplayAge,visualReplayEffect,visualReplayUtility} from '../breach-replay-transients.ts';
 import {informationVisible,MAX_INFORMATION_MARKERS,MAX_INSPECTION_REPORTS} from '../breach-information.ts';
 /** Scene-owned transient combat-effects presentation.
  * Keeps authoritative projectile physics, impact evidence and observer
@@ -8,7 +9,7 @@ import type {Session} from '../breach-game.ts';
 import type {Pt} from '../breach-core.ts';
 import {casingAt,CASING_LIMIT} from '../breach-effects.ts';
 import {createCasingGeometry,casingVisualProfile,applyCasingBaseFinish} from './breach-casing-art.ts';
-import {recordedEffectAllows,smokeEffectRow} from '../breach-replay-effect-evidence.ts';
+import {recordedEffectAllows,smokeEffectRow,utilityEffectRow,burstEffectRow,magazineEffectRow} from '../breach-replay-effect-evidence.ts';
 import {smokeRegionRadius} from '../breach-utility-smoke.ts';
 import {utilityVisualProfile} from '../breach-utility-kind.ts';
 import {sampleThrow} from '../breach-flash.ts';
@@ -121,14 +122,14 @@ export class BreachCombatEffectsPresenter{
     return mesh;
   }
   private updateMagazines(s:Session,omniscient:boolean,personal:boolean,
-    visibleAt:(p:Pt)=>boolean):void{
+    visibleAt:(p:Pt)=>boolean,observerId?:string):void{
     let count=0,dirty=false;
     for(let i=Math.max(0,s.dropped.length-MAX_DROPPED_MAGAZINE_VISUALS);
       i<s.dropped.length;i++){
       const mag=s.dropped[i];
-      if(!presentTransientEvidence(mag.p,omniscient,personal,visibleAt))continue;
+      if(personal?(!observerId||!recordedEffectAllows(s,observerId,magazineEffectRow(mag))):!presentTransientEvidence(mag.p,omniscient,false,visibleAt))continue;
       const mesh=this.magazineMesh??(this.magazineMesh=this.makeMagazineBatch());
-      const t=Math.min(1.5,mag.age),slot=this.magazineSlots[count];
+      const t=Math.min(1.5,visualReplayAge(s,mag.age)),slot=this.magazineSlots[count];
       if(!slot||slot.id!==mag.id||slot.x!==mag.p.x||slot.y!==mag.p.y||slot.t!==t){
         const m=this.magazineMatrix;
         m.position.set(mag.p.x+Math.sin(mag.id)*t*3.5,
@@ -251,13 +252,16 @@ export class BreachCombatEffectsPresenter{
     if(casingDirty){casingDraw.instanceMatrix.needsUpdate=true;
       if(casingDraw.instanceColor)casingDraw.instanceColor.needsUpdate=true;}
     this.lastCasingTime=s.seconds;
-    this.updateMagazines(s,omniscient,personal,visibleAt);
+    this.updateMagazines(s,omniscient,personal,visibleAt,observerId);
     this.updateInformation(s,personal,observerId);
     const liveGrenades=this.frameGrenadeIds;liveGrenades.clear();
     for(const grenade of s.grenades)liveGrenades.add(grenade.id);
     this.retire(this.thrown,liveGrenades,'grenade');
     for(const grenade of s.grenades){
-      const visible=presentTransientEvidence(grenade.p,omniscient,personal,visibleAt);
+      const visual=visualReplayUtility(s,grenade,personal?observerId:undefined);
+      const visible=personal?!!observerId&&recordedEffectAllows(s,observerId,utilityEffectRow(grenade)):
+        presentTransientEvidence(grenade.p,omniscient,false,visibleAt)&&
+        (visual===grenade||presentTransientEvidence(visual.p,omniscient,false,visibleAt));
       let mesh=this.thrown.get(grenade.id);
       if(!visible&&!mesh)continue;
       if(!mesh){
@@ -273,10 +277,10 @@ export class BreachCombatEffectsPresenter{
         if(!material){material=new THREE.MeshStandardMaterial({color:profile.color,roughness:.75});enableLocalIlluminationMaterial(material);this.utilityMaterials.set(item,material);this.mats.push(material);this.materialCreates++;}
         mesh.material=material;mesh.scale.set(profile.x,profile.y*1.5,profile.z);
       }
-      const t=Math.min(1,grenade.age/.55);
+      const t=Math.min(1,visual.age/.55);
       const path=grenade.path?sampleThrow(grenade.path,t):null;
-      mesh.position.set(grenade.p.x,path?.height??(1+20*4*t*(1-t)),
-        grenade.p.y);
+      mesh.position.set(visual.p.x,path?.height??(1+20*4*t*(1-t)),
+        visual.p.y);
     }
     const smokeIds=this.frameSmokeIds;smokeIds.clear();
     for(const region of s.smokeRegions??[])smokeIds.add(region.id);
@@ -288,17 +292,18 @@ export class BreachCombatEffectsPresenter{
       if(!mesh){mesh=this.pool.acquire('smoke',()=>this.createSmoke());this.smokeMeshes.set(region.id,mesh);this.effects.add(mesh);}
       mesh.visible=visible;
       if(!visible)continue;
-      const radius=smokeRegionRadius(region);
+      const radius=smokeRegionRadius(visualReplayEffect(s,region));
       mesh.position.set(region.p.x,Math.max(1,radius*.3),region.p.y);
       mesh.scale.set(radius,radius*.65,radius);
     }
     const liveBursts=this.frameFlashIds;liveBursts.clear();
     for(const burst of s.flashBursts)
-      if(sampleDetonationArt(burst.age,this.flashSample))liveBursts.add(burst.id);
+      if(sampleDetonationArt(visualReplayAge(s,burst.age),this.flashSample))liveBursts.add(burst.id);
     this.retire(this.detonations,liveBursts,'flash');
     for(const burst of s.flashBursts){
-      if(!sampleDetonationArt(burst.age,this.flashSample))continue;
-      const visible=presentTransientEvidence(burst.p,omniscient,personal,visibleAt);
+      if(!sampleDetonationArt(visualReplayAge(s,burst.age),this.flashSample))continue;
+      const visible=personal?!!observerId&&recordedEffectAllows(s,observerId,burstEffectRow(burst)):
+        presentTransientEvidence(burst.p,omniscient,false,visibleAt);
       let mesh=this.detonations.get(burst.id);
       if(!visible&&!mesh)continue;
       if(!mesh){

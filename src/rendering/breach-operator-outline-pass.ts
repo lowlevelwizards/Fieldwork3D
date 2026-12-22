@@ -7,7 +7,7 @@ import type {Pt,Segment,Obstacle} from '../breach-core.ts';
 import {coverImpactFraction} from '../breach-cover-height.ts';
 import {groundMarkOccludedFromCamera} from '../breach-ground-geometry.ts';
 
-export type OutlineActor={root:THREE.Group;omit:THREE.Object3D;color:string;opacity:number};
+export type OutlineActor={root:THREE.Group;omit?:THREE.Object3D;color:string;opacity:number};
 export function outlineStrength(selected:boolean,obstructed:boolean,illumination:number):number{
  const dark=Number.isFinite(illumination)?Math.max(0,Math.min(1,(.40-illumination)/.32))*.25:0;
  return Math.max(selected?.48:0,obstructed?.32:0,dark);

@@ -1,3 +1,5 @@
+import {replayReviewOutlineColor} from './breach-replay-presentation-options.ts';
+import {visualReplayAge,visualReplayEffect,visualReplayUtility} from './breach-replay-transients.ts';
 import {interruptsWatch} from './breach-plan.ts';
 import {extractionBounds} from './breach-extraction-zone.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
@@ -17,7 +19,7 @@ import {presentActor,presentCivilian,presentUnrecordedRescueMarker,presentTransi
  from './rendering/breach-3d-disclosure-presenter.ts';
 import {contactFade} from './breach-presentation.ts';
 import {presentShotEvidence} from './rendering/breach-shot-disclosure.ts';
-import {recordedEffectAllows,shotEffectRow,smokeEffectRow} from './breach-replay-effect-evidence.ts';
+import {recordedEffectAllows,shotEffectRow,smokeEffectRow,utilityEffectRow,burstEffectRow,magazineEffectRow} from './breach-replay-effect-evidence.ts';
 import {APPROXIMATE_OBJECTIVE_STYLE as objectiveStyle} from './ui/objective-overlay-style.ts';
 import {objectiveLocationKnown,approximateObjectiveBounds,holdObjectiveBounds} from './breach-objective-intel.ts';
 import type {ReplayKnowledgeController} from './breach-replay-knowledge-controller.ts';
@@ -26,6 +28,7 @@ export type Actor2DFrame={
  replayPlanScope:'all'|'selected'|'none';replayNameTags:boolean;
  replayContactMarkers:boolean;replayObjectiveMarkers:boolean;
  replayAnalysis:boolean;viewMode:ViewMode;
+ replayActorOutlines?:boolean;
 };
 export function createBreach2DActorRenderer(config:{
  draw:CanvasRenderingContext2D;
@@ -160,12 +163,20 @@ function missionMarkers(){
     draw.restore();
   }
 }
+function reviewRing(p:Pt,side:'blue'|'red'|'civilian',down:boolean){
+ const {replaying,replayActorOutlines}=getFrame();
+ if(!replaying||!replayActorOutlines)return;
+ draw.save();draw.strokeStyle=replayReviewOutlineColor(side);
+ draw.globalAlpha=down?.52:.92;draw.lineWidth=2.1;
+ draw.beginPath();draw.arc(p.x,p.y,down?17:15,0,Math.PI*2);draw.stroke();draw.restore();
+}
 function civilianSprite(c:import('./breach-civilian-types.ts').CivilianActor){
   const {state,replaying}=getFrame();
   // Same archived evidence and legacy fallback as 3D/Bodycam; never
   // promote current LOS into a squad replay with missing recorded samples.
   if(!presentCivilian(state,c,replaying&&replayKnowledge.omniscient,
     replaying?replayKnowledge.disclosure():null))return;
+  reviewRing(c.p,'civilian',c.health<=0);
   const coats=['#766e62','#637d75','#82726b','#667985'];
   const trousers=['#454c4b','#61574d','#4e5664'];
   const coat=coats[(c.appearanceSeed>>>0)%coats.length];
@@ -229,6 +240,7 @@ function sprite(a:TeamActor){
     }
   }
   const friendly=a.side==='blue';
+  reviewRing(a.p,a.side,a.health<=0);
   const shield=a.shieldState;
   if(shield?.ground&&(!replaying||!replayKnowledge.observerId||friendly)&&
      (friendly||liveVisibility(state,shield.ground))){
@@ -399,7 +411,7 @@ function contacts(){
   const effectVisible=(p:Pt)=>presentTransientEvidence(p,omni,personal,
     point=>liveVisibility(state,point));
   for(const m of state.dropped){
-    if(!effectVisible(m.p))continue;
+    if(personal?!recordedEffectAllows(state,replayKnowledge.observerId!,magazineEffectRow(m)):!effectVisible(m.p))continue;
     rect(m.p.x-3,m.p.y-1,6,2,'#202e2d');
   }
   // Physical firearm identity comes from the same replayed Session data as
@@ -420,8 +432,10 @@ function contacts(){
     }
   }
   for(const g of state.grenades){
-    if(!effectVisible(g.p))continue;
-    circle(g.p.x,g.p.y,3,'#a7b4a0');
+    if(personal?!recordedEffectAllows(state,replayKnowledge.observerId!,utilityEffectRow(g)):!effectVisible(g.p))continue;
+    const visual=visualReplayUtility(state,g,personal?replayKnowledge.observerId!:undefined);
+    if(!personal&&visual!==g&&!effectVisible(visual.p))continue;
+    circle(visual.p.x,visual.p.y,3,'#a7b4a0');
   }
   for(const marker of state.intel?.information?.markers??[]){
     if(!informationVisible(marker,state.seconds,personal,replayKnowledge.observerId??undefined))continue;
@@ -435,7 +449,7 @@ function contacts(){
   }
   for(const region of state.smokeRegions??[]){
     if(personal?!recordedEffectAllows(state,replayKnowledge.observerId!,smokeEffectRow(region)):(!omni&&region.ownerSide!=='blue'&&!effectVisible(region.p)))continue;
-    const radius=smokeRegionRadius(region);if(radius<=0)continue;
+    const radius=smokeRegionRadius(visualReplayEffect(state,region));if(radius<=0)continue;
     draw.save();
     draw.globalAlpha=.24;circle(region.p.x,region.p.y,radius,'#a4aba5');
     draw.globalAlpha=.24;circle(region.p.x,region.p.y,radius*.72,'#bdc3bd');
@@ -443,11 +457,12 @@ function contacts(){
     draw.beginPath();draw.arc(region.p.x,region.p.y,radius,0,Math.PI*2);draw.stroke();draw.restore();
   }
   for(const b of state.flashBursts){
-    if(!effectVisible(b.p))continue;
+    if(personal?!recordedEffectAllows(state,replayKnowledge.observerId!,burstEffectRow(b)):!effectVisible(b.p))continue;
     const reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-    draw.globalAlpha=Math.max(0,1-b.age/.7)*(reduced?.28:.85);
+    const age=visualReplayAge(state,b.age);
+    draw.globalAlpha=Math.max(0,1-age/.7)*(reduced?.28:.85);
     // The modern confined floor-light fan owns the broad illumination.
-    circle(b.p.x,b.p.y,roomAwareLighting(state)?Math.min(8,4+8*b.age):13+48*b.age,b.utilityItem==='frag'?'#d39b70':'#f6edcc');
+    circle(b.p.x,b.p.y,roomAwareLighting(state)?Math.min(8,4+8*age):13+48*age,b.utilityItem==='frag'?'#d39b70':'#f6edcc');
     draw.globalAlpha=1;
   }
   for(const shot of state.shots){

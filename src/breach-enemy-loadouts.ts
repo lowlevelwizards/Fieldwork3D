@@ -10,11 +10,13 @@ import {initialWardrobe,setWardrobeStyle,type WardrobeOptions}
 import {initialFieldInventory} from './equipment-field-inventory.ts';
 import {selectWardrobeItem} from './operator-wardrobe-unified.ts';
 import {setWardrobeFabricSolid,resolvedWardrobe,matchWardrobeUniformCamo,type WardrobeSlot} from './operator-wardrobe-data.ts';
-import {ENEMY_OUTFIT_PROFILES,outfitPick,outfitRoll,enemySlingForProfile,organizationPalette,organizationSolid} from './breach-enemy-outfit-profiles.ts';
+import {ENEMY_OUTFIT_PROFILES,ENEMY_CAREER_HEADWEAR,ENEMY_FACEWEAR,ENEMY_CAREER_ARMOR,ENEMY_CAREER_RIG,outfitPick,outfitRoll,enemySlingForProfile,organizationPalette,organizationSolid} from './breach-enemy-outfit-profiles.ts';
 import type {OppositionOrganizationId} from './opposition-organizations.ts';
 import type {AiGroupKind} from './breach-ai-group-profiles.ts';
 import {setWeaponAttachment} from './equipment-weapon-assemblies.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
+import {wardrobeItem} from './operator-wardrobe-data.ts';
+import {resolvedHeadwearSolid} from './operator-headwear-colors.ts';
 
 type EnemyGroupIssue={kind:AiGroupKind;id:string;organizationId?:OppositionOrganizationId};
 type ArchetypeKit={preset:string;armor:'armor-none'|'armor-soft'|'armor-carrier';
@@ -90,13 +92,24 @@ function groupEnemyKit(spec:Pick<EncounterActorSpec,'role'|'weaponProfile'>|unde
  const issue=careerAppearance?{...issued,weaponConfiguration:setWeaponAttachment(issued.weaponConfiguration,'sling',enemySlingForProfile(group.kind,seed,person))}:issued;
  let equipment=initialEquipmentLoadout(issue.weapon);
  let wardrobe=initialWardrobe();
- const headwear=pick(profile.headwear,'head',shared);
+ const baseHeadwear=pick(profile.headwear,'head',shared);
+ // Preserve whether the original issue is protective. Uncovered models stay
+ // uncovered or use soft headwear; helmet options remain in their own family.
+ const headwearChoices=ENEMY_CAREER_HEADWEAR[group.kind].filter(id=>
+  (wardrobeItem('headwear',id)?.family==='ballistic')===
+  (wardrobeItem('headwear',baseHeadwear)?.family==='ballistic'));
+ const headwear=careerAppearance&&headwearChoices.length?
+  pick(headwearChoices,'career-headwear',shared):baseHeadwear;
  const light=group.kind==='opportunists'||group.kind==='fugitives'||group.kind==='organised-criminals';
  const armored=!light||group.kind==='organised-criminals'&&outfitRoll(seed,person,'armor')<.45;
+ const artVariant=(slot:'armorStyle'|'rigStyle',original:string,variants?:readonly string[])=>{
+  const choices=variants?.filter(id=>wardrobeItem(slot,id)?.family===wardrobeItem(slot,original)?.family);
+  return careerAppearance&&choices?.length?pick(choices,slot+'-appearance',shared):original;
+ };
  const styles:Partial<Record<WardrobeSlot,string>>={
   headwear,top:pick(profile.tops,'top',shared),trousers:pick(profile.trousers,'legs',shared),
-  armorStyle:armored?profile.armorStyle:'armor-bare',
-  rigStyle:armored?profile.rigStyle:'no-rig',beltStyle:profile.belt,packStyle:profile.pack,
+  armorStyle:armored?artVariant('armorStyle',profile.armorStyle,ENEMY_CAREER_ARMOR[group.kind]):'armor-bare',
+  rigStyle:armored?artVariant('rigStyle',profile.rigStyle,ENEMY_CAREER_RIG[group.kind]):'no-rig',beltStyle:profile.belt,packStyle:profile.pack,
   gloves:light||group.kind==='security'?'gloves-none':'gloves-field',
   footwear:light?'sneakers':'combat-boots',headset:group.kind==='specialists'?'active-comms':'comms-none'
  };
@@ -135,6 +148,21 @@ function groupEnemyKit(spec:Pick<EncounterActorSpec,'role'|'weaponProfile'>|unde
    const color=organizationSolid(palette,channel,looks,seed,person);
    if(color)wardrobe=setWardrobeFabricSolid(wardrobe,channel,color,looks);
   }
+ }
+ if(careerAppearance){
+  const facewear=pick(ENEMY_FACEWEAR[kind],'facewear');
+  const selected=selectWardrobeItem(equipment,wardrobe,'facewear',facewear);
+  wardrobe=selected.wardrobe;
+  if(facewear==='shemagh'){
+   wardrobe={...wardrobe,d2FaceMode:pick(headwear==='bare'?['draped','face-wrap','head-wrap'] as const:
+    ['draped','face-wrap'] as const,'scarf-wrap'),
+    shemaghColor:pick(['olive','foliage','coyote','charcoal','off-white','red-white'] as const,'scarf-color')};
+  }
+  const eyewear=conventional?pick(['eyes-none','eyes-none','glasses-wrap','goggles-low'] as const,'eye-detail'):
+   pick(['eyes-none','eyes-none','eyes-none','glasses-aviator','glasses-standard'] as const,'eye-detail');
+  wardrobe=selectWardrobeItem(equipment,wardrobe,'eyewear',eyewear).wardrobe;
+  const headColor=resolvedHeadwearSolid(headwear,wardrobe.headwearColor);
+  if(headColor)wardrobe={...wardrobe,headwearColor:headColor};
  }
  const integrity=initialArmorIntegrity(equipment);
  return {...issue,role:spec?.role??'occupant',equipment,wardrobe,

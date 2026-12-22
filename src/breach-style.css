@@ -4880,3 +4880,16 @@ body.nvg-selected-view #nvgOptics{
   width:100%;max-width:none!important;box-sizing:border-box
  }
 }
+
+/* Review lighting is independent of historical disclosure, available in the
+   existing Sight menu rather than adding more phone toolbar buttons. */
+.replay-choice-heading{padding:3px 5px 1px;color:#a8bdb0;font:700 10px/1.1 "Saira Condensed",sans-serif;letter-spacing:.07em}
+.replay-choice-hint{max-width:176px;padding:3px 5px;color:#b7c7bc;font:500 10px/1.25 "Work Sans",sans-serif}
+body.replaying.replay-nvg-review #breachCanvas,
+body.replaying.replay-nvg-review #breach3dCanvas{
+ -webkit-filter:grayscale(1) sepia(.95) hue-rotate(65deg) saturate(1.65) brightness(1.08);
+ filter:grayscale(1) sepia(.95) hue-rotate(65deg) saturate(1.65) brightness(1.08);
+}
+#replaySightChoices{width:min(230px,75vw)}
+.replay-sight-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.replay-sight-grid button{min-width:0;padding:5px 3px;text-align:center;font-size:10px;line-height:1.15}

@@ -12,14 +12,14 @@ import type {ReplayFrame,ReplayActorFrame} from './breach-replay.ts';
 
 export const REPLAY_FULL_KEYFRAME_INTERVAL=40;
 
-function sameValue(a:unknown,b:unknown):boolean{
+export function sameReplayValue(a:unknown,b:unknown):boolean{
   if(Object.is(a,b))return true;
   if(a===null||b===null||
      typeof a!=='object'||typeof b!=='object')return false;
   if(Array.isArray(a)||Array.isArray(b)){
     if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length)return false;
     for(let i=0;i<a.length;i++)
-      if(!sameValue(a[i],b[i]))return false;
+      if(!sameReplayValue(a[i],b[i]))return false;
     return true;
   }
   // Only compare JSON-like plain snapshot values, never mutable Maps,
@@ -31,7 +31,7 @@ function sameValue(a:unknown,b:unknown):boolean{
   for(const key in aa){
     if(!Object.prototype.hasOwnProperty.call(aa,key))continue;
     if(!Object.prototype.hasOwnProperty.call(bb,key)||
-       !sameValue(aa[key],bb[key]))return false;
+       !sameReplayValue(aa[key],bb[key]))return false;
     count++;
   }
   let otherCount=0;
@@ -46,7 +46,7 @@ function sameValue(a:unknown,b:unknown):boolean{
 export function reuseFrozenReplayValue<T>(
   live:T,prior:T|undefined,clone:()=>T
 ):T{
-  return prior!==undefined&&sameValue(live,prior)?prior:clone();
+  return prior!==undefined&&sameReplayValue(live,prior)?prior:clone();
 }
 
 const shareableFields=[
@@ -83,12 +83,12 @@ export function shareUnchangedReplayFrame(
     // Compare values rather than live object identity: a route or kit can be
     // edited in place, and no previous frame may observe that future change.
     for(const key of shareableActorFields){
-      if(sameValue(older[key],current[key])){
+      if(sameReplayValue(older[key],current[key])){
         (current as unknown as Record<string,unknown>)[key]=older[key];
         if(stats)stats.sharedFields++;
       }
     }
-    if(sameValue(older,current)){
+    if(sameReplayValue(older,current)){
       frame.actors[i]=older;
       if(stats)stats.sharedActors++;
     }
@@ -96,7 +96,7 @@ export function shareUnchangedReplayFrame(
   for(const key of shareableFields){
     // Optional VFX histories must remain absent on quiet/legacy frames.
     if(!Object.prototype.hasOwnProperty.call(frame,key)||!Object.prototype.hasOwnProperty.call(prior,key))continue;
-    if(sameValue(prior[key],frame[key])){
+    if(sameReplayValue(prior[key],frame[key])){
       // The snapshots are internal immutable film data. Each frame still
       // presents all fields, and playback builds its own mutable state.
       (frame as unknown as Record<string,unknown>)[key]=prior[key];

@@ -95,3 +95,32 @@ export function restraintGestureWeight(progress:number):number{
 export function restrainedNpcArmTarget(side:-1|1){
  return {wrist:{x:-5.5,y:-8,z:side*2.5},pole:{x:1,y:-8,z:side*5}};
 }
+
+/** Cosmetic two-character animation sampled from the committed interaction.
+ * No timing, inventory, custody, movement or AI changes. */
+export function suspectRestraintFrame(progress:number,side:-1|1){
+ const t=Math.max(0,Math.min(1,progress));
+ const phase=(a:number,b:number)=>{
+  const x=Math.max(0,Math.min(1,(t-a)/(b-a)));
+  return x*x*(3-2*x);
+ };
+ const fold=side===-1?phase(.16,.56):phase(.40,.82);
+ const contact=side===-1?phase(0,.23):phase(.34,.69);
+ const release=phase(.86,1);
+ return {fold,arc:Math.sin(Math.PI*fold),contact:contact*(1-release)};
+}
+export function indexSuspectRestraintProgress(actors:readonly Pick<TeamActor,
+ 'id'|'side'|'health'|'surrendered'|'restrained'|'plan'|'actionTimer'>[],
+ result=new Map<string,number>()):Map<string,number>{
+ result.clear();
+ for(const actor of actors){
+  const order=actor.plan[0];
+  if(actor.health<=0||actor.side!=='blue'||!Number.isFinite(actor.actionTimer)||
+    actor.actionTimer<=0||order?.kind!=='interact'||order.interaction!=='restrain-suspect'||
+    !order.objectId?.startsWith('suspect:'))continue;
+  const id=order.objectId.slice('suspect:'.length);
+  const t=Math.min(1,actor.actionTimer/RESTRAINT_CONTACT_SECONDS);
+  result.set(id,Math.max(t,result.get(id)??0));
+ }
+ return result;
+}

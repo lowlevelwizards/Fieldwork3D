@@ -1,3 +1,5 @@
+import {replayReviewPresentation,replayReviewOutlineColor,type ReplayPresentationOptions,type ReplayReviewLighting} from './breach-replay-presentation-options.ts';
+import {visualReplayAge,visualReplayEffect} from './breach-replay-transients.ts';
 import {nextOperatorVisualTime} from './breach-operator-animation-frame.ts';
 import {actorActionOwner,isArmedDragPatient,KICK_POSE_SECONDS} from './breach-action-handoff.ts';
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
@@ -153,7 +155,7 @@ import {packPrimaryMagazineMass} from './operator-backpack-motion.ts';
 import {bakedOperatorCarry}
  from './rendering/breach-saved-operator-carry-bake.ts';
 import {updateOperatorAppearance} from './breach-operator-appearance.ts';
-import {readEquipmentInteraction} from './breach-equipment-interaction-pose.ts';
+import {readEquipmentInteraction,indexSuspectRestraintProgress} from './breach-equipment-interaction-pose.ts';
 import {type Session,type TeamActor,team,knownAt} from './breach-game.ts';
 import {linkedTransportPatient} from './breach-transport-navigation.ts';
 import {readTransportPatientPose} from './breach-transport-patient-pose.ts';
@@ -260,6 +262,7 @@ export class TacticalScene3D{
    new RecentMuzzleShotFrameIndex<Session['shots'][number]>(
      MAX_MUZZLE_FLASH_AGE+HELD_RECOVERY_TAIL);
   /** Same first-match references as Array.find, built once per 3D frame. */
+  private readonly suspectRestraintProgress=new Map<string,number>();
   private readonly frameActorsById=new Map<string,Session['operators'][number]>();
   private readonly frameDoorsById=new Map<string,Session['doors'][number]>();
   private readonly frameCiviliansById=new Map<string,Session['civilians'][number]>();
@@ -431,6 +434,9 @@ export class TacticalScene3D{
   private bodycamSmooth:BodycamSample|null=null;
   private lastBodycamSampleTime:number|null=null;
   private replayXrayOn=false;
+  private reviewLighting:ReplayReviewLighting='recorded';
+  private reviewOutlines=false;
+  private appliedReviewLighting:ReplayReviewLighting='recorded';
   private replayDirectorFocus:Pt|null=null;
   private replayDirectorSubjects:Pt[]=[];
   private replayDirectorCameraAnchor:Pt|null=null;
@@ -829,6 +835,10 @@ export class TacticalScene3D{
   /** Presentation-only wall transparency: recorded sight still governs actors. */
   setReplayXray(enabled:boolean):void{
     this.replayXrayOn=enabled;
+  }
+  setReplayReviewPresentation(replaying:boolean,options?:ReplayPresentationOptions):void{
+    const review=replayReviewPresentation(options,replaying);
+    this.reviewLighting=review.lighting;this.reviewOutlines=review.outlines;
   }
   private bodycamLastQa:{active:boolean;owner:string|null;masked:number;
     maskRestored:boolean;frame:number;at:number}|null=null;
@@ -2267,12 +2277,14 @@ export class TacticalScene3D{
     const exteriorMode=exteriorLightingMode(s.lightingMode,roomAwareLighting(s));
     const sky=deploymentLightAt(s.deploymentMinute);
     const lightingKey=sky?s.deploymentMinute!:exteriorMode;
-    if(this.appliedLightingMode!==lightingKey){
-      const mood=sky??lightingPresentation(exteriorMode);
-      this.hemisphere.color.setHex(sky?.skyColor??(this.graphicLookEnabled?STUDIO_INSPECTION_LIGHT.sky:0xdde8df));
-      this.hemisphere.groundColor.setHex(sky?.groundColor??(this.graphicLookEnabled?studioShadowPalette('plum-plus').ground:0x24302e));
-      this.sun.color.setHex(sky?.sunColor??(this.graphicLookEnabled?STUDIO_INSPECTION_LIGHT.key:0xf4dab4));
-      if(this.scene.background instanceof THREE.Color)this.scene.background.setHex(sky?.background??0x182a2a);
+    const reviewLighting=replayDisclosurePolicy?this.reviewLighting:'recorded';
+    const brightReview=reviewLighting!=='recorded';
+    if(this.appliedLightingMode!==lightingKey||this.appliedReviewLighting!==reviewLighting){
+      const mood=brightReview?lightingPresentation('day'):sky??lightingPresentation(exteriorMode);
+      this.hemisphere.color.setHex((brightReview?undefined:sky?.skyColor)??(this.graphicLookEnabled?STUDIO_INSPECTION_LIGHT.sky:0xdde8df));
+      this.hemisphere.groundColor.setHex((brightReview?undefined:sky?.groundColor)??(this.graphicLookEnabled?studioShadowPalette('plum-plus').ground:0x24302e));
+      this.sun.color.setHex((brightReview?undefined:sky?.sunColor)??(this.graphicLookEnabled?STUDIO_INSPECTION_LIGHT.key:0xf4dab4));
+      if(this.scene.background instanceof THREE.Color)this.scene.background.setHex((brightReview?undefined:sky?.background)??0x182a2a);
       this.hemisphere.intensity=this.graphicLookEnabled?
        mood.hemisphere*(STUDIO_INSPECTION_LIGHT.hemiIntensity/1.18):
        mood.hemisphere;
@@ -2280,11 +2292,11 @@ export class TacticalScene3D{
       if(this.graphicLookEnabled)
        this.graphicFill.intensity=STUDIO_INSPECTION_LIGHT.fillIntensity*
         G.plumFillBoost*(mood.sun/2.35);
-      this.appliedLightingMode=lightingKey;
+      this.appliedLightingMode=lightingKey;this.appliedReviewLighting=reviewLighting;
     }
     const localOptic=!replay&&!replayDisclosurePolicy?s.operators.find(a=>a.id===selected&&a.side==='blue'):undefined;
     const opticMode=nvgOperational(localOptic)?issuedNightVision(localOptic?.equipment)==='dual-tube'?2:1:0;
-    const localLighting=!personalDisclosure&&roomAwareLighting(s)&&!!s.site;
+    const localLighting=!brightReview&&!personalDisclosure&&roomAwareLighting(s)&&!!s.site;
     const drawnLightSeats=new Map<string,{p:Pt;heading:number}>();
     this.fixtureLights.update(s,omniscient,personalDisclosure,
       personalGroundEvidence,localLighting);
@@ -2811,6 +2823,7 @@ export class TacticalScene3D{
     this.recentMuzzleShots.rebuild(s.shots,personalDisclosure?undefined:replay?.friendlyShotCues);
     this.frameShotDisclosure.clear();
     rebuildFrameIdIndex(this.frameActorsById,s.operators);
+    indexSuspectRestraintProgress(s.operators,this.suspectRestraintProgress);
     rebuildFrameIdIndex(this.frameDoorsById,s.doors);
     rebuildFrameIdIndex(this.frameCiviliansById,s.civilians);
     // Four-man missions use the original straight scan, avoiding index
@@ -3289,12 +3302,15 @@ export class TacticalScene3D{
         wedgeRemaining:actor.wedgeRemaining,
         restraintRemaining:actor.restraintRemaining,
         equipmentInteraction:readEquipmentInteraction(actor),
+        suspectRestraintProgress:actor.side==='red'&&actor.surrendered&&!actor.restrained&&object.root.visible?
+          this.suspectRestraintProgress.get(actor.id):undefined,
+        suspectRestraintActor:actor.plan[0]?.interaction==='restrain-suspect',
         restraintPoint:(()=>{
           const order=actor.plan[0];
           if(actor.actionTimer<=0||order?.kind!=='interact')return undefined;
           if(order.interaction==='restrain-suspect'){
             const target=this.frameActorsById.get(order.objectId?.slice('suspect:'.length)??'');
-            if(target&&presentActor(s,target,false,null))return {...target.p,height:target.escortLeaderId?16:10};
+            if(target&&presentActor(s,target,omniscient,replayDisclosurePolicy))return {...target.p,height:target.escortLeaderId?16:10};
           }
           if(order.interaction==='restrain-civilian'){
             const target=order.objectId?this.frameCiviliansById.get(order.objectId):undefined;
@@ -3547,12 +3563,12 @@ export class TacticalScene3D{
     // Hidden and removed operators never leak an undisclosed position.
     this.contactShadowBatch.sync();
     this.syncEvidenceHandoffs(s,!!replay||!!replayDisclosurePolicy);
-    this.localIllumination.update(s,!personalDisclosure,opticMode,drawnLightSeats);
+    this.localIllumination.update(s,!brightReview&&!personalDisclosure,opticMode,drawnLightSeats);
     this.markScenePhase('actors');
     if(this.transientLights&&!personalDisclosure)
       for(const burst of s.flashBursts){
         if(!omniscient&&!this.presentationSight.query(s,'effect','flash-light:'+burst.id,burst.p))continue;
-        this.transientLights.offer('flash',burst.id,burst.p.x,13,burst.p.y,burst.age,
+        this.transientLights.offer('flash',burst.id,burst.p.x,13,burst.p.y,visualReplayAge(s,burst.age),
           transientVisualScale(burst.utilityItem,this.reducedFlashMedia.matches));
       }
     if(this.transientLights&&(this.transientLights.muzzle.intensity>0||this.transientLights.flash.intensity>0)){
@@ -3751,7 +3767,7 @@ export class TacticalScene3D{
     if(this.smokePreviewEnabled&&!personalDisclosure){
       const puff=this.puffScratch;
       for(let n=s.flashBursts.length-1;n>=Math.max(0,s.flashBursts.length-4);n--){
-        const burst=s.flashBursts[n];
+        const burst=visualReplayEffect(s,s.flashBursts[n]);
         if(!omniscient&&!this.presentationSight.query(s,'effect','puff-burst:'+burst.id,burst.p))continue;
         for(let i=0;i<puffCount('flash');i++){
           if(!samplePuff('flash',burst.id,i,burst.age,burst.p.x,13,burst.p.y,puff))continue;
@@ -4012,7 +4028,21 @@ export class TacticalScene3D{
     // Outlines are drawn only for the exact currently disclosed rig roster.
     // World obstruction is sampled against presented architecture, not hidden
     // enemies or undiscovered props. No extra scene depth or shadow pass.
-    if(tacticalLighting&&!this.optionalEffectsFailed){
+    if(replayDisclosurePolicy&&this.reviewOutlines&&!bodycamAudition&&!this.optionalEffectsFailed){
+      // The actor renderers already enforce historical sight. Outlines never
+      // add undisclosed rigs, and do not modify actor visibility or fog.
+      for(const actor of s.operators){
+        const rig=this.actors.get(actor.id);
+        if(rig?.root.visible)this.outlineActors.push({root:rig.root,omit:rig.flash,
+          color:replayReviewOutlineColor(actor.side),opacity:actor.health>0?.86:.48});
+      }
+      for(const civilian of s.civilians){
+        const rig=this.civilianRigs.get(civilian.id);
+        if(rig?.root.visible)this.outlineActors.push({root:rig.root,
+          color:replayReviewOutlineColor('civilian'),opacity:civilian.health>0?.86:.48});
+      }
+      this.outlineOpacity.clear();
+    }else if(tacticalLighting&&!this.optionalEffectsFailed){
       const levels=tacticalLighting;
       camera.getWorldDirection(this.outlineDirection).negate();
       const walls:Segment[]=this.wallOwners.filter(w=>w.opacity>.45&&

@@ -1,3 +1,4 @@
+import {freshOfferMapIntel} from './campaign-map-intel-policy.ts';
 import {verifiedContinuityReceipts,selectContinuityReceipt,completedContinuityObjective,firstSourceDepth} from './campaign-continuity-core.ts';
 import {careerPressureFor,pressureCaseShape,investigationBand,type CareerPressure,type InvestigationPressure} from './dispatch-career-pressure.ts';
 import {contextualResponseWindow,responseIsQueued} from './dispatch-response-calendar.ts';
@@ -125,12 +126,17 @@ export function graphOpeningOffers(c:CampaignState,legacy=false):CampaignState{
  const pool=legacy?legacyIds:ids;
  const offset=hash(c.seed^0x78a45b19)%pool.length;
  const titles:string[]=[];
+ const authoredOpen:Contract[]=[];
  const replacements=new Map(open.map((k,i)=>{
   const template=pool[(offset+i)%pool.length];
   const offer=materialize({...k,...(c.dispatchCareerProfile?{dispatchCase:{version:1 as const,incidentId:templateFor(template).opening.incidentId,archetype:templateFor(template).opening.archetype,hostileLimit:2 as const}}:{}),region:'Verdigris City',intel:'floor-plan',
    objectiveIntel:'confirmed',reward:470,
    deadline:c.day+GRAPH_PACING.openingWindow+(legacy?0:i*GRAPH_PACING.openingStagger),
    ...(!legacy?{responseTiming:'planned' as const,offeredDay:c.day}:{})},template,k.id,'opening',[],c.dispatchCareerProfile?0:undefined,titles);
+  // Keep a fully mapped introductory choice. Other cases are independent
+  // new reports; legacy graph openings retain their original authored map.
+  if(!legacy&&i>0)offer.intel=freshOfferMapIntel(offer,true,authoredOpen,c.day);
+  authoredOpen.push(offer);
   titles.push(offer.narrative?.title??offer.title);
   return [k.id,offer] as const;
  }));
@@ -352,7 +358,9 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  const base:Contract={id:rootId,seed,kind:'clear',scale:'small',region:'Verdigris City',
   title:'New investigation',description:'',risk:1,intel:'scouted',objectiveIntel:'approximate',
   reward:470,deadline:day+timing.days,status:'available',responseTiming:timing.kind,offeredDay:day};
- return [...out,materialize(base,template,rootId,'opening',[],band,out.slice(-12).map(k=>k.narrative?.title??k.title),careerPressureFor(c))];
+ const offer=materialize(base,template,rootId,'opening',[],band,out.slice(-12).map(k=>k.narrative?.title??k.title),careerPressureFor(c));
+ offer.intel=freshOfferMapIntel(offer,true,out,day);
+ return [...out,offer];
 }
 
 

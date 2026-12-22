@@ -1,3 +1,5 @@
+import type {ReplayReviewLighting} from './breach-replay-presentation-options.ts';
+import {visualReplayAge} from './breach-replay-transients.ts';
 import {drawAcousticFeedback} from './breach-acoustic-feedback.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
 import {windowCoveringSightSegments,windowCoveringOpticalStrips,sessionCoveringOptics} from './breach-window-covering-optics.ts';
@@ -51,6 +53,7 @@ export type World2DDrawing={
  circle:(x:number,y:number,r:number,color:string)=>void;
  getState:()=>Session;
  getSelected?:()=>string;
+ getReviewLighting?:()=>ReplayReviewLighting;
  isReplaying:()=>boolean;
  getDoorFocusId:()=>string|null;
  replayKnowledge:ReplayKnowledgeController;
@@ -58,7 +61,7 @@ export type World2DDrawing={
 };
 export function createBreach2DWorldRenderer({
  draw,rect,line,circle,getState,getSelected,isReplaying,getDoorFocusId,
- replayKnowledge,replayPlayback
+ replayKnowledge,replayPlayback,getReviewLighting
 }:World2DDrawing){
 function noise(x:number,y:number){const v=Math.sin(x*123.31+y*98.717)*43897.44;return v-Math.floor(v);}
 function terrain(){
@@ -373,7 +376,7 @@ function renderTransientFloorLight(s:Session){
  const reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
  for(const burst of s.flashBursts){
   if(!omni&&!liveVisibility(s,burst.p))continue;
-  const value=transientLightIntensity('flash',burst.age,transientVisualScale(burst.utilityItem,reduced))/profile.peak;
+  const value=transientLightIntensity('flash',visualReplayAge(s,burst.age),transientVisualScale(burst.utilityItem,reduced))/profile.peak;
   if(value>strength||value>0&&value===strength&&burst.id>(best?.id??-Infinity)){best=burst;strength=value;}
  }
  if(!best||strength<=0)return;
@@ -402,6 +405,10 @@ function renderTransientFloorLight(s:Session){
 }
 function renderLightingMood2D(){
   const state=getState();
+  // Review brightening is a presentation-only choice, never fog removal.
+  if(isReplaying()&&getReviewLighting&&getReviewLighting()!=='recorded'){
+    renderTransientFloorLight(state);return;
+  }
  const sky=deploymentLightAt(state.deploymentMinute);
  const mood=sky??lightingPresentation(exteriorLightingMode(state.lightingMode,roomAwareLighting(state)));
  const personal=isReplaying()&&replayKnowledge.groundLensOn&&!!replayKnowledge.observerId;

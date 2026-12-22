@@ -20,6 +20,8 @@ import {ReplayPlanRecorder} from './breach-replay-plans.ts';
 import {ReplayBallisticsRecorder} from './breach-replay-ballistics.ts';
 import {captureReplayManifest,type ReplayManifest} from './breach-replay-manifest.ts';
 import {copySitePowerState,createSitePowerState} from './equipment-site-power.ts';
+import {emergencyLightPhase} from './equipment-site-lighting.ts';
+import {invalidateLightingGeometry} from './equipment-lighting-program-cache.ts';
 import {withCoverPropIds} from './worldgen/site-object-identity.ts';
 import {copyNodes,type PlanNode} from './breach-plan.ts';
 import {initialSecondarySwitch,type SecondarySwitchState} from './secondary-switching.ts';
@@ -28,6 +30,7 @@ import type {SecondaryTimedReload} from './secondary-timed-reload.ts';
 import {captureReplayKnowledge,applyReplayKnowledge,type ReplayKnowledge}
   from './breach-replay-visibility.ts';
 import {captureEffectEvidence} from './breach-replay-effect-evidence.ts';
+import {replayTransientPresentation,applyReplayTransientPresentation,type ReplayTransientPresentation} from './breach-replay-transients.ts';
 import {enablePersonalGroundCapture,drainPersonalGround,
   type PersonalGroundBatch} from './breach-replay-personal-ground.ts';
 import {ReplayDoorObservationRecorder}
@@ -35,7 +38,7 @@ import {ReplayDoorObservationRecorder}
 import {ReplayWindowObservationRecorder}
   from './breach-replay-window-knowledge.ts';
 import {shareUnchangedReplayFrame,reuseFrozenReplayValue,
-  REPLAY_FULL_KEYFRAME_INTERVAL,type ReplaySharingStats}
+  REPLAY_FULL_KEYFRAME_INTERVAL,sameReplayValue,type ReplaySharingStats}
   from './breach-replay-sharing.ts';
 import type {TraverseOpportunity} from './breach-mantle.ts';
 import type {DoorHandContact} from './breach-door-hand-contact.ts';
@@ -152,6 +155,8 @@ export type CivilianFrame=Pick<CivilianActor,
 export type ReplayFrame={
   /** Presentation data is sampled on demand, never written to snapshots. */
   presentation?:ReplayPresentation;
+  /** Ephemeral visual clock; never included in captured frames. */
+  transientPresentation?:ReplayTransientPresentation;
   t:number;phase:Session['phase'];mission:Session['mission'];
   actors:ReplayActorFrame[];doors:Door[];shots:ShotEvent[];
   /** F6: only already-disclosed physical cues, never raw hidden noise. */
@@ -587,7 +592,13 @@ export class MissionRecorder{
     const actors=previous.actors.map(a=>{
       const b=byId.get(a.id);
       if(!b||!alpha)return {...a,p:position(a.p)};
-      return {...a,p:{x:mix(a.p.x,b.p.x,alpha),
+      const restraint=a.plan?.[0],later=b.plan?.[0];
+      const sameRestraint=restraint?.kind==='interact'&&restraint.interaction==='restrain-suspect'&&
+        later?.kind==='interact'&&later.interaction===restraint.interaction&&
+        later.objectId===restraint.objectId&&(a.actionTimer??0)>0&&
+        (b.actionTimer??0)>=(a.actionTimer??0);
+      return {...a,actionTimer:sameRestraint?mix(a.actionTimer!,b.actionTimer!,alpha):a.actionTimer,
+        p:{x:mix(a.p.x,b.p.x,alpha),
         y:mix(a.p.y,b.p.y,alpha)},
         heading:mixAngle(a.heading,b.heading,alpha),
         weaponYaw:mixAngle(a.weaponYaw,b.weaponYaw,alpha),
@@ -662,6 +673,7 @@ export class MissionRecorder{
         later.openFraction??(later.open?1:0),alpha):d.openFraction};
     });
     return {...previous,t,actors,civilians,doors,presentation,
+      transientPresentation:replayTransientPresentation(t,previous.t,next.t,alpha,next.grenades,next.knowledge?.effectEvidence),
       shots:previous.shots.map(s=>({...shotCopy(s),age:s.age+delta})),
       grenades:previous.grenades.map(g=>({...g,p:position(g.p),
         from:position(g.from),to:position(g.to)}))};
@@ -688,12 +700,41 @@ function reconcileReplayActors(s:Session,frames:readonly ReplayActorFrame[]):voi
     return actor?[actor]:[];
   });
 }
-export function applyReplayFrame(s:Session,f:ReplayFrame):void{
-  if(replayGroundFrames.get(s)!==f.seenGround){
+/** Only the read-only playback controller opts into reuse. Direct restoration
+ * remains a complete defensive copy for editors, tests and live callers. */
+export type ReplayRestoreCache={session?:Session;frame?:ReplayFrame;
+ site?:Session['site'];mode?:Session['lightingMode'];illuminationRevision?:number};
+function priorReplayFrame(s:Session,cache?:ReplayRestoreCache):ReplayFrame|undefined{
+ const previous=cache?.frame;
+ return previous&&cache.session===s&&cache.site===s.site&&cache.mode===s.lightingMode&&
+  s.seconds===previous.t&&s.objectRevision===previous.objectRevision&&
+  s.illuminationRevision===cache.illuminationRevision?previous:undefined;
+}
+/** No portable lamp: lighting depends on recorded actor locations/aliveness
+ * and static environment, not motion/animation clocks. With active lamps,
+ * keep the previous exact per-frame recompute for any time or pose change. */
+function sameReplayLightingActors(a:ReplayFrame,b:ReplayFrame):boolean{
+ if(a.actors.length!==b.actors.length)return false;
+ for(let i=0;i<a.actors.length;i++){
+  const left=a.actors[i],right=b.actors[i];
+  if(left.id!==right.id||(left.health>0)!==(right.health>0)||
+    left.p.x!==right.p.x||left.p.y!==right.p.y)return false;
+  if(left.weaponLightOn||right.weaponLightOn||left.droppedFlashlight?.on||right.droppedFlashlight?.on){
+   if(a.t!==b.t||!sameReplayValue(left,right))return false;
+  }
+ }
+ return true;
+}
+export function applyReplayFrame(s:Session,f:ReplayFrame,cache?:ReplayRestoreCache):void{
+  const previous=priorReplayFrame(s,cache);
+  const unchanged=(key:keyof ReplayFrame)=>!!previous&&sameReplayValue(previous[key],f[key]);
+  const groundUnchanged=unchanged('seenGround');
+  if(!groundUnchanged&&replayGroundFrames.get(s)!==f.seenGround){
     s.seenGroundRevision++;
     replayGroundFrames.set(s,f.seenGround);
   }
   s.seconds=f.t;
+  applyReplayTransientPresentation(s,f.transientPresentation);
   applyReplayKnowledge(s,f.knowledge);
   // Playback is not a live game phase. It can neither edit plans nor simulate.
   s.phase='running';s.mission=f.mission;
@@ -703,9 +744,17 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
     if(!a)continue;
     // Modern frames are random-access even when the reconstructed actor has
     // no manifest kit. Null explicitly records absence; undefined is legacy.
-    const equipmentBase=copy.equipmentBase===undefined?a.equipment:
+    // Capture-side sharing makes these comparisons normally identity-only.
+    // Imported films may have distinct but value-equal snapshots.
+    const earlier=previous?.actors.find(actor=>actor.id===copy.id);
+    const equipmentUnchanged=!!earlier&&copy.equipmentBase!==undefined&&
+      sameReplayValue(earlier.equipmentBase,copy.equipmentBase)&&
+      sameReplayValue(earlier.fieldInventory,copy.fieldInventory)&&
+      earlier.secondaryIssued===copy.secondaryIssued&&
+      sameReplayValue(earlier.secondaryEquipment,copy.secondaryEquipment);
+    const equipmentBase=equipmentUnchanged?a.equipment:copy.equipmentBase===undefined?a.equipment:
       copy.equipmentBase===null?undefined:structuredClone(copy.equipmentBase);
-    const equipment=equipmentBase?{...equipmentBase,
+    const equipment=equipmentUnchanged?a.equipment:equipmentBase?{...equipmentBase,
       ...(copy.fieldInventory?{fieldInventory:{version:1 as const,
         stacks:copy.fieldInventory.stacks.map(row=>({...row}))}}:{}),
       ...(copy.secondaryIssued===false?{secondary:undefined}:
@@ -725,7 +774,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
        shieldState:readShieldState(copy.shieldState),
        ...(typeof copy.loadMovementScale==='number'&&Number.isFinite(copy.loadMovementScale)?{loadMovementScale:Math.max(.72,Math.min(1,copy.loadMovementScale))}:{}),
        secondarySwitch:copy.secondarySwitch?{...copy.secondarySwitch}:initialSecondarySwitch(),
-      unifiedCarry:copy.unifiedCarry?structuredClone(copy.unifiedCarry):undefined,
+      unifiedCarry:earlier&&sameReplayValue(earlier.unifiedCarry,copy.unifiedCarry)?a.unifiedCarry:copy.unifiedCarry?structuredClone(copy.unifiedCarry):undefined,
       secondaryReload:copy.secondaryReload?{...copy.secondaryReload}:null,
       // F2: rewind physically carried locations as well as the HUD counters.
       // Archived frames without this optional field keep their old kit.
@@ -823,23 +872,30 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       replayVisible:copy.visibleAtCapture
     };
   });
-  s.droppedFirearms=(f.droppedFirearms??[]).map(w=>({...w,
+  if(!unchanged('droppedFirearms'))s.droppedFirearms=(f.droppedFirearms??[]).map(w=>({...w,
     p:position(w.p),weaponConfiguration:w.weaponConfiguration?
       structuredClone(w.weaponConfiguration):undefined,
     secondaryEquipment:w.secondaryEquipment?
       structuredClone(w.secondaryEquipment):undefined}));
-  s.doors=f.doors.map(d=>({...d,a:position(d.a),b:position(d.b)}));
+  const doorsUnchanged=unchanged('doors'),powerUnchanged=unchanged('sitePower'),
+    windowsUnchanged=unchanged('windows'),coverUnchanged=unchanged('coverState');
+  if(!doorsUnchanged)s.doors=f.doors.map(d=>({...d,a:position(d.a),b:position(d.b)}));
   s.objectRevision=f.objectRevision??0;
   // Seek/rewind restores the actual circuit state from this exact film frame.
   // Pre-L1.1 recordings carry no power data and retain preset-only defaults.
-  s.sitePower=f.sitePower?copySitePowerState(f.sitePower):
+  if(!powerUnchanged)s.sitePower=f.sitePower?copySitePowerState(f.sitePower):
    s.site?createSitePowerState(s.site,s.lightingMode):undefined;
-  s.illuminationRevision=(s.illuminationRevision??0)+1;
-  s.windows=(f.windows??[]).map(w=>({...w,...(w.covering?{covering:normalizeWindowCovering(w)}:{})}));
-  if(f.coverState){
+  if(!previous||!doorsUnchanged||!powerUnchanged||!windowsUnchanged||!coverUnchanged||
+    previous.objectRevision!==f.objectRevision||
+    emergencyLightPhase(s.sitePower,previous.t)!==emergencyLightPhase(s.sitePower,f.t)||
+    !sameReplayLightingActors(previous,f))
+    s.illuminationRevision=(s.illuminationRevision??0)+1;
+  if(!windowsUnchanged)s.windows=(f.windows??[]).map(w=>({...w,...(w.covering?{covering:normalizeWindowCovering(w)}:{})}));
+  if(f.coverState&&!coverUnchanged){
     s.coverState.splice(0,s.coverState.length,
       ...withCoverPropIds(f.coverState).map(c=>({...c})));
     invalidateSessionWorldGeometry(s);
+    invalidateLightingGeometry(s);
     publishSessionCoverToActiveSite(s);
   }
   // Restored film does not run acoustic AI. Clear transient live speech on seek.
@@ -859,10 +915,16 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
   s.rescue=f.rescue?{p:position(f.rescue.p),
     following:f.rescue.following}:null;
   s.scenario.objective=position(f.objective);
-  s.seenGround=new Set(f.seenGround);
-  s.intel=f.intel?intelRestore(f.intel):s.intel;
-  bindIntelWorld(s.intel,sessionWorldGeometry(s));
+  if(!groundUnchanged)s.seenGround=new Set(f.seenGround);
+  if(!unchanged('intel')){
+    s.intel=f.intel?intelRestore(f.intel):s.intel;
+    bindIntelWorld(s.intel,sessionWorldGeometry(s));
+  }
   s.intelObservedAt=f.t;
-  s.known=new Map(f.known.map(([id,c])=>[id,
+  if(!unchanged('known'))s.known=new Map(f.known.map(([id,c])=>[id,
     {p:position(c.p),at:c.at,status:c.status}]));
+  if(cache){
+    cache.session=s;cache.frame=f;cache.site=s.site;cache.mode=s.lightingMode;
+    cache.illuminationRevision=s.illuminationRevision;
+  }
 }

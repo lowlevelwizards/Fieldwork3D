@@ -108,8 +108,14 @@ try{
       if(variant.name!=='base'){
        if(Object.values(legacy).some(Boolean))throw Error('Legacy personal effect leak '+JSON.stringify(legacy));
        const evidence=frame.knowledge?.effectEvidence;
-       if(!evidence||evidence.rows.length>8||evidence.observers.length>4||!evidence.observers.some(o=>o[0]===selected&&o[1]))throw Error('No bounded recorded observer witness');
-       if(personal.traces||personal.particles||personal.puffs||personal.casings||personal.magazines||personal.grenades||personal.flashes)throw Error('Unrecorded personal effect');
+       const limits=evidence?.version===2?[30,8]:[8,4];
+       const mask=evidence?.observers.find(o=>o[0]===selected)?.[1]??0;
+       if(!evidence||evidence.rows.length>limits[0]||evidence.observers.length>limits[1]||!mask)throw Error('No bounded recorded observer witness');
+       const shown=kind=>evidence.rows.filter((row,i)=>row[0]===kind&&(mask&(1<<i))).length;
+       // V2 explicitly records magazine and burst evidence. Assert exact
+       // witnessed counts rather than treating every such effect as hidden.
+       if(personal.traces||personal.particles||personal.puffs||personal.casings||personal.grenades||
+          personal.magazines!==shown('magazine')||personal.flashes!==shown('burst'))throw Error('Unrecorded/missing personal effect '+JSON.stringify(personal));
        if(!personal.pulses&&!personal.marks)throw Error('No recorded impact/ground draw witness');
       }
       scene.applySite(null);const cleared=count();
