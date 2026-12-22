@@ -91,3 +91,30 @@ test('far sight is graded inside actual LOS rather than fully erased',()=>{
   }
  }finally{activateSite(null);}
 });
+
+import {generateSite} from '../src/breach-site.ts';
+import {selectDeployment} from '../src/breach-game.ts';
+import {enableSmartDeployment} from '../src/breach-smart-deployment.ts';
+import {effectiveEyeHeight} from '../src/breach-cover-height.ts';
+import {roomContainsPoint} from '../src/worldgen/room-footprint.ts';
+test('actual small warehouse smart stacks cannot paint through closed shutters at either flank',()=>{
+ let samples=0,leaks=0,sites=0;
+ for(const seed of [2,3,8,9,13,15,33,34,36,41,45,48,51,55]){
+  const site=generateSite(seed,'small',undefined,{mission:'intel',careerBand:2},{archetype:'warehouse'});
+  const s=newSession(0,seed,'exterior-known','small','intel',site,{},4);
+  enableSmartDeployment(s);assert.equal(selectDeployment(s,'FRONT'),true);
+  const world=sessionWorldGeometry(s),squad=team(s);
+  const polygons=squad.map(a=>{
+   const low=a.posture==='crouch'||effectiveEyeHeight(a)<25;
+   return visionPolygon(a.p,a.heading,sightRangeForSite(site),world.walls,s.doors,low,world.cover,windowCoveringSightSegments(s,low));
+  });
+  for(const room of site.rooms)for(let y=room.y+8;y<room.y+room.h-5;y+=12)
+   for(let x=room.x+8;x<room.x+room.w-5;x+=12){
+    const p={x,y};if(!roomContainsPoint(room,p))continue;samples++;
+    if(polygons.some(poly=>inPoly(p,poly))&&!squad.some(a=>observerPointVisible(s,a,p)))leaks++;
+   }
+  sites++;activateSite(null);
+ }
+ assert.equal(sites,14);assert.ok(samples>10000);
+ assert.equal(leaks,0,'Generated smart-stack depot fog leaks through actual optical blockers');
+});

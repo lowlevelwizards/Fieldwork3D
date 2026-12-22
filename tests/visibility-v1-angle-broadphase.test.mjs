@@ -43,3 +43,22 @@ test('V1 angular broadphase produces exactly the exhaustive closest blocker',()=
  }
  assert.ok(reduced/rays>.80,'most long-range rays avoid unnecessary segment tests');
 });
+
+test('long opaque segments crossing the angular seam retain both forward-cone flanks',()=>{
+ const origin={x:189.6,y:416},heading=.4346702151492448;
+ const edge={a:{x:106,y:402},b:{x:218,y:402}};
+ for(const reflection of [1,-1]){
+  const o={x:origin.x,y:origin.y*reflection},h=heading*reflection;
+  const e={a:{x:edge.a.x,y:edge.a.y*reflection},b:{x:edge.b.x,y:edge.b.y*reflection}};
+  for(const rotation of [0,.7,Math.PI/2,Math.PI,-Math.PI/2]){
+   const rotate=p=>({x:p.x*Math.cos(rotation)-p.y*Math.sin(rotation),y:p.x*Math.sin(rotation)+p.y*Math.cos(rotation)});
+   const r=rotate(o),d=h+rotation,segment={a:rotate(e.a),b:rotate(e.b)};
+   const buckets=angularRayBuckets(r,d,[segment],1.15);
+   for(let i=0;i<=120;i++){
+    const delta=(i/120*2-1)*1.15,angle=d+delta;
+    if(hit(r,Math.cos(angle),Math.sin(angle),segment,1000)<1000)
+      assert.ok(buckets.candidates(delta).includes(segment),'dropped opaque segment at wrapped flank');
+   }
+  }
+ }
+});
