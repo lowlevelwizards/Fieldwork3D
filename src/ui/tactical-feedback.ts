@@ -1,10 +1,11 @@
+import {paintUtilityAreaPreview} from './utility-area-preview.ts';
 /** Transient screen-projected responses for user-authored tactical orders.
  * Effects never inspect enemy/hidden world state; callers pass only approved points. */
 export type FeedbackPoint={x:number;y:number};
 export type FeedbackKind='select'|'node'|'route'|'armed'|'command'|'error'|'cancel';
 /** A prospective command, never confirmed until its game rule validates on release. */
 export type TacticalPreviewMode='look'|'watch'|'flash'|'smoke'|'frag'|'suppress'|'drag'|'carry';
-export type TacticalOrderPreview={origin:FeedbackPoint;direction:FeedbackPoint;mode:TacticalPreviewMode};
+export type TacticalOrderPreview={origin:FeedbackPoint;direction:FeedbackPoint;mode:TacticalPreviewMode;utilityArea?:readonly FeedbackPoint[]};
 type Effect={kind:FeedbackKind;point:FeedbackPoint;from?:FeedbackPoint;
   text?:string;born:number;duration:number;firstDraw?:number};
 export class TacticalFeedback{
@@ -123,11 +124,19 @@ export class TacticalFeedback{
       }else{
         // A prospective destination, not a guarantee that a throw or shot is valid.
         const areaRadius=preview.mode==='flash'||preview.mode==='smoke'||preview.mode==='frag'?26:preview.mode==='suppress'?22:11;
-        g.globalAlpha=.67;g.beginPath();
-        g.arc(q.x,q.y,areaRadius,0,Math.PI*2);g.stroke();
+        const item=preview.mode==='flash'?'flashbang':preview.mode==='frag'||preview.mode==='smoke'?preview.mode:null;
+        if(preview.utilityArea?.length&&item){
+          paintUtilityAreaPreview(g,preview.utilityArea,project,item);
+          g.globalAlpha=.9;g.beginPath();g.arc(q.x,q.y,5,0,Math.PI*2);g.stroke();
+        }else{
+          g.globalAlpha=.67;g.beginPath();
+          g.arc(q.x,q.y,areaRadius,0,Math.PI*2);g.stroke();
+        }
         if(isArea){
-          g.globalAlpha=.14;g.beginPath();
-          g.arc(q.x,q.y,areaRadius,0,Math.PI*2);g.fill();
+          if(!preview.utilityArea?.length||!item){
+            g.globalAlpha=.14;g.beginPath();
+            g.arc(q.x,q.y,areaRadius,0,Math.PI*2);g.fill();
+          }
         }else{
           g.globalAlpha=.8;g.beginPath();
           g.moveTo(q.x-7,q.y);g.lineTo(q.x+7,q.y);

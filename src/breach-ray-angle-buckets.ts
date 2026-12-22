@@ -40,8 +40,16 @@ export function angularRayBuckets(origin:Pt,heading:number,
   if(a-b>Math.PI)b+=Math.PI*2;
   else if(b-a>Math.PI)a+=Math.PI*2;
   const lo=Math.min(a,b),hi=Math.max(a,b);
-  if(hi< -halfAngle||lo>halfAngle)continue;
-  add(Math.max(-halfAngle,lo),Math.min(halfAngle,hi),edge);
+  // The shortest arc can straddle the -π/+π seam. The unwrapped
+  // interval may be outside the forward cone even though its periodic
+  // copy intersects one flank (e.g. a long closed shutter alongside
+  // a smart-stack operator). Submit the intersecting wrapped interval
+  // as well; otherwise the broadphase drops an actual opaque blocker.
+  for(const shift of [-Math.PI*2,0,Math.PI*2]){
+    const start=lo+shift,end=hi+shift;
+    if(end< -halfAngle||start>halfAngle)continue;
+    add(Math.max(-halfAngle,start),Math.min(halfAngle,end),edge);
+  }
  }
  return {
   candidates:(delta:number)=>{

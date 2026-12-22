@@ -12,6 +12,7 @@ import type {TacticalPointer} from '../breach-canvas-gesture-controller.ts';
 import type {createTacticalHudController} from './tactical-hud-controller.ts';
 import type {TacticalFeedback,TacticalOrderPreview} from './tactical-feedback.ts';
 import {KnownRoutePreviewSampler} from './known-route-preview.ts';
+import {utilityAreaPreview} from './utility-area-preview.ts';
 export type FrameFeedbackState={
  state:Session;replaying:boolean;selected:string;
  feedbackDraw:CanvasRenderingContext2D|null;
@@ -84,7 +85,8 @@ export function createBreachTacticalFrameFeedbackController(config:{
         actor?finalPoint(actor):undefined)):
       actor?finalPoint(actor):undefined;
     const preview:TacticalOrderPreview|undefined=canPreview&&actor&&origin&&
-      orderMode?{origin,direction:cursor!,mode:orderMode}:undefined;
+      orderMode?{origin,direction:cursor!,mode:orderMode,
+        ...(flashMode?{utilityArea:utilityAreaPreview(state,cursor!,throwableItem)}:{})}:undefined;
     // Only briefing intel participates: preview is not a promise of a
     // traversable physical route once undiscovered obstacles are revealed.
     const showingMove=canPreview&&actor&&!orderMode&&!pushMode&&

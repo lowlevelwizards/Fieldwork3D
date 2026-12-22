@@ -1,3 +1,4 @@
+import {paintUtilityAreaPreview,utilityAreaPreview} from './ui/utility-area-preview.ts';
 import {drawAcousticFeedback} from './breach-acoustic-feedback.ts';
 import {extractionCorners} from './breach-extraction-zone.ts';
 /** Draws tactical geometry projected over the Three.js camera. Only
@@ -15,7 +16,8 @@ import {paintPassageRanks} from './ui/passage-rank-badges.ts';
 import {selectedActionTarget} from './breach-action-target-marker.ts';
 import {intelPassable} from './breach-intel.ts';
 import {APPROXIMATE_OBJECTIVE_STYLE as objectiveStyle} from './ui/objective-overlay-style.ts';
-import {objectiveLocationKnown,approximateObjectiveBounds,holdObjectiveBounds} from './breach-objective-intel.ts';
+import {approximateObjectiveBounds,holdObjectiveBounds} from './breach-objective-intel.ts';
+import {primaryObjectiveMarker,optionalIntelMarkers} from './ui/mission-objective-marker.ts';
 import {SQUEEZE_RADIUS} from './breach-navigation.ts';
 import {doorReachable} from './breach-door.ts';
 import {doorVisibility} from './breach-presentation.ts';
@@ -219,8 +221,10 @@ export function createBreach2DProjectedOverlays(config:{
         }
         draw.stroke();draw.setLineDash([]);
         const screen=worldToScreen(landing,7);
-        draw.strokeStyle=utilityColor;draw.beginPath();
-        draw.arc(screen.x,screen.y,16,0,Math.PI*2);draw.stroke();
+        if(!replaying&&a.id===selected){
+          const item=n.utilityItem??'flashbang';
+          paintUtilityAreaPreview(draw,utilityAreaPreview(state,landing,item),p=>worldToScreen(p,1.05),item);
+        }
         circle(screen.x,screen.y,selectedNow?11:9,utilityColor);
         draw.fillStyle='#182b2c';draw.textAlign='center';
         draw.font='700 12px "Saira Condensed",sans-serif';draw.fillText(n.utilityItem==='smoke'?'S':n.utilityItem==='frag'?'G':'F',screen.x,screen.y+3);
@@ -397,10 +401,7 @@ export function createBreach2DProjectedOverlays(config:{
     draw.strokeStyle='#f0cd96';draw.lineWidth=3;draw.stroke();
   }
   if(!replaying){
-    const evidence=state.optionalIntel??[];
-    for(let i=0;i<evidence.length+(state.primaryIntel?1:0);i++){
-      const item=i<evidence.length?evidence[i]:state.primaryIntel!;
-      if(!item.discovered||item.collectedBy)continue;
+    for(const item of optionalIntelMarkers(state)){
       const at=worldToScreen(item.surface?.p??item.p,(item.surface?.height??0)+7);
       draw.save();draw.fillStyle='#343f34';draw.strokeStyle='#e0cb94';
       draw.lineWidth=2;
@@ -442,12 +443,10 @@ export function createBreach2DProjectedOverlays(config:{
       draw.restore();
     }
   }
-  if((!replaying||replayObjectiveMarkers)&&
-    state.mission!=='clear'&&state.mission!=='done'&&
-    (replaying||!!state.site?.training||state.mission!=='extract')&&
-    (state.mission==='extract'||objectiveLocationKnown(state,replaying,replayObjectiveMarkers))){
-    const target=worldToScreen(state.mission==='secure'?
-      state.scenario.objective:state.scenario.extract,9);
+  const marker=(!replaying||replayObjectiveMarkers)?
+    primaryObjectiveMarker(state,replaying,replayKnowledge.omniscient):null;
+  if(marker&&(replaying||!!state.site?.training||state.mission!=='extract')){
+    const target=worldToScreen(marker.p,marker.height);
     draw.strokeStyle='#e8d5a6';draw.lineWidth=2;
     const holdArea=state.mission==='secure'&&state.missionType==='hold'?
       holdObjectiveBounds(state.site,state.scenario.objective):null;
@@ -462,7 +461,7 @@ export function createBreach2DProjectedOverlays(config:{
       draw.closePath();draw.fill();draw.stroke();draw.restore();
     }else{draw.beginPath();draw.arc(target.x,target.y,17,0,2*Math.PI);draw.stroke();}
     draw.fillStyle='#e8d5a6';draw.font='700 12px "Saira Condensed",sans-serif';
-    draw.fillText(state.mission.toUpperCase(),target.x,target.y-23);
+    draw.textAlign='center';draw.fillText(marker.label,target.x,target.y-23);
     if(!replaying&&state.mission==='secure'&&state.missionType==='hold'){
       const progress=Math.max(0,Math.min(1,state.holdTime/7));
       draw.save();draw.strokeStyle='rgba(216,204,152,.25)';draw.lineWidth=3;

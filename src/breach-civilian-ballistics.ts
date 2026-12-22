@@ -51,11 +51,11 @@ export function firstCivilianAlongRay(from:Pt,yaw:number,maxRange:number,
  }
  return nearest;
 }
-export function applyCivilianGameInjury(actor:CivilianActor,now:number,shotId=Math.floor(now*1000)):{ 
+export function applyCivilianGameInjury(actor:CivilianActor,now:number,shotId=Math.floor(now*1000),gameInjury=1):{
  before:number;after:number;down:boolean}{
  const before=actor.health;
  if(before<=0)return {before,after:before,down:true};
- actor.health=Math.max(0,before-1);
+ actor.health=Math.max(0,before-Math.max(1,Math.min(3,Math.round(gameInjury))));
  actor.injuryStage=actor.health<=0?3:1;
  actor.medical??=newMedicalCondition();
  registerWound(actor.medical,shotId,'torso',actor.health<=0?2:1,now);

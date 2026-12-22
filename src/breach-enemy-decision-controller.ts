@@ -41,7 +41,7 @@ import {searchCandidates} from './breach-ai-search.ts';
 import {actionableSound,investigationTempo,stalledInvestigationAction} from './breach-ai-investigation.ts';
 import {routineDwellSeconds,contextualRoutineDwell,ambientStationary,individualRoutineDwell} from './breach-ai-routine-dwell.ts';
 import {pressureAdvanceOpportunity} from './breach-ai-initiative.ts';
-import {captureTargetMayWithdraw,missionObjectiveResponse} from './breach-ai-mission-response.ts';
+import {captureTargetMayWithdraw,missionObjectiveResponse,objectiveAttentionSeconds,objectiveInspectionDwell,witnessedObjectiveCompletion} from './breach-ai-mission-response.ts';
 import {retreatDoorClosureEligible,routineDoorClosureEligible,contestedDoorChoice} from './breach-ai-door-response.ts';
 import {noteNpcActivity,noteNpcElectiveWork,noteNpcJob} from './breach-npc-activity-diagnostics.ts';
 import {retireNpcAmbientRoute} from './breach-npc-routine-state.ts';
@@ -185,8 +185,14 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     if(s.seconds-job.settledAt>=.35)finishJob(s,a,'completed','watch maintained');
   }else job.settledAt=undefined;
 }
+// Objective duty is assigned at the start. The player-facing objective
+// point can follow a courier or person later; never read that moving truth
+// to refresh a guard’s urgency.
+const objectiveDutyPosts=new WeakMap<Session,Pt>();
 function executeDecision(s:Session,a:TeamActor,dt:number){
  const world=sessionWorldGeometry(s);
+ let assignedObjective=objectiveDutyPosts.get(s);
+ if(!assignedObjective){assignedObjective=clone(s.scenario.objective);objectiveDutyPosts.set(s,assignedObjective);}
   updateNpcAmbientLight(s,a);
   if(!activeCombatant(a)){noteNpcActivity(s,a,'unavailable');return;}
   noteNpcActivity(s,a,'decision');
@@ -343,6 +349,25 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
     noteNpcActivity(s,a,'interrupted');
   }
   if(visible.length){
+    // The objective location is already assigned geography for these roles.
+    // A pickup can only increase urgency if the actual contributor is
+    // personally observed at that position at the recorded game event.
+    const objective=assignedObjective;
+    const postDistance=d(a.p,objective);
+    if(postDistance<=140&&
+       (a.encounterRole==='sentry'||a.encounterRole==='reserve'||a.encounterRole==='leader')&&
+       (s.missionType==='intel'||s.missionType==='rescue'||s.missionType==='capture')){
+      for(const subject of visible){
+        const evidenceDistance=d(subject.p,objective);
+        if(evidenceDistance>140)continue;
+        const witnessedCompletion=s.mission==='extract'&&
+          witnessedObjectiveCompletion(s.battleEvents,s.seconds,subject);
+        const lease=objectiveAttentionSeconds({
+          mission:s.missionType,role:a.encounterRole,distanceToPost:postDistance,
+          distanceOfEvidenceToPost:evidenceDistance,credibleEvidence:true,witnessedCompletion});
+        if(lease>0)a.objectiveAttentionUntil=Math.max(a.objectiveAttentionUntil??0,s.seconds+lease);
+      }
+    }
     if(a.coordinationRole)clearNpcCoordination(a,true);
     pendingInvestigation.delete(a);
     clearNpcSearch(a);
@@ -499,10 +524,17 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
     a.defense=null;a.nav=[];
     a.alertUntil=s.seconds+(a.personality==='aggressor'?.5:1.4);
     a.contacted=true;
+    const localAttention=objectiveAttentionSeconds({
+      mission:s.missionType,role:a.encounterRole,
+      distanceToPost:d(a.p,assignedObjective),
+      distanceOfEvidenceToPost:d(heard,assignedObjective),
+      credibleEvidence:noiseDisposition==='alarm'
+    });
+    if(localAttention>0)a.objectiveAttentionUntil=Math.max(a.objectiveAttentionUntil??0,s.seconds+localAttention);
     const objectiveResponse=missionObjectiveResponse({
       mission:s.missionType,role:a.encounterRole,
-      distanceToPost:d(a.p,s.scenario.objective),
-      distanceOfEvidenceToPost:d(heard,s.scenario.objective),
+      distanceToPost:d(a.p,assignedObjective),
+      distanceOfEvidenceToPost:d(heard,assignedObjective),
       heardActionableEvidence:noiseDisposition==='alarm'||
         noiseDisposition==='investigate',
       directSight:visible.length>0,suppression:a.suppression,
@@ -540,12 +572,20 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
     a.suspicion.stage==='alerted'?(a.heard??a.contact):null);
   const heardAlarm=a.lastNoiseAt>=0&&
     s.seconds-a.lastNoiseAt<6&&a.suspicion.stage==='alerted';
+  const designatedTarget=s.missionType==='capture'&&a.id===s.captureTarget;
+  // The first locally perceived credible cue owns this grace clock,
+  // not repeated sight updates that can refresh the suspicion timestamp.
+  if(designatedTarget){
+    if(visible.length>0||heardAlarm)a.captureAlertSince??=s.seconds;
+    else if(a.suspicion.stage!=='alerted')a.captureAlertSince=undefined;
+  }
   if(captureTargetMayWithdraw({
-    mission:s.missionType,role:a.encounterRole,
+    mission:s.missionType,role:designatedTarget?'target':a.encounterRole,
     confirmedSight:visible.length>0,heardAlarm,
     hasEstimate:!!threatEstimate,
     isAlreadyWithdrawing:a.alert==='retreat',
     secondsSinceAttempt:s.seconds-a.lastMissionEvadeAt,
+    alertedFor:designatedTarget?s.seconds-(a.captureAlertSince??s.seconds):undefined,
     motivation:a.encounterGroupId?a.npcIdentity?.motivation:undefined
   })&&threatEstimate){
     a.lastMissionEvadeAt=s.seconds;
@@ -945,7 +985,7 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
           belief?.uncertainty??65,s.site?.rooms??[],s.doors,world.cover);
       }
       if(a.searchPauseUntil===0)
-        a.searchPauseUntil=s.seconds+tempo.inspectSeconds;
+        a.searchPauseUntil=s.seconds+objectiveInspectionDwell(tempo.inspectSeconds,s.seconds,a.objectiveAttentionUntil);
       // Examine this location before selecting another. Strictly bound
       // reachability checks to avoid a pathfinding spike on contact.
       if(s.seconds<a.searchPauseUntil){
