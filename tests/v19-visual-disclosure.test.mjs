@@ -30,11 +30,11 @@ test('V19 point gate fails closed for personal replay and uses exact live truth'
  assert.equal(presentTransientEvidence(p,false,false,no),false);
  assert.equal(calls,1);
 });
-test('V19 both board renderers gate point effects and suppress unrecorded personal muzzle cues',()=>{
+test('V19 both board renderers use recorded personal point effects and suppress unrecorded muzzle cues',()=>{
  const two=readFileSync(new URL('../src/breach-2d-actor-renderer.ts',import.meta.url),'utf8');
  const three=readFileSync(new URL('../src/breach-3d.ts',import.meta.url),'utf8');
- for(const [stream,name] of [['dropped','m'],['grenades','g'],['flashBursts','b']])
-  assert.ok(two.includes('for(const '+name+' of state.'+stream+'){\n    if(!effectVisible('+name+'.p))continue;'));
+ for(const [stream,name,row] of [['dropped','m','magazineEffectRow'],['grenades','g','utilityEffectRow'],['flashBursts','b','burstEffectRow']])
+  assert.ok(two.includes('for(const '+name+' of state.'+stream+'){\n    if(personal?!recordedEffectAllows(state,replayKnowledge.observerId!,'+row+'('+name+')):!effectVisible('+name+'.p))continue;'));
  assert.ok(two.includes('presentTransientEvidence(p,omni,personal'));
  assert.ok(two.includes('const firing=!(replaying&&replayKnowledge.observerId)'));
  assert.match(three,/const disclosed=\(shot:[^\n]+\)=>\s*!personalDisclosure&&[\s\S]*?this\.frameShotDisclosure\.forShot[\s\S]*?\.flash;/);

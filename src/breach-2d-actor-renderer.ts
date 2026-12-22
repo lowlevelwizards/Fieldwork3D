@@ -17,7 +17,7 @@ import {presentActor,presentCivilian,presentUnrecordedRescueMarker,presentTransi
  from './rendering/breach-3d-disclosure-presenter.ts';
 import {contactFade} from './breach-presentation.ts';
 import {presentShotEvidence} from './rendering/breach-shot-disclosure.ts';
-import {recordedEffectAllows,shotEffectRow,smokeEffectRow} from './breach-replay-effect-evidence.ts';
+import {recordedEffectAllows,shotEffectRow,smokeEffectRow,utilityEffectRow,burstEffectRow,magazineEffectRow} from './breach-replay-effect-evidence.ts';
 import {APPROXIMATE_OBJECTIVE_STYLE as objectiveStyle} from './ui/objective-overlay-style.ts';
 import {objectiveLocationKnown,approximateObjectiveBounds,holdObjectiveBounds} from './breach-objective-intel.ts';
 import type {ReplayKnowledgeController} from './breach-replay-knowledge-controller.ts';
@@ -399,7 +399,7 @@ function contacts(){
   const effectVisible=(p:Pt)=>presentTransientEvidence(p,omni,personal,
     point=>liveVisibility(state,point));
   for(const m of state.dropped){
-    if(!effectVisible(m.p))continue;
+    if(personal?!recordedEffectAllows(state,replayKnowledge.observerId!,magazineEffectRow(m)):!effectVisible(m.p))continue;
     rect(m.p.x-3,m.p.y-1,6,2,'#202e2d');
   }
   // Physical firearm identity comes from the same replayed Session data as
@@ -420,7 +420,7 @@ function contacts(){
     }
   }
   for(const g of state.grenades){
-    if(!effectVisible(g.p))continue;
+    if(personal?!recordedEffectAllows(state,replayKnowledge.observerId!,utilityEffectRow(g)):!effectVisible(g.p))continue;
     circle(g.p.x,g.p.y,3,'#a7b4a0');
   }
   for(const marker of state.intel?.information?.markers??[]){
@@ -443,7 +443,7 @@ function contacts(){
     draw.beginPath();draw.arc(region.p.x,region.p.y,radius,0,Math.PI*2);draw.stroke();draw.restore();
   }
   for(const b of state.flashBursts){
-    if(!effectVisible(b.p))continue;
+    if(personal?!recordedEffectAllows(state,replayKnowledge.observerId!,burstEffectRow(b)):!effectVisible(b.p))continue;
     const reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     draw.globalAlpha=Math.max(0,1-b.age/.7)*(reduced?.28:.85);
     // The modern confined floor-light fan owns the broad illumination.

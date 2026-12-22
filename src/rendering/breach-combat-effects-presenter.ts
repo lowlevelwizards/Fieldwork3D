@@ -8,7 +8,7 @@ import type {Session} from '../breach-game.ts';
 import type {Pt} from '../breach-core.ts';
 import {casingAt,CASING_LIMIT} from '../breach-effects.ts';
 import {createCasingGeometry,casingVisualProfile,applyCasingBaseFinish} from './breach-casing-art.ts';
-import {recordedEffectAllows,smokeEffectRow} from '../breach-replay-effect-evidence.ts';
+import {recordedEffectAllows,smokeEffectRow,utilityEffectRow,burstEffectRow,magazineEffectRow} from '../breach-replay-effect-evidence.ts';
 import {smokeRegionRadius} from '../breach-utility-smoke.ts';
 import {utilityVisualProfile} from '../breach-utility-kind.ts';
 import {sampleThrow} from '../breach-flash.ts';
@@ -121,12 +121,12 @@ export class BreachCombatEffectsPresenter{
     return mesh;
   }
   private updateMagazines(s:Session,omniscient:boolean,personal:boolean,
-    visibleAt:(p:Pt)=>boolean):void{
+    visibleAt:(p:Pt)=>boolean,observerId?:string):void{
     let count=0,dirty=false;
     for(let i=Math.max(0,s.dropped.length-MAX_DROPPED_MAGAZINE_VISUALS);
       i<s.dropped.length;i++){
       const mag=s.dropped[i];
-      if(!presentTransientEvidence(mag.p,omniscient,personal,visibleAt))continue;
+      if(personal?(!observerId||!recordedEffectAllows(s,observerId,magazineEffectRow(mag))):!presentTransientEvidence(mag.p,omniscient,false,visibleAt))continue;
       const mesh=this.magazineMesh??(this.magazineMesh=this.makeMagazineBatch());
       const t=Math.min(1.5,mag.age),slot=this.magazineSlots[count];
       if(!slot||slot.id!==mag.id||slot.x!==mag.p.x||slot.y!==mag.p.y||slot.t!==t){
@@ -251,13 +251,14 @@ export class BreachCombatEffectsPresenter{
     if(casingDirty){casingDraw.instanceMatrix.needsUpdate=true;
       if(casingDraw.instanceColor)casingDraw.instanceColor.needsUpdate=true;}
     this.lastCasingTime=s.seconds;
-    this.updateMagazines(s,omniscient,personal,visibleAt);
+    this.updateMagazines(s,omniscient,personal,visibleAt,observerId);
     this.updateInformation(s,personal,observerId);
     const liveGrenades=this.frameGrenadeIds;liveGrenades.clear();
     for(const grenade of s.grenades)liveGrenades.add(grenade.id);
     this.retire(this.thrown,liveGrenades,'grenade');
     for(const grenade of s.grenades){
-      const visible=presentTransientEvidence(grenade.p,omniscient,personal,visibleAt);
+      const visible=personal?!!observerId&&recordedEffectAllows(s,observerId,utilityEffectRow(grenade)):
+        presentTransientEvidence(grenade.p,omniscient,false,visibleAt);
       let mesh=this.thrown.get(grenade.id);
       if(!visible&&!mesh)continue;
       if(!mesh){
@@ -298,7 +299,8 @@ export class BreachCombatEffectsPresenter{
     this.retire(this.detonations,liveBursts,'flash');
     for(const burst of s.flashBursts){
       if(!sampleDetonationArt(burst.age,this.flashSample))continue;
-      const visible=presentTransientEvidence(burst.p,omniscient,personal,visibleAt);
+      const visible=personal?!!observerId&&recordedEffectAllows(s,observerId,burstEffectRow(burst)):
+        presentTransientEvidence(burst.p,omniscient,false,visibleAt);
       let mesh=this.detonations.get(burst.id);
       if(!visible&&!mesh)continue;
       if(!mesh){
