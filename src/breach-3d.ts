@@ -1,3 +1,4 @@
+import {visualReplayAge,visualReplayEffect} from './breach-replay-transients.ts';
 import {nextOperatorVisualTime} from './breach-operator-animation-frame.ts';
 import {actorActionOwner,isArmedDragPatient,KICK_POSE_SECONDS} from './breach-action-handoff.ts';
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
@@ -3552,7 +3553,7 @@ export class TacticalScene3D{
     if(this.transientLights&&!personalDisclosure)
       for(const burst of s.flashBursts){
         if(!omniscient&&!this.presentationSight.query(s,'effect','flash-light:'+burst.id,burst.p))continue;
-        this.transientLights.offer('flash',burst.id,burst.p.x,13,burst.p.y,burst.age,
+        this.transientLights.offer('flash',burst.id,burst.p.x,13,burst.p.y,visualReplayAge(s,burst.age),
           transientVisualScale(burst.utilityItem,this.reducedFlashMedia.matches));
       }
     if(this.transientLights&&(this.transientLights.muzzle.intensity>0||this.transientLights.flash.intensity>0)){
@@ -3751,7 +3752,7 @@ export class TacticalScene3D{
     if(this.smokePreviewEnabled&&!personalDisclosure){
       const puff=this.puffScratch;
       for(let n=s.flashBursts.length-1;n>=Math.max(0,s.flashBursts.length-4);n--){
-        const burst=s.flashBursts[n];
+        const burst=visualReplayEffect(s,s.flashBursts[n]);
         if(!omniscient&&!this.presentationSight.query(s,'effect','puff-burst:'+burst.id,burst.p))continue;
         for(let i=0;i<puffCount('flash');i++){
           if(!samplePuff('flash',burst.id,i,burst.age,burst.p.x,13,burst.p.y,puff))continue;

@@ -28,6 +28,7 @@ import type {SecondaryTimedReload} from './secondary-timed-reload.ts';
 import {captureReplayKnowledge,applyReplayKnowledge,type ReplayKnowledge}
   from './breach-replay-visibility.ts';
 import {captureEffectEvidence} from './breach-replay-effect-evidence.ts';
+import {replayTransientPresentation,applyReplayTransientPresentation,type ReplayTransientPresentation} from './breach-replay-transients.ts';
 import {enablePersonalGroundCapture,drainPersonalGround,
   type PersonalGroundBatch} from './breach-replay-personal-ground.ts';
 import {ReplayDoorObservationRecorder}
@@ -152,6 +153,8 @@ export type CivilianFrame=Pick<CivilianActor,
 export type ReplayFrame={
   /** Presentation data is sampled on demand, never written to snapshots. */
   presentation?:ReplayPresentation;
+  /** Ephemeral visual clock; never included in captured frames. */
+  transientPresentation?:ReplayTransientPresentation;
   t:number;phase:Session['phase'];mission:Session['mission'];
   actors:ReplayActorFrame[];doors:Door[];shots:ShotEvent[];
   /** F6: only already-disclosed physical cues, never raw hidden noise. */
@@ -662,6 +665,7 @@ export class MissionRecorder{
         later.openFraction??(later.open?1:0),alpha):d.openFraction};
     });
     return {...previous,t,actors,civilians,doors,presentation,
+      transientPresentation:replayTransientPresentation(t,previous.t,next.t,alpha,next.grenades,next.knowledge?.effectEvidence),
       shots:previous.shots.map(s=>({...shotCopy(s),age:s.age+delta})),
       grenades:previous.grenades.map(g=>({...g,p:position(g.p),
         from:position(g.from),to:position(g.to)}))};
@@ -694,6 +698,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
     replayGroundFrames.set(s,f.seenGround);
   }
   s.seconds=f.t;
+  applyReplayTransientPresentation(s,f.transientPresentation);
   applyReplayKnowledge(s,f.knowledge);
   // Playback is not a live game phase. It can neither edit plans nor simulate.
   s.phase='running';s.mission=f.mission;

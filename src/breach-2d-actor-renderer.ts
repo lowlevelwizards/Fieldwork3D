@@ -1,3 +1,4 @@
+import {visualReplayAge,visualReplayEffect,visualReplayUtility} from './breach-replay-transients.ts';
 import {interruptsWatch} from './breach-plan.ts';
 import {extractionBounds} from './breach-extraction-zone.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
@@ -421,7 +422,9 @@ function contacts(){
   }
   for(const g of state.grenades){
     if(personal?!recordedEffectAllows(state,replayKnowledge.observerId!,utilityEffectRow(g)):!effectVisible(g.p))continue;
-    circle(g.p.x,g.p.y,3,'#a7b4a0');
+    const visual=visualReplayUtility(state,g,personal?replayKnowledge.observerId!:undefined);
+    if(!personal&&visual!==g&&!effectVisible(visual.p))continue;
+    circle(visual.p.x,visual.p.y,3,'#a7b4a0');
   }
   for(const marker of state.intel?.information?.markers??[]){
     if(!informationVisible(marker,state.seconds,personal,replayKnowledge.observerId??undefined))continue;
@@ -435,7 +438,7 @@ function contacts(){
   }
   for(const region of state.smokeRegions??[]){
     if(personal?!recordedEffectAllows(state,replayKnowledge.observerId!,smokeEffectRow(region)):(!omni&&region.ownerSide!=='blue'&&!effectVisible(region.p)))continue;
-    const radius=smokeRegionRadius(region);if(radius<=0)continue;
+    const radius=smokeRegionRadius(visualReplayEffect(state,region));if(radius<=0)continue;
     draw.save();
     draw.globalAlpha=.24;circle(region.p.x,region.p.y,radius,'#a4aba5');
     draw.globalAlpha=.24;circle(region.p.x,region.p.y,radius*.72,'#bdc3bd');
@@ -445,9 +448,10 @@ function contacts(){
   for(const b of state.flashBursts){
     if(personal?!recordedEffectAllows(state,replayKnowledge.observerId!,burstEffectRow(b)):!effectVisible(b.p))continue;
     const reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-    draw.globalAlpha=Math.max(0,1-b.age/.7)*(reduced?.28:.85);
+    const age=visualReplayAge(state,b.age);
+    draw.globalAlpha=Math.max(0,1-age/.7)*(reduced?.28:.85);
     // The modern confined floor-light fan owns the broad illumination.
-    circle(b.p.x,b.p.y,roomAwareLighting(state)?Math.min(8,4+8*b.age):13+48*b.age,b.utilityItem==='frag'?'#d39b70':'#f6edcc');
+    circle(b.p.x,b.p.y,roomAwareLighting(state)?Math.min(8,4+8*age):13+48*age,b.utilityItem==='frag'?'#d39b70':'#f6edcc');
     draw.globalAlpha=1;
   }
   for(const shot of state.shots){

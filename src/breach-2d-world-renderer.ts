@@ -1,3 +1,4 @@
+import {visualReplayAge} from './breach-replay-transients.ts';
 import {drawAcousticFeedback} from './breach-acoustic-feedback.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
 import {windowCoveringSightSegments,windowCoveringOpticalStrips,sessionCoveringOptics} from './breach-window-covering-optics.ts';
@@ -373,7 +374,7 @@ function renderTransientFloorLight(s:Session){
  const reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
  for(const burst of s.flashBursts){
   if(!omni&&!liveVisibility(s,burst.p))continue;
-  const value=transientLightIntensity('flash',burst.age,transientVisualScale(burst.utilityItem,reduced))/profile.peak;
+  const value=transientLightIntensity('flash',visualReplayAge(s,burst.age),transientVisualScale(burst.utilityItem,reduced))/profile.peak;
   if(value>strength||value>0&&value===strength&&burst.id>(best?.id??-Infinity)){best=burst;strength=value;}
  }
  if(!best||strength<=0)return;
