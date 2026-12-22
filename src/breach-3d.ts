@@ -702,6 +702,7 @@ export class TacticalScene3D{
   isContextLost():boolean{return this.renderer.getContext().isContextLost();}
   /** Optional compositing must never own the only playable world image. */
   private renderHealthyFrame(camera:THREE.Camera):void{
+    this.staticBatches.syncOpaqueFacades();
     withTacticalVisibleRigMatrices(()=>this.submitHealthyFrame(camera));
   }
   private submitHealthyFrame(camera:THREE.Camera):void{
@@ -1198,6 +1199,7 @@ export class TacticalScene3D{
     this.scene.add(this.sun,this.sun.target);
     // E6.17: semantic debug labels only, never alter rendering.
     this.root.userData.fieldworkRenderCategory='environment';
+    installTacticalVisibleRigMatrices(this.root);
     this.effects.userData.fieldworkRenderCategory='effects';
     this.scene.add(this.root,this.effects);
     if(this.vfxPreview.lights)

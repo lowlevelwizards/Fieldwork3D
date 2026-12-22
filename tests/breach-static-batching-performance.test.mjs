@@ -85,3 +85,53 @@ test('CORE B5 dense static instances retain owner identity across non-tail remov
  batches.setVisible(owners[4].owner,true);assert.deepEqual(visible(),[100]);
  batches.clear();geometry.dispose();material.dispose();
 });
+
+test('opaque facade packing shares heterogeneous static draws but retains exact per-owner disclosure',()=>{
+ const root=new THREE.Group(),material=new THREE.MeshStandardMaterial();
+ const window=new THREE.Group(),door=new THREE.Group(),frame=new THREE.Group();
+ root.add(window,door);door.add(frame);
+ window.position.set(15,0,20);window.rotation.y=.4;door.position.set(60,0,10);
+ const box=new THREE.Mesh(new THREE.BoxGeometry(4,7,3),material);
+ const trim=new THREE.Mesh(new THREE.BoxGeometry(2,17,4),material);
+ for(const mesh of [box,trim]){
+  mesh.userData.fogFacade=true;mesh.userData.fieldworkTransparencyRole='opaque';
+  mesh.position.y=12;
+ }
+ const glass=new THREE.Mesh(new THREE.BoxGeometry(4,7,1),material);
+ glass.userData.fogFacade=true;glass.userData.fieldworkTransparencyRole='opaque';
+ const covering=new THREE.Group();covering.add(new THREE.Mesh(new THREE.BoxGeometry(2,3,1),material));
+ window.add(box,glass,covering);frame.add(trim);
+ root.updateMatrixWorld(true,true);
+ const expected=[box,trim].flatMap(m=>{
+  const pos=m.geometry.getAttribute('position');
+  return Array.from({length:pos.count},(_,i)=>new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld).toArray());
+ });
+ const batches=new StaticSceneBatches();
+ const owners=[{owner:window,parent:window,exclude:new Set([glass])},{owner:door,parent:frame}];
+ batches.packOpaqueFacades(root,owners);
+ const batch=root.children.find(m=>m.userData.fieldworkDrawFamily==='static-facade-batch');
+ assert.ok(batch);
+ assert.equal(glass.parent,window);assert.equal(covering.parent,window);
+ assert.equal(box.parent.visible,false);assert.equal(trim.parent.visible,false);
+ const geometry=batch.geometry,index=geometry.index;
+ const position=geometry.getAttribute('position');
+ assert.equal(position.count,expected.length);
+ expected.forEach((p,i)=>assert.ok(new THREE.Vector3().fromBufferAttribute(position,i).distanceTo(new THREE.Vector3(...p))<.00001));
+ const countA=box.geometry.index.count,countB=trim.geometry.index.count;
+ assert.equal(geometry.drawRange.count,countA+countB);
+ const version=index.version;batches.syncOpaqueFacades();assert.equal(index.version,version,'unchanged frame never uploads indices');
+ window.visible=false;batches.syncOpaqueFacades();
+ assert.equal(geometry.drawRange.count,countB);
+ assert.ok(index.array.slice(0,countB).every(i=>i>=box.geometry.getAttribute('position').count));
+ door.visible=false;batches.syncOpaqueFacades();assert.equal(batch.visible,false);
+ window.visible=true;batches.syncOpaqueFacades();
+ assert.equal(geometry.drawRange.count,countA);assert.ok(batch.visible);
+ assert.ok(index.array.slice(0,countA).every(i=>i<box.geometry.getAttribute('position').count));
+ door.visible=true;batches.syncOpaqueFacades();assert.equal(geometry.drawRange.count,countA+countB);
+ let disposed=0;geometry.addEventListener('dispose',()=>disposed++);
+ batches.clear();batches.clear();
+ assert.equal(disposed,1);assert.ok(!root.children.includes(batch));
+ assert.equal(box.parent.visible,false);
+ for(const node of [box,trim,glass,...covering.children])node.geometry.dispose();
+ material.dispose();
+});

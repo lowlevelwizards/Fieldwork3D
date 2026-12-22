@@ -1,6 +1,6 @@
 import {roomContainsRectangle} from './room-footprint.ts';
 /** Deterministic, non-colliding interior fragments concentrated near walls,
- * dirt traps and old equipment. One instanced draw per affected room.
+ * dirt traps and old equipment. One site-wide instanced draw.
  */
 import {type Site} from '../breach-site.ts';
 import {seeded} from './seeded-rng.ts';
