@@ -58,8 +58,7 @@ export function assignAuthoredCampaignContract(contract:Contract,profileId:Assig
  const assignment:CampaignAssignmentV1={version:1,profile:profileId,incidentId:selected.definition.id,archetype:selected.archetype,band:actualBand,environment,hostileLimit:settings.hostileLimit,...(propertyPlanV1?{propertyPlanV1}:{}),...(independent?{encounterPacingV1:true}:{})};
  return {...contract,assignment,risk,scale,title:selected.definition.name,
   description:selected.definition.leads[0]+' '+selected.definition.contexts[0]+(contract.followUpOf?' This order follows a previous assignment.':''),
-  reward:profile.reward.base+risk*profile.reward.perRisk+(scale==='large'?profile.reward.large:0),deadline:day+settings.window+(sample(contract.seed,0x7882)<.5?1:0),
-  intel:routine?'floor-plan':contract.intel};
+  reward:profile.reward.base+risk*profile.reward.perRisk+(scale==='large'?profile.reward.large:0),deadline:day+settings.window+(sample(contract.seed,0x7882)<.5?1:0)};
 }
 export function validCampaignAssignment(value:unknown,kind:OperationKind):value is CampaignAssignmentV1{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;

@@ -11,16 +11,21 @@ export function issueNpcAmbientLight(a:TeamActor,seed:number){
  const roll=outfitRoll(seed,a.id,'ambient-light');
  const casual=a.encounterRole==='occupant'||a.encounterRole==='target';
  const ordinary=a.npcIdentity.groupKind==='opportunists'||a.npcIdentity.groupKind==='fugitives';
- if(roll<(ordinary?.18:.34)){
+ if(roll<(ordinary?.32:.48)){
   // A headlamp is a suspect-only visual prop, not a shop item.
-  if(casual){a.npcHeadlamp=true;if(headlampFitted(a)){a.npcAmbientLight=true;return;}a.npcHeadlamp=false;}
+  if((casual||outfitRoll(seed,a.id,'ambient-headlamp')<.45)&&
+    !(a.wardrobe?.styles.facewear==='shemagh'&&a.wardrobe.d2FaceMode==='head-wrap')){
+   a.npcHeadlamp=true;if(headlampFitted(a)){a.npcAmbientLight=true;return;}a.npcHeadlamp=false;
+  }
   if(!hasIssuedPrimary(a.equipment)){a.equipment=setEquipmentChoice(a.equipment,'utility','utility-light');a.npcAmbientLight=true;return;}
-  if(a.weaponConfiguration){
+  if(a.weaponConfiguration&&outfitRoll(seed,a.id,'ambient-mounted')<.65){
    const candidate=setWeaponAttachment(a.weaponConfiguration,'light','light-compact');
    if(mountedAccessorySeat(candidate,'light')){a.weaponConfiguration=candidate;a.npcAmbientLight=true;return;}
   }
-  // Carried torch stays stowed while the primary occupies both hands.
-  a.equipment=setEquipmentChoice(a.equipment,'utility','utility-light');a.npcAmbientLight=true;
+  // Use the existing hands-free webbing prop rather than issuing a torch
+  // which can never be held while both hands are occupied. No new light
+  // model, perception authority, or weapon mount is introduced.
+  a.equipment=setEquipmentChoice(a.equipment,'utility','utility-web-light');a.npcAmbientLight=true;
  }
 }
 export function updateNpcAmbientLight(s:Session,a:TeamActor){

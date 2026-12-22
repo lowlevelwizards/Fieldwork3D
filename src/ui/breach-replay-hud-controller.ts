@@ -201,6 +201,19 @@ function followReplayOperator(id:string):void{
       updateReplayHud();
     });
   }
+  for(const b of ui.replaySightChoices.querySelectorAll<HTMLButtonElement>('[data-review-lighting]')){
+    b.addEventListener('click',()=>{
+      const lighting=b.dataset.reviewLighting;
+      if(!port.replaying||!(lighting==='recorded'||lighting==='nvg'||lighting==='bright'))return;
+      config.presentation.options.patch({replayReviewLighting:lighting});
+      updateReplayHud();
+    });
+  }
+  ui.replaySightChoices.querySelector<HTMLButtonElement>('[data-review-outlines]')?.addEventListener('click',()=>{
+    if(!port.replaying||port.replayBodycam.active||port.replayCamera.mode==='director'&&port.replayCamera.lens==='cam')return;
+    config.presentation.options.patch({replayActorOutlines:!config.presentation.options.options.replayActorOutlines});
+    updateReplayHud();
+  });
   ui.replayDirectTracers.addEventListener('click',()=>{
     config.presentation.options.setPreset('custom');
     config.presentation.options.patch({replayTraceMode:config.presentation.options.options.replayTraceMode==='off'?'recent':'off'});
@@ -575,7 +588,19 @@ for(const b of ui.replaySpeedChoices.querySelectorAll<HTMLButtonElement>('[data-
     replayKnowledge.omniscient?'full':'team';
   ui.replayDirectSight.value=replaySightMode;
   ui.replaySightTrigger.querySelector('small')!.textContent=replaySightMode.toUpperCase();
-  ui.replaySightTrigger.setAttribute('aria-label','Visibility: '+replaySightMode+' sight');
+  ui.replaySightTrigger.setAttribute('aria-label','Visibility: '+replaySightMode+' sight · '+presentationOptions.replayReviewLighting+' lighting');
+  const reviewLighting=presentationOptions.replayReviewLighting;
+  ui.replaySightTrigger.title='Sight, review lighting and actor X-ray';
+  for(const b of ui.replaySightChoices.querySelectorAll<HTMLButtonElement>('[data-review-lighting]'))
+    b.setAttribute('aria-pressed',String(b.dataset.reviewLighting===reviewLighting));
+  const outlines=ui.replaySightChoices.querySelector<HTMLButtonElement>('[data-review-outlines]');
+  if(outlines){
+    const bodycam=replayBodycam.active||replayCamera.mode==='director'&&replayCamera.lens==='cam';
+    outlines.disabled=bodycam;
+    outlines.textContent='ACTOR X-RAY '+(presentationOptions.replayActorOutlines&&!bodycam?'ON':'OFF');
+    outlines.setAttribute('aria-pressed',String(presentationOptions.replayActorOutlines&&!bodycam));
+    outlines.title=bodycam?'Unavailable in reconstructed first-person footage':'Highlight disclosed actors; select Full Sight to see everyone';
+  }
   for(const b of ui.replaySightChoices.querySelectorAll<HTMLButtonElement>('[data-sight-choice]')){
     b.setAttribute('aria-pressed',String(b.dataset.sightChoice===replaySightMode));
     b.disabled=b.dataset.sightChoice==='operator'&&!replayKnowledge.hasContactEvidence;

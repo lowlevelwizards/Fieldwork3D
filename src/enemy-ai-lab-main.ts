@@ -4,10 +4,17 @@ import {createOperationDossier} from './briefing/briefing-composer.ts';
 import type {MissionTruth,ReportQuality} from './briefing/briefing-types.ts';
 import {matchingFamilyPreset} from './equipment-weapon-families.ts';
 import {resolvedWardrobe} from './operator-wardrobe-data.ts';
+import {OPPOSITION_ORGANIZATIONS,oppositionOrganization,validOrganizationMembership} from './opposition-organizations.ts';
+import {AI_GROUP_PROFILES} from './breach-ai-group-profiles.ts';
+import {enemyKitForEncounter} from './breach-enemy-loadouts.ts';
+import {issueNpcAmbientLight,updateNpcAmbientLight} from './breach-npc-ambient-light.ts';
+import {operatorLightKind,operatorLightEmitting} from './equipment-weapon-light-operations.ts';
+import {setSessionLightingMode} from './equipment-site-power.ts';
+import type {LightingMode} from './equipment-site-lighting.ts';
 import {generateSite} from './breach-site.ts';
 import type {OperationKind} from './breach-operations.ts';
 import type {AiGroupKind,AiCompetence} from './breach-ai-identity.ts';
-import {newSession,stepSession,toggling,team,enemies,planMove,type Session} from './breach-game.ts';
+import {newSession,stepSession,toggling,team,enemies,planMove,type Session,type TeamActor} from './breach-game.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {aiSiteIndex} from './breach-ai-site-index.ts';
 import {awarenessDebugLine} from './breach-awareness-debug.ts';
@@ -16,6 +23,17 @@ import type {Pt} from './breach-core.ts';
 const get=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const canvas=get<HTMLCanvasElement>('map'),ctx=canvas.getContext('2d')!;
 const actorSelect=get<HTMLSelectElement>('actor');
+const factionSelect=get<HTMLSelectElement>('faction'),groupSelect=get<HTMLSelectElement>('group');
+const variantSelect=get<HTMLSelectElement>('variant');
+factionSelect.add(new Option('Unaffiliated / scenario default',''));
+for(const org of OPPOSITION_ORGANIZATIONS)factionSelect.add(new Option(org.label,org.id));
+variantSelect.add(new Option('Actual scene actor','0'));
+for(let i=1;i<=24;i++)variantSelect.add(new Option('Seeded sample '+i,String(i)));
+function syncFactionGroups(){
+ const org=oppositionOrganization(factionSelect.value);
+ for(const option of groupSelect.options)option.disabled=!!org&&!org.kinds.includes(option.value as AiGroupKind);
+ if(org&&!org.kinds.includes(groupSelect.value as AiGroupKind))groupSelect.value=org.kinds[0];
+}
 const status=get<HTMLOutputElement>('status'),perf=get<HTMLOutputElement>('perf');
 const detail=get<HTMLPreElement>('details'),history=get<HTMLPreElement>('history');
 let session:Session|null=null,running=false,lastFrame=0,accum=0;
@@ -34,16 +52,23 @@ function reset(){
  try{
   const seed=Number(get<HTMLInputElement>('seed').value)>>>0;
   const mission=get<HTMLSelectElement>('mission').value as OperationKind;
-  const site=generateSite(seed,'small',undefined,{mission,enableIncidentIntent:true});
-  const profile=get<HTMLSelectElement>('group').value as AiGroupKind|'';
+  syncFactionGroups();
+  const org=oppositionOrganization(factionSelect.value);
+  const profile=groupSelect.value as AiGroupKind|'';
+  const site=generateSite(seed,'small',undefined,{mission,enableIncidentIntent:true,livingNpc:true,
+    careerBand:2,...(org?{forceContext:org.context,operationsOpposition:org.force}:{}),
+    ...(profile?{groupProfile:profile}:{})});
   const tier=get<HTMLSelectElement>('tier').value as AiCompetence|'';
-  if(site.encounter&&(profile||tier))site.encounter.groups=site.encounter.groups.map(g=>({...g,
-    ...(profile?{behaviorProfile:profile}:{}),...(tier?{competenceOverride:tier}:{})}));
+  if(site.encounter&&(profile||tier||org))site.encounter.groups=site.encounter.groups.map(g=>({
+    ...g,...(profile?{behaviorProfile:profile}:{}),...(tier?{competenceOverride:tier}:{}),
+    organizationId:validOrganizationMembership(org?.id,profile||g.behaviorProfile!)?org!.id:undefined
+  }));
   session=newSession(0,seed,'floor-plan','small',mission,site,{enableCivilians:true});
+  setSessionLightingMode(session,get<HTMLSelectElement>('lighting').value as LightingMode);
   startingFacts=compileMissionFacts(session);
-  comparisonKey=[seed,mission,get<HTMLSelectElement>('scenario').value].join('/');
+  comparisonKey=[seed,mission,get<HTMLSelectElement>('scenario').value,factionSelect.value,get<HTMLSelectElement>('lighting').value].join('/');
   activeProfile=profile||'seeded';activeTier=tier||'mixed';
-  previewActor='';
+  previewActor='';variantSelect.value='0';
   driver='Quiet observation';
   if(get<HTMLSelectElement>('scenario').value==='entry'){
    const scout=team(session)[0];
@@ -52,7 +77,7 @@ function reset(){
    const accepted=candidates.slice(0,5).some(p=>planMove(session!,scout.id,p));
    driver=accepted?'Authored room move accepted':'No legal room move — quiet observation';
   }
-  actorSelect.replaceChildren(...enemies(session).map(a=>new Option(a.name+' · '+(a.npcIdentity?.competence??'legacy'),a.id)));
+  actorSelect.replaceChildren(...enemies(session).map(a=>new Option(a.name+' · '+(a.npcIdentity?AI_GROUP_PROFILES[a.npcIdentity.groupKind].label:'legacy')+' · '+(a.npcIdentity?.competence??'legacy'),a.id)));
   draw();inspect();showDossier();updateComparison();updatePreview();
  }catch(e){session=null;startingFacts=null;status.textContent=String(e);}
 }
@@ -81,9 +106,7 @@ function inspect(){
   '\nMOTIVATION '+(a.npcIdentity?.motivation??'legacy')+
   (a.npcIdentity?'\nTRAITS '+['composure','discipline','curiosity','patience','loyalty'].map(key=>key+' '+Math.round((a.npcIdentity as unknown as Record<string,number>)[key]*100)).join(' · '):''):'No NPCs';
  if(a){
-  const look=resolvedWardrobe(a.wardrobe,a.equipment),build=a.weaponConfiguration?.build;
-  detail.textContent+='\nISSUED WEAPON '+((build&&matchingFamilyPreset(build)?.name)||a.weapon)+
-    '\nKIT '+[look.top,look.trousers,look.headwear,look.armorStyle,look.rigStyle,look.footwear].join(' · ')+
+  detail.textContent+='\n'+kitSummary(a,s)+
     '\nREADINESS '+(a.encounterReadiness??'legacy')+' · ACTIVITY '+(a.encounterActivity??'legacy')+
     '\nAMMUNITION '+a.magazine+' loaded / '+a.reserve+' reserve';
  }
@@ -122,11 +145,45 @@ function updateComparison(){
   'CURRENT\n'+describe(current)+(baseline?'\n\n'+(baseline.key===current.key&&baseline.ticks===current.ticks?
    'Matched scenario and tick count; timing is sampled CPU cost, not FPS.':'Not a matched comparison yet: use the same seed, mission, scenario and tick count.'):'');
 }
+function kitSummary(a:TeamActor,s:Session){
+ const look=resolvedWardrobe(a.wardrobe,a.equipment),build=a.weaponConfiguration?.build;
+ const org=oppositionOrganization(a.npcIdentity?.organizationId);
+ const light=operatorLightKind(a),faceMode=a.wardrobe?.d2FaceMode;
+ const group=a.npcIdentity?.groupKind;
+ const slots=a.weaponConfiguration?.slots;
+ const attachments=slots?Object.entries(slots).filter(([,id])=>typeof id==='string'&&!id.endsWith('-none')&&!id.endsWith('-standard')).map(([slot,id])=>slot+': '+id).join(' · '):'';
+ return 'FACTION '+(org?.label??'Unaffiliated')+' · '+(group?AI_GROUP_PROFILES[group].label:'Legacy')+
+  '\nISSUED WEAPON '+((build&&matchingFamilyPreset(build)?.name)||a.weapon)+
+  '\nATTACHMENTS '+(attachments||'None')+
+  '\nCLOTHING '+[look.top,look.trousers,look.footwear].join(' · ')+
+  '\nHEAD '+[look.headwear,look.facewear+(faceMode?' ('+faceMode+')':''),look.eyewear,look.headset].join(' · ')+
+  '\nGEAR '+[look.armorStyle,look.rigStyle,look.beltStyle,look.packStyle].join(' · ')+
+  '\nTEXTILE '+(a.wardrobe?.fabricCamo?.top??a.wardrobe?.fabricSolids?.top??'Default')+
+  '\nLIGHT '+(light?light+(operatorLightEmitting(a,s.seconds)?' · on':' · stowed/off'):'None')+
+  '\nSIDEARM '+(a.equipment?.secondary?.weapon??'None');
+}
+function variantActor(a:TeamActor,s:Session,index:number):TeamActor{
+ if(!index||!a.npcIdentity)return a;
+ const seed=((s.site?.seed??0)+Math.imul(index,7919))>>>0,identity=a.npcIdentity;
+ const kit=enemyKitForEncounter({role:a.encounterRole??'occupant'},seed,enemies(s).indexOf(a),
+  {kind:identity.groupKind,id:a.encounterGroupId??'lab',organizationId:identity.organizationId},
+  {careerAppearance:true,operationsOpposition:s.site?.encounter?.operationsOpposition});
+ // A static preview of actual generated issue. Never write to the scene actor.
+ const sample={...a,...kit,weaponLightOn:false,npcAmbientLight:false,npcHeadlamp:false,droppedFlashlight:null};
+ issueNpcAmbientLight(sample,seed);updateNpcAmbientLight({...s},sample);
+ return sample;
+}
 function updatePreview(){
- if(!preview||!session)return;
+ if(!session)return;
  const a=enemies(session).find(a=>a.id===actorSelect.value);
- if(!a||previewActor===a.id)return;
- previewActor=a.id;preview.show(a);
+ if(!a)return;
+ const index=Number(variantSelect.value)||0;
+ const key=a.id+'/'+index+'/'+(preview?'3d':'text');
+ if(previewActor===key)return;
+ previewActor=key;
+ const sample=variantActor(a,session,index);
+ get<HTMLPreElement>('variant-details').textContent=kitSummary(sample,session);
+ preview?.show(sample);
 }
 async function enablePreview(){
  if(previewLoading||preview)return;
@@ -135,7 +192,7 @@ async function enablePreview(){
  try{
   const {createEnemyKitPreview}=await import('./enemy-ai-lab-kit-preview.ts');
   preview=createEnemyKitPreview(get<HTMLCanvasElement>('kit-preview'));
-  updatePreview();out.textContent='Actual issued kit · static inspection';
+  updatePreview();out.textContent='Shared issue generator · static inspection';
  }catch(e){out.textContent='Preview unavailable: '+String(e);}
  finally{previewLoading=false;}
 }
@@ -188,6 +245,13 @@ get<HTMLButtonElement>('sample').onclick=()=>{running=false;get<HTMLButtonElemen
  for(let i=0;i<target&&session&&(session.phase==='planning'||session.phase==='running');i++)sample();
  draw();inspect();updateComparison();};
 get<HTMLButtonElement>('kit-show').onclick=enablePreview;
+factionSelect.onchange=()=>{syncFactionGroups();reset();};
+groupSelect.onchange=reset;
+get<HTMLSelectElement>('lighting').onchange=reset;
+variantSelect.onchange=updatePreview;
+get<HTMLButtonElement>('variant-next').onclick=()=>{
+ variantSelect.value=String((Number(variantSelect.value)+1)%25);updatePreview();
+};
 get<HTMLInputElement>('geometry').onchange=draw;get<HTMLInputElement>('routes').onchange=draw;
 new ResizeObserver(draw).observe(canvas);
 function frame(now:number){

@@ -8,7 +8,7 @@ import {
 
 const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const pick=o=>({...o});
-const fields=['replayXrayOn','replayAnalysis','replayPlanScope',
+const fields=['replayXrayOn','replayReviewLighting','replayActorOutlines','replayAnalysis','replayPlanScope',
  'replayPlanVersion','replayNameTags','replayContactMarkers',
  'replayObjectiveMarkers','replayTraceMode','replayGhostMode',
  'replayTrailMode','replayPreset'];
@@ -17,7 +17,7 @@ test('A5 initial, in-replay and post-mission defaults preserve existing behavior
  const state=createReplayPresentationOptions();
  assert.deepEqual(Object.keys(state.options).sort(),fields.sort());
  assert.deepEqual(state.options,{
-  replayXrayOn:false,replayAnalysis:false,replayPlanScope:'selected',
+  replayXrayOn:false,replayReviewLighting:'recorded',replayActorOutlines:false,replayAnalysis:false,replayPlanScope:'selected',
   replayPlanVersion:'active',replayNameTags:true,
   replayContactMarkers:true,replayObjectiveMarkers:true,
   replayTraceMode:'off',replayGhostMode:'off',replayTrailMode:'off',
@@ -60,7 +60,7 @@ test('A5 Clean retains cutaway, plan version and knowledge-independent fields',(
   replayTraceMode:'selected',replayGhostMode:'squad',replayTrailMode:'full'});
  const after=state.applyPreset('clean');
  assert.deepEqual(pick(after),{
-  replayXrayOn:false,replayAnalysis:false,replayPlanScope:'none',
+  replayXrayOn:false,replayReviewLighting:'recorded',replayActorOutlines:false,replayAnalysis:false,replayPlanScope:'none',
   replayPlanVersion:'original',replayNameTags:false,
   replayContactMarkers:false,replayObjectiveMarkers:false,
   replayTraceMode:'off',replayGhostMode:'off',replayTrailMode:'off',
@@ -165,7 +165,8 @@ test('A5 all rendering and HUD consumers bind one immutable options snapshot',()
  assert.match(main,/const replayDisplay=createReplayPresentationOptions\(\)/);
  assert.match(main,/presentationOptions:replayDisplay,/);
  assert.match(main,/presentationOptions:replayDisplay\.options/);
- assert.match(main,/getFrame:\(\)=>\(\{state,replaying,selected,\.\.\.replayDisplay\.options,viewMode\}\)/);
+ assert.match(main,/const overlayFrame=createPresentationFrameScope\(\(\)=>\(\{[\s\S]*?\.\.\.replayDisplay\.options,viewMode/);
+ assert.match(main,/getFrame:overlayFrame\.read/);
  assert.match(main,/replayDisplay\.resetForReplay\(\)/);
  assert.match(main,/replayDisplay\.resetForMission\(\)/);
  assert.match(main,/replayDisplay\.clearOverlays\(\)/);

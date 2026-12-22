@@ -1,4 +1,5 @@
 import {startCommandCatalog} from './operations-command-rewards.ts';
+import {freshOfferMapIntel} from './campaign-map-intel-policy.ts';
 import {sameCommandCatalog} from './career-command-policy.ts';
 import {legacyMapSize,normalizeMapSize,type MapSize,type LegacyMapSize} from './map-size.ts';
 import {issuePacklessCampaignCarry} from './campaign-starter-carry.ts';
@@ -441,7 +442,7 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
   const titles:Record<OperationKind,string>={clear:'Secure contested facility',intel:'Recover intelligence package',rescue:'Recover isolated personnel',hold:'Establish defensive position',capture:'Apprehend designated target'};
   const offer:Contract={id,seed:s,kind:kind.kind,scale:s%4===0?'large':s%4===1?'small':'medium',
    region,title:military?titles[kind.kind]:kind.title,
-   description:kind.description,risk,intel:s%3===0?'unknown':'floor-plan',
+   description:kind.description,risk,intel:'scouted',
    reward:240+risk*230,deadline:day+2+(s%3),status:'available'};
   const band=needsRoutine&&!hasRoutine()?0:careerOfferBand(career,s,false,needsVariety&&!hasVaried());
   const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):conventional&&career?assignAuthoredCampaignContract(offer,'operations',assignmentBand(operationsTier(career)),[...archive,...offers],day,successes<2||!hasAccessible(),undefined,first?.assignment?.archetype):offer;
@@ -451,6 +452,8 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
    const timing=contextualResponseWindow(shaped,{protectedRoutine:needsRoutine&&band===0&&!hasRoutine(),emergencyAlreadyOpen:offers.some(k=>k.status==='available'&&k.deadline>=day&&k.responseTiming==='immediate')});
    shaped.responseTiming=timing.responseTiming;shaped.offeredDay=day;shaped.deadline=day+timing.days;
   }
+  // Offer-time disclosure uses the final authored mission/risk/timing.
+  shaped.intel=freshOfferMapIntel(shaped,dispatch,offers,day);
   offers.push(dispatch?retainDispatchNarrative(shaped,[...archive,...offers].slice(-12).map(k=>k.narrative?.title??k.title)):shaped);
  }
  return [...archive,...offers];

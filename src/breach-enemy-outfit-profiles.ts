@@ -19,6 +19,38 @@ export const ENEMY_OUTFIT_PROFILES:Readonly<Record<AiGroupKind,EnemyOutfitProfil
  specialists:{weapons:['ar-m4a1','g36-k-dual','hk-mp5a3'],tops:['combat-shirt'],trousers:['acu-trousers'],headwear:['mich-2001'],armorStyle:'plate-jpc',rigStyle:'chest-placard',belt:'battle-belt',pack:'no-pack',topColors:['ranger-green','charcoal','khaki'],trouserColors:['ranger-green','charcoal','khaki'],coherent:true},
  fugitives:{weapons:['r870-police-wood','ak-aks74u','hk-mp5k'],tops:['t-shirt','hoodie','casual-jacket'],trousers:['jeans','track-pants','civilian-cargo'],headwear:['bare','beanie'],armorStyle:'armor-bare',rigStyle:'no-rig',belt:'plain-belt',pack:'day-pack',topColors:['charcoal','muted-blue','brown','navy'],trouserColors:['navy','charcoal','khaki'],coherent:false}
 };
+/** Career art options retain the existing equipment family and group identity.
+ * These are existing wardrobe items, not a new gear catalog. */
+export const ENEMY_CAREER_HEADWEAR:Readonly<Record<AiGroupKind,readonly string[]>>={
+ opportunists:['bare','beanie','patrol-cap'],
+ 'organised-criminals':['bare','beanie','patrol-cap'],
+ 'armed-irregulars':['bare','patrol-cap','boonie','soviet-steel','ddr-m56'],
+ security:['bare','patrol-cap','beret'],
+ 'regular-force':['ach','pasgt'],
+ specialists:['mich-2001','mich-2002'],
+ fugitives:['bare','beanie','patrol-cap']
+};
+export const ENEMY_FACEWEAR:Readonly<Record<AiGroupKind,readonly string[]>>={
+ opportunists:['face-none','face-none','face-none','bandana','gaiter'],
+ 'organised-criminals':['face-none','face-none','balaclava-one','balaclava-three','gaiter','bandana'],
+ 'armed-irregulars':['face-none','face-none','shemagh','shemagh','bandana','balaclava-open'],
+ security:['face-none','face-none','face-none','gaiter'],
+ 'regular-force':['face-none','face-none','face-none','gaiter','shemagh'],
+ specialists:['face-none','face-none','balaclava-one','gaiter','half-mask'],
+ fugitives:['face-none','face-none','bandana','gaiter','balaclava-open']
+};
+export const ENEMY_CAREER_ARMOR:Readonly<Partial<Record<AiGroupKind,readonly string[]>>>={
+ 'organised-criminals':['soft-slick','soft-vest'],
+ 'armed-irregulars':['soft-flak','soft-vest'],
+ 'regular-force':['plate-standard','plate-legacy'],
+ specialists:['plate-jpc','plate-slick','plate-standard']
+};
+export const ENEMY_CAREER_RIG:Readonly<Partial<Record<AiGroupKind,readonly string[]>>>={
+ 'organised-criminals':['micro-rig','light-rig'],
+ 'armed-irregulars':['chicom-rig','light-rig','bandolier'],
+ 'regular-force':['field-webbing','alice-lc2','lbv','full-chest'],
+ specialists:['chest-placard','micro-rig']
+};
 export function outfitRoll(seed:number,key:string,channel:string):number{
  let h=(seed^2166136261)>>>0;
  for(const ch of key+'/'+channel)h=Math.imul(h^ch.charCodeAt(0),16777619)>>>0;

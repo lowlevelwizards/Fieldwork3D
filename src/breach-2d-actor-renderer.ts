@@ -1,3 +1,4 @@
+import {replayReviewOutlineColor} from './breach-replay-presentation-options.ts';
 import {visualReplayAge,visualReplayEffect,visualReplayUtility} from './breach-replay-transients.ts';
 import {interruptsWatch} from './breach-plan.ts';
 import {extractionBounds} from './breach-extraction-zone.ts';
@@ -27,6 +28,7 @@ export type Actor2DFrame={
  replayPlanScope:'all'|'selected'|'none';replayNameTags:boolean;
  replayContactMarkers:boolean;replayObjectiveMarkers:boolean;
  replayAnalysis:boolean;viewMode:ViewMode;
+ replayActorOutlines?:boolean;
 };
 export function createBreach2DActorRenderer(config:{
  draw:CanvasRenderingContext2D;
@@ -161,12 +163,20 @@ function missionMarkers(){
     draw.restore();
   }
 }
+function reviewRing(p:Pt,side:'blue'|'red'|'civilian',down:boolean){
+ const {replaying,replayActorOutlines}=getFrame();
+ if(!replaying||!replayActorOutlines)return;
+ draw.save();draw.strokeStyle=replayReviewOutlineColor(side);
+ draw.globalAlpha=down?.52:.92;draw.lineWidth=2.1;
+ draw.beginPath();draw.arc(p.x,p.y,down?17:15,0,Math.PI*2);draw.stroke();draw.restore();
+}
 function civilianSprite(c:import('./breach-civilian-types.ts').CivilianActor){
   const {state,replaying}=getFrame();
   // Same archived evidence and legacy fallback as 3D/Bodycam; never
   // promote current LOS into a squad replay with missing recorded samples.
   if(!presentCivilian(state,c,replaying&&replayKnowledge.omniscient,
     replaying?replayKnowledge.disclosure():null))return;
+  reviewRing(c.p,'civilian',c.health<=0);
   const coats=['#766e62','#637d75','#82726b','#667985'];
   const trousers=['#454c4b','#61574d','#4e5664'];
   const coat=coats[(c.appearanceSeed>>>0)%coats.length];
@@ -230,6 +240,7 @@ function sprite(a:TeamActor){
     }
   }
   const friendly=a.side==='blue';
+  reviewRing(a.p,a.side,a.health<=0);
   const shield=a.shieldState;
   if(shield?.ground&&(!replaying||!replayKnowledge.observerId||friendly)&&
      (friendly||liveVisibility(state,shield.ground))){

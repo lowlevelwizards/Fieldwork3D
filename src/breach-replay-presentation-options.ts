@@ -7,9 +7,19 @@ export type ReplayPlanVersion='active'|'original';
 export type ReplayTraceMode='off'|'recent'|'selected';
 export type ReplayGhostMode='off'|'selected'|'squad';
 export type ReplayTrailMode='off'|'recent'|'full';
+export type ReplayReviewLighting='recorded'|'nvg'|'bright';
+/** Review visibility is independent of the actual historical sight policy. */
+export function replayReviewPresentation(options:Pick<ReplayPresentationOptions,'replayReviewLighting'|'replayActorOutlines'>|undefined,replaying:boolean,firstPerson=false){
+ return {lighting:replaying?options?.replayReviewLighting??'recorded':'recorded',
+  outlines:replaying&&!firstPerson&&options?.replayActorOutlines===true} as const;
+}
+export const replayReviewOutlineColor=(side:'blue'|'red'|'civilian')=>
+ side==='blue'?'#91e4e1':side==='red'?'#ff987c':'#ffe2a2';
 
 export type ReplayPresentationOptions=Readonly<{
  replayXrayOn:boolean;
+ replayReviewLighting:ReplayReviewLighting;
+ replayActorOutlines:boolean;
  replayAnalysis:boolean;
  replayPlanScope:ReplayPlanScope;
  replayPlanVersion:ReplayPlanVersion;
@@ -24,7 +34,7 @@ export type ReplayPresentationOptions=Readonly<{
 
 export const INITIAL_REPLAY_PRESENTATION_OPTIONS:ReplayPresentationOptions=
  Object.freeze({
-  replayXrayOn:false,replayAnalysis:false,
+  replayXrayOn:false,replayReviewLighting:'recorded',replayActorOutlines:false,replayAnalysis:false,
   replayPlanScope:'selected',replayPlanVersion:'active',
   replayNameTags:true,replayContactMarkers:true,replayObjectiveMarkers:true,
   replayTraceMode:'off',replayGhostMode:'off',replayTrailMode:'off',

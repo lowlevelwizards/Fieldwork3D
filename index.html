@@ -388,9 +388,20 @@
     <button id="replaySightTrigger" type="button" aria-expanded="false"
       aria-controls="replaySightChoices" aria-label="Visibility: Team Sight">◉<small>TEAM</small></button>
     <div id="replaySightChoices" class="replay-choice-pop" hidden role="group" aria-label="Choose replay sight">
+      <span class="replay-choice-heading">HISTORICAL SIGHT</span>
+      <div class="replay-sight-grid" role="group" aria-label="Recorded sight">
       <button type="button" data-sight-choice="team">TEAM SIGHT</button>
       <button type="button" data-sight-choice="full">FULL SIGHT</button>
       <button type="button" data-sight-choice="operator">OPERATOR SIGHT</button>
+      </div>
+      <span class="replay-choice-heading">REVIEW LIGHTING</span>
+      <div class="replay-sight-grid" role="group" aria-label="Replay lighting">
+      <button type="button" data-review-lighting="recorded" aria-pressed="true">RECORDED LIGHT</button>
+      <button type="button" data-review-lighting="nvg" aria-pressed="false">NIGHT VISION</button>
+      <button type="button" data-review-lighting="bright" aria-pressed="false">FULL BRIGHT</button>
+      </div>
+      <button type="button" data-review-outlines aria-pressed="false">ACTOR X-RAY OFF</button>
+      <small class="replay-choice-hint">Full Sight shows everyone. Lighting and outlines do not change recorded sight.</small>
     </div>
   </div>
   <div class="replay-rail-choice">

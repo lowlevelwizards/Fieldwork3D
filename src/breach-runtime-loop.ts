@@ -25,6 +25,7 @@ import {awarenessDebugLine} from './breach-awareness-debug.ts';
 import type {TacticalScene3D,ViewMode} from './breach-3d.ts';
 import type {MissionRecorder} from './breach-replay.ts';
 import type {ReplayPresentation} from './breach-replay-motion.ts';
+import type {ReplayPresentationOptions} from './breach-replay-presentation-options.ts';
 import type {ReplayPlaybackController} from './breach-replay-playback-controller.ts';
 import type {ReplayCameraController} from './breach-replay-camera-controller.ts';
 import type {ReplayKnowledgeController} from './breach-replay-knowledge-controller.ts';
@@ -61,6 +62,7 @@ export type BreachRuntimeLoopHooks={
  isBriefingVisible?:()=>boolean;
  hasPresentationMotion?:()=>boolean;
  getReplayPresentation:()=>ReplayPresentation|null;
+ getReplayDisplay?:()=>ReplayPresentationOptions;
  setReplayPresentation:(value:ReplayPresentation|null)=>void;
  invalidateFog:()=>void;
  advanceReplayCamera:(dt:number)=>void;
@@ -464,6 +466,7 @@ function tick(now:number){
   if(updated3d&&stage){
     try{
     stage.setMiniatureFocusContext(replaying,sceneDt);
+    stage.setReplayReviewPresentation?.(replaying,config.getReplayDisplay?.());
     const renderAlpha=frameMode==='live'&&state.phase==='running'&&previousRenderActors?Math.min(1,accum*60):undefined;
     stage.update(state,selected,sceneDt,doorFocusId,
       replaying&&replayKnowledge.omniscient&&

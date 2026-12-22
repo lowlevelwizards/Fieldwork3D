@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {createOperatorRig,poseOperator} from './breach-operator-rig.ts';
 import type {TeamActor} from './breach-game.ts';
+import {handheldLightHeld,weaponLightEmitting} from './equipment-weapon-light-operations.ts';
 export function createEnemyKitPreview(canvas:HTMLCanvasElement){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
  renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));
@@ -28,7 +29,7 @@ export function createEnemyKitPreview(canvas:HTMLCanvasElement){
   actor=a;
   poseOperator(rig,{x:0,z:0,heading:0,velocity:0,seconds:0,stride:0,posture:'stand',injury:0,
    weapon:a.weapon,weaponConfiguration:a.weaponConfiguration,equipment:a.equipment,wardrobe:a.wardrobe,
-   appearanceSeed:a.appearanceSeed,reload:0,reloadDuration:0,lastDoorAt:-100,lastThrowAt:-100,
+   appearanceSeed:a.appearanceSeed,npcHeadlamp:a.npcHeadlamp,handheldLightHeld:handheldLightHeld(a),mountedLightEmitting:weaponLightEmitting(a),reload:0,reloadDuration:0,lastDoorAt:-100,lastThrowAt:-100,
    down:false,surrender:false,aiming:false,firing:false,turning:0,deterministic:true},0);
   render();
  }};

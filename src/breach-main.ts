@@ -1008,7 +1008,8 @@ const fog2D=createBreach2DVisibilityRenderer({
 /** Shared 3D/2D light footprint, shaded beneath architecture and fog. */
 const world2D=createBreach2DWorldRenderer({
  draw,rect,line,circle,getState:()=>state,getSelected:()=>selected,isReplaying:()=>replaying,
- getDoorFocusId:()=>doorFocusId,replayKnowledge,replayPlayback
+ getDoorFocusId:()=>doorFocusId,replayKnowledge,replayPlayback,
+ getReviewLighting:()=>replayDisplay.options.replayReviewLighting
 });
 const replay2D=createBreach2DReplayOverlays({
  draw,worldToScreen,colorFor,historicalShotVisible,
@@ -1022,6 +1023,7 @@ const projected2D=createBreach2DProjectedOverlays({
  getFrame:overlayFrame.read
 });
 function render(dt=0):void{
+ document.body.classList.toggle('replay-nvg-review',replaying&&replayDisplay.options.replayReviewLighting==='nvg');
  advance2DCameraGlide(dt);
  overlayFrame.run(()=>renderBreachTacticalWorldFrame({
   stage,viewMode,draw,dpr,cssW,cssH,ox,oy,viewScale,state,replaying,
@@ -1893,6 +1895,7 @@ const runtimeLoop=createBreachRuntimeLoop({
  isBriefingVisible:()=>!ui.briefingPanel.hidden,
  hasPresentationMotion:()=>viewMode==='plan2d'?!!cameraFocus2D:!!stage?.hasCameraPresentationMotion(),
  getReplayPresentation:()=>replayPresentation,
+ getReplayDisplay:()=>replayDisplay.options,
  setReplayPresentation:value=>{replayPresentation=value;},
  invalidateFog:()=>fog2D.invalidate(),advanceReplayCamera,
  updateHud,observeSessionLifecycle,updateReplayHud,updateContext,advanceContextPalette,
@@ -1902,7 +1905,7 @@ const runtimeLoop=createBreachRuntimeLoop({
  photoFrame:(scene,overlay)=>{void photoMode?.onFrame(scene,overlay);},
  captureHighlightFrame:(scene,overlay,time,perspective)=>{
    // Never save a screenshot of an explicitly omniscient replay view.
-   if(!replayKnowledge.omniscient)
+   if(!replayKnowledge.omniscient&&replayDisplay.options.replayReviewLighting==='recorded'&&!replayDisplay.options.replayActorOutlines)
      highlightCapture.frame(recorder,scene,overlay,time,perspective);
  },
  worldToScreen,
