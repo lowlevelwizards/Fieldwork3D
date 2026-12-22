@@ -14,7 +14,7 @@ import {presentOperatorShield} from './operator-shield-presentation.ts';
 import {liveUnifiedContent,liveUnifiedContentIsExposed,liveUnifiedAnchor,presentLiveUnifiedHandoff} from './operator-unified-carry-live.ts';
 import {sampleOperatorFootContacts,applyOperatorLegIK} from './breach-operator-lower-body.ts';
 import {throwSupportGesture} from './breach-animation-choreography.ts';
-import {sampleEquipmentGesture,restraintGestureWeight,restrainedNpcArmTarget} from './breach-equipment-interaction-pose.ts';
+import {sampleEquipmentGesture,restraintGestureWeight,restrainedNpcArmTarget,suspectRestraintFrame} from './breach-equipment-interaction-pose.ts';
 import {flashCanisterSocket,wedgeSocket,flexCuffSocket}
  from './equipment-field-visuals.ts';
 import {presentFlashHandoff,presentWedgeHandoff,presentFlexCuffHandoff,presentChargeUtilityHandoff}
@@ -2317,15 +2317,33 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const sign=i===0?-1:1,arm=r.arms[i];
     // Custody is an action-owned pair of wrists, never a rifle carry elbow.
     // Solve once with fixed anatomical lengths and a stable mirrored pole.
-    if(p.surrender&&p.restrained||restraintActive&&!shieldHeld){
+    if(p.surrender&&(p.restrained||p.suspectRestraintProgress!==undefined)||restraintActive&&!shieldHeld){
       const shoulder=shoulderFor(i);
       const cuffed=p.surrender&&p.restrained;
+      const subject=p.surrender&&p.suspectRestraintProgress!==undefined;
       const target=restrainedNpcArmTarget(sign as -1|1);
       const contact=restraintContact??P(13,-5,0);
-      const desired=cuffed?P(target.wrist.x,target.wrist.y,target.wrist.z):
-        P(5,-8,sign*5).lerp(contact.clone().add(P(0,0,sign*2.4)),
-          restraintGestureWeight(p.equipmentInteraction!.progress));
-      const pole=cuffed?P(target.pole.x,target.pole.y,target.pole.z):P(6,-8,sign*3);
+      const settled=P(target.wrist.x,target.wrist.y,target.wrist.z);
+      const settledPole=P(target.pole.x,target.pole.y,target.pole.z);
+      let desired:THREE.Vector3,pole:THREE.Vector3;
+      if(cuffed){
+        desired=settled;pole=settledPole;
+      }else if(subject){
+        const phase=suspectRestraintFrame(p.suspectRestraintProgress!,sign as -1|1);
+        // Follow the outside silhouette in the animated mannequin, then
+        // settle into the existing bound pose. Never move the actor root.
+        desired=(i===0?leftGrip:rightGrip).clone().lerp(settled,phase.fold);
+        desired.z+=sign*4*phase.arc;
+        const corridor=elbowCorridor(handling,sign as -1|1,profile);
+        pole=P(corridor.x,corridor.y,corridor.z).sub(shoulder).lerp(settledPole,phase.fold);
+      }else{
+        const t=p.equipmentInteraction!.progress;
+        const phase=p.suspectRestraintActor&&restraintContact?
+          suspectRestraintFrame(t,sign as -1|1):null;
+        desired=P(5,-8,sign*5).lerp(contact.clone().add(P(0,0,sign*2.4)),
+          phase?phase.contact:restraintGestureWeight(t));
+        pole=P(6,-8,sign*3);
+      }
       const solved=solveTwoBone(shoulder,desired,10,10,pole,ARM_LIMITS);
       arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;
       r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));

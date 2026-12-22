@@ -587,7 +587,13 @@ export class MissionRecorder{
     const actors=previous.actors.map(a=>{
       const b=byId.get(a.id);
       if(!b||!alpha)return {...a,p:position(a.p)};
-      return {...a,p:{x:mix(a.p.x,b.p.x,alpha),
+      const restraint=a.plan?.[0],later=b.plan?.[0];
+      const sameRestraint=restraint?.kind==='interact'&&restraint.interaction==='restrain-suspect'&&
+        later?.kind==='interact'&&later.interaction===restraint.interaction&&
+        later.objectId===restraint.objectId&&(a.actionTimer??0)>0&&
+        (b.actionTimer??0)>=(a.actionTimer??0);
+      return {...a,actionTimer:sameRestraint?mix(a.actionTimer!,b.actionTimer!,alpha):a.actionTimer,
+        p:{x:mix(a.p.x,b.p.x,alpha),
         y:mix(a.p.y,b.p.y,alpha)},
         heading:mixAngle(a.heading,b.heading,alpha),
         weaponYaw:mixAngle(a.weaponYaw,b.weaponYaw,alpha),

@@ -126,6 +126,9 @@ export type OperatorPose={
   equipmentInteraction?:EquipmentInteractionPose|null;
   /** Disclosed live/replay contact position for the abstract restraint gesture. */
   restraintPoint?:{x:number;y:number;height:number};
+  /** Render-only, fixed-step progress for a disclosed paired suspect gesture. */
+  suspectRestraintProgress?:number;
+  suspectRestraintActor?:boolean;
   /** D4 motor-owned active/releasing support hand attachment. */
   doorGrip?:DoorGripPose|null;
   /** A3.5: typed anchor from an existing simulation-owned contact. */
