@@ -19,6 +19,8 @@ export type OperationsPacing='opening'|'established'|'veteran';
 export type EncounterContext = {
   /** Generation policy for newly authored independent Operations contracts. */
   operationsPacing?:OperationsPacing;
+  /** Explicit versioned late-mission variation for newly generated sites. */
+  latePhaseVariety?:1;
   /** Explicit live scenario policy; absent on legacy generation and saved sites. */
   livingNpc?:true;
   /** Explicit reusable quiet-life refinement, independent of affiliation. */
@@ -91,6 +93,7 @@ export type EncounterDiagnostics = {
 export type EncounterPlan = {
   version:1;seed:number;building:BuildingArchetype;scale:SiteScale;
   premise:EncounterPremise;profile?:EncounterProfile;
+  latePhase?:import('./encounter-late-phase.ts').LatePhasePlan;
   mission:OperationKind;risk:1|2|3;
   careerBand?:CareerCaseBand;
   pressure?:CareerPressure;

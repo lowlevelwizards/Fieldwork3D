@@ -1,3 +1,4 @@
+import {priorityDepartureText,priorityDepartureMet} from './breach-late-phase.ts';
 import {pointInExtraction} from './breach-extraction-zone.ts';
 /** Pure mission briefing, status copy and After Action assessment.
  * Reads authoritative Session evidence; does not mutate the simulation or
@@ -110,9 +111,9 @@ export function missionText(s:Session){
   if(s.squadExtractionRequired){
     const outside=squadLeftAtSite(s);
     return (extractionProgress(s)??'EXTRACT SQUAD')+
-      (outside.length?' · '+outside.length+' STILL IN FIELD':'');
+      (outside.length?' · '+outside.length+' STILL IN FIELD':'')+priorityDepartureText(s);
   }
-  return extractionProgress(s)??'RETURN TO EXTRACTION OUTSIDE';
+  return (extractionProgress(s)??'RETURN TO EXTRACTION OUTSIDE')+priorityDepartureText(s);
 }
 export function debrief(s:Session){
   const own=deployedTeam(s);
@@ -205,6 +206,7 @@ export function debrief(s:Session){
       (c.state==='compliant'||c.state==='escorted')));
   const assessment=assessOperation({
     assessmentVersion:3,
+    priorityDeparture:priorityDepartureMet(s)&&squadLeftAtSite(s).length===0,
     missingOperators:missingIds.size,
     deceasedOperators:own.filter(a=>a.deathAt!=null).length,
     unrecoveredCasualties:own.filter(a=>a.health<=0&&a.deathAt==null&&!missingIds.has(a.id)&&!recoveredDownIds.has(a.id)).length,

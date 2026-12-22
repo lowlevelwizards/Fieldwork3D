@@ -1,4 +1,5 @@
 import {criticalBattleAudioAction,criticalAudioNeedsDisclosure} from './breach-audio-event-cues.ts';
+import {armLatePhase,advanceLatePhase,type LatePhaseBeat} from './breach-late-phase.ts';
 import {pointInExtraction} from './breach-extraction-zone.ts';
 import {canEquipDroppedPrimary} from './breach-firearm-transfer.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
@@ -496,6 +497,7 @@ export type Session=Omit<TacticalState,'operators'> & {
   trainingHits?:Record<string,import('./training/training-targets.ts').TrainingTargetStrike>;
   /** L1.1 live electrical authority; absent in historical sessions. */
   sitePower?:import('./equipment-site-power.ts').SitePowerState;
+  latePhaseBeat?:LatePhaseBeat;
   /** Fixed local clock for authored deployments, independent of electric power. */
   deploymentMinute?:number;
   /** Invalidate light samples on portable light/power edits in this 8 Hz bucket. */
@@ -2270,6 +2272,13 @@ function mission(s:Session,dt:number){
   // The equipment range is an intentionally open-ended live simulation.
   // It cannot accidentally complete a Campaign mission or generate a debrief.
   if(s.site?.training){advanceTrainingTrial(s);return;}
+  const latePhase=advanceLatePhase(s);
+  if(latePhase){
+    const message=latePhase==='priority-expired'?'PRIORITY WINDOW CLOSED — EXIT STILL AVAILABLE':
+      latePhase==='interrupted'?'LOCAL POWER INTERRUPTED':'LOCAL POWER RESTORED';
+    notify(s,message);
+    battleEvent(s,'interaction',null,s.scenario.extract,message,{objectId:latePhase==='priority-expired'?'late-phase-priority':'late-phase-power'});
+  }
   for(const {patient,carrier} of commitTransportExtractions(s)){
     const message=patient.name+' EXTRACTED';
     notify(s,message);
@@ -2541,6 +2550,10 @@ function mission(s:Session,dt:number){
       s.captureSecured=true;
     }
     s.mission='extract';
+    armLatePhase(s);
+    if(s.latePhaseBeat?.kind==='priority')
+      battleEvent(s,'objective',null,s.scenario.extract,'PRIORITY DEPARTURE WINDOW OPEN',
+        {objectId:'late-phase-priority'});
     if(s.rescue){
       if(rescuePerson){
         // SECURE reveals a real person; only a queued FOLLOW command

@@ -167,6 +167,7 @@ export type ReplayFrame={
   objectRevision:number;windows:Session['windows'];coverState:Session['coverState'];
   /** L1.1: optional historical circuit snapshot. Old films omit it. */
   sitePower?:Session['sitePower'];
+  priorityDeparture?:Extract<NonNullable<Session['latePhaseBeat']>,{kind:'priority'}>;
   casings:Session['casings'];
   dropped:DroppedMagazine[];impactMarks:ImpactMark[];grenades:FlashGrenade[];
   /** D15 optional world-firearm history; absent in old films. */
@@ -226,6 +227,7 @@ export function snapshot(s:Session,seenGround?:string[],
   const visibleCivilians=new Set(knowledge.visibleCivilianIds);
   return {
     t:s.seconds,phase:s.phase,mission:s.mission,
+    ...(s.latePhaseBeat?.kind==='priority'?{priorityDeparture:{...s.latePhaseBeat}}:{}),
     actors:s.operators.map(a=>{
       const prior=actorBefore?.get(a.id);
       const equipmentBase=a.equipment?(()=>{
@@ -738,6 +740,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame,cache?:ReplayRestoreCac
   applyReplayKnowledge(s,f.knowledge);
   // Playback is not a live game phase. It can neither edit plans nor simulate.
   s.phase='running';s.mission=f.mission;
+  s.latePhaseBeat=f.priorityDeparture?{...f.priorityDeparture}:undefined;
   reconcileReplayActors(s,f.actors);
   for(const copy of f.actors){
     const a=s.operators.find(actor=>actor.id===copy.id);

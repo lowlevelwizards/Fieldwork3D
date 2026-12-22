@@ -21,12 +21,33 @@ controller, new hidden information, or a second mission-completion condition.
   including whether gunfire was recorded after discovery; it never uses
   a hidden roster or makes claims about an unrecorded past. Older recordings
   still read; absent handoff evidence stays absent.
-- The next P2 slice is authored fictional late-mission complications and
-  scenario diversity. P3–P5 character dispositions, optional arrivals and
-  campaign continuity remain subsequent stages. No universal escalation
-  or extra waves are included in this slice.
+- **P2 authored variety:** versioned independent seed lane on new eligible
+  missions: 72% unchanged, 14% unstable lighting, 14% priority departure.
+  Opening Operations and historic sites are unchanged. Dispatch handover,
+  missing-person recovery and training are exempt; Quick Play without
+  squad extraction does not offer the priority objective.
+  - Unstable supply is briefed, then an eligible existing property lighting
+    circuit may change once, 8–14 simulation seconds after the objective is
+    secured. Supplied lighting may fail; an existing outage may recover.
+    Public/backup/access-control circuits are not selected. Any manual
+    power intervention before or after scheduling suppresses the beat.
+    No new power controller, new actor, knowledge grant or exit gate.
+  - Optional priority departure is briefed and counted down on the existing
+    mission HUD: Small 45s, Medium 60s, Large 75s after securing the objective.
+    Expiry only closes the optional commendation; extraction remains
+    available and there is no extra failure condition. A clean, complete
+    squad departure within the window earns up to +3 inside the existing
+    +10 commendation cap. No credit if an operator is wounded, lost or
+    incapacitated, squad or civilian harm occurs, or the objective person
+    is in critical condition. No generic time bonus.
+  - Record the timer snapshot and actual power state in replay. Seek
+    restores the historical countdown or prior lighting, not future events.
+- P3–P5 character dispositions, optional arrivals and campaign continuity
+  remain subsequent stages. No universal escalation or extra waves.
 
 Focused checks: objective-attention, mission-pressure-pacing,
 operations-squad-extraction, tactical-mission-quality-operations,
 gameplay-g4d-replay-validity, ux2-execution-feedback (41 passing).
-Typecheck passed before integration. Physical iPhone validation remains pending.
+Initial typecheck and build passed; P2 adds 7 focused behavioral tests;
+36 combined critical checks passed before the final compatibility refinement.
+Physical iPhone validation remains pending.
