@@ -7,6 +7,7 @@ import {presentedWeaponSeat} from './rendering/breach-presented-weapon-seat.ts';
 import {authoredAttentionHeading,boundedAttentionBearing,npcAttentionHeading} from './breach-order-lifecycle.ts';
 import {placeGroundedBodyOnFloor} from './breach-grounded-body-presentation.ts';
 import {installTacticalVisibleRigMatrices,withTacticalVisibleRigMatrices} from './rendering/tactical-visible-rig-matrices.ts';
+import {TacticalCosmeticBatches,tacticalCosmeticOwners} from './rendering/tactical-cosmetic-batches.ts';
 import {ShotEffectPools} from './rendering/breach-shot-effect-pools.ts';
 import {fixtureTemplatePolicy} from './rendering/breach-fixture-template.ts';
 import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
@@ -697,13 +698,16 @@ export class TacticalScene3D{
       this.miniatureFrameRoomCoverage(camera,s));
   }
   private outlinePass:OperatorOutlinePass|null=null;
+  private readonly cosmeticBatches=new TacticalCosmeticBatches();
   private firstFramePending=true;
   private optionalEffectsFailed=false;
   isContextLost():boolean{return this.renderer.getContext().isContextLost();}
   /** Optional compositing must never own the only playable world image. */
   private renderHealthyFrame(camera:THREE.Camera):void{
     this.staticBatches.syncOpaqueFacades();
-    withTacticalVisibleRigMatrices(()=>this.submitHealthyFrame(camera));
+    const cosmeticOwners=[...this.actors.values()].flatMap(a=>tacticalCosmeticOwners(a.physical));
+    this.cosmeticBatches.withBatches(cosmeticOwners,()=>
+      withTacticalVisibleRigMatrices(()=>this.submitHealthyFrame(camera)));
   }
   private submitHealthyFrame(camera:THREE.Camera):void{
     if(this.isContextLost())throw Error('Tactical WebGL context lost');
@@ -1288,6 +1292,7 @@ export class TacticalScene3D{
       this.miniFocusPass?.dispose();this.miniFocusPass=null;
       this.miniFocusAttention?.dispose();this.miniFocusAttention=null;
       this.outlinePass?.dispose();this.outlinePass=null;
+      this.cosmeticBatches.clear();
       this.localIllumination.dispose();this.transientLights?.dispose();
       this.transientLights=null;
       this.fixtureLights.dispose(this.scene);this.contactShadowBatch.dispose(this.scene);
@@ -1529,6 +1534,7 @@ export class TacticalScene3D{
     this.preparedColdFrame=null;
     this.firstFramePending=true;delete this.canvas.dataset.frameHealth;
     this.outlineActors.length=0;this.outlineOpacity.clear();this.outlinePass?.clear();
+    this.cosmeticBatches.clear();
     // Scene persists across missions; retire read-only indices of the old
     // encounter immediately instead of keeping previous shot/actor objects
     // alive until a later scene update.

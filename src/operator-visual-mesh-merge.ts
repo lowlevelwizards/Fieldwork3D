@@ -64,6 +64,23 @@ export function transferLightingMasksToMerge(
   output.userData[key]=result;
  }
 }
+/** Shared geometry-only merge. The caller retains source ownership and
+ * decides whether to replace authoring meshes or borrow their render state. */
+export function mergeRigidVisualGeometry(meshes:readonly THREE.Mesh[],
+ transforms?:readonly THREE.Matrix4[]):THREE.BufferGeometry|null{
+ const mixedIndex=meshes.some(mesh=>mesh.geometry.index===null)&&
+  meshes.some(mesh=>mesh.geometry.index!==null);
+ const geometryParts=meshes.map((item,i)=>{
+  const source=item.geometry.clone().applyMatrix4(transforms?.[i]??item.matrix);
+  if(!mixedIndex||source.index===null)return source;
+  const flat=source.toNonIndexed();
+  source.dispose();return flat;
+ });
+ const combined=mergeGeometries(geometryParts,false);
+ if(combined)transferLightingMasksToMerge(combined,meshes,geometryParts);
+ for(const source of geometryParts)source.dispose();
+ return combined;
+}
 export function consolidateVisualGroup(group:THREE.Group):void{
  // Only the large, STATIC armor/rig receiver families need extra sampling.
  // Never subdivide animated garment limbs or unsupported accessories.
@@ -97,19 +114,8 @@ export function consolidateVisualGroup(group:THREE.Group):void{
   // Armor uses both extruded (non-indexed) and box (indexed) faces.
   // Normalize that *one-time* mismatch instead of silently forfeiting
   // batching when both kinds share a material.
-  const mixedIndex=meshes.some(mesh=>mesh.geometry.index===null)&&
-   meshes.some(mesh=>mesh.geometry.index!==null);
-  const geometryParts=meshes.map(item=>{
-   item.updateMatrix();
-   const source=item.geometry.clone().applyMatrix4(item.matrix);
-   if(!mixedIndex||source.index===null)return source;
-   const flat=source.toNonIndexed();
-   source.dispose();
-   return flat;
-  });
-  const combined=mergeGeometries(geometryParts,false);
-  if(combined)transferLightingMasksToMerge(combined,meshes,geometryParts);
-  for(const source of geometryParts)source.dispose();
+  for(const item of meshes)item.updateMatrix();
+  const combined=mergeRigidVisualGeometry(meshes);
   if(!combined)continue;
   for(const part of meshes){
    group.remove(part);
