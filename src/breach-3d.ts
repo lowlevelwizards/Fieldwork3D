@@ -4072,9 +4072,12 @@ export class TacticalScene3D{
         const p={x:object.root.position.x,y:object.root.position.z};
         const ray=camera instanceof THREE.OrthographicCamera?this.outlineDirection:
           {x:camera.position.x-p.x,y:camera.position.y-15,z:camera.position.z-p.y};
-        const obstructed=operatorObstructed(p,actor.posture==='crouch'?26:38,
+        // The selected actor's .48 contour already dominates both the
+        // obstruction and darkness contributions. Avoid its redundant rays.
+        const isSelected=actor.id===selected;
+        const obstructed=!isSelected&&operatorObstructed(p,actor.posture==='crouch'?26:38,
           ray,walls,cover,peerPoints,WALL_VISUAL_HEIGHT);
-        const target=outlineStrength(actor.id===selected,obstructed,levels.get(actor.id)??1);
+        const target=outlineStrength(isSelected,obstructed,levels.get(actor.id)??1);
         const previous=this.outlineOpacity.get(actor.id)??target;
         const opacity=previous+(target-previous)*(1-Math.exp(-12*Math.max(0,dt)));
         present.add(actor.id);this.outlineOpacity.set(actor.id,opacity);
