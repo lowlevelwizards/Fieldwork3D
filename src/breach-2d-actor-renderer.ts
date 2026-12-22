@@ -22,6 +22,7 @@ import {presentShotEvidence} from './rendering/breach-shot-disclosure.ts';
 import {recordedEffectAllows,shotEffectRow,smokeEffectRow,utilityEffectRow,burstEffectRow,magazineEffectRow} from './breach-replay-effect-evidence.ts';
 import {APPROXIMATE_OBJECTIVE_STYLE as objectiveStyle} from './ui/objective-overlay-style.ts';
 import {objectiveLocationKnown,approximateObjectiveBounds,holdObjectiveBounds} from './breach-objective-intel.ts';
+import {primaryObjectiveMarker,optionalIntelMarkers} from './ui/mission-objective-marker.ts';
 import type {ReplayKnowledgeController} from './breach-replay-knowledge-controller.ts';
 export type Actor2DFrame={
  state:Session;replaying:boolean;selected:string;
@@ -85,10 +86,7 @@ function missionMarkers(){
   if(replaying&&!replayObjectiveMarkers)return;
   // Small chunky dossier silhouette. Discovery is authoritative and sticky;
   // map/plan rendering cannot reveal unobserved evidence.
-  const evidence=state.optionalIntel??[];
-  if(!replaying)for(let i=0;i<evidence.length+(state.primaryIntel?1:0);i++){
-    const item=i<evidence.length?evidence[i]:state.primaryIntel!;
-    if(!item.discovered||item.collectedBy)continue;
+  if(!replaying)for(const item of optionalIntelMarkers(state)){
     const at=item.surface?.p??item.p;
     draw.save();
     draw.fillStyle='#4b5141';draw.strokeStyle='#ddcc91';
@@ -110,7 +108,7 @@ function missionMarkers(){
     draw.font='700 12px "Work Sans",sans-serif';draw.textAlign='center';
     draw.fillText(state.withdrawalRequested?'WITHDRAW':'EXTRACTION',exit.x,b.minY-7);draw.restore();
   }
-  if(state.rescue&&!state.civilians.some(c=>c.rescueTarget)&&
+  if(state.mission!=='secure'&&state.rescue&&!state.civilians.some(c=>c.rescueTarget)&&
      objectiveLocationKnown(state,replaying,replayKnowledge.omniscient)&&
      presentUnrecordedRescueMarker(state,replaying&&replayKnowledge.omniscient,
        replaying?replayKnowledge.disclosure():null)){
@@ -136,10 +134,9 @@ function missionMarkers(){
     draw.fillText('POSSIBLE OBJECTIVE AREA',bounds.minX+8,bounds.minY+16);
     draw.restore();
   }
-  const p=state.mission==='extract'?state.scenario.extract:state.scenario.objective;
-  if(state.mission==='clear'||state.mission==='done'||(!replaying&&!state.site?.training&&state.mission==='extract')||
-    (state.mission==='secure'&&!objectiveLocationKnown(
-      state,replaying,replayKnowledge.omniscient)))return;
+  const marker=primaryObjectiveMarker(state,replaying,replayKnowledge.omniscient);
+  if(!marker||(!replaying&&!state.site?.training&&state.mission==='extract'))return;
+  const p=marker.p;
   draw.strokeStyle='#d8cc98';draw.lineWidth=2;
   const holdArea=state.mission==='secure'&&state.missionType==='hold'?
     holdObjectiveBounds(state.site,state.scenario.objective):null;
@@ -151,7 +148,7 @@ function missionMarkers(){
   }else{draw.beginPath();draw.arc(p.x,p.y,33,0,Math.PI*2);draw.stroke();}
   draw.fillStyle='#e1d1a2';draw.font='600 12px "Work Sans",sans-serif';
   draw.textAlign='center';
-  draw.fillText(state.mission==='secure'?'SECURE':'EXTRACT',p.x,p.y-39);
+  draw.fillText(marker.label,p.x,p.y-39);
   if(!replaying&&state.mission==='secure'&&state.missionType==='hold'){
     const progress=Math.max(0,Math.min(1,state.holdTime/7));
     draw.save();draw.strokeStyle='rgba(216,204,152,.25)';draw.lineWidth=3;

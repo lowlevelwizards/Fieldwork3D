@@ -1,3 +1,4 @@
+import {paintUtilityAreaPreview,utilityAreaPreview} from './ui/utility-area-preview.ts';
 /** 2D authored-order route and marker presentation. No movement authority. */
 import {W,H,type Pt} from './breach-core.ts';
 
@@ -243,8 +244,10 @@ function paths(){
         draw.moveTo(points[0].x,points[0].y);
         for(const p of points.slice(1))draw.lineTo(p.x,p.y);
         draw.stroke();draw.setLineDash([]);
-        draw.strokeStyle=utilityColor;draw.lineWidth=2;
-        draw.beginPath();draw.arc(landing.x,landing.y,26,0,Math.PI*2);draw.stroke();
+        if(!replaying&&a.id===selected){
+          const item=n.utilityItem??'flashbang';
+          paintUtilityAreaPreview(draw,utilityAreaPreview(state,landing,item),p=>p,item);
+        }
         circle(landing.x,landing.y,selectedNow?11:9,utilityColor);
         draw.fillStyle='#1d2624';draw.font='600 12px "Work Sans",sans-serif';
         draw.textAlign='center';draw.fillText(n.utilityItem==='smoke'?'S':n.utilityItem==='frag'?'G':'F',landing.x,landing.y+4);

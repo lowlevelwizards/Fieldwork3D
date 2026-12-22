@@ -8,6 +8,7 @@ import {withActions} from './breach-actor-initial-state.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {projectedShieldState,requestShieldState,readShieldCommand} from './breach-shield-state.ts';
 import {throwableItem,throwableLabel,type ThrowableItem} from './breach-utility-kind.ts';
+import {flashGameEffect,fragGameInjury} from './breach-utility-game-effects.ts';
 import {availableFlashOrders,availableThrowableOrders,availableWedgeOrders,availableChargeOrders,availableMarkerOrders} from './breach-utility-budget.ts';
 import {advanceSmokeRegions,smokeObscures,type SmokeRegion} from './breach-utility-smoke.ts';
 import {deployedCarryLocation,unifiedPrimaryReloadIndex,exchangeUnifiedPrimaryMagazine,consumeUnifiedShells,unifiedShellAccess,unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
@@ -414,6 +415,8 @@ export type TeamActor=Operator & {
  /** EIE: bounded record of completed, validated game voice commands. */
  challengeEpisode?:{startedAt:number;contributors:readonly string[]};
   lastFireRepositionAt:number;lastMissionEvadeAt:number;
+  /** Finite game pacing lease inferred from this actor’s own observation. */
+  objectiveAttentionUntil?:number;captureAlertSince?:number;
   lastEnemyDoorCloseAt:number;
 };
 export type NoiseEvent={id?:number;p:Pt;radius:number;time:number;kind:string;
@@ -2720,14 +2723,18 @@ function stepFlashbangs(s:Session,h:number){
       if(!g.ownerId||!g.ownerSide)continue;
       s.flashBursts.push({id:g.id,p:clone(g.to),age:0,utilityItem:'frag'});
       battleEvent(s,'impact',null,g.to,'FRAG EFFECT');
-      const affected=(p:Pt)=>d(p,g.to)<=30&&unobstructed(g.to,p,s,false);
+      const injuryAt=(p:Pt)=>{
+        const injury=fragGameInjury(d(p,g.to));
+        return injury&&unobstructed(g.to,p,s,false)?injury:0;
+      };
       for(const a of s.operators){
-        if(a.health<=0||!affected(a.p))continue;
+        if(a.health<=0)continue;
+        const injury=injuryAt(a.p);if(!injury)continue;
         const eventId=s.nextShotId++;
-        a.injuryStage=Math.min(3,a.injuryStage+1);
-        a.health=s.site?(a.injuryStage>=3?0:4-a.injuryStage):Math.max(0,a.health-1);
-        registerWound(a.medical,eventId,'torso',1,s.seconds);
-        a.lastHitAt=s.seconds;a.lastHitSeverity=1;a.aim=0;
+        a.injuryStage=Math.min(3,a.injuryStage+injury);
+        a.health=s.site?(a.injuryStage>=3?0:4-a.injuryStage):Math.max(0,a.health-injury);
+        registerWound(a.medical,eventId,'torso',Math.min(2,injury),s.seconds);
+        a.lastHitAt=s.seconds;a.lastHitSeverity=Math.min(2,injury);a.aim=0;
         if(a.health<=0){
           recordActualDown(a,s.seconds,g.ownerId);a.lastDownAt=s.seconds;
           a.plan=[];a.path=[];a.nav=[];a.velocity=0;
@@ -2736,8 +2743,9 @@ function stepFlashbangs(s:Session,h:number){
         if(a.side==='blue'||isSeen(s,a))notify(s,a.name+(a.health<=0?' DOWN':' INJURED'));
       }
       for(const c of s.civilians){
-        if(c.health<=0||!affected(c.p))continue;
-        const eventId=s.nextShotId++,harm=applyCivilianGameInjury(c,s.seconds,eventId);
+        if(c.health<=0)continue;
+        const injury=injuryAt(c.p);if(!injury)continue;
+        const eventId=s.nextShotId++,harm=applyCivilianGameInjury(c,s.seconds,eventId,injury);
         recordCivilianHarm(s.civilianHarmEvents,{id:eventId,shotId:eventId,at:s.seconds,
           victimId:c.id,actorId:g.ownerId,sourceSide:g.ownerSide,before:harm.before,after:harm.after,
           severity:harm.down?'incapacitated':'injured',p:clone(c.p),source:'utility'});
@@ -2752,15 +2760,14 @@ function stepFlashbangs(s:Session,h:number){
     hear(s,g.to,420,'flashbang');
     for(const a of s.operators){
       if(a.health<=0)continue;
-      const dist=d(a.p,g.to);
-      if(dist>105)continue;
+      const effect=flashGameEffect(d(a.p,g.to));
+      if(!effect)continue;
       const ray={a:g.to,b:a.p};
       const blocked=sessionWorldGeometry(s).walls.some(w=>segmentsCross(ray,w))||
         doorBlocksRay(s.doors,ray);
       if(blocked)continue;
-      const duration=2.8*(1-dist/140);
-      a.flashUntil=Math.max(a.flashUntil,s.seconds+duration);
-      a.aim=0;a.suppression=Math.max(a.suppression,.68);
+      a.flashUntil=Math.max(a.flashUntil,s.seconds+effect.duration);
+      a.aim=0;a.suppression=Math.max(a.suppression,effect.suppression);
       if(a.side==='red'){a.alert='cover';a.nav=[];}
     }
     notify(s,'FLASH DETONATED',{p:g.to});

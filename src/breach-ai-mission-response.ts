@@ -4,16 +4,21 @@
 import type {AiMotivation} from './breach-ai-group-profiles.ts';
 import type {OperationKind} from './breach-operations.ts';
 import type {EncounterRole} from './worldgen/encounter-types.ts';
+import type {BattleEvent} from './breach-combat.ts';
+import type {Pt} from './breach-core.ts';
 export type MissionResponseFacts={
  mission:OperationKind;role:EncounterRole|undefined;
  confirmedSight:boolean;heardAlarm:boolean;hasEstimate:boolean;
  isAlreadyWithdrawing:boolean;secondsSinceAttempt:number;
  motivation?:AiMotivation;
+ /** Optional game pacing gate for the designated capture target. */
+ alertedFor?:number;
 };
 export function captureTargetMayWithdraw(f:MissionResponseFacts):boolean{
  return (f.mission==='capture'&&f.role==='target'||f.motivation==='avoid-capture')&&
   !f.isAlreadyWithdrawing&&f.secondsSinceAttempt>=6&&
-  f.hasEstimate&&(f.confirmedSight||f.heardAlarm);
+  f.hasEstimate&&(f.confirmedSight||f.heardAlarm)&&
+  (f.alertedFor===undefined||f.alertedFor>=2.5);
 }
 
 /** Context changes defense priority, not world knowledge. An assigned
@@ -52,4 +57,39 @@ export function missionObjectiveResponse(f:ObjectiveDefenseFacts):ObjectiveRespo
  if(f.mission==='capture'&&f.distanceToPost<=140&&
     f.distanceOfEvidenceToPost<=220)return 'observe-approach';
  return 'investigate';
+}
+
+/** An abstract, finite awareness lease for an existing investigation job.
+ * Only characters with an assigned objective duty can infer urgency from
+ * credible local evidence. No new observations, destinations or permissions.
+ * A witnessed pickup extends that lease, not a mission-wide difficulty switch.
+ */
+export function objectiveAttentionSeconds(f:{
+ mission:OperationKind;role:EncounterRole|undefined;
+ distanceToPost:number;distanceOfEvidenceToPost:number;
+ credibleEvidence:boolean;witnessedCompletion?:boolean;
+}):number{
+ if(f.mission!=='intel'&&f.mission!=='rescue'&&f.mission!=='capture')return 0;
+ if(f.role!=='sentry'&&f.role!=='reserve'&&f.role!=='leader')return 0;
+ if(!f.credibleEvidence||f.distanceToPost>140||f.distanceOfEvidenceToPost>140)return 0;
+ return f.witnessedCompletion?9:5;
+}
+export function objectiveInspectionDwell(seconds:number,now:number,until?:number):number{
+ // Slightly more purposeful pacing only at the next natural job checkpoint.
+ // No accelerated acquisition, new routing, or interrupted existing action.
+ return until!==undefined&&now<until?seconds*.8:seconds;
+}
+
+/** The caller supplies a personally confirmed visible contributor, never the
+ * current unseen roster. Recognition is limited to the short event tail. */
+export function witnessedObjectiveCompletion(events:readonly BattleEvent[],now:number,
+ confirmedVisible:{id:string;p:Pt}):boolean{
+ for(let i=events.length-1;i>=0&&i>=events.length-8;i--){
+  const event=events[i];
+  if(now-event.t>.3)break;
+  if(now>=event.t&&event.meta?.action==='objective-secure'&&
+     event.meta.contributorId===confirmedVisible.id&&event.p&&
+     Math.hypot(confirmedVisible.p.x-event.p.x,confirmedVisible.p.y-event.p.y)<=36)return true;
+ }
+ return false;
 }
