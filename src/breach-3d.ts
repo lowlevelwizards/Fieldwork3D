@@ -155,7 +155,7 @@ import {packPrimaryMagazineMass} from './operator-backpack-motion.ts';
 import {bakedOperatorCarry}
  from './rendering/breach-saved-operator-carry-bake.ts';
 import {updateOperatorAppearance} from './breach-operator-appearance.ts';
-import {readEquipmentInteraction} from './breach-equipment-interaction-pose.ts';
+import {readEquipmentInteraction,indexSuspectRestraintProgress} from './breach-equipment-interaction-pose.ts';
 import {type Session,type TeamActor,team,knownAt} from './breach-game.ts';
 import {linkedTransportPatient} from './breach-transport-navigation.ts';
 import {readTransportPatientPose} from './breach-transport-patient-pose.ts';
@@ -262,6 +262,7 @@ export class TacticalScene3D{
    new RecentMuzzleShotFrameIndex<Session['shots'][number]>(
      MAX_MUZZLE_FLASH_AGE+HELD_RECOVERY_TAIL);
   /** Same first-match references as Array.find, built once per 3D frame. */
+  private readonly suspectRestraintProgress=new Map<string,number>();
   private readonly frameActorsById=new Map<string,Session['operators'][number]>();
   private readonly frameDoorsById=new Map<string,Session['doors'][number]>();
   private readonly frameCiviliansById=new Map<string,Session['civilians'][number]>();
@@ -2822,6 +2823,7 @@ export class TacticalScene3D{
     this.recentMuzzleShots.rebuild(s.shots,personalDisclosure?undefined:replay?.friendlyShotCues);
     this.frameShotDisclosure.clear();
     rebuildFrameIdIndex(this.frameActorsById,s.operators);
+    indexSuspectRestraintProgress(s.operators,this.suspectRestraintProgress);
     rebuildFrameIdIndex(this.frameDoorsById,s.doors);
     rebuildFrameIdIndex(this.frameCiviliansById,s.civilians);
     // Four-man missions use the original straight scan, avoiding index
@@ -3300,12 +3302,15 @@ export class TacticalScene3D{
         wedgeRemaining:actor.wedgeRemaining,
         restraintRemaining:actor.restraintRemaining,
         equipmentInteraction:readEquipmentInteraction(actor),
+        suspectRestraintProgress:actor.side==='red'&&actor.surrendered&&!actor.restrained&&object.root.visible?
+          this.suspectRestraintProgress.get(actor.id):undefined,
+        suspectRestraintActor:actor.plan[0]?.interaction==='restrain-suspect',
         restraintPoint:(()=>{
           const order=actor.plan[0];
           if(actor.actionTimer<=0||order?.kind!=='interact')return undefined;
           if(order.interaction==='restrain-suspect'){
             const target=this.frameActorsById.get(order.objectId?.slice('suspect:'.length)??'');
-            if(target&&presentActor(s,target,false,null))return {...target.p,height:target.escortLeaderId?16:10};
+            if(target&&presentActor(s,target,omniscient,replayDisclosurePolicy))return {...target.p,height:target.escortLeaderId?16:10};
           }
           if(order.interaction==='restrain-civilian'){
             const target=order.objectId?this.frameCiviliansById.get(order.objectId):undefined;
