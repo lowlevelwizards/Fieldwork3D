@@ -41,7 +41,7 @@ import {searchCandidates} from './breach-ai-search.ts';
 import {actionableSound,investigationTempo,stalledInvestigationAction} from './breach-ai-investigation.ts';
 import {routineDwellSeconds,contextualRoutineDwell,ambientStationary,individualRoutineDwell} from './breach-ai-routine-dwell.ts';
 import {pressureAdvanceOpportunity} from './breach-ai-initiative.ts';
-import {captureTargetMayWithdraw,missionObjectiveResponse,objectiveAttentionSeconds,objectiveInspectionDwell,witnessedObjectiveCompletion} from './breach-ai-mission-response.ts';
+import {captureTargetMayWithdraw,missionObjectiveResponse,objectiveAttentionSeconds,objectiveInspectionDwell,witnessedObjectiveCompletion,renewObjectivePressure} from './breach-ai-mission-response.ts';
 import {retreatDoorClosureEligible,routineDoorClosureEligible,contestedDoorChoice} from './breach-ai-door-response.ts';
 import {noteNpcActivity,noteNpcElectiveWork,noteNpcJob} from './breach-npc-activity-diagnostics.ts';
 import {retireNpcAmbientRoute} from './breach-npc-routine-state.ts';
@@ -365,7 +365,7 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
         const lease=objectiveAttentionSeconds({
           mission:s.missionType,role:a.encounterRole,distanceToPost:postDistance,
           distanceOfEvidenceToPost:evidenceDistance,credibleEvidence:true,witnessedCompletion});
-        if(lease>0)a.objectiveAttentionUntil=Math.max(a.objectiveAttentionUntil??0,s.seconds+lease);
+        if(lease>0)a.objectivePressure=renewObjectivePressure(a.objectivePressure,s.seconds,lease,witnessedCompletion,a.npcIdentity?.motivation);
       }
     }
     if(a.coordinationRole)clearNpcCoordination(a,true);
@@ -530,7 +530,7 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
       distanceOfEvidenceToPost:d(heard,assignedObjective),
       credibleEvidence:noiseDisposition==='alarm'
     });
-    if(localAttention>0)a.objectiveAttentionUntil=Math.max(a.objectiveAttentionUntil??0,s.seconds+localAttention);
+    if(localAttention>0)a.objectivePressure=renewObjectivePressure(a.objectivePressure,s.seconds,localAttention,false,a.npcIdentity?.motivation);
     const objectiveResponse=missionObjectiveResponse({
       mission:s.missionType,role:a.encounterRole,
       distanceToPost:d(a.p,assignedObjective),
@@ -985,7 +985,7 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
           belief?.uncertainty??65,s.site?.rooms??[],s.doors,world.cover);
       }
       if(a.searchPauseUntil===0)
-        a.searchPauseUntil=s.seconds+objectiveInspectionDwell(tempo.inspectSeconds,s.seconds,a.objectiveAttentionUntil);
+        a.searchPauseUntil=s.seconds+objectiveInspectionDwell(tempo.inspectSeconds,s.seconds,a.objectivePressure?.until??a.objectiveAttentionUntil);
       // Examine this location before selecting another. Strictly bound
       // reachability checks to avoid a pathfinding spike on contact.
       if(s.seconds<a.searchPauseUntil){

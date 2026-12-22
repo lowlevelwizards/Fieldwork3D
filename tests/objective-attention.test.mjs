@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {captureTargetMayWithdraw,objectiveAttentionSeconds,objectiveInspectionDwell,witnessedObjectiveCompletion} from '../src/breach-ai-mission-response.ts';
+import {captureTargetMayWithdraw,objectiveAttentionSeconds,objectiveInspectionDwell,witnessedObjectiveCompletion,renewObjectivePressure,objectivePressurePhase} from '../src/breach-ai-mission-response.ts';
 
 const local={mission:'intel',role:'sentry',distanceToPost:50,distanceOfEvidenceToPost:70,credibleEvidence:true};
 test('objective urgency has a finite local lease, including witnessed completion',()=>{
@@ -36,4 +36,16 @@ test('completion can be recognized only from the same recent, nearby visible con
  assert.equal(witnessedObjectiveCompletion([event],2.1,{...visible,id:'blue-2'}),false);
  assert.equal(witnessedObjectiveCompletion([event],2.1,{...visible,p:{x:200,y:200}}),false);
  assert.equal(witnessedObjectiveCompletion([],2.1,visible),false);
+});
+
+test('mission milestone lease remains local, finite, and preserves a witnessed phase',()=>{
+ assert.equal(renewObjectivePressure(undefined,1,0,true),undefined);
+ const threatened=renewObjectivePressure(undefined,10,5,false,'protect-assignment');
+ assert.deepEqual(threatened,{phase:'objective-threatened',until:15});
+ const secured=renewObjectivePressure(threatened,11,9,true,'protect-assignment');
+ assert.deepEqual(secured,{phase:'objective-secured',until:20});
+ assert.equal(renewObjectivePressure(secured,12,5,false),secured);
+ assert.equal(objectivePressurePhase(secured,20),'routine');
+ assert.equal(renewObjectivePressure(secured,21,5,false).phase,'objective-threatened');
+ assert.equal(renewObjectivePressure(undefined,10,5,false,'survive').until,13.75);
 });

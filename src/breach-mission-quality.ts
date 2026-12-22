@@ -31,7 +31,7 @@ export function assessMissionFilm(frames:readonly ReplayFrame[],
  if(pacing.objectiveAt!==null&&pacing.extractionAt!==null&&
   pacing.extractionAt<pacing.objectiveAt)
    issues.push('extraction before objective');
- if(frames.some(f=>f.mission==='done')&&pacing.extractionAt===null)
+ if(frames.some(f=>f.mission==='done')&&pacing.closeoutAt===null)
   issues.push('completed mission without extraction event');
  return {...pacing,duration,frameCount:frames.length,
   eventCount:events.length,issues:[...new Set(issues)]};
@@ -58,6 +58,6 @@ export function summarizeMissionSamples(samples:readonly MissionSampleObservatio
   allRoomOverexposure:samples.reduce((n,s)=>n+(s.rawOverexposedRooms??s.overexposedRooms),0),
   observedContacts:samples.filter(s=>s.film.firstContactAt!==null).length,
   observedShots:samples.filter(s=>s.film.firstShotAt!==null).length,
-  completed:samples.filter(s=>s.film.extractionAt!==null).length,
+  completed:samples.filter(s=>s.film.closeoutKind==='extraction'||s.film.closeoutKind==='handover').length,
   replayIssues:samples.reduce((n,s)=>n+s.film.issues.length,0)};
 }

@@ -663,8 +663,12 @@ function openEntryMapPicker():void{
     zoom=1;panX=panY=0;layout();
   }
   entryMapPicker.open();
+  stage?.setEntryPreview(entryMapPicker.active);
+  wakeTacticalRuntime();
 }
 function closeEntryMapPicker(confirmed:boolean):void{
+  stage?.setEntryPreview(false);
+  wakeTacticalRuntime();
   const saved=priorEntryCamera;priorEntryCamera=null;
   if(saved){
     cameraMode(saved.mode);
@@ -1028,10 +1032,11 @@ function render(dt=0):void{
  overlayFrame.run(()=>renderBreachTacticalWorldFrame({
   stage,viewMode,draw,dpr,cssW,cssH,ox,oy,viewScale,state,replaying,
   replayAnalysis:replayDisplay.options.replayAnalysis,
-  photoClean:(photoMode?.active??false)||(photoMode?.replayClean??false),
+  photoClean:(photoMode?.active??false)||(photoMode?.replayClean??false)||(entryMapPicker?.active??false),
+  entryPreview:entryMapPicker?.active??false,
   world2D,fog2D,actor2D,route2D,replay2D,projected2D
  }));
- if(!replaying&&!photoMode?.active&&!photoMode?.replayClean){
+ if(!replaying&&!photoMode?.active&&!photoMode?.replayClean&&!entryMapPicker?.active){
   if(personFocusId&&!visibleTacticalPerson(state,personFocusId)){personFocusId=null;paletteController.invalidate();}
   drawTacticalPersonStatus(draw,state,worldToScreen,viewMode==='plan2d',dpr,personFocusId,selected);
   const targets=interactionTargets(state,selected,state.phase!=='planning');
@@ -1359,7 +1364,7 @@ replayHudController.bindLateInteractions();
  * the presentation owners release only their own graphics, UI and sound.
  */
 function releaseMissionPresentation():void{
-  entryMapPicker?.dismiss();priorEntryCamera=null;
+  entryMapPicker?.dismiss();stage?.setEntryPreview(false);priorEntryCamera=null;
   // Historical scene is retained across replay, never across mission resets.
   disposeAfterActionPresentation(ui.debrief);
   cancel2DCameraGlide();stage?.cancelFocusGlide();
@@ -1839,7 +1844,28 @@ entryMapPicker=createBreachEntryMapPicker({
   getSite:()=>state.site??null,
   getChoices:()=>missionController.deploymentChoices(state,replaying),
   getSelected:()=>missionController.entryId,
-  project:point=>worldToScreen(point,10),
+  project:point=>worldToScreen(point,0),
+  unproject:point=>stage&&viewMode!=='plan2d'?stage.screenToWorld(point.x,point.y):toWorld(point.x,point.y),
+  pan:(from,to)=>{
+    if(stage&&viewMode!=='plan2d')stage.panBetween(from.x,from.y,to.x,to.y);
+    else{panX+=to.x-from.x;panY+=to.y-from.y;layout();}
+    wakeTacticalRuntime();
+  },
+  zoom:(factor,anchor)=>{
+    if(stage&&viewMode!=='plan2d')stage.zoomAt(factor,anchor.x,anchor.y);
+    else{
+      const world=toWorld(anchor.x,anchor.y);
+      zoom=clamp(zoom*factor,.65,4.8);layout();
+      const projected=worldToScreen(world,0);
+      panX+=anchor.x-projected.x;panY+=anchor.y-projected.y;layout();
+    }
+    wakeTacticalRuntime();
+  },
+  fit:()=>{
+    if(stage&&viewMode!=='plan2d')stage.fitEntryMap();
+    else{zoom=1;panX=panY=0;layout();}
+    wakeTacticalRuntime();
+  },
   select:(id,placements)=>{
     if(!missionController.selectDeploymentById(state,replaying,id,placements))return false;
     recorder=missionController.recordInitial(state);

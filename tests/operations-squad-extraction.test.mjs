@@ -8,6 +8,7 @@ import {newOperationsCampaign,acceptContract,resolveOperation,standDownCampaignD
 import {applyCampaignRosterToSession} from '../src/breach-campaign-deployment.ts';
 import {ExecutionNoticeFeed} from '../src/ui/execution-feedback.ts';
 import {missionMilestoneForEvents} from '../src/breach-audio-event-cues.ts';
+import {summarizeMissionPacing} from '../src/breach-mission-pacing.ts';
 
 const tick=s=>stepSession(s,1/60);
 const setAt=(a,p)=>{a.p={...p};a.priorP={...p};};
@@ -36,6 +37,8 @@ test('intel handed off at the exit stays delivered if the courier goes back for 
  const s=active(),[courier,partner]=team(s);
  setAt(courier,s.scenario.extract);s.intelCarrierId=courier.id;
  tick(s);assert.equal(s.primaryIntelDelivered,true);assert.equal(s.phase,'running');
+ assert.ok(summarizeMissionPacing(s.battleEvents).objectiveDeliveredAt!==null);
+ assert.equal(summarizeMissionPacing(s.battleEvents).closeoutAt,null);
  setAt(courier,{x:s.scenario.extract.x-80,y:s.scenario.extract.y});
  setAt(partner,s.scenario.extract);courier.health=0;
  tick(s);assert.equal(s.phase,'running');
@@ -92,6 +95,8 @@ test('a delivered captive transfers to support before the rest of the squad come
  assert.equal(s.phase,'running');
  assert.deepEqual(s.extractedSuspects.map(a=>a.id),[captive.id]);
  assert.equal(s.operators.includes(captive),false);
+ assert.ok(summarizeMissionPacing(s.battleEvents).objectiveDeliveredAt!==null);
+ assert.equal(summarizeMissionPacing(s.battleEvents).closeoutAt,null);
  setAt(partner,{x:s.scenario.extract.x+15,y:s.scenario.extract.y});tick(s);
  assert.equal(s.phase,'won');
  assert.equal(debrief(s).interventionCounts.suspectsExtracted,1);
@@ -130,6 +135,9 @@ test('recovering a missing veteran records custody, then waits for the rest of t
  assert.equal(s.phase,'running');
  assert.equal(s.civilians.includes(patient),false);
  assert.equal(s.missingRecoveryHandoff.operatorId,'veteran-42');
+ assert.ok(s.events.includes('RESCUE PERSON EXTRACTED — ACCOUNT FOR SQUAD'));
+ assert.ok(summarizeMissionPacing(s.battleEvents).objectiveDeliveredAt!==null);
+ assert.equal(summarizeMissionPacing(s.battleEvents).closeoutAt,null);
  setAt(partner,{x:s.scenario.extract.x+17,y:s.scenario.extract.y});tick(s);
  assert.equal(s.phase,'won');
  assert.deepEqual(debrief(s).missingPersonRecovery,{operatorId:'veteran-42',carrierId:carrier.id});

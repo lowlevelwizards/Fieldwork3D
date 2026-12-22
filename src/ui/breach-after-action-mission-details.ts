@@ -94,6 +94,8 @@ export function renderStructuredMissionDetails(input:{
  if(stats.interventionCounts){
   const counts=stats.interventionCounts;
   root.append(section('INTERVENTIONS & RECOVERY',[
+   ['SUSPECTS DECEASED',String(stats.suspectCloseout.deceased)],
+   ['SUSPECTS INCAPACITATED',String(stats.suspectCloseout.incapacitated)],
    ['WEAPONS SECURED',String(counts.weaponsSecured)],
    ['SUSPECTS RESTRAINED',String(counts.suspectsRestrained)],
    ['SUSPECTS EXTRACTED',String(counts.suspectsExtracted)],
@@ -145,10 +147,10 @@ export function renderStructuredMissionDetails(input:{
   const ledger=make('dl','fw-v5-score-ledger');
   for(const component of stats.scoreComponents){
    const row=make('div','fw-v5-score-line');
-   const capped=component.label==='SCORE LIMIT'&&component.amount<0;
-   row.append(make('dt','',capped?'SCORE CAPPED AT 100':component.label),
+   const capped=component.label==='OUTCOME LIMIT'||component.label==='SCORE FLOOR'||component.label==='SCORE LIMIT';
+   row.append(make('dt','',component.label==='SCORE LIMIT'&&component.amount<0?'SCORE CAPPED AT 100':component.label),
      make('dd','',capped?
-       String(100-component.amount)+' → 100':
+       String(stats.score-component.amount)+' → '+stats.score:
        (component.amount>0?'+':'')+component.amount));
    ledger.append(row);
   }
@@ -157,7 +159,7 @@ export function renderStructuredMissionDetails(input:{
     make('dd','',String(stats.score)+' · '+stats.grade));
   ledger.append(total);breakdown.append(ledger);
   breakdown.append(make('p','fw-v5-mission-note',
-    'Accuracy and pauses are recorded statistics, not scoring modifiers.'));
+    'Suspect deaths, accuracy, elapsed time and pauses are informational, not bonus objectives. Optional accomplishments are capped at +10 points; no penalty for an undiscovered optional opportunity.'));
   root.append(breakdown);
  }
  if(incident){
@@ -210,13 +212,17 @@ export function renderStructuredMissionDetails(input:{
      timelineTime(pace.firstContactAt)],
    ['FIRST GUNFIRE',pace.firstShotAt===null?'—':
      timelineTime(pace.firstShotAt)],
-   ['OBSERVED OBJECTIVE',pace.objectiveAt===null?'—':
+   ['OBJECTIVE LOCATED / SECURED',pace.objectiveAt===null?'—':
      timelineTime(pace.objectiveAt)],
-   stats.handoverCompleted?['RECORDED HANDOVER',timelineTime(stats.time)]:
-    ['RECORDED EXTRACTION',pace.extractionAt===null?'—':timelineTime(pace.extractionAt)],
+   ...(pace.objectiveDeliveredAt===null?[]:[['OBJECTIVE DELIVERED',
+     timelineTime(pace.objectiveDeliveredAt)] as [string,string]]),
+   [pace.closeoutKind==='handover'?'HANDOVER':pace.closeoutKind==='withdrawal'?'WITHDRAWAL':'EXTRACTION COMPLETE',
+    pace.closeoutAt===null?'—':timelineTime(pace.closeoutAt)],
    ['CONTACT → OBJECTIVE',metric(pace.contactToObjective,'s')],
-   stats.handoverCompleted?['OBJECTIVE → HANDOVER',metric(pace.objectiveAt===null?null:Math.max(0,stats.time-pace.objectiveAt),'s')]:
-    ['OBJECTIVE → EXIT',metric(pace.objectiveToExtraction,'s')]
+   ['OBJECTIVE → CLOSEOUT',metric(pace.objectiveAt===null||pace.closeoutAt===null?
+    null:Math.max(0,pace.closeoutAt-pace.objectiveAt),'s')],
+   ['GUNFIRE AFTER OBJECTIVE',pace.postObjectiveShotEvents===null?'—':
+    pace.postObjectiveShotEvents?'RECORDED':'NONE RECORDED']
  ]));
  // Final observed mission outcome is separate from the force/harm review.
  // SECURED WITHOUT RESTRAINT, physically restrained and actively escorted

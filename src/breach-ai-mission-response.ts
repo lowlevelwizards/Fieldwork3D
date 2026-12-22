@@ -74,6 +74,30 @@ export function objectiveAttentionSeconds(f:{
  if(!f.credibleEvidence||f.distanceToPost>140||f.distanceOfEvidenceToPost>140)return 0;
  return f.witnessedCompletion?9:5;
 }
+/** Per-character mission pacing state derived solely from already accepted
+ * game observations. A witnessed milestone is not overwritten by another
+ * ordinary cue; an expired lease returns to ordinary behavior. This is not
+ * a second NPC job owner and never grants a target or action. */
+export type ObjectivePressureLease={
+ phase:'objective-threatened'|'objective-secured';until:number;
+};
+export function renewObjectivePressure(
+ previous:ObjectivePressureLease|undefined,now:number,
+ seconds:number,witnessedCompletion:boolean,motivation?:AiMotivation
+):ObjectivePressureLease|undefined{
+ if(seconds<=0)return previous;
+ const active=previous&&previous.until>now?previous:undefined;
+ const phase=witnessedCompletion||active?.phase==='objective-secured'?
+  'objective-secured':'objective-threatened';
+ // Individual dispositions vary how long a fictional character remains
+ // interested in a milestone. Existing action ownership is untouched.
+ const duration=seconds*(motivation==='survive'||motivation==='avoid-capture'?.75:1);
+ const until=Math.max(active?.until??now,now+duration);
+ return active?.phase===phase&&active.until===until?active:{phase,until};
+}
+export function objectivePressurePhase(lease:ObjectivePressureLease|undefined,now:number){
+ return lease&&lease.until>now?lease.phase:'routine';
+}
 export function objectiveInspectionDwell(seconds:number,now:number,until?:number):number{
  // Slightly more purposeful pacing only at the next natural job checkpoint.
  // No accelerated acquisition, new routing, or interrupted existing action.

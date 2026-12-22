@@ -470,7 +470,7 @@ export function createShotResolver(ports:ShotResolverPorts){
       target.name+' '+(severity===0?'ARMOR STOPPED HIT':
         injuryOf(target.injuryStage).toUpperCase()),
       {...(severity>0?{audioAction:healthAfter<=0?'collapse' as const:target.injuryStage>=2?'heavy-injury' as const:'injury' as const}:{}),
-       ...(s.manualCloseout&&a.side==='blue'&&target.side==='red'&&severity>0&&target.restrained===true?
+       ...(a.side==='blue'&&target.side==='red'&&severity>0&&target.restrained===true?
        {targetId:target.id,contributorId:a.id,conductImpact:{shotId,restrainedSuspect:true}}:{})});
     a.hits++;
     if(range>weapon.optimalRange)a.longHits++;

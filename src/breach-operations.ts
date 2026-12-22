@@ -54,9 +54,13 @@ export const BRIEFS:Record<OperationKind,OperationBrief>={
 };
 export const operationBrief=(kind:OperationKind)=>BRIEFS[kind];
 export type OperationAssessment={
-  assessmentVersion?:2; performanceProfile?:'detachment'; woundedOperators?:number; civilianTotal?:number; civilianProtected?:number;
+  assessmentVersion?:2|3; performanceProfile?:'detachment'; woundedOperators?:number; civilianTotal?:number; civilianProtected?:number;
   surrenderedTotal?:number; unsecuredSurrenders?:number; evidenceAvailable?:number; weaponsAvailable?:number;
   restrainedSuspectImpacts?:number; careEpisodes?:number; promptCareEpisodes?:number;
+  /** v3 terminal facts, disjoint squad states and unique optional outcomes. */
+  lightlyWounded?:number; heavilyWounded?:number; unrecoveredCasualties?:number; deceasedOperators?:number; missingOperators?:number;
+  optionalSuspectsRestrained?:number; optionalSuspectsExtracted?:number; optionalCiviliansRecovered?:number;
+  rescuedPersonCondition?:'healthy'|'injured'|'incapacitated'|'deceased';
   outcome:'success'|'failure';kind:OperationKind;elapsed:number;
   disposition?:import('./breach-operation-outcomes.ts').OperationDisposition;
   evacuatedCasualties?:number;
@@ -81,6 +85,7 @@ export function assessOperation(data:OperationAssessment):OperationScoreSummary;
 export function assessOperation(data:OperationAssessment,
  explain:true):OperationScoreSummary&{scoreComponents:readonly OperationScoreComponent[]};
 export function assessOperation(data:OperationAssessment,explain=false){
+ if(data.assessmentVersion===3)return assessOperationV3(data,explain);
  if(data.assessmentVersion===2)return assessOperationV2(data,explain);
  const accuracy=data.shots?
   Math.round(data.hits/data.shots*100):0;
@@ -214,4 +219,84 @@ function assessOperationV2(d:OperationAssessment,explain:boolean){
  const grade=operationGrade(score);
  const summary={grade,score,accuracy:d.shots?Math.round(d.hits/d.shots*100):0,survived:Math.max(0,d.teamSize-d.casualties)};
  return explain?{...summary,scoreComponents}:summary;
+}
+
+/** v3 terminal ledger: the same event has the same value on every map and
+ * in each mode. Nothing is awarded for firing, deaths, elapsed time, repeatedly
+ * manipulating a person/item, or deliberately incurring an injury. Optional
+ * opportunities never become requirements on missions without them. */
+function assessOperationV3(d:OperationAssessment,explain:boolean){
+ const n=(v:number|undefined)=>Math.max(0,Math.floor(v??0));
+ const components:OperationScoreComponent[]=[];
+ const add=(label:string,amount:number,always=false)=>{if(amount||always)components.push({label,amount});};
+ const success=d.outcome==='success'&&d.objective;
+ const withdrawn=d.outcome==='failure'&&d.disposition==='withdrawn';
+ const clinical=d.kind==='capture'?d.captureOutcome:undefined;
+ const rescue=d.kind==='rescue'?d.rescuedPersonCondition:undefined;
+ const squadLost=n(d.deceasedOperators),missing=n(d.missingOperators);
+ const recoveredDown=Math.min(n(d.casualties),n(d.evacuatedCasualties));
+ const light=n(d.lightlyWounded??d.woundedOperators),heavy=n(d.heavilyWounded);
+ const unrecovered=n(d.unrecoveredCasualties);
+ add(clinical==='critical'?'MISSION RESOLUTION · CAPTIVE CRITICAL':
+   clinical==='stabilized'?'MISSION RESOLUTION · CAPTIVE STABILIZED':
+   clinical==='deceased'?'MISSION RESOLUTION · CAPTIVE DECEASED':
+   success?'MISSION COMPLETED':d.objective?'OBJECTIVE SECURED · OPERATION INCOMPLETE':
+   withdrawn?'ORGANIZED WITHDRAWAL':'OBJECTIVE INCOMPLETE',
+   success?55:d.objective?30:withdrawn?20:0,true);
+ add('SQUAD WELFARE',23,true);
+ add('CIVILIAN SAFETY & CONDUCT',12,true);
+ // One disposition per operator; treatment/evacuation mitigates the loss
+ // rather than awarding extra points for having a casualty.
+ add('NEW LIGHT WOUNDS ('+light+')',-3*light);
+ add('NEW HEAVY WOUNDS ('+heavy+')',-6*heavy);
+ add('CASUALTIES RECOVERED ('+recoveredDown+')',-8*recoveredDown);
+ add('OPERATORS LEFT BEHIND ('+missing+')',-18*missing);
+ add('UNRECOVERED CASUALTIES ('+unrecovered+')',-18*unrecovered);
+ add('OPERATORS DECEASED ('+squadLost+')',-24*squadLost);
+ // Terminal medical condition is part of the primary objective, not a
+ // separate reward for restraining or dragging the designated target.
+ if(success&&clinical==='critical')add('CAPTIVE IN CRITICAL CONDITION',-12);
+ if(success&&clinical==='deceased')add('CAPTIVE DECEASED',-36);
+ if(success&&rescue==='injured')add('RESCUE PERSON INJURED',-5);
+ if(success&&rescue==='incapacitated')add('RESCUE PERSON INCAPACITATED',-12);
+ if(success&&rescue==='deceased')add('RESCUE PERSON DECEASED',-36);
+ const injured=n(d.civilianPlayerInjured??d.civilianInjured),down=n(d.civilianPlayerDown??d.civilianDown);
+ add('SQUAD-ATTRIBUTED CIVILIAN INJURY ('+injured+')',-12*injured);
+ add('SQUAD-ATTRIBUTED CIVILIAN INCAPACITATION ('+down+')',-35*down);
+ const near=n(d.civilianNearMisses),restrained=n(d.restrainedSuspectImpacts);
+ add('CIVILIAN EXPOSURE ('+near+')',-Math.min(5,near));
+ add('RESTRAINED PERSON HARM ('+restrained+')',-40*restrained);
+ const unsecured=n(d.unsecuredSurrenders),unresolved=n(d.handoverUnresolvedThreats),careDeaths=n(d.untreatedHandoverDeaths);
+ // In a mission with physical extraction, a voluntary withdrawal or
+ // resolved primary must not require every incidental suspect to be found.
+ if(d.handover)add('UNSECURED SURRENDERS ('+unsecured+')',-Math.min(9,3*unsecured));
+ add('INCOMPLETE SCENE SECURITY ('+unresolved+')',-Math.min(30,10*unresolved));
+ add('DEATHS BEFORE SUPPORT CARE ('+careDeaths+')',-Math.min(24,12*careDeaths));
+ let bonus=0;
+ const commend=(label:string,points:number)=>{
+   const amount=Math.min(10-bonus,points);bonus+=amount;add(label,amount);
+ };
+ const intel=n(d.recoveredIntel),weapons=n(d.weaponsSecured);
+ const custody=n(d.optionalSuspectsRestrained),transport=n(d.optionalSuspectsExtracted);
+ const civilians=n(d.optionalCiviliansRecovered);
+ // Distinct terminal outcomes only, with per-category and shared limits.
+ // Incidental custody already excludes the primary capture/rescue target.
+ commend('OPTIONAL INTELLIGENCE RECOVERED ('+intel+')',Math.min(6,3*intel));
+ commend('WEAPONS SECURED ('+weapons+')',Math.min(2,weapons));
+ commend('OPTIONAL SUSPECTS RESTRAINED ('+custody+')',Math.min(3,custody));
+ commend('OPTIONAL SUSPECTS EXTRACTED ('+transport+')',Math.min(4,2*transport));
+ commend('ADDITIONAL CIVILIANS RECOVERED ('+civilians+')',Math.min(3,2*civilians));
+ const raw=components.reduce((sum,c)=>sum+c.amount,0);
+ let ceiling=!success?withdrawn?69:54:100;
+ if(light||heavy||recoveredDown||injured||near||unsecured||unresolved)ceiling=Math.min(ceiling,96);
+ if(recoveredDown||clinical==='critical'||rescue==='incapacitated'||unresolved)ceiling=Math.min(ceiling,89);
+ if(missing||unrecovered||squadLost)ceiling=Math.min(ceiling,79);
+ if(d.casualties>=Math.max(1,d.teamSize)/2)ceiling=Math.min(ceiling,69);
+ if(down||restrained||clinical==='deceased'||rescue==='deceased')ceiling=Math.min(ceiling,54);
+ const score=Math.max(0,Math.min(ceiling,raw));
+ if(score!==raw)add(raw<0?'SCORE FLOOR':'OUTCOME LIMIT',score-raw);
+ const summary={grade:operationGrade(score),score,
+   accuracy:d.shots?Math.round(d.hits/d.shots*100):0,
+   survived:Math.max(0,d.teamSize-d.casualties)};
+ return explain?{...summary,scoreComponents:components}:summary;
 }
