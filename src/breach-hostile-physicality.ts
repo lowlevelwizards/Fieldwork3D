@@ -39,6 +39,14 @@ export function hostilePhysicalityAt(a:Hostile,now:number):HostilePhysicality{
  const headPitch=clamp((guarding?clamp((a.suppression-.20)*.26,0,.20):0)+communication,0,.24);
  const age=now-a.lastNoiseAt;
  const point=a.heard;
+ // A quiet orient response records its heard estimate but does not stamp
+ // actionable noise time. The short-lived suspicious state already owns
+ // the lifetime of this glance, including during replay.
+ if(a.alert==='suspicious'&&investigating&&a.lastNoiseAt<0&&point&&
+    Number.isFinite(point.x)&&Number.isFinite(point.y)){
+  const relative=wrap(Math.atan2(point.y-a.p.y,point.x-a.p.x)-a.heading);
+  return {headYaw:clamp(relative,-.23,.23)*.65,headPitch,investigating,guarding};
+ }
  if(!point||a.lastNoiseAt<0||!Number.isFinite(age)||age<0||
     age>5||!Number.isFinite(point.x)||!Number.isFinite(point.y))
   return {headYaw:0,headPitch,investigating:false,guarding};
