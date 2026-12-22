@@ -9,6 +9,7 @@ import {createCareerSupply} from './ui/campaign/supply.ts';
 import {createCampaignWorkspaceRegistry,recordCampaignMeasure,campaignPerfEnabled,type CampaignWorkspaceId} from './ui/campaign/workspace-lifecycle.ts';
 import {campaignNavIcon} from './ui/campaign/section-switcher.ts';
 import {committedCampaignOrder} from './ui/campaign/committed-order.ts';
+import {latestCommandUnlocks,openCommandUnlock} from './ui/campaign/command-unlocks.ts';
 import {createCareerWorkspace} from './ui/campaign/career.ts';
 import {openOperationReport,createOrganizationRecords,type OperationRecordState} from './ui/campaign/career-records.ts';
 import {createCaseIntelligence} from './ui/campaign/case-intelligence.ts';
@@ -196,6 +197,7 @@ export class CampaignScreen{
  private armoryOperatorId:string|null=null;
  private homeTab:CampaignWorkspaceId='overview';
  private homeNavigate:((tab:CampaignWorkspaceId)=>void)|null=null;
+ reviewCommandUnlock:((id:string)=>void)|null=null;
  private selectedSquadOperatorId:string|null=null;
  private selectedCaseId:string|null=null;
  private readonly workspaceScroll=new Map<string,{root:number;grid:number}>();
@@ -283,7 +285,7 @@ export class CampaignScreen{
   initialPane:'main'|'new'='main',
   savedCampaigns:Partial<Record<CampaignSlot,CampaignState|null>>={}){
   this.lastEntry={legacy:hasSave,sandbox:sandboxHasSave,dispatch:dispatchHasSave,active,saves:savedCampaigns};
-  this.armoryOperatorId=null;this.homeNavigate=null;this.disposeGallery();this.disposePreview();
+  this.armoryOperatorId=null;this.homeNavigate=null;this.reviewCommandUnlock=null;this.disposeGallery();this.disposePreview();
   this.root.hidden=false;this.root.replaceChildren();
   const slots:[
    CampaignSlot,string,boolean,()=>void
@@ -698,7 +700,7 @@ export class CampaignScreen{
   const dispatchHQ=isDispatchPilot(c);
   const accepted=sharedCareerNavigation?committedCampaignOrder(c):c.contracts.find(k=>k.id===c.activeContractId);
   const validOperators=c.operators.filter(p=>p.status!=='retired'&&p.status!=='lost');
-  let selectOperator=(id:string)=>{this.selectedSquadOperatorId=id;};
+  let selectOperator=(id:string,_focus?:QuickKitFocus)=>{this.selectedSquadOperatorId=id;};
   let careerView:ReturnType<typeof createCareerWorkspace>|null=null;
   const openCareerRecord=(id:string)=>{
    if(sharedCareerNavigation){
@@ -1938,7 +1940,7 @@ export class CampaignScreen{
    recruit:()=>openDepartmentRoute('personnel','recruitment'),
    rewards:()=>openDepartmentRoute('logistics','weapon-procurement'),
    supply:()=>activateTab('logistics'),cases:()=>activateTab('contracts'),
-   resume:this.handlers.resumeContract,
+   resume:this.handlers.resumeContract,reviewUnlock:id=>this.reviewCommandUnlock?.(id),
    career:()=>{this.careerWorkspace='progression';activateTab('chronicle');this.root.querySelector<HTMLButtonElement>('#career-workspace-progression-tab')?.click();},
    record:openCareerRecord,
   };
@@ -2118,6 +2120,16 @@ export class CampaignScreen{
    if(entry&&route==='recruitment'&&entry.classList.contains('cxr-touch-recruit'))entry.scrollIntoView({block:'start'});
   }
   this.homeNavigate=activateTab;
+  this.reviewCommandUnlock=id=>{
+   if(this.root.hidden||c.activeContractId)return;
+   const reward=latestCommandUnlocks(c,true).find(r=>r.id===id);
+   if(!reward)return;
+   openCommandUnlock(this.root,c,reward,{
+    carryMode:this.handlers.carryMode,
+    quick:(operator,focus)=>{activateTab('personnel');selectOperator(operator,focus);},
+    supply:()=>activateTab('logistics'),studio:this.handlers.openStudio
+   });
+  };
   if(!priorNav)nav.addEventListener('keydown',event=>{
    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
    const tabs=Array.from(nav.querySelectorAll<HTMLButtonElement>('.campaign-tab'));

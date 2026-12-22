@@ -921,7 +921,8 @@ function updateHud(){
       stage&&viewMode!=='plan2d'?
         stage.captureAfterActionSquad(identities,statuses):new Map(),
     incident:!replaying?readDispatchIncident():null,
-    operationsLogged:operationHistory().length
+    operationsLogged:operationHistory().length,
+    reviewCommandUnlock:id=>{if(returnAfterCampaignMission())campaignScreen.reviewCommandUnlock?.(id);}
   });
   updateContext();
   if(appFlow.mode==='training'){

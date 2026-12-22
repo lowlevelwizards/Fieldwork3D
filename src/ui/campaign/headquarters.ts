@@ -1,5 +1,6 @@
+import {commandUnlockPurpose,latestCommandUnlocks} from './command-unlocks.ts';
 import {operationsForce} from '../../operations-campaign-profile.ts';
-import {commandRewardChanges,commandRewardRequirement,startCommandCatalog} from '../../operations-command-rewards.ts';
+import {commandRewardRequirement,startCommandCatalog} from '../../operations-command-rewards.ts';
 import {campaignDutyPolicy,personnelReadiness} from '../../campaign-personnel-readiness.ts';
 import {committedCampaignOrder,createCommittedOrder} from './committed-order.ts';
 import {commandProgress} from '../../career-command-policy.ts';
@@ -18,7 +19,7 @@ import {campaignNavIcon} from './section-switcher.ts';
 
 export type HeadquartersActions=HeadquartersDetailActions&{
  team:()=>void;recruit:()=>void;supply:()=>void;cases:()=>void;career:()=>void;
- resume:()=>void;recoveryBreak?:()=>void;
+ resume:()=>void;recoveryBreak?:()=>void;reviewUnlock?:(id:string)=>void;
 };
 function createHeadquartersLayout(){
  const root=node('section','campaign-section campaign-overview cxr-hq');
@@ -50,16 +51,18 @@ function teamReadiness(c:CampaignState){
  }
  return {counts,label:c.squadIds.length?[counts.fit+' ready',counts.restricted?counts.restricted+' restricted':'',counts.unavailable?counts.unavailable+' unavailable':''].filter(Boolean).join(' · '):'No operators assigned'};
 }
-function createNextCommandUnlock(c:CampaignState,open:()=>void){
+function createNextCommandUnlock(c:CampaignState,open:()=>void,review?:(id:string)=>void){
  const force=operationsForce(c);if(!c.command||!force)return null;
  const p=commandProgress(c.command,operationsSuccessful(c)),next=commandRewardRequirement(c.command.catalog??startCommandCatalog(force,c.command.tier));
- const latest=c.history.at(-1)?.commandReceipt;
  const panel=node('section','cxr-hq-progress cxr-next-unlock');
  panel.append(node('div','cxr-hq-kicker',next?'Next unlock':'Progression'),
   node('h2','cxr-unlock-title',next?.label??'All equipment authorized'));
- const earned=latest?commandRewardChanges(latest.before.catalog,latest.after.catalog):[];
- if(earned.length)panel.append(node('p','campaign-note','New authorization: '+earned.map(r=>r.label).join(' · ')));
+ for(const reward of latestCommandUnlocks(c,true)){
+  const label='Recently unlocked: '+reward.label;
+  panel.append(review?button(label,()=>review(reward.id),'cxr-hq-text-action'):node('p','campaign-note',label));
+ }
  if(next){
+  panel.append(node('p','cxr-hq-description',commandUnlockPurpose(next)));
   const missing=[
    p.merit<next.merit?next.merit-p.merit+' Merit':'',
    p.successful<next.successful?next.successful-p.successful+' successful '+(next.successful-p.successful===1?'operation':'operations'):'',
@@ -100,7 +103,7 @@ export function createOperationsHeadquarters(c:CampaignState,actions:Headquarter
   const supply=row('Supply needs attention',reserves.map(x=>x.id==='ammo'?'Low ammunition':'No medical reserve').join(' · '),actions.supply,'logistics');
   supply.dataset.state='attention';links.append(supply);
  }
- const command=createNextCommandUnlock(c,actions.career);
+ const command=createNextCommandUnlock(c,actions.career,actions.reviewUnlock);
  if(command)support.append(command);
  root.append(accepted?createCommittedOrder(c,accepted,actions.resume):primary,links,support);return root;
 }

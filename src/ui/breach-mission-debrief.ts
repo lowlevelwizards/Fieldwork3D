@@ -15,6 +15,8 @@ import type * as THREE from 'three';
 import {renderAfterActionWorkspace} from './breach-after-action-controller.ts';
 import {buildAfterActionInventoryCloseout}
  from '../breach-after-action-inventory.ts';
+import {commandUnlockPurpose,latestCommandUnlocks} from './campaign/command-unlocks.ts';
+import {uiButton as button,uiNode as node} from './dom-elements.ts';
 import {renderStructuredMissionDetails} from './breach-after-action-mission-details.ts';
 type DebriefUi={
  debriefIntelBlock:HTMLElement;debriefIntelText:HTMLElement;
@@ -24,13 +26,13 @@ type DebriefUi={
 };
 const rendered=new WeakMap<HTMLElement,{
  recorder:MissionRecorder;phase:Session['phase'];operationsLogged:number;
- historyLength:number;campaignMode:string;incidentKey:string
+ receiptKey:string;campaignMode:string;incidentKey:string
 }>();
 export function renderMissionDebrief(input:{
  ui:DebriefUi;state:Session;brief:{name:string};
  recorder:MissionRecorder;campaign:CampaignState|null;
  campaignMode:CampaignMode;incident?:DispatchIncidentContext|null;
- operationsLogged:number;
+ operationsLogged:number;reviewCommandUnlock?:(id:string)=>void;
  captureAfterActionModels?:(identities:readonly ReplayActorIdentity[],statuses?:ReadonlyMap<string,DebriefPortraitStatus>)=>ReadonlyMap<string,THREE.Group>;
 }):void{
  const {ui,state,brief,recorder,campaign,campaignMode,operationsLogged,incident}=input;
@@ -38,14 +40,14 @@ export function renderMissionDebrief(input:{
  const root=ui.debriefStats.closest<HTMLElement>('.debrief');
  if(root){
    const previous=rendered.get(root);
-   const historyLength=campaign?.history.length??0;
+   const receiptKey=(campaign?.activeContractId?'active:':'settled:')+(campaign?.history.at(-1)?.id??'');
    if(previous&&previous.recorder===recorder&&previous.phase===state.phase&&
      previous.operationsLogged===operationsLogged&&
-     previous.historyLength===historyLength&&previous.campaignMode===campaignMode&&
+     previous.receiptKey===receiptKey&&previous.campaignMode===campaignMode&&
      previous.incidentKey===incidentKey)
      return;
    rendered.set(root,{recorder,phase:state.phase,operationsLogged,
-     historyLength,campaignMode,incidentKey});
+     receiptKey,campaignMode,incidentKey});
  }
 
     ui.debriefIntelBlock.hidden=!state.operationDossier;
@@ -89,6 +91,18 @@ export function renderMissionDebrief(input:{
         ...(stats.optionalIntel.total?
           [stats.optionalIntel.recovered+' / '+stats.optionalIntel.total+' INTEL RECOVERED']:[])
       ].join(' · ');
+    }
+    if(note){
+      if(note.nextElementSibling?.classList.contains('fw-debrief-unlocked'))note.nextElementSibling.remove();
+      const rewards=campaignMode==='mission'&&campaign&&!campaign.activeContractId?latestCommandUnlocks(campaign):[];
+      if(rewards.length){
+       const panel=node('div','fw-debrief-unlocked');
+       for(const reward of rewards){
+        panel.append(node('strong','','Unlocked: '+reward.label),node('p','',commandUnlockPurpose(reward)));
+        if(input.reviewCommandUnlock)panel.append(button('Review '+reward.label+' in HQ',()=>input.reviewCommandUnlock?.(reward.id)));
+       }
+       note.after(panel);
+      }
     }
     // Keep the historical binding for older tools but retire the enormous
     // text dump; the user-visible report is now structured and interactive.
