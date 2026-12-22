@@ -178,3 +178,14 @@ test('P1.5d CSV includes every quarter-second bucket and measured causes',()=>{
  assert.equal(csv.trim().split('\n').length,3);
  assert.match(csv,/61,25,31,31/);
 });
+
+
+test('CSV preserves subphase detail without shifting later fog counters',()=>{
+ const h=new PerformanceTimeline();
+ h.add(sample(1200,60,{previousHotSim:'actor [motion 1, pose "2"]',
+  fogTextureUpdateRequests:5,fogTextureSubmittedUploads:4,
+  fogTextureSubmittedBytesEstimate:320}));
+ const csv=h.bucketCSV();
+ assert.match(csv,/"actor \[motion 1, pose ""2""\]"/);
+ assert.match(csv,/,5,4,320$/);
+});

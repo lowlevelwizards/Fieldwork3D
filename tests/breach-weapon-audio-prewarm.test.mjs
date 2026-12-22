@@ -5,7 +5,7 @@ import {newSession} from '../src/breach-game.ts';
 import {MissionRecorder} from '../src/breach-replay.ts';
 import {defaultSoundPack} from '../src/sound-catalog.ts';
 import {withFieldworkLiveMix} from '../src/breach-live-sound-pack.ts';
-import {createWeaponAudioPrewarm,MAX_WEAPON_PREWARM_CUES,weaponWarmTasks}
+import {createWeaponAudioPrewarm,MAX_WEAPON_PREWARM_CUES,MAX_AUDIO_PREWARM_CUES,COMMON_AUDIO_PREWARM_IDS,weaponWarmTasks}
  from '../src/sound-weapon-prewarm.ts';
 import {playPackSound,renderPlaybackMaster} from '../src/sound-synth.ts';
 import {renderAcousticResponse} from '../src/sound-room-filter.ts';
@@ -30,8 +30,11 @@ test('planning starts a bounded job without unlocking audio or awaiting GO',()=>
  assert.equal(unlocks.length,0);
  assert.equal(workers.length,1);
  assert.equal(workers[0].messages[0].sampleRate,48_000);
- assert.ok(workers[0].messages[0].tasks.length<=MAX_WEAPON_PREWARM_CUES);
- assert.ok(workers[0].messages[0].tasks.every(task=>task.id.startsWith('weapons.')));
+ const ids=workers[0].messages[0].tasks.map(task=>task.id);
+ assert.ok(ids.length<=MAX_AUDIO_PREWARM_CUES);
+ assert.ok(ids.filter(id=>id.startsWith('weapons.')).length<=MAX_WEAPON_PREWARM_CUES);
+ assert.ok(COMMON_AUDIO_PREWARM_IDS.every(id=>ids.includes(id)));
+ assert.ok(ids.every(id=>id.startsWith('weapons.')||COMMON_AUDIO_PREWARM_IDS.includes(id)));
  audio.consumeLiveFrame(state,recorder,'rook');
  assert.equal(workers.length,1,'unchanged planning is not rescheduled');
  audio.unlock();
@@ -90,4 +93,29 @@ test('unavailable worker never prevents the existing playback fallback',()=>{
  prewarm.start(sounds(),['weapons.rifle'],32_000,true);
  prewarm.cancel();
  assert.equal(attempts,1);
+});
+
+
+test('common dry playback is reused across distinct room responses without changing samples',()=>{
+ const pack=sounds(),id='movement.boot',sampleRate=22_000;
+ const task=weaponWarmTasks(pack,[id],sampleRate,true)[0];
+ assert.ok(task);
+ const expected=renderPlaybackMaster(id,task.settings,sampleRate,task.tactile);
+ const ctx={state:'running',sampleRate,destination:{},
+  createBuffer(_channels,length){const a=new Float32Array(length);return {getChannelData:()=>a};},
+  createBufferSource:()=>({playbackRate:{},connect(){},start(){}}),
+  createGain:()=>({gain:{},connect(){}}),
+  createBiquadFilter:()=>({frequency:{},Q:{},gain:{},connect(){}})};
+ const room={key:'common-dry-first',space:'small',early:.03,wet:.2,tail:.2,
+  bass:.12,damping:.35,occlusion:.25};
+ let pcm;
+ playPackSound(ctx,id,{liveTactile:true,acoustics:room},pack);
+ const next={...room,key:'common-dry-second',occlusion:.4};
+ const sin=Math.sin;
+ try{
+  Math.sin=()=>{throw Error('repeated cue rebuilt its dry master');};
+  assert.equal(playPackSound(ctx,id,{liveTactile:true,acoustics:next,
+   onSource:source=>{pcm=source.buffer.getChannelData(0);}},pack),true);
+ }finally{Math.sin=sin;}
+ assert.deepEqual(pcm,renderAcousticResponse(expected,sampleRate,task.tactile?{...next,bass:next.bass*.52}:next));
 });

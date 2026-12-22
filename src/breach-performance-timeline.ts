@@ -325,7 +325,12 @@ export class PerformanceTimeline{
     p.fogComposeMs??'',p.fogTextureUpdateRequests??'',
     p.fogTextureSubmittedUploads??'',
     p.fogTextureSubmittedBytesEstimate??''];
-   lines.push(fields.join(','));
+   // Hot-phase descriptions contain comma-separated subphase detail. Quote
+   // CSV fields so the later renderer/fog counters remain in their columns.
+   lines.push(fields.map(value=>{
+    const field=String(value);
+    return /[",\r\n]/.test(field)?'"'+field.replace(/"/g,'""')+'"':field;
+   }).join(','));
   }
   return lines.join('\n');
  }

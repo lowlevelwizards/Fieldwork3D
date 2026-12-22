@@ -209,22 +209,30 @@ export type PlayOptions={level?:number;pan?:number;
  onSource?:(source:AudioBufferSourceNode)=>void;}
 const bufferCache=new WeakMap<AudioContext,Map<string,AudioBuffer>>();
 // A dry cue is deterministic across contexts with the same sample rate.
-const MAX_DRY_WEAPON_MASTERS=8;
+const MAX_DRY_MASTERS=16;
+const MAX_DRY_MASTER_CACHE_BYTES=3_145_728;
+let dryMasterBytes=0;
 export const MAX_DRY_WEAPON_BYTES=1_048_576;
-const dryWeaponMasters=new Map<string,Float32Array>();
+export const MAX_AUDIO_PREWARM_CUES=8;
+const dryPlaybackMasters=new Map<string,Float32Array>();
 export function dryWeaponMasterKey(id:string,settings:SoundSettings,
  sampleRate:number,tactile:boolean):string{
  return id+'|'+sampleRate+'|'+Object.values(settings).join(',')+
   '|body='+(tactile?'S4':'original');
 }
 export function hasDryWeaponMaster(key:string):boolean{
- return dryWeaponMasters.has(key);
+ return dryPlaybackMasters.has(key);
 }
 export function rememberDryWeaponMaster(key:string,samples:Float32Array):void{
- if(!samples.length||samples.byteLength>MAX_DRY_WEAPON_BYTES||dryWeaponMasters.has(key))return;
- if(dryWeaponMasters.size>=MAX_DRY_WEAPON_MASTERS)
-  dryWeaponMasters.delete(dryWeaponMasters.keys().next().value!);
- dryWeaponMasters.set(key,samples);
+ if(!samples.length||samples.byteLength>MAX_DRY_WEAPON_BYTES||dryPlaybackMasters.has(key))return;
+ while(dryPlaybackMasters.size>=MAX_DRY_MASTERS||
+       dryMasterBytes+samples.byteLength>MAX_DRY_MASTER_CACHE_BYTES){
+  const oldest=dryPlaybackMasters.keys().next().value;
+  if(oldest===undefined)break;
+  dryMasterBytes-=dryPlaybackMasters.get(oldest)!.byteLength;
+  dryPlaybackMasters.delete(oldest);
+ }
+ dryPlaybackMasters.set(key,samples);dryMasterBytes+=samples.byteLength;
 }
 export function usesTactileSound(id:string,liveTactile:boolean):boolean{
  return liveTactile&&tactileProfile(id)!==null;
@@ -236,11 +244,13 @@ export function renderPlaybackMaster(id:string,settings:SoundSettings,
 }
 function playbackMaster(ctx:AudioContext,id:string,settings:SoundSettings,
  tactile:boolean,acoustic:boolean,key:string):Float32Array{
- const weapon=id.startsWith('weapons.');
- const cached=weapon?dryWeaponMasters.get(key):undefined;
- if(cached)return cached;
+ const cached=dryPlaybackMasters.get(key);
+ if(cached){
+  // Keep frequently used short cues and authored masters across rooms.
+  dryPlaybackMasters.delete(key);dryPlaybackMasters.set(key,cached);return cached;
+ }
  const dry=renderPlaybackMaster(id,settings,ctx.sampleRate,tactile);
- if(weapon&&acoustic)rememberDryWeaponMaster(key,dry);
+ if(acoustic)rememberDryWeaponMaster(key,dry);
  return dry;
 }
 
@@ -267,6 +277,9 @@ export function playDesignedSound(ctx:AudioContext,id:string,
   buffer.getChannelData(0).set(pcm);
   if(cache.size>=64)cache.delete(cache.keys().next().value!);
   cache.set(key,buffer);
+ }else{
+  // Keep recurring cues in the existing per-context cache when rooms vary.
+  cache.delete(key);cache.set(key,buffer);
  }
  const variation=tactile?variationForSound(id,options.variationSeed??0):
   {rate:1,timbreDb:0,gain:1};
