@@ -195,7 +195,7 @@ export function createOperatorVisualKit(
   cloth,trousers,trim,dark);
  const fieldBlouses=createFieldBlousePrototypes(chest,arms,cloth,trim);
  const newUpper=createNewUpperGarments(chest,arms,cloth,trim);
- const casualShirts=createCasualShirts(chest,arms,cloth,trim,skin);
+ const casualShirts=createCasualShirts(chest,arms,cloth,trim);
  const fieldTrousers=createFieldTrouserPrototypes(legs,trousers,trim,
   newUpper.mountainLegCanvas,newUpper.mountainLegPanel,chest);
  // Retire the old shared cuboid jacket and light-shirt meshes altogether.
@@ -366,7 +366,6 @@ export function applyOperatorVisualKit(v:OperatorVisualKit,
   wardrobe?.sleeveState??'unrolled');
  updateNewUpperGarments(v.newUpper,looks.top,
   wardrobe?.sleeveState??'unrolled');
- v.baseTorso.visible=looks.top!=='tank-top';
  updateCasualShirts(v.casualShirts,looks.top,
   wardrobe?.sleeveState??'unrolled');
  // Deform the REAL compressible pocket meshes only while rig webbing is
