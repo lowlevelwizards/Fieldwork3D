@@ -585,6 +585,16 @@ export class CampaignScreen{
   const restoreGrid=wasInOperations?this.root.querySelector<HTMLElement>('.campaign-grid')?.scrollTop??0:0;
   const priorWorkspace=this.root.querySelector<HTMLElement>('.campaign-tab[aria-selected="true"]')?.id.slice('campaign-tab-'.length);
   if(wasInOperations&&priorWorkspace)this.workspaceScroll.set(priorWorkspace,{root:restoreScroll,grid:restoreGrid});
+  // The selected portrait and an open inspector are distinct. Preserve the
+  // actual open inspector only during a same-campaign Team refresh.
+  const priorInspector=wasInOperations&&priorWorkspace==='personnel'?
+   this.root.querySelector<HTMLElement>('#campaign-panel-personnel .cxr-team-inspector-host:not([hidden]) .cxr-team-inspector'):null;
+  const restoreInspector=priorInspector?.dataset.operatorId;
+  const detailScroll=new Map<string,number>();
+  if(wasInOperations)for(const detail of this.root.querySelectorAll<HTMLDetailsElement>('details[data-campaign-detail][open]')){
+   const body=detail.querySelector<HTMLElement>(':scope > dialog > .campaign-focused-body');
+   if(body)detailScroll.set(detail.dataset.campaignDetail??'',body.scrollTop);
+  }
   // Capture open, keyed disclosures before the DOM is replaced. This is UI
   // state only: supply, squad and treatment actions never mutate the save.
   const previousWorkspaceDetails=wasInOperations?
@@ -714,7 +724,7 @@ export class CampaignScreen{
   const buildPersonnel=()=>{
   if(sharedCareerTeam){
    const focus=pending?this.preparationKitFocus:undefined;this.preparationKitFocus=undefined;
-   const team=createCareerTeam(c,{handlers:this.handlers,selected:this.selectedSquadOperatorId,quickKit:pending?this.preparationKitOperatorId:null,quickKitFocus:focus,onSelect:id=>{this.selectedSquadOperatorId=id;if(id!==this.preparationKitOperatorId)this.preparationKitOperatorId=null;},paint:scope=>this.portraits.paint(scope??this.root,c),sections:this.operatorSections,openRecord:openCareerRecord,openLoadout:id=>{const legacy=()=>{this.armoryOperatorId=id;this.home(c);};if(!this.handlers.tryStudioEquipment?.(id,legacy))legacy();}});
+   const team=createCareerTeam(c,{handlers:this.handlers,selected:this.selectedSquadOperatorId,restoreInspector,quickKit:pending?this.preparationKitOperatorId:null,quickKitFocus:focus,onSelect:id=>{this.selectedSquadOperatorId=id;if(id!==this.preparationKitOperatorId)this.preparationKitOperatorId=null;},paint:scope=>this.portraits.paint(scope??this.root,c),sections:this.operatorSections,openRecord:openCareerRecord,openLoadout:id=>{const legacy=()=>{this.armoryOperatorId=id;this.home(c);};if(!this.handlers.tryStudioEquipment?.(id,legacy))legacy();}});
    selectOperator=team.select;return team.root;
   }
   const personnel=node('section','campaign-section');
@@ -2181,6 +2191,19 @@ export class CampaignScreen{
    if(previousWorkspaceDetails.has(detail.dataset.campaignDetail??'')){
     const visibleRoute=!detail.classList.contains('campaign-focused-entry')||!detail.closest('[hidden]');
     detail.open=visibleRoute&&openWorkspaceDetails.has(detail.dataset.campaignDetail??'');
+    const savedScroll=detailScroll.get(detail.dataset.campaignDetail??'');
+    if(detail.open&&savedScroll!==undefined){
+     // The native focused dialog opens on the asynchronous details toggle.
+     // Restore its body scroll and focus only after it becomes visible.
+     detail.addEventListener('toggle',()=>{
+      if(!detail.open)return;
+      const body=detail.querySelector<HTMLElement>(':scope > dialog[open] > .campaign-focused-body');
+      if(!body)return;
+      const control=focusedLabel&&Array.from(body.querySelectorAll<HTMLElement>('[aria-label]')).find(el=>el.getAttribute('aria-label')===focusedLabel&&!el.matches(':disabled'));
+      if(control)control.focus({preventScroll:true});
+      body.scrollTop=savedScroll;
+     },{once:true});
+    }
    }
   }
   const restoredScroll=wasInOperations?this.workspaceScroll.get(this.homeTab):undefined;

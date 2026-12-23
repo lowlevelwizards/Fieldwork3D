@@ -115,6 +115,74 @@ try{
    console.log(mode+' Quick Equip focus, supplies, picker, and briefing return passed');
   }finally{await context.close();}
  }
+ // A normal Team→Profile→Loadout visit (no pending briefing) must survive
+ // the same authoritative save/rerender as the briefing path.
+ for(const mode of ['operations','dispatch']){
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  try{
+   await page.goto(origin,{waitUntil:'domcontentloaded'});
+   const {key,id,owner}=await page.evaluate(async mode=>{
+    const {newOperationsCampaign}=await import('/src/campaign-state.ts');
+    const {newDispatchPatrolCareer}=await import('/src/dispatch-campaign-starter.ts');
+    const {commitCampaignToSlot,campaignSlotKey}=await import('/src/campaign-save-slots.ts');
+    const {initialCommandState}=await import('/src/career-command-policy.ts');
+    const {startCommandCatalog}=await import('/src/operations-command-rewards.ts');
+    const {setCampaignPrimaryRounds,setCampaignSecondaryRounds}=await import('/src/equipment-campaign-quick-prep.ts');
+    let c=mode==='operations'?newOperationsCampaign(503,'eastern'):newDispatchPatrolCareer(812,false);
+    const id=c.squadIds.at(-1);
+    if(mode==='operations'){
+     // Synthetic established authorization and inventory for this UI witness.
+     c={...c,day:8,operationsSuccessfulCount:7,command:{...initialCommandState(3),catalog:startCommandCatalog('eastern',3)},supplies:{...c.supplies,flash:12,frag:3,smoke:3}};
+     c=setCampaignPrimaryRounds(c,id,0);
+    }else c=setCampaignSecondaryRounds(c,id,0);
+    if(!commitCampaignToSlot(c,mode))throw Error('Cannot save Team loadout fixture');
+    return {key:campaignSlotKey(mode),id,owner:c.operators.find(o=>o.id===id).callsign};
+   },mode);
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.locator('.campaign-landing-primary').click();
+   await page.getByRole('tab',{name:'Team',exact:true}).click();
+   await page.locator('.cxr-team-deployment .cxr-touch-tile[data-operator-id="'+id+'"] .campaign-uxr-slot-main').click();
+   await page.locator('.cxr-touch-controls').getByRole('button',{name:'Profile',exact:true}).click();
+   await page.getByRole('tab',{name:'Loadout',exact:true}).click();
+   const person=page.locator('.cxr-team-inspector[data-operator-id="'+id+'"][data-inspector-section="loadout"]');
+   const kit=person.getByRole('region',{name:owner+' quick mission kit'});
+   const supplies=kit.getByRole('dialog',{name:'Carried supplies',exact:true});
+   const snapshot=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
+   if(mode==='operations'){
+    await kit.getByRole('button',{name:/Edit grenades for /}).click();
+    await supplies.waitFor();
+    for(const kind of ['flashbang','frag','smoke']){
+     const row=supplies.locator('[data-qe-field-item="'+kind+'"]');
+     const quantity=c=>c.operators.find(o=>o.id===id).loadout.fieldInventory.stacks.filter(s=>s.itemId===kind).reduce((n,s)=>n+s.quantity,0);
+     const before=await snapshot();
+     await row.getByRole('button',{name:/Issue one /}).click();
+     await supplies.waitFor({timeout:5000});
+     assert.ok(await person.isVisible(),'Loadout closed after '+kind+' issue');
+     const issued=await snapshot();
+     assert.equal(quantity(issued),quantity(before)+1);
+     if(kind!=='flashbang')assert.equal(issued.supplies[kind],before.supplies[kind]-1);
+     await row.getByRole('button',{name:/Return one /}).click();
+     await supplies.waitFor({timeout:5000});
+     const returned=await snapshot();
+     assert.equal(quantity(returned),quantity(before));
+     assert.equal(returned.supplies[kind==='flashbang'?'flash':kind],before.supplies[kind==='flashbang'?'flash':kind]);
+    }
+   }else{
+    await kit.getByRole('button',{name:/Edit secondary ammo for /}).click();
+    await supplies.waitFor();
+    await supplies.getByRole('spinbutton',{name:/Secondary rounds for /}).fill('1');
+    await supplies.getByRole('button',{name:/Apply secondary rounds for /}).click();
+    await supplies.waitFor({timeout:5000});
+    assert.ok(await person.isVisible(),'Normal Dispatch loadout closed after ammo issue');
+   }
+   await supplies.getByRole('button',{name:'BACK',exact:true}).click();
+   await supplies.waitFor({state:'hidden'});
+   assert.ok(await person.isVisible(),'Back should close only supplies');
+   await page.getByRole('button',{name:'Close profile',exact:true}).click();
+   assert.equal(await person.count(),0,'Explicit close must still dismiss inspector');
+   console.log(mode+' normal Team loadout retains editor across supply commits');
+  }finally{await page.close();}
+ }
  // The unified carry guard is optional at the app boundary. Exercise that
  // capability through the real screen and editor rather than changing boot flags.
  const carryPage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
