@@ -21,6 +21,7 @@ import {issueNpcAmbientLight} from './breach-npc-ambient-light.ts';
 import {enemyKitForEncounter} from './breach-enemy-loadouts.ts';
 import {encounterDoctrine,doctrinePersonality,doctrineInitialMorale} from './breach-ai-doctrine.ts';
 import {personalityOpeningDwell} from './breach-ai-routine-dwell.ts';
+import {initializeNpcConversations} from './breach-npc-routine-state.ts';
 import {npcIdentity} from './breach-ai-identity.ts';
 import {oppositionShootingSkills} from './breach-skills.ts';
 import {createCivilian} from './breach-civilian-types.ts';
@@ -167,6 +168,7 @@ export function assembleSession(index=0,siteSeed?:number,
     a.insertedMagazineId=issueRounds.loadedMagazineId;
     a.spareMagazines=issueRounds.magazines;
   });
+  if(site?.encounter)initializeNpcConversations(operators,site.encounter);
   // The base tactical study carries two legacy defenders. An explicit
   // training site must remove them rather than spawning hostile AI off-map.
   if(site?.training){

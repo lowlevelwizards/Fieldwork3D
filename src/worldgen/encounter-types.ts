@@ -64,7 +64,7 @@ export type EncounterContext = {
 export type EncounterActorSpec = {
   id:string;groupId:string;role:EncounterRole;activity:EncounterActivity;
   readiness:EncounterReadiness;zoneId?:string;roomId?:string;
-  position:Pt;heading:number;routine?:Pt[];weaponProfile?:'ordinary'|'security'|'prepared';
+  position:Pt;heading:number;routine?:Pt[];conversationPeerId?:string;weaponProfile?:'ordinary'|'security'|'prepared';
 };
 /** Separate from EncounterActorSpec: an 'occupant' hostile remains armed.
  * Neutrals have no weapon profile, AI firing authority or faction role. */
@@ -98,6 +98,8 @@ export type EncounterPlan = {
   operationsOpposition?:'western'|'eastern';
   /** Versioned ambient presentation/routine refinement; absent preserves legacy sites. */
   ambientPersonality?:1;
+  /** Authored modern quiet-life activities; absent on saved older sites. */
+  ambientLife?:1;
   /** The selected intent may still be rejected by post-generation eligibility. */
   incidentIntentId?:string;
   expectedOccupancy:number;hostileBudget:number;

@@ -12,7 +12,7 @@ import {hostileMinimumForContract} from './encounter-population-contract.ts';
 import {attachGroupProfiles} from './encounter-group-identity.ts';
 import {composeEncounterGroups} from './encounter-groups.ts';
 import {placeEncounterActors} from './encounter-placement.ts';
-import {assignEncounterActivities,varyQuietActivities} from './encounter-activities.ts';
+import {assignEncounterActivities,varyQuietActivities,assignModernQuietLife} from './encounter-activities.ts';
 import {assignEncounterRoutines} from './encounter-routines.ts';
 import {applyIncidentActorDoctrine} from './encounter-incident-doctrine.ts';
 import {assignEncounterRoles,assignObjectiveSecurity}
@@ -64,7 +64,8 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
  const routineActors=assignEncounterRoutines(site,
    applyIncidentActorDoctrine(site,initialActivities,mission,incidentIntentId),seed,
    {ambientVariety:context.careerBand!==undefined||context.livingNpc===true,livingNpc:context.livingNpc===true});
- const ambientActors=ambientPersonality?varyQuietActivities(routineActors,seed):routineActors;
+ const ambientActors=context.livingNpc===true?assignModernQuietLife(site,routineActors,seed):
+   ambientPersonality?varyQuietActivities(routineActors,seed):routineActors;
  const actors=context.careerBand===0&&!context.pressure?ambientActors.map(a=>({...a,weaponProfile:'ordinary' as const})):ambientActors;
  // Neutral placement is separate from armed encounter groups and never
  // increases the hostileBudget or creates a red actor.
@@ -85,6 +86,7 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
   risk:context.risk??1,
   ...(context.livingNpc===true?{livingNpc:true as const}:{}),
   ...(ambientPersonality?{ambientPersonality:1 as const}:{}),
+  ...(context.livingNpc===true?{ambientLife:1 as const}:{}),
   ...(context.forceContext==='military'&&(context.operationsOpposition==='western'||context.operationsOpposition==='eastern')?{operationsOpposition:context.operationsOpposition}:{}),
   ...(context.careerBand!==undefined?{careerBand:context.careerBand}:{}),
   ...(context.pressure?{pressure:context.pressure}:{}),

@@ -5,7 +5,7 @@ import type {EncounterActorSpec} from './encounter-types.ts';
 import {pointToSegment,type Pt} from '../breach-core.ts';
 import {encounterRng} from './encounter-rng.ts';
 import {roomContainsPoint,roomBoundarySegments} from './room-footprint.ts';
-import {isInspectableFixture} from '../breach-ai-contextual-observation.ts';
+import {isInspectableFixture,isEverydayObservationFixture} from '../breach-ai-contextual-observation.ts';
 const near=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 const workStations=new Set(['desk','reception-desk','transaction-counter',
  'checkout','control-panel','workbench','packing-station','prep-table',
@@ -18,24 +18,30 @@ const fixtureStops=(c:{x:number;y:number;w:number;h:number}):Pt[]=>[
  {x:c.x,y:c.y-c.h/2-19},{x:c.x,y:c.y+c.h/2+19}
 ];
 export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
- seed:number,options:{ambientVariety?:boolean;livingNpc?:boolean}={}):EncounterActorSpec[]{
+ seed:number,options:{ambientVariety?:boolean;livingNpc?:boolean;quietLife?:boolean}={}):EncounterActorSpec[]{
  const rng=encounterRng(seed,7);
  return actors.map(a=>{
   const patrol=a.role==='patrol';
-  const quiet=a.readiness==='relaxed'||options.ambientVariety&&a.readiness==='unaware';
+  const quiet=a.readiness==='relaxed'||options.ambientVariety&&a.readiness==='unaware'||
+    options.quietLife&&a.role==='occupant'&&a.readiness==='attentive';
   if((!quiet&&!patrol)||
      (!patrol&&!['working','inspecting','idle'].includes(a.activity))||
-     (!patrol&&rng()>(options.ambientVariety?.72:.38)))return a;
+     (!patrol&&rng()>(options.quietLife?1:options.ambientVariety?.72:.38)))return a;
   const room=site.rooms.find(r=>r.kind==='room'&&roomContainsPoint(r,a.position));
   if(!room)return a;
   const choices=[{x:38,y:0},{x:-38,y:0},{x:0,y:38},{x:0,y:-38},
    {x:50,y:25},{x:-50,y:-25}];
+  // AI2 only adds bounded local offsets to the existing ambient solver.
+  // Short diagonals can fit real furnished rooms without crossing them.
+  if(options.quietLife)choices.push({x:26,y:26},{x:26,y:-26},{x:-26,y:26},{x:-26,y:-26},
+   {x:0,y:26},{x:26,y:0},{x:0,y:-26},{x:-26,y:0});
   // Career rooms often have little spare floor: attempt shorter local legs
   // only after the existing full-size candidates, without extra RNG draws.
   const offset=Math.floor(rng()*choices.length);
   const edges=room.polygon?roomBoundarySegments(room):null;
-  const valid=(p:Pt)=>roomContainsPoint(room,p)&&(!edges||edges.every(edge=>pointToSegment(p,edge)>20))&&p.x>room.x+20&&p.y>room.y+20&&
-   p.x<room.x+room.w-20&&p.y<room.y+room.h-20&&
+  const margin=options.quietLife?16:20;
+  const valid=(p:Pt)=>roomContainsPoint(room,p)&&(!edges||edges.every(edge=>pointToSegment(p,edge)>margin))&&p.x>room.x+margin&&p.y>room.y+margin&&
+   p.x<room.x+room.w-margin&&p.y<room.y+room.h-margin&&
    !site.walls.some(w=>pointToSegment(p,w)<12)&&
    !site.cover.some(c=>Math.abs(p.x-c.x)<c.w/2+10&&
     Math.abs(p.y-c.y)<c.h/2+10)&&
@@ -93,7 +99,7 @@ export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
   // ACTUAL work surface or display. Keep it within the existing room and
   // physically sample the complete segment; reject furniture/wall clips.
   const stationMatches=a.activity==='working'?(fixture:string|undefined)=>workStations.has(fixture??''):
-    a.activity==='inspecting'?isInspectableFixture:null;
+    a.activity==='inspecting'?(options.quietLife?isEverydayObservationFixture:isInspectableFixture):null;
   if(stationMatches){
    const nearby=site.cover.filter(c=>stationMatches(c.fixture)&&
      roomContainsPoint(room,c)&&c.x>room.x&&c.x<room.x+room.w&&c.y>room.y&&c.y<room.y+room.h&&
@@ -125,12 +131,15 @@ export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
     }
    }
   }
+  // An inspector with no physically reachable fixture stays by their
+  // existing fixture rather than labeling an arbitrary stroll inspection.
+  if(options.quietLife&&stationMatches)return a;
   const attempts=options.livingNpc?choices.length*2:choices.length;
   for(let i=0;i<attempts;i++){
    const c=choices[(i+offset)%choices.length];
    const scale=i<choices.length?1:.66;
    const p={x:a.position.x+c.x*scale,y:a.position.y+c.y*scale};
-   if(valid(p)&&swept(p)){
+   if((!options.quietLife||near(a.position,p)>20)&&valid(p)&&swept(p)){
     const routine=[{...a.position},p];
     // Quiet ordinary occupants may have a third local stop, not a patrol
     // or an invented task. Every leg remains physically validated.

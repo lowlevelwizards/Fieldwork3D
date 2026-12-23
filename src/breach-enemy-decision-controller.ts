@@ -44,7 +44,7 @@ import {pressureAdvanceOpportunity} from './breach-ai-initiative.ts';
 import {captureTargetMayWithdraw,missionObjectiveResponse,objectiveAttentionSeconds,objectiveInspectionDeadline,witnessedObjectiveCompletion,renewObjectivePressure,rememberObjectiveWitness,rememberObjectiveProximity,observeObjectiveDeparture,personallyWitnessedObjectiveNotice,receiveObjectiveNotice} from './breach-ai-mission-response.ts';
 import {retreatDoorClosureEligible,routineDoorClosureEligible,contestedDoorChoice} from './breach-ai-door-response.ts';
 import {noteNpcActivity,noteNpcElectiveWork,noteNpcJob} from './breach-npc-activity-diagnostics.ts';
-import {retireNpcAmbientRoute} from './breach-npc-routine-state.ts';
+import {retireNpcAmbientRoute,maintainNpcConversation} from './breach-npc-routine-state.ts';
 import {routineFailurePause} from './breach-ai-routine-dwell.ts';
 import {updateNpcAmbientLight} from './breach-npc-ambient-light.ts';
 import {AiWorkScheduler} from './breach-ai-work-scheduler.ts';
@@ -223,6 +223,7 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
   // A physical action already in progress has priority over choosing
   // another task. Keep recent evidence for the first free decision tick.
   if(a.flashUntil>s.seconds||a.traversal){
+    if(a.encounterActivity==='talking')maintainNpcConversation(s,a);
     if(strongest)a.pendingNpcSound=strongest;
     if(releaseNpcDoorReaction(s,a)){
       transitionNpcJob(s,a,'hold','resume after physical interruption',{},
@@ -263,11 +264,14 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
       return;
     }
   }
+  maintainNpcConversation(s,a);
   if(!a.watch){
     const quietOccupant=s.site?.encounter?.careerBand!==undefined&&a.encounterRole==='occupant'&&
       !a.contacted&&!a.contact&&a.alert==='idle'&&
       (a.encounterActivity==='idle'||a.encounterActivity==='inspecting');
-    a.watch=exteriorWatch(s,a.p,world)??(a.encounterActivity==='inspecting'?
+    const modernInspection=s.site?.encounter?.ambientLife===1&&a.encounterActivity==='inspecting'?
+      localFixtureObservation(a.p,world.cover,s.site?.rooms??[],true):null;
+    a.watch=modernInspection??exteriorWatch(s,a.p,world)??(a.encounterActivity==='inspecting'?
       localFixtureObservation(a.p,world.cover,s.site?.rooms??[]):null)??
       (quietOccupant?localFixtureObservation(a.p,world.cover,s.site?.rooms??[])??watchPoint(a.p,s.doors,world):
         watchPoint(a.p,s.doors,world));
@@ -767,8 +771,11 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
             a.name+' CLOSED '+door.id+' AFTER ROUTINE');
         }
       }
+      const inspection=s.site?.encounter?.ambientLife===1&&a.encounterActivity==='inspecting'?
+        localFixtureObservation(a.p,world.cover,s.site?.rooms??[],true):null;
       const windowWatch=exteriorWatch(s,a.p,world);
-      if(windowWatch)a.watch=windowWatch;
+      if(inspection)a.watch=inspection;
+      else if(windowWatch)a.watch=windowWatch;
       else if(a.encounterActivity==='inspecting'){
         const fixture=localFixtureObservation(a.p,world.cover,s.site?.rooms??[]);
         if(fixture)a.watch=fixture;

@@ -3203,6 +3203,7 @@ export class TacticalScene3D{
         activity:actor.encounterActivity??encounterSpec?.activity,
         alert:actor.alert,velocity:actor.velocity,aim:presentationAim,appearanceSeed:actor.appearanceSeed,
         ambientPersonality:s.site?.encounter?.ambientPersonality===1?actor.npcIdentity:undefined,
+        quietLife:s.site?.encounter?.ambientLife===1,
         supported:physicalContact?.intent==='brace'&&physicalContact.releasedAt===null,
         restEligible:actor.encounterRole==='occupant'&&(actor.encounterReadiness==='relaxed'||actor.encounterReadiness==='unaware')&&!actor.contacted&&!actor.contact&&!actor.nav.length,
         health:actor.health,surrendered:actor.surrendered,

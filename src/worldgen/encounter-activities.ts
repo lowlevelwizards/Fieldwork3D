@@ -1,10 +1,11 @@
 /** Initial facing/readiness reflects actual furnished space. */
 import type {Site} from '../breach-site.ts';
 import type {EncounterActorSpec,EncounterPremise,EncounterActivity,EncounterReadiness} from './encounter-types.ts';
-import {encounterRng} from './encounter-rng.ts';
+import {encounterRng,encounterSeed} from './encounter-rng.ts';
 import {roomContainsPoint,roomBoundarySegments} from './room-footprint.ts';
-import {pointToSegment} from '../breach-core.ts';
-import {isInspectableFixture} from '../breach-ai-contextual-observation.ts';
+import {pointToSegment,segmentsCross} from '../breach-core.ts';
+import {isInspectableFixture,localFixtureObservation} from '../breach-ai-contextual-observation.ts';
+import {assignEncounterRoutines} from './encounter-routines.ts';
 const dist=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y);
 const facing=(from:{x:number;y:number},to:{x:number;y:number},fallback:number)=>
  dist(from,to)>8?Math.atan2(to.y-from.y,to.x-from.x):fallback;
@@ -84,5 +85,68 @@ export function assignEncounterActivities(site:Site,actors:EncounterActorSpec[],
    }
   }
   return {...a,activity,readiness,heading};
+ });
+}
+
+/** Only quiet ordinary stationary people are eligible. Existing routes,
+ * roles, prepared characters and incident-specific assignments take priority. */
+function ordinaryAmbient(a:EncounterActorSpec):boolean{
+ return a.role==='occupant'&&(a.readiness==='relaxed'||a.readiness==='unaware'||a.readiness==='attentive')&&
+  (a.activity==='idle'||a.activity==='inspecting');
+}
+function quietOccupant(a:EncounterActorSpec):boolean{
+ return ordinaryAmbient(a)&&!a.routine?.length;
+}
+function conversationReach(site:Site,a:EncounterActorSpec,b:EncounterActorSpec):boolean{
+ const span=dist(a.position,b.position);
+ if(span<28||span>90||a.groupId!==b.groupId)return false;
+ const room=site.rooms.find(r=>r.kind==='room'&&roomContainsPoint(r,a.position)&&roomContainsPoint(r,b.position));
+ if(!room||site.walls.some(w=>segmentsCross({a:a.position,b:b.position},w)))return false;
+ // Noninteractive social space must actually be unobstructed. A bounded
+ // set of samples suffices for this small, local generation-only check.
+ for(let i=1;i<12;i++){
+  const t=i/12,p={x:a.position.x+(b.position.x-a.position.x)*t,y:a.position.y+(b.position.y-a.position.y)*t};
+  if(!roomContainsPoint(room,p)||site.cover.some(c=>Math.abs(p.x-c.x)<c.w/2+2&&Math.abs(p.y-c.y)<c.h/2+2))return false;
+ }
+ return true;
+}
+
+/** AI2 post-pass: independent authored quiet activities, downstream of
+ * existing role and routine generation. No original draw or route changes. */
+export function assignModernQuietLife(site:Site,actors:readonly EncounterActorSpec[],seed:number):EncounterActorSpec[]{
+ const result=varyQuietActivities(actors,seed),rng=encounterRng(seed,1091);
+ for(let i=0;i<result.length;i++){
+  const a=result[i];if(!ordinaryAmbient(a)||a.activity!=='idle'||rng()>.65)continue;
+  let partner=-1,nearest=Infinity;
+  for(let j=i+1;j<result.length;j++){
+   const b=result[j];
+   if(!ordinaryAmbient(b)||b.activity!=='idle'||!conversationReach(site,a,b))continue;
+   const distance=dist(a.position,b.position);
+   if(distance<nearest){nearest=distance;partner=j;}
+  }
+  if(partner<0)continue;
+  const b=result[partner];
+  result[i]={...a,activity:'talking',conversationPeerId:b.id,heading:facing(a.position,b.position,a.heading)};
+  result[partner]={...b,activity:'talking',conversationPeerId:a.id,heading:facing(b.position,a.position,b.heading)};
+ }
+ return result.map((a,i)=>{
+  if(!quietOccupant(a))return a;
+  const roll=rng(),fixture=localFixtureObservation(a.position,site.cover,site.rooms,true),attentive=a.readiness==='attentive';
+  // Actual furnishings first. If no route is available the person can
+  // still stand and inspect the real nearby object.
+  if(fixture&&roll<(attentive?.42:.58)){
+   const inspecting={...a,activity:'inspecting' as const,heading:facing(a.position,fixture,a.heading)};
+   return assignEncounterRoutines(site,[inspecting],encounterSeed(seed,1200+i),
+    {livingNpc:true,ambientVariety:true,quietLife:true})[0];
+  }
+  // A short local walk uses the existing fully sampled routine validator;
+  // a blocked or tiny room simply remains occupied and stationary.
+  if(roll<(attentive?.85:.94)){
+   const walking=assignEncounterRoutines(site,[{...a,activity:'idle'}],encounterSeed(seed,1400+i),
+    {livingNpc:true,ambientVariety:true,quietLife:true})[0];
+   if(walking.routine?.length)return walking;
+  }
+  if(a.activity==='inspecting'&&fixture)return a;
+  return !attentive&&roll<.90?{...a,activity:'resting'}:{...a,activity:'idle'};
  });
 }
