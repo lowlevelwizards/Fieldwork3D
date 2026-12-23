@@ -248,7 +248,7 @@ export type TeamActor=Operator & {
   /** A heard report is a proposal, never a movement or watch order. */
   pendingNpcWithdrawal?:{threat:Pt;at:number;reason:'morale'|'challenge'};
   pendingNpcSound?:import('./breach-sound-evidence.ts').HeardEvidence;
-  pendingNpcReport?:{id:number;at:number;estimate:Pt;uncertainty:number;role:GroupRole};
+  pendingNpcReport?:{id:number;at:number;sourceAt?:number;estimate:Pt;uncertainty:number;role:GroupRole};
   withdrawRetryAt?:number;
   npcShelterUntil?:number;
   lastMoraleEventAt:number;

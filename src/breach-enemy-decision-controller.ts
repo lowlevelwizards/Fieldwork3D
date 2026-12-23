@@ -26,9 +26,9 @@ import {chooseDefense,chooseFiringDefense,watchPoint,suspectedApproach,probeInve
 import {scanEnemyVisualEvidence} from './breach-ai-visual-evidence.ts';
 import {scanEnemySoundEvidence} from './breach-ai-acoustic-perception.ts';
 import {npcSoundResponse} from './breach-ai-identity.ts';
-import {soundPriority} from './breach-sound-evidence.ts';
+import {pendingNpcSoundFor,freshNpcReport,selectNpcReport,npcReportDisposition,NPC_REPORT_LIFETIME} from './breach-npc-evidence-lifecycle.ts';
 import {observeSuspicion,exhaustSuspicionSearch} from './breach-ai-suspicion.ts';
-import {bestBelief,addObservation} from './breach-awareness.ts';
+import {bestBelief,addObservation,freshEvidenceAt} from './breach-awareness.ts';
 import {reconcileEnemyIntent,reconcileEnemyPosture} from './breach-ai-reconciliation.ts';
 import {chooseCombatAction,rememberedAreaResponse} from './breach-ai-combat.ts';
 import {npcAreaResponseProfile} from './breach-ai-pressure-policy.ts';
@@ -53,9 +53,9 @@ import {enemyPeersByGroup} from './breach-ai-morale.ts';
 import {encounterDoctrine} from './breach-ai-doctrine.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {aiSiteIndex,connectedAreaCenters,groupObservationProposals,alternateObservationProposals,alternateObservationRouteAllowed,routeDoorsUsable} from './breach-ai-site-index.ts';
-import {clearNpcSearch,clearNpcCoordination,commitNpcWithdrawal,attemptNpcWithdrawal,canAcceptNpcAssignment,commitNpcJob as commitJob,maintainNpcJob as maintainJob,finishNpcJob as finishJob,
+import {clearNpcSearch,clearNpcCoordination,commitNpcWithdrawal,attemptNpcWithdrawal,commitNpcJob as commitJob,maintainNpcJob as maintainJob,finishNpcJob as finishJob,
  markNpcJobAction,resetNpcJobSettling,settleNpcJob,retryNpcJob,transitionNpcJob,releaseNpcDoorReaction} from './breach-ai-task-state.ts';
-import {recentlyChecked,rememberChecked,canRecordInspection} from './breach-ai-search-memory.ts';
+import {recentlyChecked,rememberChecked,canRecordInspection,inspectionEvidenceEpoch,resumeInspectionCursor,type InspectionProbeCursor} from './breach-ai-search-memory.ts';
 
 /** The authoritative simulation owns the motor, shot/geometry, visibility and
  * event ports. The AI owns observation response, tactical commitments and
@@ -132,20 +132,16 @@ function firingPosition(a:TeamActor,target:TeamActor,s:Session):Pt|null{
     effectiveAimHeight(target),sessionWorldGeometry(s));
 }
 // Resume elective route probes across work slots, never a separate clock.
- const pendingInvestigation=new WeakMap<TeamActor,{
-   origin:Pt;target:Pt;revision:number;mode:'approach'|'expand';cursor:number
- }>();
+ const pendingInvestigation=new WeakMap<TeamActor,InspectionProbeCursor>();
  function probeInvestigation(s:Session,a:TeamActor,target:Pt,
    mode:'approach'|'expand'){
    const world=sessionWorldGeometry(s),revision=world.revision;
    const prior=pendingInvestigation.get(a);
-   const cursor=prior&&prior.mode===mode&&prior.revision===revision&&
-      prior.origin.x===a.p.x&&prior.origin.y===a.p.y&&
-      prior.target.x===target.x&&prior.target.y===target.y?prior.cursor:0;
+   const cursor=resumeInspectionCursor(prior,a.intent,a.p,target,revision,mode);
    const result=probeInvestigationRoute(a.p,target,cursor,4,
       (from,to)=>cachedEnemyRoute(s,from,to),p=>world.passable(p));
    if(result.kind==='pending')pendingInvestigation.set(a,{
-     origin:clone(a.p),target:clone(target),revision,mode,cursor:result.cursor
+     origin:clone(a.p),target:clone(target),revision,mode,cursor:result.cursor,job:a.intent
    });
    else pendingInvestigation.delete(a);
    return result;
@@ -212,14 +208,11 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
   // Sound events expire quickly. The optional muzzle-clearance early return
   // must not consume away an actionable noise before the guard can react.
   const newlyHeard=scanEnemySoundEvidence(s,a);
-  const pending=a.pendingNpcSound&&s.seconds-a.pendingNpcSound.at<=2?a.pendingNpcSound:null;
-  let strongest=newlyHeard??pending;
-  if(pending&&newlyHeard&&
-      soundPriority(npcSoundResponse(pending.kind,pending.intensity,a.npcIdentity))>
-      soundPriority(npcSoundResponse(newlyHeard.kind,newlyHeard.intensity,a.npcIdentity))){
-    strongest=pending;
-  }
+  const strongest=pendingNpcSoundFor(s.seconds,a.suspicion.searchExhaustedAt,
+    a.pendingNpcSound,newlyHeard,a.npcIdentity);
   a.pendingNpcSound=undefined;
+  if(!freshNpcReport(a.pendingNpcReport,s.seconds,a.suspicion.searchExhaustedAt))
+    a.pendingNpcReport=undefined;
   // A physical action already in progress has priority over choosing
   // another task. Keep recent evidence for the first free decision tick.
   if(a.flashUntil>s.seconds||a.traversal){
@@ -249,7 +242,7 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
     s.seconds-a.lastNoiseAt<8;
   const freshAlarm=!!strongest&&!sameHeldArea&&actionableSound(noiseDisposition,strongest.estimate,strongest.uncertainty,activeSearch);
   if(sameHeldArea&&strongest&&(noiseDisposition==='alarm'||noiseDisposition==='investigate'))
-    a.lastNoiseAt=strongest.at;
+    a.lastNoiseAt=Math.max(a.lastNoiseAt,strongest.at);
   if(a.npcRoutineV2&&(freshAlarm||a.contacted||a.contact||a.alert!=='idle'&&a.alert!=='suspicious'))retireNpcAmbientRoute(a,s.seconds);
   // The same local clearance motor is available to red and blue, but
   // never outranks a defensive withdrawal or interrupts a timed traversal.
@@ -359,12 +352,10 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
   // accepts it after local perception and physical constraints are known.
   const proposal=a.pendingNpcReport;
   if(proposal){
-    a.pendingNpcReport=undefined;
-    if(!visible.length&&!freshAlarm&&canAcceptNpcAssignment(a,s.seconds)&&
-       s.seconds-proposal.at<=1.5&&!a.traversal&&!a.traversalPending&&
-       !a.squeeze&&!a.doorTraversal&&!a.enemyDoorReaction&&a.flashUntil<=s.seconds&&
-       !(a.alert==='cover'&&a.heard&&d(a.heard,proposal.estimate)<Math.max(45,proposal.uncertainty))){
-      a.lastNoiseAt=proposal.at;
+    const disposition=npcReportDisposition(a,proposal,s.seconds,visible.length>0,freshAlarm);
+    if(disposition!=='defer')a.pendingNpcReport=undefined;
+    if(disposition==='accept'){
+      a.lastNoiseAt=Math.max(a.lastNoiseAt,proposal.at);
       const localAttention=objectiveAttentionSeconds({
         mission:s.missionType,role:a.encounterRole,
         distanceToPost:d(a.p,assignedObjective),
@@ -548,7 +539,7 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
       hear(s,a.p,190,'warning');
       battleEvent(s,'intel',a,a.p,a.name+' REPORTED A SUSPICIOUS NOISE');
     }
-    a.lastNoiseAt=strongest.at;
+    a.lastNoiseAt=Math.max(a.lastNoiseAt,strongest.at);
     const heard=strongest.estimate;
     a.heard=heard;a.contact=heard;a.watch=clone(heard);
     pendingInvestigation.delete(a);
@@ -1037,8 +1028,9 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
         a.velocity=0;rotate(a,angle(a.p,a.contact),dt,s,'attention','npc');return;
       }
       const checked=a.checkedSearchAreas??(a.checkedSearchAreas=[]);
+      const evidenceEpoch=inspectionEvidenceEpoch(a.intent,a.suspicion);
       if(canRecordInspection(recoveringSearch,d(a.p,a.contact),s.seconds,a.searchPauseUntil)&&
-         rememberChecked(checked,a.p,s.seconds,a.suspicion.lastEvidenceAt,'personal')&&
+         rememberChecked(checked,a.p,s.seconds,evidenceEpoch,'personal')&&
          a.encounterGroupId&&s.seconds-(a.lastSearchReportAt??-100)>2&&
          enemies(s).some(peer=>peer!==a&&activeCombatant(peer)&&peer.encounterGroupId===a.encounterGroupId)){
         s.reports.push({id:s.nextReportId++,senderId:a.id,at:s.seconds,
@@ -1052,7 +1044,7 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
       let next:Pt|null=null,nextRoute:Pt[]=[],checks=0;
       while(a.searchQueue.length&&!next&&checks++<2){
         const candidate=a.searchQueue[0];
-        if(d(candidate,a.p)<24||recentlyChecked(checked,candidate,s.seconds,a.suspicion.lastEvidenceAt)){
+        if(d(candidate,a.p)<24||recentlyChecked(checked,candidate,s.seconds,evidenceEpoch)){
           a.searchQueue.shift();continue;
         }
         const result=probeInvestigation(s,a,candidate,'expand');
@@ -1112,12 +1104,12 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
 /** A verbal warning only reaches physically audible allies; no team hive mind. */
 function distributeReports(s:Session){
  const world=sessionWorldGeometry(s);
- if(!s.reports.some(report=>s.seconds-report.at<=1.5))return;
+ if(!s.reports.some(report=>freshEvidenceAt(report.at,s.seconds,NPC_REPORT_LIFETIME)))return;
  const roster=enemies(s);
  const byId=new Map(roster.map(a=>[a.id,a]));
  const byGroup=enemyPeersByGroup(roster);
  for(const report of s.reports){
-  if(s.seconds-report.at>1.5)continue;
+  if(!freshEvidenceAt(report.at,s.seconds,NPC_REPORT_LIFETIME))continue;
   const sender=byId.get(report.senderId);
   if(!sender)continue;
   const eligible=(a:TeamActor)=>activeCombatant(a)&&
@@ -1133,9 +1125,10 @@ function distributeReports(s:Session){
    report.deliveredTo.push(recipient.id);delivered.add(recipient.id);
    addObservation(recipient.awareness,observation);
    if(report.kind==='area-checked'){
-    if(observation.uncertainty<=30&&report.at>=recipient.suspicion.lastEvidenceAt)
+    const evidenceEpoch=inspectionEvidenceEpoch(recipient.intent,recipient.suspicion);
+    if(observation.uncertainty<=30&&report.at>=evidenceEpoch)
       rememberChecked(recipient.checkedSearchAreas??(recipient.checkedSearchAreas=[]),
-        observation.estimate,report.at,recipient.suspicion.lastEvidenceAt,'report');
+        observation.estimate,report.at,evidenceEpoch,'report');
     continue;
    }
    if(report.source!=='auditory')recordReportedReactiveArea(recipient.awareness,
@@ -1176,10 +1169,10 @@ function distributeReports(s:Session){
    if(!newlyInformed.has(a.id))continue;
    const heard=a.awareness.observations.find(observation=>
      observation.id==='report/'+report.id+'/'+a.id);
-   if(heard&&roles[a.id])a.pendingNpcReport={
-     id:report.id,at:heard.at,estimate:clone(heard.estimate),
+   if(heard&&roles[a.id])a.pendingNpcReport=selectNpcReport(a.pendingNpcReport,{
+     id:report.id,at:heard.at,sourceAt:report.at,estimate:clone(heard.estimate),
      uncertainty:heard.uncertainty,role:roles[a.id]
-   };
+   },s.seconds,a.suspicion.searchExhaustedAt);
   }
  }
 }

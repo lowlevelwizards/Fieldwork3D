@@ -4,9 +4,10 @@
  */
 import type {Session,TeamActor} from './breach-game.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
-import {interpretSound,soundPriority}
+import {interpretSound}
  from './breach-sound-evidence.ts';
-import {addObservation} from './breach-awareness.ts';
+import {addObservation,freshEvidenceAt} from './breach-awareness.ts';
+import {preferNpcSound} from './breach-npc-evidence-lifecycle.ts';
 import {observeSuspicion} from './breach-ai-suspicion.ts';
 import {npcSoundResponse} from './breach-ai-identity.ts';
 
@@ -18,12 +19,11 @@ export function scanEnemySoundEvidence(s:Session,a:TeamActor):
  // consumed queues cannot contain new evidence; no roster-times-queue scan.
  if(!newestNoise||newestNoise.id!==undefined&&newestNoise.id<=a.lastNoiseExaminedId&&
    newestNoise.time<=a.lastNoiseExaminedAt)return null;
- let priorPriority=-1;
  const walls=sessionWorldGeometry(s).walls;
  for(const sound of s.noise){
   if(sound.id!==undefined?sound.id<=a.lastNoiseExaminedId:
     sound.time<=a.lastNoiseExaminedAt)continue;
-  if(s.seconds-sound.time>1)continue;
+  if(!freshEvidenceAt(sound.time,s.seconds,1))continue;
   const evidence=interpretSound(sound,a.id,a.p,s.doors,walls,s.windows);
   if(evidence){
    addObservation(a.awareness,{id:'audio/'+a.id+'/'+evidence.id,
@@ -37,17 +37,14 @@ export function scanEnemySoundEvidence(s:Session,a:TeamActor):
      disposition==='investigate'?'investigate':'orient',
     intensity:evidence.intensity,cause:evidence.kind
    });
-   const urgency=soundPriority(disposition);
-   if(urgency>0&&(urgency>priorPriority||
-      urgency===priorPriority&&evidence.intensity>strongest!.intensity)){
-     strongest=evidence;priorPriority=urgency;
-   }
+   strongest=preferNpcSound(strongest,evidence,a.npcIdentity);
   }
  }
  if(newestNoise){
-  a.lastNoiseExaminedId=Math.max(a.lastNoiseExaminedId,
-   newestNoise.id??a.lastNoiseExaminedId);
-  a.lastNoiseExaminedAt=Math.max(a.lastNoiseExaminedAt,newestNoise.time);
+  if(typeof newestNoise.id==='number'&&Number.isFinite(newestNoise.id))
+   a.lastNoiseExaminedId=Math.max(a.lastNoiseExaminedId,newestNoise.id);
+  if(Number.isFinite(newestNoise.time))
+   a.lastNoiseExaminedAt=Math.max(a.lastNoiseExaminedAt,newestNoise.time);
  }
  return strongest;
 }
