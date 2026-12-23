@@ -51,9 +51,68 @@ try{
    await target.evaluate(el=>{if(!el.contains(document.activeElement))throw Error('Relevant ammunition control has no focus');});
    assert.equal(await page.getByRole('region',{name:owner+' quick mission kit'}).count(),1);
    assert.equal(await snapshot(),before,'Quick Equip must not issue gear or alter the save');
+   const kit=page.getByRole('region',{name:owner+' quick mission kit'});
+   const fit=await kit.evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));
+   assert.ok(fit.scroll<=fit.width+3,'Quick Equip overflow');
+   // All three grenade types have identical controls regardless of their current authorization.
+   await kit.getByRole('button',{name:/Edit grenades for /}).click();
+   const supplies=kit.getByRole('dialog',{name:'Carried supplies',exact:true});
+   await supplies.waitFor();
+   for(const id of ['flashbang','frag','smoke']){
+    const row=supplies.locator('[data-qe-field-item="'+id+'"]');
+    assert.equal(await row.count(),1,id+' is missing or duplicated');
+    assert.equal(await row.locator('button').count(),2,id+' should share the same quantity controls');
+    assert.ok((await row.innerText()).length>0);
+   }
+   assert.ok(await supplies.evaluate(el=>el.scrollWidth<=el.clientWidth+3),'Supplies dialog overflow');
+   if(mode==='operations'&&process.env.FIELDWORK_QE_SCREENSHOTS)await page.screenshot({path:process.env.FIELDWORK_QE_SCREENSHOTS+'/supplies.png',animations:'disabled'});
+   await supplies.getByRole('button',{name:'BACK',exact:true}).click();
+   // Read-only browsing and staged item selection do not change the campaign.
+   await kit.getByRole('button',{name:/Change armor for /}).click();
+   const picker=page.locator('.qe-picker-dialog');
+   await picker.waitFor();
+   assert.ok(await picker.locator('.qe-picker-image').isVisible());
+   if(mode==='operations'&&process.env.FIELDWORK_QE_SCREENSHOTS)await page.screenshot({path:process.env.FIELDWORK_QE_SCREENSHOTS+'/picker.png',animations:'disabled'});
+   const alternative=picker.locator('[role="option"]:not(:disabled):not(.is-selected)').first();
+   if(await alternative.count())await alternative.click();
+   assert.equal(await snapshot(),before,'Picker selection must not equip before confirmation');
+   await picker.getByRole('button',{name:'BACK',exact:true}).click();
+   await picker.waitFor({state:'detached'});
+   assert.equal(await snapshot(),before,'Browsing Quick Equip mutated save');
+   if(mode==='operations'){
+    for(const width of [320,1024]){
+     await page.setViewportSize({width,height:844});
+     assert.ok(await kit.evaluate(el=>el.scrollWidth<=el.clientWidth+3),'Kit overflow at '+width);
+     await kit.getByRole('button',{name:/Edit grenades for /}).click();
+     await supplies.waitFor();
+     assert.ok(await supplies.evaluate(el=>el.scrollWidth<=el.clientWidth+3),'Supplies overflow at '+width);
+     await supplies.getByRole('button',{name:'BACK',exact:true}).click();
+    }
+    await page.setViewportSize({width:390,height:844});
+   }
+   if(process.env.FIELDWORK_QE_SCREENSHOTS){
+    await kit.evaluate(el=>el.scrollIntoView({block:'start'}));
+    await page.screenshot({path:process.env.FIELDWORK_QE_SCREENSHOTS+'/'+mode+'-quick-equip.png',animations:'disabled'});
+   }
+   if(mode!=='low-light'){
+    await kit.getByRole('button',{name:mode==='dispatch'?/Edit secondary ammo for /:/Edit primary ammo for /}).click();
+    await supplies.waitFor();
+    const input=supplies.getByRole('spinbutton',{name:mode==='dispatch'?/Secondary rounds for /:/Primary rounds for /});
+    assert.equal(await input.inputValue(),'0');
+    await input.fill('1');
+    const apply=supplies.getByRole('button',{name:mode==='dispatch'?/Apply secondary rounds for /:/Apply primary rounds for /});
+    assert.equal(await apply.isEnabled(),true);
+    await apply.click();
+    await supplies.waitFor();
+    const old=JSON.parse(before),next=JSON.parse(await snapshot());
+    assert.equal(next.supplies.ammo,old.supplies.ammo-1,'Exact issue must conserve ammo stock');
+    const person=next.operators.find(o=>o.callsign===owner);
+    assert.equal(mode==='dispatch'?person.loadout.secondary.loadedRounds+person.loadout.secondary.spareMagazines.reduce((n,m)=>n+m.rounds,0):person.magazine+person.reserve,1);
+    await supplies.getByRole('button',{name:'BACK',exact:true}).click();
+   }
    await page.getByRole('button',{name:/RETURN TO CASE/}).click();
-   await quick.waitFor();
-   console.log(mode+' Quick Equip focus and briefing return passed');
+   await brief.getByRole('button',{name:'Accept & Plan'}).waitFor();
+   console.log(mode+' Quick Equip focus, supplies, picker, and briefing return passed');
   }finally{await context.close();}
  }
  // The unified carry guard is optional at the app boundary. Exercise that

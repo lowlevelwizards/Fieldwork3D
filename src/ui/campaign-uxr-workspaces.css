@@ -913,7 +913,6 @@
 .campaign-cx-screen .campaign-skill-metric .campaign-skill span:first-child{overflow-wrap:anywhere}
 .campaign-cx-screen .campaign-person-integrated .campaign-operator-equipment{padding:4px 0;margin:4px 0}
 .campaign-quick-kit h3{margin:2px 0 4px;font-size:13px;color:var(--cx-heading)}
-.campaign-quick-kit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .campaign-quick-kit-field{min-width:0;display:grid;gap:2px}
 .campaign-quick-kit-field>small{font:700 10px var(--fw-font-menu);color:var(--cx-muted)}
 .campaign-quick-kit-field .fw-select-trigger{
@@ -962,8 +961,6 @@
 
 /* CX22: make quick editing explicit without adding another instruction row.
  * Paired intelligence facts and actions stay visually related. */
-.campaign-quick-kit-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
-.campaign-quick-kit-heading>small{font-size:10px;font-weight:650;color:var(--cx-muted)}
 .campaign-intel-group{display:grid;gap:3px;min-width:0;padding:4px 0}
 .campaign-intel-group+.campaign-intel-group{border-top:1px solid var(--fw-panel-border)}
 .campaign-intel-group button{min-height:44px;font-size:11px;margin:0}
@@ -971,48 +968,28 @@
 .campaign-hierarchy-briefing .campaign-preflight-member[data-readiness="ready"]>span{color:var(--cx-action)}
 
 /* 1.1: inline issue actions share the same compact touch targets as kit choices. */
-.campaign-quick-kit-field .campaign-quick-kit-refill,
-.campaign-quick-kit-readonly{
+.campaign-quick-kit-field .campaign-quick-kit-refill{
  box-sizing:border-box;display:flex;align-items:center;width:100%;min-width:0;
  min-height:44px;margin:0;padding:6px 8px;white-space:normal;overflow-wrap:anywhere;
  font-size:12px;line-height:1.25;text-align:left
 }
-.campaign-quick-kit-readonly{border:1px solid var(--fw-panel-border);border-radius:4px}
 .campaign-quick-kit-refill:disabled{opacity:.65}
-.campaign-quick-kit-heading{flex-wrap:wrap}
-@media(max-width:360px){.campaign-quick-kit-grid{grid-template-columns:minmax(0,1fr)}}
 
 /* 1.1 exact quantities: opt-in, inline and responsive. No extra workspace. */
 .campaign-quick-kit{min-width:0}
-.campaign-quick-kit-quantities{margin:6px 0;border-top:1px solid var(--fw-panel-border)}
-.campaign-quick-kit-quantities>summary{padding:9px 3px;font-size:11px;font-weight:700;cursor:pointer}
-.campaign-quick-kit-quantities>.campaign-quick-kit-grid{padding:2px 0 7px}
-.campaign-quick-kit-quantities label{display:grid;gap:4px;font-size:11px;min-width:0}
 .campaign-quick-kit-amount{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:6px 8px;
  color:inherit;background:var(--fw-panel);border:1px solid var(--fw-panel-border);border-radius:4px;font-size:16px}
-.campaign-quick-kit-medical{display:grid;gap:6px;min-width:0;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
-.campaign-quick-kit-medical>button,.campaign-quick-kit-medical>small{grid-column:1/-1}
-.campaign-quick-kit-medical>button{min-height:44px;white-space:normal}
-.campaign-quick-kit-field>small,.campaign-quick-kit-medical>small{overflow-wrap:anywhere}
-.campaign-quick-kit-field>button:focus-visible,.campaign-quick-kit-amount:focus-visible,.campaign-quick-kit-quantities>summary:focus-visible{outline:2px solid var(--cx-action,currentColor);outline-offset:2px}
-@media(max-width:360px){.campaign-quick-kit-medical{grid-template-columns:minmax(0,1fr)}}
+.campaign-quick-kit-field>small{overflow-wrap:anywhere}
+.campaign-quick-kit-field>button:focus-visible,.campaign-quick-kit-amount:focus-visible{outline:2px solid var(--cx-action,currentColor);outline-offset:2px}
 
 /* Compact mission preparation: keep detailed service presentation optional. */
 .campaign-person-visual-detail>summary{font-size:11px;min-height:32px;display:flex;align-items:center;cursor:pointer}
 @media(max-width:640px){
- .campaign-cx-screen .campaign-quick-kit-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
  .campaign-cx-screen .campaign-quick-kit-field>small{font-size:9px;line-height:1.1}
- .campaign-cx-screen .campaign-quick-kit-heading>small{display:none}
  .campaign-cx-screen .campaign-quick-kit-field .fw-select-trigger{padding:4px 15px 4px 5px;font-size:11px}
  .campaign-cx-screen .campaign-quick-kit-field .campaign-quick-kit-refill{font-size:11px;padding:4px 5px}
 }
-@media(max-width:350px){.campaign-cx-screen .campaign-quick-kit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* UT1: direct utility quantity changes, full-width to preserve mobile touch targets. */
-.campaign-quick-kit-utility-count{grid-column:1/-1}
-.campaign-quick-kit-utility-controls{display:grid;grid-template-columns:minmax(44px,1fr) auto minmax(44px,1fr);gap:6px;align-items:center}
-.campaign-quick-kit-utility-controls>button{min-height:44px;min-width:44px}
-.campaign-quick-kit-utility-controls>span{min-width:2.5ch;text-align:center;font-variant-numeric:tabular-nums;font-weight:700}
-.campaign-quick-kit-utility-controls>button:focus-visible{outline:2px solid var(--cx-action,currentColor);outline-offset:2px}
 
 /* OC1: a single scrollable live assignment list; keep full touch targets. */
 .campaign-cx-screen .campaign-incident-list .campaign-incident-cards{grid-auto-rows:max-content;align-content:start;min-width:0}
@@ -1024,31 +1001,14 @@
 
 /* OD5: quick kit is a visual slot grid, not a form. Only the selected
  * category opens the shared transaction-backed choice drawer. */
-.campaign-quick-kit .campaign-kit-slot-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.campaign-quick-kit .campaign-kit-slot-grid .campaign-kit-slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:70px;min-width:0;width:100%;padding:6px 4px;text-align:center;white-space:normal;overflow-wrap:anywhere;margin:0}
-.campaign-quick-kit .campaign-kit-slot::after{display:none}
 .campaign-kit-icon{display:block;width:29px;height:29px;flex:none;color:#b0c3b5}
-.campaign-kit-slot-name{font-size:12px;line-height:1.2;max-width:100%;overflow-wrap:anywhere}
-.campaign-quick-kit .campaign-kit-slot-grid .campaign-quick-kit-field>small{text-align:center;letter-spacing:.025em}
 .fw-select-kit-drawer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;box-sizing:border-box;overscroll-behavior:contain}
 .fw-select-kit-drawer .fw-select-choice{min-height:78px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;white-space:normal;overflow-wrap:anywhere}
 .fw-select-kit-drawer .fw-select-choice.is-selected{border:2px solid #c1d5c4}
 .fw-select-kit-drawer .campaign-kit-icon{width:26px;height:26px}
-.campaign-kit-recommendation{display:flex;align-items:center;gap:8px;margin:8px 0;padding:8px;border:1px solid #748e7c;border-radius:6px}
-.campaign-kit-recommendation>div{min-width:0;flex:1;display:grid;gap:3px}
-.campaign-kit-recommendation small{font-size:11px;line-height:1.25;color:var(--cx-muted)}
-.campaign-kit-recommendation>button{max-width:48%;white-space:normal;min-height:44px}
 .campaign-quick-kit .fw-outfitter-context{flex-wrap:wrap;gap:3px}
 .campaign-quick-kit .fw-outfitter-gallery{margin-top:10px}
 .campaign-quick-kit .fw-outfitter-gallery-image{height:62px;min-height:0;aspect-ratio:auto}
-.campaign-quick-kit .campaign-kit-supply-heading{margin-top:12px}
-.campaign-quick-kit .campaign-kit-supply-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.campaign-quick-kit .campaign-kit-supply-grid .campaign-quick-kit-utility-count{grid-column:auto}
-.campaign-quick-kit .campaign-quick-kit-utility-controls{grid-template-columns:44px minmax(18px,1fr) 44px;gap:2px}
-.campaign-quick-kit .campaign-quick-kit-utility-controls>button{width:44px;margin:0;padding:0;min-height:44px}
-.campaign-quick-kit .campaign-kit-supply-grid .campaign-quick-kit-refill{white-space:normal}
-@media(max-width:350px){.campaign-quick-kit .campaign-kit-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:300px){.campaign-quick-kit .campaign-kit-supply-grid{grid-template-columns:minmax(0,1fr)}}
 .campaign-return-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:5px 0}
 .campaign-return-metric{display:grid;gap:3px;padding:8px 5px;border:1px solid var(--fw-panel-border);border-radius:6px;min-width:0}
 .campaign-return-metric>strong{font-size:20px;font-variant-numeric:tabular-nums;color:var(--cx-heading)}
@@ -1064,16 +1024,7 @@
 .campaign-quick-kit .campaign-kit-section>summary::before{content:'›';margin-right:6px}
 .campaign-quick-kit .campaign-kit-section[open]>summary::before{content:'⌄'}
 @media(max-width:600px){
- .campaign-cx-screen .campaign-quick-kit .campaign-kit-slot-grid{gap:3px}
- .campaign-cx-screen .campaign-quick-kit .campaign-kit-slot-grid .campaign-kit-slot{min-height:44px;flex-direction:row;gap:3px;padding:3px;justify-content:flex-start;text-align:left}
  .campaign-cx-screen .campaign-quick-kit .campaign-kit-icon{width:19px;height:19px}
- .campaign-cx-screen .campaign-quick-kit .campaign-kit-slot-name{font-size:10px;line-height:1.1}
- .campaign-cx-screen .campaign-quick-kit .campaign-kit-recommendation{margin:4px 0;padding:3px 5px}
- .campaign-cx-screen .campaign-quick-kit .campaign-kit-recommendation small{display:none}
- .campaign-cx-screen .campaign-quick-kit .campaign-kit-recommendation strong{font-size:11px}
- .campaign-cx-screen .campaign-quick-kit .campaign-kit-recommendation>button{min-height:44px;font-size:10px;padding:3px 6px}
- .campaign-cx-screen .campaign-quick-kit .campaign-quick-kit-quantities{margin:2px 0}
- .campaign-cx-screen .campaign-quick-kit .campaign-quick-kit-quantities>summary{padding:5px 3px}
 }
 
 @media(max-width:600px){
@@ -1090,11 +1041,6 @@
 /* Common eight slots occupy two rows on standard phone widths; deeper
  * lighting compatibility, portable lights and purchase guidance remain accessible. */
 @media(min-width:375px) and (max-width:600px){
- .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
- .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot{flex-direction:column;justify-content:center;text-align:center;gap:1px;padding:2px;min-height:44px}
- .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-icon{height:15px;width:15px}
- .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-quick-kit-field>small{font-size:8px;letter-spacing:0;white-space:normal}
- .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot-name{font-size:10px;line-height:1.05}
  .campaign-cx-screen .campaign-quick-kit>.campaign-kit-section>summary{min-height:32px}
  .campaign-cx-screen .campaign-person-integrated .campaign-operator-equipment{margin:0;padding:0}
 }
@@ -1112,9 +1058,9 @@
  .campaign-cx-screen .campaign-person-integrated .campaign-person-performance{margin:0}
 }
 
-.campaign-gear-budget{display:grid;gap:4px;padding:8px;border:1px solid var(--fw-panel-border);border-radius:5px;margin:6px 0}.campaign-gear-budget small{font-size:11px;color:var(--cx-muted)}.campaign-gear-search{min-height:44px;width:100%;box-sizing:border-box}.campaign-gear-stock-list{display:grid;gap:4px;max-height:360px;overflow-y:auto}.campaign-kit-slot-thumbnail{width:34px;height:24px;flex:none;display:grid;place-items:center}.campaign-kit-slot-thumbnail img{width:100%;height:100%;object-fit:contain}.campaign-kit-slot-thumbnail[data-portrait-state=ready] .campaign-kit-icon{display:none}
+.campaign-gear-budget{display:grid;gap:4px;padding:8px;border:1px solid var(--fw-panel-border);border-radius:5px;margin:6px 0}.campaign-gear-budget small{font-size:11px;color:var(--cx-muted)}.campaign-gear-search{min-height:44px;width:100%;box-sizing:border-box}.campaign-gear-stock-list{display:grid;gap:4px;max-height:360px;overflow-y:auto}
 
-.campaign-kit-performance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0}.campaign-kit-performance-stat{display:grid;gap:3px;padding:5px;background:var(--fw-panel);border:1px solid var(--fw-panel-border);border-radius:4px}.campaign-kit-performance-stat small{font-size:10px;color:var(--cx-muted)}.campaign-kit-slot-thumbnail .campaign-asset-image{max-height:24px}.campaign-kit-slot-thumbnail{max-width:100%}
+.campaign-kit-performance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0}.campaign-kit-performance-stat{display:grid;gap:3px;padding:5px;background:var(--fw-panel);border:1px solid var(--fw-panel-border);border-radius:4px}.campaign-kit-performance-stat small{font-size:10px;color:var(--cx-muted)}
 
 .campaign-gear-stock-offer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px;border-bottom:1px solid var(--fw-panel-border)}.campaign-gear-stock-offer button{min-height:44px;flex:none}
 
@@ -1133,8 +1079,6 @@
  .campaign-cx-screen .campaign-person-detail-rail>details>summary{box-sizing:border-box;display:flex;align-items:center;min-height:44px;padding:4px;font-size:10px;line-height:1.15;overflow-wrap:anywhere}
  .campaign-cx-screen .campaign-person-detail-rail>details>summary::before{content:'›';flex:none;margin-right:4px}
  .campaign-cx-screen .campaign-person-detail-rail>details[open]>summary::before{content:'⌄'}
- .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot-thumbnail{height:16px;width:24px}
- .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot-name{overflow-wrap:anywhere}
 }
 
 /* Visible team expansion without adding a second roster or oversized empty tile. */
@@ -1146,7 +1090,7 @@
 .campaign-cx-screen .campaign-uxr-add-operator:not(:disabled):hover{background:var(--fw-panel)}
 
 /* CP closeout: secondary customization routes share one disclosure row. */
-@media(max-width:640px){.campaign-cx-screen .campaign-quick-kit>.campaign-cp-customization:not([open]){display:block;grid-column:auto}.campaign-cx-screen .campaign-quick-kit>.campaign-cp-customization[open]{grid-column:1/-1;display:block}.campaign-cx-screen .campaign-cp-customization>details[open]{grid-column:1/-1}.campaign-cx-screen .campaign-cp-customization>details>summary{min-height:28px;font-size:10px}.campaign-cx-screen .campaign-person-integrated .campaign-quick-kit>small.campaign-note{margin:0;font-size:10px}.campaign-cx-screen .campaign-person-integrated .campaign-quick-kit-heading{margin:0}.campaign-cx-screen .campaign-person-integrated .campaign-quick-kit-heading h3{margin:0}.campaign-cx-screen .campaign-quick-kit>.campaign-kit-section{margin:0}.campaign-cx-screen .campaign-quick-kit>.campaign-kit-section>summary{min-height:28px}.campaign-cx-screen .campaign-cp-progress{padding:6px;gap:4px}.campaign-cx-screen .campaign-cp-progress>.campaign-cp-eyebrow{font-size:10px}.campaign-cx-screen .campaign-cp-progress>h3{font-size:14px}}
+@media(max-width:640px){.campaign-cx-screen .campaign-quick-kit>.campaign-cp-customization:not([open]){display:block;grid-column:auto}.campaign-cx-screen .campaign-quick-kit>.campaign-cp-customization[open]{grid-column:1/-1;display:block}.campaign-cx-screen .campaign-cp-customization>details[open]{grid-column:1/-1}.campaign-cx-screen .campaign-cp-customization>details>summary{min-height:28px;font-size:10px}.campaign-cx-screen .campaign-person-integrated .campaign-quick-kit>small.campaign-note{margin:0;font-size:10px}.campaign-cx-screen .campaign-quick-kit>.campaign-kit-section{margin:0}.campaign-cx-screen .campaign-quick-kit>.campaign-kit-section>summary{min-height:28px}.campaign-cx-screen .campaign-cp-progress{padding:6px;gap:4px}.campaign-cx-screen .campaign-cp-progress>.campaign-cp-eyebrow{font-size:10px}.campaign-cx-screen .campaign-cp-progress>h3{font-size:14px}}
 
 /* CP7: all reserve categories stay visible; the selected-resource purchase and
  * readiness panel keep their full labels and touch targets. */
@@ -1167,13 +1111,10 @@
 .campaign-section-switcher-nav>.campaign-section-switcher-tab{flex:1 1 0;width:auto;min-width:0;min-height:var(--fw-control-min);white-space:normal;overflow-wrap:anywhere;padding:6px 4px;margin:0;border:0;border-radius:var(--fw-radius-xs);background:transparent;color:var(--fw-text-muted);font:650 13px/1.2 var(--fw-font-action)}
 .campaign-section-switcher-tab[aria-selected=true]{background:var(--fw-panel);color:var(--cx-heading,#edf0e4);box-shadow:inset 0 -2px var(--cx-action,#b6cbb0)}
 .campaign-section-switcher-panel[hidden]{display:none!important}
-.campaign-inspector-loadout,.campaign-inspector-personnel,.campaign-inspector-record,.campaign-kit-option-panel,.campaign-visual-catalog,.campaign-catalog-detail,.campaign-career-progression-pane,.campaign-career-records-pane,.campaign-career-department-pane, .campaign-continuity{display:grid;gap:12px;min-width:0}
+.campaign-inspector-loadout,.campaign-inspector-personnel,.campaign-inspector-record,.campaign-visual-catalog,.campaign-catalog-detail,.campaign-career-progression-pane,.campaign-career-records-pane,.campaign-career-department-pane,.campaign-continuity{display:grid;gap:12px;min-width:0}
 .campaign-inspector-section{min-width:0;display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--fw-panel-border)}
 .campaign-inspector-section>h3{font-size:14px;margin:0;line-height:1.3;color:var(--cx-heading,#edf0e4)}
 .campaign-inspector-section>.campaign-note{margin:0;font:400 13px/1.45 var(--fw-font-action);overflow-wrap:anywhere}
-.campaign-release-c .campaign-kit-options-route{width:100%;margin:0}
-.campaign-release-c .campaign-kit-options-route>summary{min-height:44px;font:650 13px/1.3 var(--fw-font-action)}
-.campaign-release-c .campaign-quick-kit .campaign-kit-slot-thumbnail img{max-height:none;object-fit:contain}
 .campaign-release-c .campaign-next-action .campaign-note{font:400 13px/1.5 var(--fw-font-action)}
 .campaign-release-c .campaign-context-label{font:500 11px/1.25 var(--cx-body);margin:0}
 .campaign-career-tabs .campaign-tab{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:650 12px/1.2 var(--cx-label,var(--fw-font-action));transition:background-color var(--fw-fast),color var(--fw-fast)}
@@ -1185,7 +1126,7 @@
 .campaign-release-c .campaign-note{font:400 13px/1.45 var(--cx-body);color:var(--cx-muted)}
 .campaign-release-c .campaign-section h2,.campaign-release-c .campaign-inspector-section>h3{font:650 14px/1.3 var(--cx-label);letter-spacing:.01em}
 .campaign-release-c .campaign-primary{width:100%;min-height:var(--fw-control-min);font:650 13px/1.25 var(--cx-label)}
-.campaign-release-c .campaign-uxr-slot-main,.campaign-release-c .campaign-kit-slot,.campaign-release-c .campaign-return-person{width:100%}
+.campaign-release-c .campaign-uxr-slot-main,.campaign-release-c .campaign-return-person{width:100%}
 .campaign-release-c .campaign-inspector-section{border-color:var(--cx-line)}
 .campaign-release-c .campaign-funds{font:650 12px/1.25 var(--cx-label);font-variant-numeric:tabular-nums}
 .campaign-release-c .campaign-uxr-slot-main[data-readiness=ready] .campaign-uxr-slot-top span:last-child{color:var(--cx-ready)}
@@ -1198,15 +1139,8 @@
  .campaign-release-c .campaign-cx-status .campaign-heading h1{font-size:clamp(22px,5.6vw,29px);margin:0;line-height:1.05}
  .campaign-release-c .campaign-cx-status .campaign-heading>.campaign-eyebrow{font-size:9px;line-height:1.2}
  .campaign-release-c:not([data-campaign-workspace=overview]) .campaign-context-label{display:none}
- .campaign-release-c .campaign-quick-kit>.campaign-kit-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .campaign-release-c .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot{min-height:78px;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:7px;gap:5px}
- .campaign-release-c .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot-name{font-size:13px;line-height:1.2}
  .campaign-release-c .campaign-person-visual-summary .campaign-skill-glance{grid-template-columns:minmax(0,1fr)}
  .campaign-release-c .campaign-quick-kit{grid-template-columns:minmax(0,1fr);gap:8px}
- .campaign-release-c .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-icon{height:25px;width:25px}
- .campaign-release-c .campaign-quick-kit>.campaign-kit-slot-grid .campaign-quick-kit-field>small{font-size:11px;letter-spacing:0;white-space:normal}
- .campaign-release-c .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot-thumbnail{height:32px;width:64px}
- .campaign-release-c .campaign-quick-kit>.campaign-kit-options-route{grid-column:1/-1}
 }
 
 /* D: one visual catalog primitive shared by Armory and attachment browsers.
@@ -1366,13 +1300,6 @@
 :is(.campaign-release-c,.campaign-shared-team) .cxr-team-appearance{background:transparent;border:0;color:var(--cx-action);min-height:44px;width:auto;padding:0;justify-self:start;text-align:left}
 .cxr-team-inspector>.campaign-section-switcher>.campaign-section-switcher-nav{position:sticky;top:0;z-index:2;margin:0 0 8px;flex-wrap:nowrap}
 .cxr-team-inspector .campaign-quick-kit{padding:0;border:0;background:transparent}
-:is(.campaign-release-c,.campaign-shared-team) .cxr-team-inspector .campaign-quick-kit>.campaign-kit-slot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-:is(.campaign-release-c,.campaign-shared-team) .cxr-team-inspector .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot{display:grid;grid-template-rows:auto minmax(32px,1fr) auto;align-items:center;justify-items:start;gap:4px;padding:8px;min-height:104px;text-align:left;background:#263830;border-color:var(--cx-line)}
-.cxr-kit-label{font:650 10px/1.2 var(--cx-label);text-transform:uppercase;color:var(--cx-muted)}
-:is(.campaign-release-c,.campaign-shared-team) .cxr-team-inspector .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot-thumbnail{width:100%;height:clamp(42px,8dvh,74px);max-width:100%;position:relative;overflow:hidden;background:transparent}
-:is(.campaign-release-c,.campaign-shared-team) .cxr-team-inspector .campaign-kit-slot-thumbnail img{max-height:none;width:100%;height:100%;object-fit:contain}
-:is(.campaign-release-c,.campaign-shared-team) .cxr-team-inspector .campaign-kit-slot-name{font:650 13px/1.25 var(--cx-label);white-space:normal;overflow-wrap:anywhere}
-.cxr-team-inspector .campaign-kit-slot>.campaign-kit-icon{width:28px;height:28px;justify-self:center}
 .cxr-team-care{display:grid;gap:8px;padding:12px;background:var(--fw-panel);border-radius:var(--fw-radius-sm)}
 .cxr-team-care h3,.cxr-team-inspector h3{margin:0}
 .cxr-team-care progress{width:100%;height:6px;accent-color:var(--cx-attention)}
@@ -1386,7 +1313,6 @@
 @media(min-width:900px){
  :is(.campaign-release-c,.campaign-shared-team) .cxr-team{grid-template-columns:minmax(230px,.8fr) minmax(0,1.5fr);column-gap:16px}
  .cxr-team-deployment{grid-column:1;grid-row:1}.cxr-team-management{grid-column:1;grid-row:2}.cxr-team-inspector-host{grid-column:2;grid-row:1/span 2}
- :is(.campaign-release-c,.campaign-shared-team) .cxr-team-inspector .campaign-quick-kit>.campaign-kit-slot-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 
 /* CXR4: direct career case cards, no nested interactive card contents or

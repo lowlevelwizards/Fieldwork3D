@@ -13,7 +13,7 @@ import './team-touch.css';
 type Target={slot:number}|{reserve:string};
 export function createCareerTeam(c:CampaignState,a:{
  handlers:CampaignHandlers;selected:string|null;quickKit?:string|null;quickKitFocus?:QuickKitFocus;onSelect:(id:string|null)=>void;paint:(scope?:HTMLElement)=>void;
- sections:Map<string,string>;kitSections:Map<string,string>;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;
+ sections:Map<string,string>;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;
 }){
  const dispatch=c.rules?.template==='dispatch';
  const p=projectCareerTeam(c),root=node('section','campaign-section cxr-team cxr-touch-team');
@@ -67,7 +67,7 @@ export function createCareerTeam(c:CampaignState,a:{
   a.sections.set(id,section);
   const start=performance.now();
   inspector.replaceChildren(button('Close profile',()=>{inspector.hidden=true;inspector.replaceChildren();profile.focus({preventScroll:true});},'cec-profile-back'),
-   createCareerOperatorInspector(c,o,{handlers:a.handlers,paint:a.paint,openLoadout:a.openLoadout,openRecord:a.openRecord,sections:a.sections,kitSections:a.kitSections,quickKitFocus:focus}));
+   createCareerOperatorInspector(c,o,{handlers:a.handlers,paint:a.paint,openLoadout:a.openLoadout,openRecord:a.openRecord,sections:a.sections,quickKitFocus:focus}));
   inspector.hidden=false;
   if(campaignPerfEnabled())recordCampaignMeasure('mount:operator',performance.now()-start,inspector.querySelectorAll('*').length);
   a.paint();inspector.scrollIntoView({block:'nearest'});

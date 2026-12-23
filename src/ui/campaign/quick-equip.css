@@ -1,0 +1,110 @@
+/* Quick Equip: one shared, compact projection of campaign-owned equipment.
+   No mode-specific tile layouts. Detail routes reuse campaign focused dialogs. */
+.qe-loadout{display:grid;gap:10px;min-width:0}
+.qe-loadout .qe-readiness{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:#263a31;border:1px solid var(--cx-line,#40544a);border-radius:5px;padding:7px 9px;font:650 12px/1.25 var(--cx-body,inherit)}
+.qe-readiness[data-attention=true]{color:var(--cx-attention,#e1c09e)}
+.qe-burden{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--cx-muted,#b3c1b9)}
+.qe-burden strong{color:var(--cx-heading,#e5e8dd)}
+.qe-group,.qe-rows{display:grid;gap:4px;min-width:0}
+.qe-loadout h3.qe-heading,.qe-supply-content h3.qe-heading{font:700 11px/1.3 var(--fw-font-menu,inherit);text-transform:uppercase;letter-spacing:.06em;margin:0 0 3px;color:var(--cx-muted,#abbab0)}
+.qe-slot{min-width:0}
+.qe-loadout .qe-slot-button{display:flex;align-items:center;justify-content:flex-start;text-align:left;width:100%;min-width:0;min-height:48px;height:auto;gap:9px;padding:4px 9px;margin:0;background:#263830;border:1px solid var(--cx-line,#40544a);border-radius:5px;white-space:normal}
+.qe-loadout .qe-slot-button::after{display:none}
+.qe-slot[data-empty=true] .qe-slot-button{background:#202b29}
+.qe-slot-copy{display:grid;gap:1px;flex:1;min-width:0}
+.qe-slot-caption,.qe-slot-detail{font:400 11px/1.2 var(--cx-body,inherit);color:var(--cx-muted,#abbab0)}
+.qe-slot-name{font:650 13px/1.2 var(--cx-label,inherit);overflow-wrap:anywhere}
+.qe-slot-preview,.qe-supply-preview{flex:none;display:grid;place-items:center;width:42px;height:38px;overflow:hidden;color:var(--cx-muted,#abbab0)}
+.qe-slot-preview svg,.qe-supply-preview svg{width:24px;height:24px}
+.qe-slot-preview img,.qe-supply-preview img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
+.qe-slot[data-slot=primary] .qe-slot-button{min-height:66px}
+.qe-slot[data-slot=primary] .qe-slot-preview{width:clamp(78px,30vw,150px);height:52px}
+.qe-slot[data-slot=primary] .qe-slot-name{font-size:16px}
+.qe-slot[data-slot=secondary] .qe-slot-preview,.qe-slot[data-slot="service pistol"] .qe-slot-preview{width:60px}
+.qe-chevron{flex:none;font-size:20px;color:var(--cx-action,#a7c7b2)}
+.qe-loadout .qe-weapons details,.qe-loadout .qe-specialist details,.qe-loadout>.qe-support-route,.qe-loadout>.campaign-kit-section{margin:0;padding:0;border:0;background:transparent}
+.qe-loadout .qe-weapons details>summary,.qe-loadout .qe-specialist details>summary,.qe-loadout>.qe-support-route>summary,.qe-loadout>.campaign-kit-section>summary{font:650 12px/1.25 var(--cx-body,inherit);min-height:36px;padding:6px 9px;background:var(--fw-panel,#283634);border:1px solid var(--cx-line,#40544a);border-radius:5px}
+.qe-loadout .qe-supplies>.qe-rows{grid-template-columns:repeat(var(--qe-supply-cols,2),minmax(0,1fr));gap:5px}
+.qe-loadout button.qe-supply-tile{display:grid;text-align:left;justify-content:start;gap:2px;min-width:0;min-height:58px;background:#263830;border:1px solid var(--cx-line,#40544a);padding:7px 8px;border-radius:5px}
+.qe-supply-tile small{font:400 10px/1.2 var(--cx-body,inherit);color:var(--cx-muted,#abbab0);white-space:normal}
+.qe-supply-tile strong{font:700 15px/1.2 var(--cx-label,inherit)}
+.qe-loadout .qe-supply-route{display:contents}
+.qe-loadout .qe-supply-route>summary{display:none}
+.qe-supply-content{display:grid;gap:13px;min-width:0}
+.qe-supply-section,.qe-supply-refills{display:grid;gap:5px;min-width:0}
+.qe-supply-row,.qe-quantity-row{display:flex;align-items:center;gap:7px;min-width:0;background:#263830;border:1px solid var(--cx-line,#40544a);border-radius:5px;padding:8px}
+.qe-quantity-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.qe-quantity-row>button{grid-column:1/-1}
+.qe-quantity-row>small{grid-column:1/-1;color:var(--cx-muted,#abbab0);font-size:11px}
+.qe-supply-copy{display:grid;flex:1;min-width:0;font:650 13px/1.25 var(--cx-body,inherit);gap:3px;overflow-wrap:anywhere}
+.qe-supply-copy small{font:400 11px/1.25 var(--cx-body,inherit);color:var(--cx-muted,#abbab0)}
+.qe-stepper{display:flex;align-items:center;justify-content:center;gap:0;flex:none}
+.qe-stepper button.campaign-quick-kit-refill{font-size:19px;width:38px;min-width:38px;min-height:44px;padding:0;margin:0}
+.qe-stepper span,.qe-stepper input.campaign-quick-kit-amount{width:44px;min-width:0;text-align:center;padding:4px 0;margin:0;font-size:15px;box-sizing:border-box}
+.qe-stepper input[type=number]{appearance:textfield}
+.qe-stepper input::-webkit-inner-spin-button,.qe-stepper input::-webkit-outer-spin-button{appearance:none;margin:0}
+.qe-medical-panel>small{color:var(--cx-muted,#abbab0);font-size:11px}
+.qe-supply-refills button{width:100%;min-height:44px}
+.qe-picker-dialog{width:min(100% - 18px,520px);max-height:calc(100dvh - 18px);box-sizing:border-box;inset:auto 0 8px;margin:auto;padding:0}
+.qe-picker-dialog .qe-picker-body{display:grid;gap:8px;min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px}
+.qe-picker-dialog .qe-picker-preview{display:grid;gap:4px;min-width:0}
+.qe-picker-dialog .qe-picker-image{display:grid;place-items:center;min-height:105px;height:clamp(105px,20dvh,172px);background:#263830;border:1px solid var(--cx-line,#40544a);border-radius:5px;overflow:hidden}
+.qe-picker-image img{width:100%;height:100%;object-fit:contain}
+.qe-picker-image svg{width:40px;height:40px;color:var(--cx-muted,#abbab0)}
+.qe-picker-preview h3,.qe-picker-preview p{margin:0}
+.qe-picker-preview h3{font-size:19px}
+.qe-picker-preview p{font-size:12px;line-height:1.35;color:var(--cx-muted,#abbab0)}
+.qe-picker-status{color:var(--cx-action,#a7c7b2);font-weight:700;font-size:11px}
+.qe-picker-dialog .qe-picker-options.fw-select-menu{position:static;display:grid;grid-template-columns:1fr;max-height:none;width:100%;overflow:visible;gap:4px;padding:0;border:0;box-shadow:none;background:transparent}
+.qe-picker-dialog .qe-picker-options .fw-select-choice{display:flex;align-items:center;flex-direction:row;gap:8px;min-width:0;min-height:53px;padding:6px 8px;text-align:left;border:1px solid var(--cx-line,#40544a);border-radius:5px}
+.qe-picker-dialog .qe-picker-options .fw-select-choice.is-selected{border:2px solid var(--cx-action,#a7c7b2)}
+.qe-choice-copy{display:grid;flex:1;gap:2px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.qe-picker-dialog .qe-picker-options .fw-select-asset{width:54px;height:44px;flex:none;display:grid;place-items:center}
+.qe-picker-dialog .qe-picker-options .fw-select-asset svg{width:25px;height:25px}
+.qe-picker-dialog .qe-picker-options small{font-size:11px;line-height:1.25}
+.qe-picker-footer{padding:10px;display:flex;border-top:1px solid var(--cx-line,#40544a);background:var(--fw-panel,#283634)}
+.qe-picker-footer button{width:100%;min-height:44px}
+.cxr-team-inspector[data-inspector-section=loadout] .cxr-team-identity{grid-template-columns:52px minmax(0,1fr);padding:6px;gap:8px}
+.cxr-team-inspector[data-inspector-section=loadout] .cxr-team-identity .cxr-team-name{font-size:16px}
+.cxr-team-inspector[data-inspector-section=loadout] .cxr-team-identity .cxr-team-trait{display:none}
+.cxr-team-inspector[data-inspector-section=loadout] .cxr-team-identity .cxr-team-copy{gap:2px}
+.cxr-team-inspector .qe-identity-portrait{width:52px;height:52px}
+.cxr-team-inspector .cxr-team-identity>[hidden]{display:none!important}
+@media(max-width:375px){.qe-supply-preview{width:28px;height:28px}.qe-stepper button.campaign-quick-kit-refill{width:32px;min-width:32px}.qe-stepper span,.qe-stepper input.campaign-quick-kit-amount{width:40px}}
+.qe-slot-preview,.qe-supply-preview,.qe-picker-image,.qe-picker-options .fw-select-asset{position:relative}
+.qe-slot-preview[data-portrait-state=ready]>.campaign-kit-icon,.qe-supply-preview[data-portrait-state=ready]>.campaign-kit-icon{display:none}
+.qe-new{display:inline-block;margin-left:5px;font-size:9px;font-weight:750;color:var(--cx-action,#a7c7b2);letter-spacing:.04em}
+.campaign-focused-detail.qe-picker-dialog{width:min(calc(100% - 12px),520px);height:min(calc(100% - 12px),760px);max-height:calc(100% - 12px);padding:10px;gap:6px;margin:auto;overflow:hidden}
+.campaign-focused-detail.qe-picker-dialog>.qe-picker-body{flex:1 1 auto;overflow:auto;min-height:0;padding:0}
+.campaign-focused-detail.qe-picker-dialog>.qe-picker-footer{flex:none}
+.qe-supply-route .campaign-focused-body{flex:1;overflow:auto}
+.qe-loadout .qe-supply-tile:disabled{opacity:.6}
+.qe-slot[data-slot=primary] .qe-slot-preview img{object-fit:contain}
+@media(max-width:350px){.qe-supply-preview{display:none}.qe-supply-row{padding:5px;gap:5px}.qe-supply-copy{font-size:12px}.qe-supply-tile strong{font-size:13px}}
+/* The summary is a routing anchor, not a second visible supply entry point. */
+.qe-loadout .qe-supply-route>summary{display:none!important}
+.qe-loadout .qe-grenade-tile{grid-column:1/-1;display:flex!important;align-items:center;gap:10px!important;justify-content:space-between!important;min-height:44px!important}
+.qe-grenade-counts{display:flex;flex:1;gap:8px;justify-content:space-evenly}
+.qe-grenade-count{display:grid;text-align:center;gap:1px}
+.qe-grenade-count strong{font-size:14px!important}
+.qe-supply-section>button.campaign-quick-kit-refill{width:100%;min-height:44px}
+.qe-picker-dialog .fw-select-choice .qe-choice-copy{display:grid;gap:3px}
+
+.qe-readiness-action{font-size:11px;min-height:36px;padding:4px 7px;margin:0}
+/* A retained fallback icon is used by the picker after thumbnail painting. */
+.qe-slot-button>.campaign-kit-icon{display:none!important}
+.qe-shield-summary>.campaign-kit-icon{width:24px;height:24px;flex:none;color:var(--cx-muted,#abbab0);margin:0 9px}
+.qe-loadout .qe-specialist .qe-shield>summary{min-height:48px;display:flex;padding:4px 9px;text-align:left}
+.qe-shield[data-empty=true]>summary{background:#202b29!important}
+.qe-specialist .qe-rows:has([data-slot="weapon light"][data-empty=true]):has([data-slot="night vision"][data-empty=true]):has(.qe-shield[data-empty=true]){grid-template-columns:repeat(3,minmax(0,1fr))}
+.qe-specialist .qe-rows:has([data-slot="weapon light"][data-empty=true]):has([data-slot="night vision"][data-empty=true]):has(.qe-shield[data-empty=true])>[data-slot=utility]{grid-column:1/-1}
+.qe-specialist .qe-rows:has([data-slot="weapon light"][data-empty=true]):has([data-slot="night vision"][data-empty=true]):has(.qe-shield[data-empty=true]) :is([data-slot="weapon light"],[data-slot="night vision"]) .qe-slot-button{display:grid;grid-template-columns:20px minmax(0,1fr);gap:4px;min-height:44px;padding:5px}
+.qe-specialist .qe-rows:has([data-slot="weapon light"][data-empty=true]):has([data-slot="night vision"][data-empty=true]):has(.qe-shield[data-empty=true]) :is([data-slot="weapon light"],[data-slot="night vision"]) .qe-slot-preview{width:20px;height:27px}
+.qe-specialist .qe-rows:has([data-slot="weapon light"][data-empty=true]):has([data-slot="night vision"][data-empty=true]):has(.qe-shield[data-empty=true]) :is([data-slot="weapon light"],[data-slot="night vision"]) .qe-chevron{display:none}
+.qe-specialist .qe-shield[data-empty=true]>.qe-shield-summary{padding:5px;gap:4px}
+.qe-specialist .qe-shield[data-empty=true]>.qe-shield-summary>.campaign-kit-icon{width:21px;height:21px;margin:0}
+.qe-specialist .qe-shield[data-empty=true]>.qe-shield-summary::after{display:none}
+.qe-picker-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.qe-picker-facts>div{display:grid;align-content:center;gap:3px;min-width:0;background:var(--fw-panel,#263830);border:1px solid var(--cx-line,#40544a);border-radius:4px;padding:5px 7px;font-size:11px}
+.qe-picker-facts>div>span{color:var(--cx-muted,#abbab0)}
+.qe-supply-done{min-height:44px;margin-top:4px}

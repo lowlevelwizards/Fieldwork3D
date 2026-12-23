@@ -200,7 +200,6 @@ export class CampaignScreen{
  private selectedCaseId:string|null=null;
  private readonly workspaceScroll=new Map<string,{root:number;grid:number}>();
  private readonly operatorSections=new Map<string,string>();
- private readonly kitOptionSections=new Map<string,string>();
  private readonly portraits=createCampaignPortraits();
  private displayedCampaignId:string|null=null;
  private selectedSupplyIndex=0;
@@ -567,7 +566,7 @@ export class CampaignScreen{
   const sameCampaign=this.displayedCampaignId===c.id&&(!slot||slot===this.currentSlot);
   if(!sameCampaign){
    this.displayedCampaignId=c.id;this.homeTab='overview';
-   this.workspaceScroll.clear();this.operatorSections.clear();this.kitOptionSections.clear();
+   this.workspaceScroll.clear();this.operatorSections.clear();
    Object.assign(this.armoryCatalogState,{filter:'available',query:'',category:'all',page:0,selected:''});this.careerWorkspace='records';this.briefingDraft=null;
    this.selectedSquadOperatorId=null;this.selectedCaseId=null;
    Object.assign(this.operationRecordState,{selected:null,filter:'all',query:'',page:0});
@@ -715,7 +714,7 @@ export class CampaignScreen{
   const buildPersonnel=()=>{
   if(sharedCareerTeam){
    const focus=pending?this.preparationKitFocus:undefined;this.preparationKitFocus=undefined;
-   const team=createCareerTeam(c,{handlers:this.handlers,selected:this.selectedSquadOperatorId,quickKit:pending?this.preparationKitOperatorId:null,quickKitFocus:focus,onSelect:id=>{this.selectedSquadOperatorId=id;if(id!==this.preparationKitOperatorId)this.preparationKitOperatorId=null;},paint:scope=>this.portraits.paint(scope??this.root,c),sections:this.operatorSections,kitSections:this.kitOptionSections,openRecord:openCareerRecord,openLoadout:id=>{const legacy=()=>{this.armoryOperatorId=id;this.home(c);};if(!this.handlers.tryStudioEquipment?.(id,legacy))legacy();}});
+   const team=createCareerTeam(c,{handlers:this.handlers,selected:this.selectedSquadOperatorId,quickKit:pending?this.preparationKitOperatorId:null,quickKitFocus:focus,onSelect:id=>{this.selectedSquadOperatorId=id;if(id!==this.preparationKitOperatorId)this.preparationKitOperatorId=null;},paint:scope=>this.portraits.paint(scope??this.root,c),sections:this.operatorSections,openRecord:openCareerRecord,openLoadout:id=>{const legacy=()=>{this.armoryOperatorId=id;this.home(c);};if(!this.handlers.tryStudioEquipment?.(id,legacy))legacy();}});
    selectOperator=team.select;return team.root;
   }
   const personnel=node('section','campaign-section');
@@ -1064,8 +1063,7 @@ export class CampaignScreen{
    care.append(careActions);
    if(isDispatchPilot(c)){
     const equipment=node('div','campaign-operator-equipment');
-    equipment.append(createCampaignQuickKit(c,p,{...this.handlers,paintAssets:()=>this.portraits.paint(this.root,c),
-     initialOptionsSection:this.kitOptionSections.get(p.id),onOptionsSection:id=>this.kitOptionSections.set(p.id,id)}));
+    equipment.append(createCampaignQuickKit(c,p,{...this.handlers,paintAssets:scope=>this.portraits.paint(scope??this.root,c)}));
     const treatment=careActions.querySelector<HTMLButtonElement>('[aria-label="Treat '+p.callsign+'"]');
     if(treatment)equipment.append(treatment);
     care.querySelector('summary')!.textContent='PERSONNEL ACTIONS';
@@ -1133,7 +1131,7 @@ export class CampaignScreen{
    }else{
     // The same preparation projection is useful outside Dispatch, too.
     care.querySelector('summary')!.textContent='PERSONNEL ACTIONS';
-    tools.append(createCampaignQuickKit(c,p,{...this.handlers,paintAssets:()=>this.portraits.paint(this.root,c)}),actions,profile);
+    tools.append(createCampaignQuickKit(c,p,{...this.handlers,paintAssets:scope=>this.portraits.paint(scope??this.root,c)}),actions,profile);
     if(careActions.querySelector('button'))tools.append(care);
    }
    return card;
