@@ -25,7 +25,7 @@ import {assessFireLane} from './breach-fire-safety.ts';
 import {chooseDefense,chooseFiringDefense,watchPoint,suspectedApproach,probeInvestigationRoute} from './breach-defense.ts';
 import {scanEnemyVisualEvidence} from './breach-ai-visual-evidence.ts';
 import {scanEnemySoundEvidence} from './breach-ai-acoustic-perception.ts';
-import {npcSoundResponse} from './breach-ai-identity.ts';
+import {npcSoundResponse,isRoutineNpcSound,quietNpcOrientationSeconds,quietNpcInspectionOutcome} from './breach-ai-identity.ts';
 import {pendingNpcSoundFor,freshNpcReport,selectNpcReport,npcReportDisposition,NPC_REPORT_LIFETIME} from './breach-npc-evidence-lifecycle.ts';
 import {observeSuspicion,exhaustSuspicionSearch} from './breach-ai-suspicion.ts';
 import {bestBelief,addObservation,freshEvidenceAt} from './breach-awareness.ts';
@@ -510,7 +510,8 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
     transitionNpcJob(s,a,'orient','weak local sound',{
       heard:clone(strongest.estimate),alert:'suspicious',velocity:0
     });
-    a.alertUntil=s.seconds+1.15;
+    a.alertUntil=s.seconds+(a.encounterRole==='occupant'&&isRoutineNpcSound(strongest.kind)?
+      quietNpcOrientationSeconds(a.npcIdentity):1.15);
     rotate(a,angle(a.p,strongest.estimate),dt,s,'attention','npc');
     return;
   }
@@ -585,7 +586,10 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
       if(safe)commitNpcWithdrawal(a,safe,s.seconds);
       else{a.alert='cover';a.nav=[];}
     }else a.alert='investigating';
-    commitJob(s,a,a.retreatPoint?'withdraw':a.alert==='cover'?'hold':'investigate','credible local disturbance',true);
+    const benignInspection=a.encounterRole==='occupant'&&a.alert==='investigating'&&
+      noiseDisposition==='investigate'&&isRoutineNpcSound(strongest.kind);
+    commitJob(s,a,a.retreatPoint?'withdraw':a.alert==='cover'?'hold':'investigate',
+      benignInspection?'routine disturbance':'credible local disturbance',true);
     rotate(a,angle(a.p,a.watch??heard),dt,s,'attention','npc');
   }
   // The designated capture target has a different *purpose*, not secret
@@ -781,7 +785,8 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
       noteNpcActivity(s,a,'arrived');
       a.routineIndex=visit+1;
       const dwell=a.encounterGroupId?contextualRoutineDwell:routineDwellSeconds;
-      a.routinePauseUntil=s.seconds+(s.site?.encounter?.pressure||s.site?.encounter?.ambientPersonality===1&&a.encounterRole==='occupant'?
+      a.routinePauseUntil=s.seconds+(s.site?.encounter?.pressure||
+        (s.site?.encounter?.ambientPersonality===1||s.site?.encounter?.ambientLife===1)&&a.encounterRole==='occupant'?
         individualRoutineDwell(s.site.encounter.seed,a.id,a.encounterActivity??'idle',index,visit,a.npcIdentity?.patience,!!a.encounterGroupId):
         dwell(a.id,a.encounterActivity??'idle',index,visit,a.npcIdentity?.patience));
       a.nav=[];a.velocity=0;
@@ -1059,12 +1064,29 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
         // Inspect only after arriving at the next search point.
         a.searchPauseUntil=0;a.searchRecoveryPending=false;
       }else if(!a.searchQueue.length){
+        const result=quietNpcInspectionOutcome({
+          identity:a.npcIdentity,ordinaryOccupant:a.encounterRole==='occupant',
+          benignInspection:a.intent?.reason==='routine disturbance',
+          completed:!recoveringSearch,pressure:a.suspicion.pressure,
+          objectiveAttention:(a.objectivePressure?.until??a.objectiveAttentionUntil??0)>s.seconds,
+          unsettledReport:!!a.pendingNpcReport||!!a.coordinationRole,
+          seriousSuspicion:a.suspicion.stage==='alerted',
+          retainedObservedContact:!!bestBelief(a.awareness,Math.max(a.suspicion.searchExhaustedAt,s.seconds-24))});
         clearNpcSearch(a);
-        transitionNpcJob(s,a,'hold','search finished',{alert:'cover',contact:null},
-          {outcome:recoveringSearch?'failed':'completed',reason:recoveringSearch?'search routes exhausted':'search exhausted'});
-        exhaustSuspicionSearch(a.suspicion,s.seconds);
-        a.defense=defensivePosition(a,a.heard??a.p,s);
-        a.defenseUntil=s.seconds+6;
+        if(result==='resume-routine'){
+          transitionNpcJob(s,a,'routine','benign inspection resolved',{
+            alert:'idle',contact:null,heard:null,contacted:false,watch:null,
+            defense:null,nav:[],velocity:0
+          },{outcome:'completed',reason:'search exhausted'});
+          a.routinePauseUntil=s.seconds+quietNpcOrientationSeconds(a.npcIdentity);
+          exhaustSuspicionSearch(a.suspicion,s.seconds);
+        }else{
+          transitionNpcJob(s,a,'hold','search finished',{alert:'cover',contact:null},
+            {outcome:recoveringSearch?'failed':'completed',reason:recoveringSearch?'search routes exhausted':'search exhausted'});
+          exhaustSuspicionSearch(a.suspicion,s.seconds);
+          a.defense=defensivePosition(a,a.heard??a.p,s);
+          a.defenseUntil=s.seconds+6;
+        }
       }else{
         // Keep the current estimate; inspect the remaining candidates on
         // another fixed simulation tick instead of looping through all.
