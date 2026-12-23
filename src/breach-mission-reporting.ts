@@ -165,8 +165,12 @@ export function debrief(s:Session){
   const extractedSuspectIds=new Set((s.extractedSuspects??[]).map(e=>e.id));
   if(s.missionType==='capture'&&s.phase==='won'&&s.captureSecured&&!s.handoverCompleted&&s.captureTarget)
     extractedSuspectIds.add(s.captureTarget);
+  const ownIds=new Set(own.map(a=>a.id)),suspectIds=new Set(allSuspects.map(e=>e.id));
+  const securedWeaponIds=new Set((s.droppedFirearms??[]).filter(w=>
+    w.status==='secured'&&!w.temporaryPlacement&&suspectIds.has(w.originOwnerId??w.ownerId)&&
+    w.securedById&&ownIds.has(w.securedById)).map(w=>w.physicalId??String(w.id)));
   const interventionCounts={
-    weaponsSecured:(s.droppedFirearms??[]).filter(w=>w.status==='secured'&&!w.temporaryPlacement).length,
+    weaponsSecured:securedWeaponIds.size,
     suspectsRestrained:allSuspects.filter(e=>e.restrained&&captureVitalStatus(e)!=='deceased').length,
     personsStabilized:[...own,...allSuspects].filter(a=>
       captureVitalStatus(a)!=='deceased'&&a.medical.wounds.some(w=>w.stabilized)&&
@@ -177,38 +181,51 @@ export function debrief(s:Session){
   };
   // Retained event metadata records observed completed care and restrained-subject impacts, not safe-opportunity judgments.
   const restrainedImpacts=new Set<number>(),careEpisodes=new Map<string,number>();
-  if(s.manualCloseout)for(const event of s.battleEvents){
+  for(const event of s.battleEvents){
    const impact=event.meta?.conductImpact;if(impact?.restrainedSuspect)restrainedImpacts.add(impact.shotId);
    const care=event.meta?.careTiming;if(care&&event.meta?.targetId&&event.meta.contributorId&&own.some(a=>a.id===event.meta!.contributorId)&&Number.isFinite(care.elapsed)){
     const key=event.meta.targetId+'|'+care.woundId;if(!careEpisodes.has(key))careEpisodes.set(key,care.elapsed);
    }
   }
   const conductTiming={restrainedSuspectImpacts:restrainedImpacts.size,careEpisodes:careEpisodes.size,promptCareEpisodes:[...careEpisodes.values()].filter(t=>t<=30).length};
+  // Score only mutually exclusive terminal squad outcomes. Handover is
+  // legitimate medical custody; old non-squad-extraction play does not
+  // invent MIA status for otherwise mobile operators.
+  const missingIds=new Set(s.squadExtractionRequired?operationOutcome.leftBehindOperatorIds:[]);
+  const recoveredDown=own.filter(a=>a.health<=0&&a.deathAt==null&&
+    (s.handoverCompleted||evacuated.includes(a.id)));
+  const recoveredDownIds=new Set(recoveredDown.map(a=>a.id));
+  const wounded=own.filter(a=>a.health>0&&a.deathAt==null&&!missingIds.has(a.id)&&a.medical.wounds.length>0);
+  const optionalCustody=allSuspects.filter(a=>a.id!==s.captureTarget&&
+    captureVitalStatus(a)!=='deceased'&&a.restrained&&!extractedSuspectIds.has(a.id));
+  const optionalExtracted=allSuspects.filter(a=>a.id!==s.captureTarget&&
+    captureVitalStatus(a)!=='deceased'&&extractedSuspectIds.has(a.id));
+  const extraCivilians=allCivilians.filter(c=>!c.rescueTarget&&c.health>0&&c.deathAt==null&&
+    (s.extractedCivilians?.some(x=>x.id===c.id)||s.handoverCompleted&&c.restrained!==true&&
+      (c.state==='compliant'||c.state==='escorted')));
   const assessment=assessOperation({
-    assessmentVersion:2,
-    ...(s.site?.encounter?.operationsOpposition?{performanceProfile:'detachment' as const}:{}),
+    assessmentVersion:3,
+    missingOperators:missingIds.size,
+    deceasedOperators:own.filter(a=>a.deathAt!=null).length,
+    unrecoveredCasualties:own.filter(a=>a.health<=0&&a.deathAt==null&&!missingIds.has(a.id)&&!recoveredDownIds.has(a.id)).length,
+    lightlyWounded:wounded.filter(a=>a.medical.wounds.every(w=>w.severity<2)).length,
+    heavilyWounded:wounded.filter(a=>a.medical.wounds.some(w=>w.severity>=2)).length,
+    optionalSuspectsRestrained:optionalCustody.length,
+    optionalSuspectsExtracted:optionalExtracted.length,
+    optionalCiviliansRecovered:extraCivilians.length,
+    ...(rescuePerson?{rescuedPersonCondition:rescuePerson.deathAt!=null?'deceased':
+       rescuePerson.health<=0?'incapacitated':rescuePerson.injuryStage>0?'injured':'healthy'} as const:{}),
     restrainedSuspectImpacts:conductTiming.restrainedSuspectImpacts,
-    careEpisodes:conductTiming.careEpisodes,promptCareEpisodes:conductTiming.promptCareEpisodes,
-    woundedOperators:own.filter(a=>a.health>0&&a.injuryStage>0&&a.medical.wounds.length>0).length,
-    civilianTotal:allCivilians.length,
-    civilianProtected:allCivilians.filter(c=>c.health>0&&(c.state==='compliant'||c.state==='escorted'||c.restrained||s.extractedCivilians?.some(x=>x.id===c.id))).length,
-    surrenderedTotal:allSuspects.filter(e=>e.health>0&&e.surrendered).length,
     unsecuredSurrenders:allSuspects.filter(e=>e.health>0&&e.surrendered&&!e.restrained&&!extractedSuspectIds.has(e.id)).length,
-    evidenceAvailable:s.optionalIntel?.filter(i=>i.discovered).length??0,
-    weaponsAvailable:(s.droppedFirearms??[]).filter(w=>!w.temporaryPlacement&&w.status!=='retrieved').length,
     outcome:s.phase==='won'?'success':'failure',
     disposition:operationOutcome.disposition,
     handover:s.handoverCompleted,dispatch:s.manualCloseout,
-    evacuatedCasualties:operationOutcome.evacuatedCasualtyIds.length,
+    evacuatedCasualties:recoveredDown.length,
     recoveredIntel:recoveredIntel.length,
     weaponsSecured:interventionCounts.weaponsSecured,
-    suspectsRestrained:interventionCounts.suspectsRestrained,
-    suspectsExtracted:interventionCounts.suspectsExtracted,
-    personsStabilized:interventionCounts.personsStabilized,
     kind:s.missionType as OperationKind,
     elapsed:Math.floor(s.seconds),casualties,teamSize:own.length,
     shots,hits,objective:operationOutcome.objectiveSecured,
-    targetSurrendered:target?.surrendered??false,
     captureOutcome:s.missionType==='capture'?captureOutcome:undefined,
     civilianInjured,civilianDown,
     civilianPlayerInjured:attributable.injured,
@@ -221,7 +238,8 @@ export function debrief(s:Session){
   return {result:s.phase,operationOutcome,interventionCounts,conductTiming,
     ...(equipmentUse.length?{equipmentUse}:{}),
     ...(own.some(a=>a.shieldState)?{shieldProtection:own.flatMap(a=>a.shieldState?[{id:a.id,name:a.name,model:a.shieldState.issue.model,condition:a.shieldState.issue.condition,mode:a.shieldState.mode}]:[])}:{}),
-    suspectCloseout:{deceased:allSuspects.filter(e=>captureVitalStatus(e)==='deceased').length,
+    suspectCloseout:{restrained:interventionCounts.suspectsRestrained,extracted:interventionCounts.suspectsExtracted,
+      incapacitated:allSuspects.filter(e=>e.health<=0&&captureVitalStatus(e)!=='deceased').length,deceased:allSuspects.filter(e=>captureVitalStatus(e)==='deceased').length,
       unsecuredSurrenders:allSuspects.filter(e=>e.health>0&&e.surrendered&&!e.restrained).length,
       critical:allSuspects.filter(e=>captureVitalStatus(e)==='critical').length},
     handoverCare:s.handoverCare??[],

@@ -34,7 +34,7 @@ export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{person
   root.append(node('p','campaign-note',kind+' · '+place));
  }
  const badges=node('div','cxr-record-badges');
- for(const label of [p.outcome,'Grade '+report.grade]){
+ for(const label of [p.outcome,'Grade '+report.grade+(report.operationScore!==undefined?' · '+report.operationScore+'/100':'')]){
   const badge=node('span','cxr-record-badge',label);badge.dataset.outcome=report.outcome;badges.append(badge);
  }
  const objective=node('section','cxr-record-objective');
@@ -48,6 +48,14 @@ export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{person
   const cell=node('div');cell.append(node('strong','',value),node('small','',label));metrics.append(cell);
  }
  detailBody.append(metrics);
+ if(report.operationScoreBreakdown){
+  const ledger=node('section','cxr-record-section');
+  ledger.append(node('h3','','Score explanation'));
+  for(const line of report.operationScoreBreakdown)
+   ledger.append(node('p','campaign-note',line.label+' · '+signed(line.amount)));
+  ledger.append(node('strong','',report.operationScore+'/100 · '+report.grade));
+  detailBody.append(ledger);
+ }
  const participants=node('section','cxr-record-section');participants.append(node('h3','','Squad outcome'));
  for(const person of p.participants){
   const row=node('div','cxr-record-person');

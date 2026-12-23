@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fitBreach2DView,centerBreach2DView}
  from '../src/breach-2d-world-renderer.ts';
-import {entryMapPoints} from '../src/ui/breach-entry-map-picker.ts';
+import {entryMapPoints,entryDragPoint} from '../src/ui/breach-entry-map-picker.ts';
 import {BreachMissionController} from '../src/breach-mission-controller.ts';
 import {newSession,team,availableDeployments} from '../src/breach-game.ts';
 import {activateSite} from '../src/breach-core.ts';
@@ -69,4 +69,11 @@ test('change-entry invokes map picker rather than cycling immediately',()=>{
  assert.doesNotMatch(controller,/controls\.onSelected\(\)/);
  assert.match(main,/entryMapPicker\.open\(\)/);
  assert.match(main,/recorder=missionController\.recordInitial\(state\)/);
+});
+
+test('deployment dragging preserves touch offset and ignores invalid projection',()=>{
+ const unproject=point=>({x:(point.x-100)/2,y:(point.y-80)/2});
+ assert.deepEqual(entryDragPoint({x:134,y:107},{x:14,y:7},unproject),{x:10,y:10});
+ assert.equal(entryDragPoint({x:10,y:20},{x:0,y:0},()=>null),null);
+ assert.equal(entryDragPoint({x:10,y:20},{x:0,y:0},()=>({x:NaN,y:5})),null);
 });

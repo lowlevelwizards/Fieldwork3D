@@ -113,3 +113,37 @@ test('casualties have one status cue and no action badge at any range',()=>{
  draw(ally.id);
  assert.deepEqual(cueFor(ally),[11],'friendly badge supersedes both fallback and selection ring');
 });
+
+test('nearby casualty cue and body use forgiving real picker targets without adding markers',()=>{
+ const s=newSession(),[selected,ally]=team(s);
+ const hostile=s.operators.find(a=>a.side==='red');
+ s.intel.mode='full-view';s.phase='running';
+ selected.p={x:100,y:100};
+ ally.p={x:130,y:100};ally.health=0;ally.downedAt=1;
+ ally.medical.wounds=[{bleeding:1,stabilized:false}];
+ hostile.p={x:100,y:130};hostile.health=0;
+ const anchor={x:100,y:100};
+ const project=(p,h)=>p===ally.p?anchor:p===hostile.p?{x:200,y:100}:{x:900+p.x,y:900+p.y};
+ const pick=(screen,pointerKind='touch',personFocusId=null)=>pickTacticalTarget({
+  screen,pointerKind,state:s,replaying:false,selected:selected.id,selectedNode:null,doorFocusId:null,personFocusId,
+  viewMode:'iso',worldToScreen:project,executionProblemStatus:()=>null,executionMarkerPoint:()=>({x:0,y:0}),displayRouteCache:null
+ });
+ // Clinical dot is 43px from the body; the previous center-only picker missed it.
+ const badge=pick({x:127,y:66});
+ assert.equal(badge?.personId,ally.id);assert.equal(badge?.interactionDot,true);
+ assert.equal(pick({x:146,y:66})?.personId,ally.id,'a nearby cue has a finger-sized target');
+ assert.equal(pick({x:146,y:66},'mouse'),null,'mouse remains precise');
+ assert.equal(pick({x:230,y:100})?.personId,hostile.id,'nearby body has a forgiving halo');
+ s.phase='planning';
+ assert.equal(pick({x:127,y:66})?.personId,ally.id,'the same cue works in planning');
+ s.phase='running';
+ ally.p.x=200;hostile.p.y=200;
+ assert.equal(pick({x:146,y:66}),null,'far cues do not acquire a large touch halo');
+ assert.equal(pick({x:230,y:100}),null,'far bodies retain ordinary precision');
+ assert.equal(pick({x:127,y:66})?.personId,ally.id,'painted distant clinical cue itself still works');
+ // Hidden bodies cannot be picked even if screen projection would put them
+ // on a perfectly accessible tap location.
+ s.intel.mode='exterior-known';
+ hostile.p.x=100000;hostile.p.y=100000;
+ assert.equal(pick({x:200,y:100}),null);
+});

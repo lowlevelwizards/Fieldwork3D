@@ -16,6 +16,6 @@ test('V6.2 mission details preserve severe wounds and explain cap as cap',()=>{
  const ui=source('src/ui/breach-after-action-mission-details.ts');
  assert.match(ui,/a\.injury>=2\?'HEAVILY WOUNDED'/);
  assert.match(ui,/SCORE CAPPED AT 100/);
- assert.match(ui,/String\(stats\.score-component\.amount\)/);
+ assert.match(ui,/String\(stats\.score-component\.amount\)\+' → '\+stats\.score/);
  assert.match(ui,/stats\.scoreComponents/);
 });

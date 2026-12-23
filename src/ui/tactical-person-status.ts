@@ -1,5 +1,6 @@
 import type {Session,TeamActor} from '../breach-game.ts';
 import type {Pt} from '../breach-core.ts';
+import type {CivilianActor} from '../breach-civilian-types.ts';
 import {captureVitalStatus,FATAL_BLOOD_LOSS} from '../breach-capture-vitals.ts';
 import {bleedingRate} from '../breach-medical-wounds.ts';
 import {presentActor,presentCivilian} from '../rendering/breach-3d-disclosure-presenter.ts';
@@ -18,15 +19,45 @@ export function medicalStatusMarker(a:TeamActor):{label:string;color:string;rema
   color:status==='critical'?'#db786c':a.side==='blue'?'#e98c7d':'#d7ab70',remaining:Math.max(0,Math.min(1,1-a.medical.bloodLoss/FATAL_BLOOD_LOSS))};
  return null;
 }
-/** Live, disclosed HUD only. No extra medical simulation or replay inference. */
-export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
- project:(p:Pt,h:number)=>Pt,plan2d:boolean,dpr:number,focus:string|null,selectedId?:string){
+function civilianMedicalStatusMarker(c:CivilianActor){
+ const rate=c.medical?bleedingRate(c.medical):0;
+ return c.deathAt==null&&rate>0&&c.medical?{label:c.health<=0?'CRITICAL':'BLEEDING',
+  color:c.health<=0?'#db786c':'#d7ab70',remaining:Math.max(0,Math.min(1,1-c.medical.bloodLoss/FATAL_BLOOD_LOSS))}:null;
+}
+function casualtyDotPoint(v:Pt):Pt{return {x:v.x+12,y:v.y+9};}
+function clinicalBadgePoint(v:Pt,chosen:boolean,friendly:boolean):Pt{
+ return {x:v.x+(chosen||friendly?27:17),y:v.y-(chosen||friendly?34:23)};
+}
+function statusSelection(s:Session,focus:string|null,selectedId?:string){
  const observers=s.operators.filter(a=>a.side==='blue'&&a.health>0);
- const world=sessionWorldGeometry(s);
  const selected=observers.find(a=>a.id===selectedId);
  const queued=selected?.plan.find(n=>n.kind==='treat');
  const activeTreatments=new Map(observers.filter(a=>a.treatmentActive&&a.plan[0]?.kind==='treat').map(a=>[a.plan[0].patientId,a]));
  const targetId=focus??queued?.patientId??null;
+ const chosen=(person:TeamActor|CivilianActor)=>
+  activeTreatments.has(person.id)||(targetId===person.id&&
+    (!('side' in person)||person.side==='red'||person.health<=0||queued?.patientId===person.id));
+ return {observers,selected,targetId,activeTreatments,chosen};
+}
+/** Hit the exact painted status cue, not a second interaction marker.
+ * The caller must already have verified presentation disclosure. */
+export function casualtyStatusHitPoint(person:TeamActor|CivilianActor,chosen:boolean,bodyPoint:Pt):Pt|null{
+ if(person.health>0)return null;
+ const actor='side' in person, friendly=actor&&person.side==='blue';
+ const marker=actor?medicalStatusMarker(person):civilianMedicalStatusMarker(person);
+ if(marker)return clinicalBadgePoint(bodyPoint,chosen,friendly);
+ // Selected bodies have a center ring; non-bleeding enemies have no
+ // standalone status cue. Their ordinary body hit remains available.
+ return !chosen&&(friendly||!actor)?casualtyDotPoint(bodyPoint):null;
+}
+export function casualtyStatusSelection(s:Session,focus:string|null,selectedId:string){
+ return statusSelection(s,focus,selectedId).chosen;
+}
+/** Live, disclosed HUD only. No extra medical simulation or replay inference. */
+export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
+ project:(p:Pt,h:number)=>Pt,plan2d:boolean,dpr:number,focus:string|null,selectedId?:string){
+ const {observers,selected,targetId,activeTreatments,chosen:isChosen}=statusSelection(s,focus,selectedId);
+ const world=sessionWorldGeometry(s);
  const proximity=(p:Pt)=>{let nearest=80;
   for(const a of observers){const d=Math.hypot(a.p.x-p.x,a.p.y-p.y);
    if(d<nearest&&world.isClear(a.p,p,s.doors))nearest=d;}
@@ -40,8 +71,8 @@ export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
  // Give a non-bleeding friendly or civilian a simple fallback cue,
  // never stacked underneath a clinical badge or the selected body ring.
  function casualtyDot(p:Pt,height:number){
-  const v=project(p,height);
-  ctx.beginPath();ctx.arc(v.x+12,v.y+9,4,0,Math.PI*2);
+  const v=casualtyDotPoint(project(p,height));
+  ctx.beginPath();ctx.arc(v.x,v.y,4,0,Math.PI*2);
   ctx.fillStyle='#cd776d';ctx.fill();
   ctx.strokeStyle='#222627';ctx.lineWidth=1.5;ctx.stroke();
  }
@@ -57,10 +88,9 @@ export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
  }
  function badge(p:Pt,height:number,m:{label:string;color:string;remaining?:number},opacity:number,chosen:boolean,friendly=false){
   ctx.save();ctx.globalAlpha*=chosen||friendly?1:.36+opacity*.42;
-  const v=project(p,height);
   // Keep the clinical badge away from the person selection ring and the
-  // medic's separate progress ring. Presentation only; no hit-test changes.
-  const x=v.x+(chosen||friendly?27:17),y=v.y-(chosen||friendly?34:23);
+  // medic's separate progress ring; picker uses this same screen point.
+  const {x,y}=clinicalBadgePoint(project(p,height),chosen,friendly);
   if(!chosen&&!friendly){ctx.beginPath();ctx.arc(x,y,2.5+opacity*1.8,0,Math.PI*2);ctx.fillStyle=m.color;ctx.fill();ctx.restore();return;}
   ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fillStyle='#202627';ctx.fill();
   ctx.lineWidth=2.5;ctx.strokeStyle='#606367';ctx.stroke();
@@ -75,7 +105,7 @@ export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
   ctx.restore();
  }
  for(const a of s.operators){
-  const marker=medicalStatusMarker(a),chosen=(targetId===a.id&&(a.side==='red'||a.health<=0||queued?.patientId===a.id))||activeTreatments.has(a.id);
+  const marker=medicalStatusMarker(a),chosen=isChosen(a);
   const down=a.health<=0,friendly=a.side==='blue';
   if(!marker&&!chosen&&!(down&&friendly))continue;
   if(!presentActor(s,a,false,null))continue;
@@ -89,10 +119,9 @@ export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
   else if(down&&friendly&&!chosen)casualtyDot(a.p,height);
  }
  for(const c of s.civilians){
-  const chosen=targetId===c.id||activeTreatments.has(c.id);
+  const chosen=isChosen(c);
   if(!presentCivilian(s,c,false,null))continue;
-  const rate=c.medical?bleedingRate(c.medical):0;
-  const marker=c.deathAt==null&&rate>0&&c.medical?{label:c.health<=0?'CRITICAL':'BLEEDING',color:c.health<=0?'#db786c':'#d7ab70',remaining:Math.max(0,Math.min(1,1-c.medical.bloodLoss/FATAL_BLOOD_LOSS))}:null;
+  const marker=civilianMedicalStatusMarker(c);
   const down=c.health<=0;
   if(!chosen&&!marker&&!down)continue;
   const height=plan2d?0:down?4:18;

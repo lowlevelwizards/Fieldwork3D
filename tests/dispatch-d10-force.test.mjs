@@ -69,14 +69,14 @@ test('D10.3 debrief accountability does not add a second scoring penalty',()=>{
  const result=debrief(s);
  assert.equal(result.forceReview.blueCivilianInjured,1);
  assert.equal(result.score-original.score,
-  assessOperation({outcome:'failure',kind:s.missionType,elapsed:0,
+  assessOperation({assessmentVersion:3,outcome:'failure',kind:s.missionType,elapsed:0,
    casualties:0,teamSize:4,shots:0,hits:0,objective:false,
    extracted:0,civilianPlayerInjured:1}).score-
-  assessOperation({outcome:'failure',kind:s.missionType,elapsed:0,
+  assessOperation({assessmentVersion:3,outcome:'failure',kind:s.missionType,elapsed:0,
    casualties:0,teamSize:4,shots:0,hits:0,objective:false,
    extracted:0}).score);
- assert.ok(result.scoreComponents.filter(c=>
-  c.label==='ATTRIBUTABLE CIVILIAN HARM').length<=1);
+ assert.equal(result.scoreComponents.filter(c=>
+  c.label.startsWith('SQUAD-ATTRIBUTED CIVILIAN INJURY')).length,1);
 });
 
 test('D10.4 historical closeout is versioned, rejects forged records and stays idempotent',()=>{

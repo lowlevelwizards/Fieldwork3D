@@ -432,6 +432,7 @@ export class TacticalScene3D{
   private photoPerspective=false;
   private photoLiveBodycam=false;
   private photoClean=false;
+  private entryPreview=false;
   private replayBodycam:BodycamSetting|null=null;
   private bodycamSmooth:BodycamSample|null=null;
   private lastBodycamSampleTime:number|null=null;
@@ -836,6 +837,8 @@ export class TacticalScene3D{
   }
   setPhotoLiveBodycam(enabled:boolean):void{this.photoLiveBodycam=enabled;}
   setPhotoClean(enabled:boolean):void{this.photoClean=enabled;}
+  /** The deployment editor draws reversible preview tokens, not live squad rigs. */
+  setEntryPreview(enabled:boolean):void{this.entryPreview=enabled;}
   setPhotoPerspective(enabled:boolean):void{
     if(this.photoPerspective===enabled)return;
     this.photoPerspective=enabled;this.updateCamera(0);
@@ -2857,7 +2860,8 @@ export class TacticalScene3D{
     let laserSurfaces:ReturnType<typeof laserSceneSurfaces>|undefined;
     let coldPrewarmBuilt=0;
     for(const actor of s.operators){
-      const visible=presentActor(s,actor,omniscient,replayDisclosurePolicy);
+      const visible=presentActor(s,actor,omniscient,replayDisclosurePolicy)&&
+        !(this.entryPreview&&actor.side==='blue');
       // Hostile first-contact should not trigger a full rig, costume/lightmap,
       // and weapon build on the active combat frame. Before the first GO,
       // prepare each unseen hostile once while it remains undisclosed.

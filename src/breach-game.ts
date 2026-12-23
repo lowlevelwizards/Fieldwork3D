@@ -416,7 +416,9 @@ export type TeamActor=Operator & {
  challengeEpisode?:{startedAt:number;contributors:readonly string[]};
   lastFireRepositionAt:number;lastMissionEvadeAt:number;
   /** Finite game pacing lease inferred from this actor’s own observation. */
-  objectiveAttentionUntil?:number;captureAlertSince?:number;
+  objectiveAttentionUntil?:number; // compatibility with prior session snapshots
+  objectivePressure?:import('./breach-ai-mission-response.ts').ObjectivePressureLease;
+  captureAlertSince?:number;
   lastEnemyDoorCloseAt:number;
 };
 export type NoiseEvent={id?:number;p:Pt;radius:number;time:number;kind:string;
@@ -2281,8 +2283,10 @@ function mission(s:Session,dt:number){
       action:'suspect-extracted',targetId:patient.id,contributorId:carrier.id});
   }
   for(const person of commitCivilianExtractions(s)){
-    notify(s,'CIVILIAN EXTRACTED — SUPPORT RECEIVED');
-    battleEvent(s,'objective',null,person.p,'CIVILIAN EXTRACTED',{targetId:person.id});
+    notify(s,person.rescueTarget&&s.squadExtractionRequired?
+      'RESCUE PERSON EXTRACTED — ACCOUNT FOR SQUAD':'CIVILIAN EXTRACTED — SUPPORT RECEIVED');
+    battleEvent(s,'objective',null,person.p,'CIVILIAN EXTRACTED',{targetId:person.id,
+      ...(person.rescueTarget?{objectId:'rescue'}:{})});
   }
   if(s.pendingExtractionIds?.length){
     const departed=commitIndividualExtractions(s);
@@ -2558,7 +2562,7 @@ function mission(s:Session,dt:number){
       s.squadExtractionRequired&&s.missionType==='rescue'?' — ESCORT OR TRANSPORT TO EXIT':' — EXTRACT'));
     battleEvent(s,'objective',null,s.scenario.objective,verb,
       {action:'objective-secure',objectId:s.missionType,
-       contributorId:atObjective[0]?.id});
+       contributorId:s.missionType==='intel'?s.intelCarrierId??undefined:atObjective[0]?.id});
   }else if(s.missionType==='capture'&&s.mission==='secure'){
     // The full 0.9-second vital check requires uninterrupted contact.
     s.holdTime=0;
@@ -2610,7 +2614,7 @@ function mission(s:Session,dt:number){
       if(index>=0)s.operators.splice(index,1);
       notify(s,'CAPTIVE EXTRACTED — ACCOUNT FOR SQUAD');
       battleEvent(s,'objective',carrier??null,capturePerson.p,'CAPTIVE EXTRACTED',
-        {action:'suspect-extracted',targetId:capturePerson.id,contributorId:carrier?.id});
+        {action:'suspect-extracted',objectId:'capture',targetId:capturePerson.id,contributorId:carrier?.id});
     }
     if(s.mission==='extract'&&s.missionType==='intel'&&!s.primaryIntelDelivered){
       const courier=atExit.find(a=>a.id===s.intelCarrierId)??s.extractedOperators?.find(a=>a.id===s.intelCarrierId&&a.health>0);

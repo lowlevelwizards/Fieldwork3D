@@ -7,6 +7,8 @@ import {presentActor,presentCivilian} from './rendering/breach-3d-disclosure-pre
 import {doorKnown} from './breach-intel.ts';
 import {plannedAimHandle} from './breach-plan.ts';
 import {interactionTargets,interactionMarkerPoint} from './ui/interaction-targets.ts';
+import {casualtyStatusHitPoint,casualtyStatusSelection} from './ui/tactical-person-status.ts';
+import type {CivilianActor} from './breach-civilian-types.ts';
 import {watchPresentation} from './ui/watch-presentation.ts';
 import {resolveTacticalPick,screenSegmentDistance,
  type TacticalPick} from './ui/tactical-target-resolver.ts';
@@ -35,13 +37,30 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
   if(replaying)return null;
   const touch=pointerKind==='touch',pen=pointerKind==='pen';
   const people:TacticalPick[]=[];
+  const selectedActor=uid(selected);
+  const chosen=casualtyStatusSelection(state,input.personFocusId??null,selected);
+  const addPerson=(person:TeamActor|CivilianActor,standingHeight:number)=>{
+    const down=person.health<=0;
+    const body=worldToScreen(person.p,viewMode==='plan2d'?0:down?4:standingHeight);
+    const near=down&&!!selectedActor&&selectedActor.health>0&&selectedActor.side==='blue'&&
+      distance(person.p,selectedActor.p)<=45;
+    people.push({kind:'person',personId:person.id,distancePx:distance(body,screen),
+      corePx:touch?20:pen?17:14,
+      // Wider fallback for near casualties without letting a large invisible
+      // circle beat a precise tap on another marker or door.
+      haloPx:near?(touch?32:pen?25:19):undefined});
+    if(!down)return;
+    const cue=casualtyStatusHitPoint(person,chosen(person),body);
+    if(cue)people.push({kind:'person',personId:person.id,distancePx:distance(cue,screen),
+      corePx:near?(touch?22:pen?18:12):(touch?15:pen?12:9),interactionDot:true});
+  };
   for(const a of state.operators){
     if((a.side!=='red'&&a.health>0)||!presentActor(state,a,false,null))continue;
-    people.push({kind:'person',personId:a.id,distancePx:distance(worldToScreen(a.p,viewMode==='plan2d'?0:a.health>0?24:4),screen),corePx:touch?20:pen?17:14});
+    addPerson(a,24);
   }
   for(const c of state.civilians){
     if(!presentCivilian(state,c,false,null))continue;
-    people.push({kind:'person',personId:c.id,distancePx:distance(worldToScreen(c.p,viewMode==='plan2d'?0:c.health>0?18:4),screen),corePx:touch?20:pen?17:14});
+    addPerson(c,18);
   }
   for(const t of interactionTargets(state,selected,state.phase!=='planning')){
     const p=interactionMarkerPoint(t,worldToScreen,viewMode==='plan2d');

@@ -694,7 +694,7 @@ export type BreachTacticalWorldFrame={
  stage:TacticalScene3D|null;viewMode:ViewMode;
  draw:CanvasRenderingContext2D;dpr:number;cssW:number;cssH:number;
  ox:number;oy:number;viewScale:number;state:Session;replaying:boolean;
- replayAnalysis:boolean;photoClean?:boolean;
+ replayAnalysis:boolean;photoClean?:boolean;entryPreview?:boolean;
  world2D:ReturnType<typeof createBreach2DWorldRenderer>;
  fog2D:ReturnType<typeof createBreach2DVisibilityRenderer>;
  actor2D:ReturnType<typeof createBreach2DActorRenderer>;
@@ -735,7 +735,7 @@ export function renderBreachTacticalWorldFrame(p:BreachTacticalWorldFrame):void{
   if(!p.photoClean)actor2D.missionMarkers();
   if(!p.photoClean){route2D.paths();replay2D.renderReplayMovementHistory(false);}
   for(const a of state.civilians)actor2D.civilianSprite(a);
-  for(const a of state.operators)actor2D.sprite(a);
+  for(const a of state.operators)if(!p.entryPreview||a.side!=='blue')actor2D.sprite(a);
   if(!p.photoClean&&(!replaying||replayAnalysis))
     for(const a of team(state))actor2D.drawExecutionProblem(a,false);
   if(!p.photoClean){actor2D.contacts();replay2D.renderReplayGhosts(false);

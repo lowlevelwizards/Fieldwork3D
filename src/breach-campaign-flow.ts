@@ -136,7 +136,7 @@ function recordCompletedOperation(){
     ...(Object.keys(primaryReceipts).length?{primaryReceipts}:{}),
     id:'operation-'+currentCampaign.activeContractId,contractId:currentCampaign.activeContractId,
     day:currentCampaign.day,outcome:state.phase==='won'?'success':'failure',
-    grade:stats.grade,operationScore:stats.score,elapsed:stats.time,
+    grade:stats.grade,operationScore:stats.score,operationScoreBreakdown:stats.scoreComponents,elapsed:stats.time,
     ...(isOperationsCareer(currentCampaign)&&currentCampaign.operationsProfile?.version===2?{commandEvidence:{version:1 as const,playerCivilianDown:stats.forceReview.blueCivilianDown,restrainedPersonImpacts:stats.conductTiming.restrainedSuspectImpacts}}:{}),
     ...(config.archiveCampaignReplay?{replayId:'career-'+(currentCampaign.seed>>>0).toString(16)+'-'+currentCampaign.day}:{}),
     disposition:stats.operationOutcome.disposition,

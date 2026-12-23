@@ -41,7 +41,7 @@ import {searchCandidates} from './breach-ai-search.ts';
 import {actionableSound,investigationTempo,stalledInvestigationAction} from './breach-ai-investigation.ts';
 import {routineDwellSeconds,contextualRoutineDwell,ambientStationary,individualRoutineDwell} from './breach-ai-routine-dwell.ts';
 import {pressureAdvanceOpportunity} from './breach-ai-initiative.ts';
-import {captureTargetMayWithdraw,missionObjectiveResponse,objectiveAttentionSeconds,objectiveInspectionDwell,witnessedObjectiveCompletion} from './breach-ai-mission-response.ts';
+import {captureTargetMayWithdraw,missionObjectiveResponse,objectiveAttentionSeconds,objectiveInspectionDeadline,witnessedObjectiveCompletion,renewObjectivePressure,rememberObjectiveWitness,rememberObjectiveProximity,observeObjectiveDeparture,personallyWitnessedObjectiveNotice,receiveObjectiveNotice} from './breach-ai-mission-response.ts';
 import {retreatDoorClosureEligible,routineDoorClosureEligible,contestedDoorChoice} from './breach-ai-door-response.ts';
 import {noteNpcActivity,noteNpcElectiveWork,noteNpcJob} from './breach-npc-activity-diagnostics.ts';
 import {retireNpcAmbientRoute} from './breach-npc-routine-state.ts';
@@ -189,10 +189,14 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
 // point can follow a courier or person later; never read that moving truth
 // to refresh a guard’s urgency.
 const objectiveDutyPosts=new WeakMap<Session,Pt>();
-function executeDecision(s:Session,a:TeamActor,dt:number){
- const world=sessionWorldGeometry(s);
+function assignedObjectiveFor(s:Session):Pt{
  let assignedObjective=objectiveDutyPosts.get(s);
  if(!assignedObjective){assignedObjective=clone(s.scenario.objective);objectiveDutyPosts.set(s,assignedObjective);}
+ return assignedObjective;
+}
+function executeDecision(s:Session,a:TeamActor,dt:number){
+ const world=sessionWorldGeometry(s);
+ const assignedObjective=assignedObjectiveFor(s);
   updateNpcAmbientLight(s,a);
   if(!activeCombatant(a)){noteNpcActivity(s,a,'unavailable');return;}
   noteNpcActivity(s,a,'decision');
@@ -271,6 +275,37 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
         watchPoint(a.p,s.doors,world));
   }
   const visible=scanEnemyVisualEvidence(s,a,dt,inSight);
+  if(visible.length){
+    // The objective location is already assigned geography for these roles.
+    // A pickup can only increase urgency if the actual contributor is
+    // personally observed at that position at the recorded game event.
+    // A personally witnessed objective participant may later be seen
+    // departing that location, even after leaving the original post's
+    // vicinity. This is not knowledge of their extraction destination.
+    if(a.objectivePressure?.witness&&a.objectivePressure.until>s.seconds){
+      const subject=visible.find(b=>b.id===a.objectivePressure?.witness?.contributorId);
+      if(subject)a.objectivePressure=observeObjectiveDeparture(a.objectivePressure,s.seconds,subject,a.npcIdentity?.motivation);
+    }
+    const objective=assignedObjective;
+    const postDistance=d(a.p,objective);
+    if(postDistance<=140&&
+       (a.encounterRole==='sentry'||a.encounterRole==='reserve'||a.encounterRole==='leader')&&
+       (s.missionType==='intel'||s.missionType==='rescue'||s.missionType==='capture')){
+      for(const subject of visible){
+        const evidenceDistance=d(subject.p,objective);
+        if(evidenceDistance>140)continue;
+        const witnessedCompletion=witnessedObjectiveCompletion(s.battleEvents,s.seconds,subject);
+        const lease=objectiveAttentionSeconds({
+          mission:s.missionType,role:a.encounterRole,distanceToPost:postDistance,
+          distanceOfEvidenceToPost:evidenceDistance,credibleEvidence:true,witnessedCompletion});
+        if(lease>0){
+          a.objectivePressure=renewObjectivePressure(a.objectivePressure,s.seconds,lease,witnessedCompletion,a.npcIdentity?.motivation);
+          if(witnessedCompletion)a.objectivePressure=rememberObjectiveWitness(a.objectivePressure,subject);
+          else a.objectivePressure=rememberObjectiveProximity(a.objectivePressure,subject,objective);
+        }
+      }
+    }
+  }
   if(visible.length){if(a.npcRoutineV2)retireNpcAmbientRoute(a,s.seconds);noteNpcActivity(s,a,'interrupted');}
   // Arrival in shelter is a completed withdrawal, not permission to walk
   // back when its old evidence decays. Reassess on new meaningful evidence.
@@ -329,6 +364,12 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
        !(a.alert==='cover'&&a.heard&&d(a.heard,proposal.estimate)<Math.max(45,proposal.uncertainty))){
       a.heard=clone(proposal.estimate);a.contact=clone(proposal.estimate);
       a.lastNoiseAt=proposal.at;a.contacted=true;
+      const localAttention=objectiveAttentionSeconds({
+        mission:s.missionType,role:a.encounterRole,
+        distanceToPost:d(a.p,assignedObjective),
+        distanceOfEvidenceToPost:d(proposal.estimate,assignedObjective),
+        credibleEvidence:true});
+      if(localAttention>0)a.objectivePressure=renewObjectivePressure(a.objectivePressure,s.seconds,localAttention,false,a.npcIdentity?.motivation);
       pendingInvestigation.delete(a);clearNpcSearch(a);a.nav=[];
       a.coordinationRole=proposal.role;a.coordinationReportId=proposal.id;
       const group=s.site?.encounter?.groups.find(g=>g.id===a.encounterGroupId);
@@ -349,25 +390,6 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
     noteNpcActivity(s,a,'interrupted');
   }
   if(visible.length){
-    // The objective location is already assigned geography for these roles.
-    // A pickup can only increase urgency if the actual contributor is
-    // personally observed at that position at the recorded game event.
-    const objective=assignedObjective;
-    const postDistance=d(a.p,objective);
-    if(postDistance<=140&&
-       (a.encounterRole==='sentry'||a.encounterRole==='reserve'||a.encounterRole==='leader')&&
-       (s.missionType==='intel'||s.missionType==='rescue'||s.missionType==='capture')){
-      for(const subject of visible){
-        const evidenceDistance=d(subject.p,objective);
-        if(evidenceDistance>140)continue;
-        const witnessedCompletion=s.mission==='extract'&&
-          witnessedObjectiveCompletion(s.battleEvents,s.seconds,subject);
-        const lease=objectiveAttentionSeconds({
-          mission:s.missionType,role:a.encounterRole,distanceToPost:postDistance,
-          distanceOfEvidenceToPost:evidenceDistance,credibleEvidence:true,witnessedCompletion});
-        if(lease>0)a.objectiveAttentionUntil=Math.max(a.objectiveAttentionUntil??0,s.seconds+lease);
-      }
-    }
     if(a.coordinationRole)clearNpcCoordination(a,true);
     pendingInvestigation.delete(a);
     clearNpcSearch(a);
@@ -393,8 +415,10 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
     }
     a.contact=clone(b.p);a.alertUntil=s.seconds+3;a.contacted=true;
     if(s.seconds-a.lastReportAt>5){
+      const objectiveNotice=personallyWitnessedObjectiveNotice(a.objectivePressure,s.seconds,b.id);
       s.reports.push({id:s.nextReportId++,senderId:a.id,at:s.seconds,
-        origin:clone(a.p),estimate:clone(b.p),uncertainty:35,deliveredTo:[]});
+        origin:clone(a.p),estimate:clone(b.p),uncertainty:35,deliveredTo:[],
+        ...(objectiveNotice?{objectiveNotice}:{})});
       if(s.reports.length>16)s.reports.shift();
       a.lastReportAt=s.seconds;
       hear(s,a.p,220,'warning');
@@ -528,9 +552,9 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
       mission:s.missionType,role:a.encounterRole,
       distanceToPost:d(a.p,assignedObjective),
       distanceOfEvidenceToPost:d(heard,assignedObjective),
-      credibleEvidence:noiseDisposition==='alarm'
+      credibleEvidence:noiseDisposition==='alarm'||noiseDisposition==='investigate'
     });
-    if(localAttention>0)a.objectiveAttentionUntil=Math.max(a.objectiveAttentionUntil??0,s.seconds+localAttention);
+    if(localAttention>0)a.objectivePressure=renewObjectivePressure(a.objectivePressure,s.seconds,localAttention,false,a.npcIdentity?.motivation);
     const objectiveResponse=missionObjectiveResponse({
       mission:s.missionType,role:a.encounterRole,
       distanceToPost:d(a.p,assignedObjective),
@@ -984,8 +1008,8 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
         a.searchQueue=searchCandidates(a.searchOrigin,
           belief?.uncertainty??65,s.site?.rooms??[],s.doors,world.cover);
       }
-      if(a.searchPauseUntil===0)
-        a.searchPauseUntil=s.seconds+objectiveInspectionDwell(tempo.inspectSeconds,s.seconds,a.objectiveAttentionUntil);
+      a.searchPauseUntil=objectiveInspectionDeadline(a.searchPauseUntil,tempo.inspectSeconds,
+        s.seconds,a.objectivePressure,a.objectiveAttentionUntil);
       // Examine this location before selecting another. Strictly bound
       // reachability checks to avoid a pathfinding spike on contact.
       if(s.seconds<a.searchPauseUntil){
@@ -1096,6 +1120,10 @@ function distributeReports(s:Session){
    }
    if(report.source!=='auditory')recordReportedReactiveArea(recipient.awareness,
      observation.estimate,report.at,observation.uncertainty);
+   // The ordinary acoustic delivery is the sole admission gate. A mission
+   // notice conveys context only, not a second observation or destination.
+   if(report.objectiveNotice)recipient.objectivePressure=receiveObjectiveNotice(
+     recipient.objectivePressure,s.seconds,report.objectiveNotice);
    newlyInformed.add(recipient.id);
    observeSuspicion(recipient.suspicion,{
      id:observation.id,at:s.seconds,kind:'report',
@@ -1122,7 +1150,7 @@ function distributeReports(s:Session){
   const committed={...(report.assignedRoles??{}),...prior,
        ...(reporter?{[reporter.id]:'investigate' as const}:{})};
   const roles=missionGroupResponse(participants,report.estimate,
-      committed,s.missionType,s.scenario.objective,sender.encounterGroupId?sender.npcIdentity?.groupKind:undefined);
+      committed,s.missionType,assignedObjectiveFor(s),sender.encounterGroupId?sender.npcIdentity?.groupKind:undefined);
   report.assignedRoles=roles;report.coordinated=true;
   for(const a of listeners){
    if(!newlyInformed.has(a.id))continue;

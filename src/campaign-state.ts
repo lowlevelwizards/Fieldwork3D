@@ -14,7 +14,7 @@ import {operationsWardrobeAllowed} from './operations-wardrobe-policy.ts';
 import {FAMILY_PRESETS} from './equipment-weapon-families.ts';
 import {enableCampaignGearEconomy} from './campaign-gear-economy.ts';
 import type {OperationsForce} from './operations-content-foundation.ts';
-import {gradedOperation,GRADE_CONSEQUENCES} from './breach-operation-grade.ts';
+import {gradedOperation,GRADE_CONSEQUENCES,validOperationScoreBreakdown} from './breach-operation-grade.ts';
 import {careerPressureFor,pressureCaseShape} from './dispatch-career-pressure.ts';
 import {assessCareerFunding,validFundingReceipt,careerWeaponPrice,campaignShieldPrices,type FundingReceipt} from './dispatch-career-economy.ts';
 import {careerStandingDelta,advanceAuthorizations,authorizationReceiptIds,migrateAuthorizations,validAuthorizationState,validAuthorizationReceipt,authorizedChapter,type AuthorizationState,type AuthorizationReceipt} from './dispatch-career-authorizations.ts';
@@ -46,7 +46,7 @@ import type {ReportQuality} from './briefing/briefing-types.ts';
 import {validRecoveredIntelReceipt,type RecoveredIntelReceipt} from './breach-optional-intel.ts';
 import {investigationScope,retainInvestigationEvidence,validEvidenceDate,validOperationsIntelArchive,restoreOperationsIntel,snapshotAcceptedIntel,validAcceptedIntel,type AcceptedIntelSnapshot} from './campaign-intelligence.ts';
 export {investigationScope} from './campaign-intelligence.ts';
-import type {OperationKind} from './breach-operations.ts';
+import type {OperationKind,OperationScoreComponent} from './breach-operations.ts';
 import {validOpeningReadinessSelection,type OpeningReadinessSelection} from './deployment-weapon-readiness.ts';
 import type {ObjectiveIntelLevel} from './breach-objective-intel.ts';
 import {currentDispatchReference,effectiveDispatchSetup,validDispatchSetup,type DispatchCampaignSetupV1} from './dispatch-campaign-setup.ts';
@@ -207,8 +207,10 @@ export type CampaignReport={
  narrativeSnapshot?:DispatchNarrativeSnapshot;
  id:string;contractId:string;day:number;outcome:'success'|'failure';
  grade:string;elapsed:number;participatingIds:string[];casualties:string[];
- /** Authoritative v2 debrief score; absent on historical reports. */
+ /** Authoritative debrief score; absent on historical reports. */
  operationScore?:number;
+ /** Frozen v3 point ledger; absent on prior reports, never reconstructed. */
+ operationScoreBreakdown?:readonly OperationScoreComponent[];
  commandEvidence?:CommandEvidence;
  commandReceipt?:CommandReceipt;
  routineAllocation?:RoutineAllocation;
@@ -599,6 +601,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
    const teamLimit=parsedRules?.template==='dispatch'||c.command?MAX_DEPLOYMENT_SIZE:4;
    const performance=gradedOperation(report);
    if(report.operationScore!==undefined&&!performance)return null;
+   if(report.operationScoreBreakdown!==undefined&&!validOperationScoreBreakdown(report.operationScoreBreakdown,report.operationScore))return null;
    if(report.continuationOrder!==undefined&&(!operationsForce(c)||!validContinuationReceipt(report.continuationOrder,report)))return null;
    if(report.routineAllocation!==undefined&&(!operationsForce(c)||!validRoutineAllocation(report.routineAllocation)))return null;
    if(report.commandEvidence!==undefined&&(!operationsForce(c)||!validCommandEvidence(report.commandEvidence)))return null;
@@ -847,6 +850,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  if(!contract)return c;
  const performance=gradedOperation(r);
  if(r.operationScore!==undefined&&!performance)return c;
+ if(r.operationScoreBreakdown!==undefined&&!validOperationScoreBreakdown(r.operationScoreBreakdown,r.operationScore))return c;
  if(r.commandEvidence!==undefined&&(!operationsForce(c)||!validCommandEvidence(r.commandEvidence)))return c;
  if(operationsForce(c)&&r.recoveredEvidence!==undefined&&(!Array.isArray(r.recoveredEvidence)||r.recoveredEvidence.length>7||!r.recoveredEvidence.every(validRecoveredIntelReceipt)||new Set(r.recoveredEvidence.map(e=>e.id)).size!==r.recoveredEvidence.length))return c;
  const force=operationsForce(c);
