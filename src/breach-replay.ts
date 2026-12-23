@@ -764,6 +764,9 @@ export function applyReplayFrame(s:Session,f:ReplayFrame,cache?:ReplayRestoreCac
         copy.secondaryEquipment?{secondary:readSecondaryEquipment(copy.secondaryEquipment,a.id)}:{})
     }:undefined;
     Object.assign(a,copy,{p:position(copy.p),
+      // Legacy samples use the authored presentation fallback, not the
+      // activity left by a later frame when seeking backward.
+      encounterActivity:copy.encounterActivity,
       // Archived films have no sidearm channel; neutralize stale future
       // state rather than leaking a selected pistol across seek.
       primaryFirearmId:copy.primaryFirearmId??null,
