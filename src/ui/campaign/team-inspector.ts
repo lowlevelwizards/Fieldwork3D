@@ -13,7 +13,7 @@ import {operatorPortrait} from './team-assignment.ts';
 
 export type TeamInspectorActions={
  handlers:CampaignHandlers;paint:(scope?:HTMLElement)=>void;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;
- sections:Map<string,string>;kitSections:Map<string,string>;quickKitFocus?:QuickKitFocus;
+ sections:Map<string,string>;quickKitFocus?:QuickKitFocus;
 };
 export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator,a:TeamInspectorActions){
  const dispatch=c.rules?.template==='dispatch';
@@ -30,13 +30,19 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
  if(condition.duty==='unavailable'&&condition.deployableDays!==null)copy.append(node('small','','Eligible in '+condition.deployableDays+' day'+(condition.deployableDays===1?'':'s')));
  const studio=button('Edit appearance in Studio',()=>h.openStudio(p.id),'cxr-team-appearance');studio.disabled=team.locked;
  studio.setAttribute('aria-label','Edit '+p.callsign+' appearance in Operator Studio');
- identity.append(operatorPortrait(c,p,true),copy);card.append(identity);
+ const fullPortrait=operatorPortrait(c,p,true),compactPortrait=operatorPortrait(c,p);
+ compactPortrait.classList.add('qe-identity-portrait');identity.append(fullPortrait,compactPortrait,copy);card.append(identity);
+ const updateIdentity=(section:string)=>{
+  const isLoadout=section==='loadout';card.dataset.inspectorSection=section;
+  fullPortrait.hidden=isLoadout;compactPortrait.hidden=!isLoadout;
+ };
+ updateIdentity(a.sections.get(p.id)==='loadout'?'loadout':'personnel');
  function loadout(){
   const pane=node('div','campaign-inspector-loadout');
-  pane.append(createCampaignQuickKit(c,p,{...h,paintAssets:a.paint,initialOptionsSection:a.kitSections.get(p.id),focusTarget:a.quickKitFocus,onOptionsSection:id=>a.kitSections.set(p.id,id)}));
+  pane.append(createCampaignQuickKit(c,p,{...h,paintAssets:a.paint,focusTarget:a.quickKitFocus}));
   const actions=node('div','campaign-person-actions cxr-team-actions');
-  const full=button('Edit equipment in Studio',()=>a.openLoadout(p.id));full.disabled=team.locked;full.setAttribute('aria-label','Open '+p.callsign+' loadout');
-  actions.append(full,studio);pane.append(actions);return pane;
+  const full=button('Open Studio ›',()=>a.openLoadout(p.id));full.disabled=team.locked;full.setAttribute('aria-label','Open '+p.callsign+' loadout');
+  actions.append(full);pane.append(actions);return pane;
  }
  function personnel(){
   const pane=node('div','campaign-inspector-personnel');
@@ -91,9 +97,9 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
   }
   const medical=personnelMedicalCompetency(p);
   skills.append(node('p','campaign-note',medical.level+' · '+medical.episodes+' credited treatments'+(medical.proficiency?' · '+Math.round(medical.proficiency*12)+'% faster application':'')));
-  pane.append(skills,createPersonnelRecord(c,p,{record:a.openRecord,replay:h.openCampaignReplay,compact:true,paint:a.paint}));return pane;
+  pane.append(studio,skills,createPersonnelRecord(c,p,{record:a.openRecord,replay:h.openCampaignReplay,compact:true,paint:a.paint}));return pane;
  }
 
- const inspector=createCampaignSectionSwitcher('operator-'+p.id,[{id:'personnel',label:'Profile',content:personnel},{id:'loadout',label:'Loadout',content:loadout}],a.sections.get(p.id)==='loadout'?'loadout':'personnel',section=>{a.sections.set(p.id,section);a.paint();});
+ const inspector=createCampaignSectionSwitcher('operator-'+p.id,[{id:'personnel',label:'Profile',content:personnel},{id:'loadout',label:'Loadout',content:loadout}],a.sections.get(p.id)==='loadout'?'loadout':'personnel',section=>{a.sections.set(p.id,section);updateIdentity(section);a.paint();});
  card.append(inspector);return card;
 }

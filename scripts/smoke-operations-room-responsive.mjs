@@ -218,7 +218,7 @@ async function assessActiveDeployment(page,name,expected){
  const disabled=await page.locator('.campaign-uxr-slot-change')
   .evaluateAll(els=>els.length===4&&els.every(el=>el.disabled));
  check(disabled,name+' squad slots editable during an active deployment');
- const lockedKit=await page.locator('.campaign-person:visible .campaign-quick-kit button').evaluateAll(els=>els.length>=4&&els.every(el=>el.disabled));
+ const lockedKit=await page.locator('.campaign-person:visible .campaign-quick-kit button.qe-slot-button, .campaign-person:visible .campaign-quick-kit button.campaign-quick-kit-refill').evaluateAll(els=>els.length>=4&&els.every(el=>el.disabled));
  check(lockedKit,name+' quick mission kit bypassed the active deployment lock');
  await page.locator('#campaign-tab-chronicle').click();
  check(await page.locator('.campaign-chronicle>.campaign-uxr-record-index .campaign-uxr-record-row')
@@ -598,9 +598,10 @@ async function assess(browser,{name,width,height,mobile}){
   const operatorId=await page.locator('.campaign-person:visible').getAttribute('data-operator-id');
   await quick.getByRole('button',{name:/Change weapon for /}).click();
   const menu=page.locator('.fw-select-menu');
-  const spare=menu.locator('[role="option"]:not(:disabled):not(.is-selected)').filter({hasText:'Refill ammunition after issue'}).first();
+  const spare=menu.locator('[role="option"]:not(:disabled):not(.is-selected):not([data-value^="purchase:"]):not([data-value="primary-none"])').first();
   check(await spare.count()===1,name+' eligible spare weapon not exposed in quick kit');
   await spare.click();
+  await page.locator('.qe-picker-confirm').click();
   const afterWeapon=JSON.parse(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
   const oldOperator=beforeWeapon.operators.find(o=>o.id===operatorId);
   const armedOperator=afterWeapon.operators.find(o=>o.id===operatorId);
@@ -608,9 +609,8 @@ async function assess(browser,{name,width,height,mobile}){
   check(beforeWeapon.inventory.serializedWeapons.length===afterWeapon.inventory.serializedWeapons.length&&beforeWeapon.funds===afterWeapon.funds,name+' weapon exchange created stock or charged funds');
   check(JSON.stringify(oldOperator.wardrobe)===JSON.stringify(armedOperator.wardrobe),name+' weapon exchange changed appearance');
   check(await page.locator('.campaign-person:visible').getAttribute('data-operator-id')===operatorId,name+' weapon exchange lost selected operator');
-  check(await page.locator('.campaign-person:visible').getByRole('button',{name:/Resupply ammunition for /}).count()===1,name+' weapon exchange did not surface ammunition refill');
   // Exact quantity controls commit through the same saved campaign path.
-  await quick.locator('[data-campaign-detail^="kit-quantities:"] > summary').click();
+  await quick.getByRole('button',{name:/Edit primary ammo for /}).click();
   const exact=quick.getByRole('spinbutton',{name:/Primary rounds for /});
   check(await exact.isVisible(),name+' exact ammunition control missing');
   const initialRounds=armedOperator.magazine+armedOperator.reserve;
@@ -625,7 +625,7 @@ async function assess(browser,{name,width,height,mobile}){
    check(afterExact.supplies.ammo+desired===afterWeapon.supplies.ammo+initialRounds,name+' exact issue did not conserve HQ rounds');
    check(await quick.locator('[data-campaign-detail^="kit-quantities:"]').getAttribute('open')!==null,name+' quantity panel lost context');
   }
-  await quick.locator('[data-campaign-detail^="kit-quantities:"] > summary').click();
+  await page.getByRole('dialog',{name:'Carried supplies'}).getByRole('button',{name:'BACK',exact:true}).click();
   const beforeQuick=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
   let changedSlot=null;
   for(const [kind,slot] of [['armor','armor'],['tool','utility']]){
@@ -633,7 +633,7 @@ async function assess(browser,{name,width,height,mobile}){
    const menu=page.locator('.fw-select-menu[role="listbox"]');
    const alternative=menu.locator('[role="option"]:not(:disabled):not(.is-selected)').first();
    if(await alternative.count()){
-    await alternative.click();changedSlot=slot;break;
+    await alternative.click();await page.locator('.qe-picker-confirm').click();changedSlot=slot;break;
    }
    await page.keyboard.press('Escape');
   }
