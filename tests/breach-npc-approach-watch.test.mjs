@@ -105,7 +105,7 @@ test('repeated local alarm retains a physically settled watch and records its ou
   assert.deepEqual(guard.p,start);
   assert.equal(guard.shots,0);
   const trace=readNpcJobTrace(s).filter(row=>row.actorId===guard.id&&row.job.kind==='hold');
-  assert.deepEqual(trace.map(row=>row.event),['chosen','first-action','outcome']);
+  assert.deepEqual(trace.map(row=>row.event),['chosen','first-action','settled','outcome']);
  }finally{activateSite(null);}
 });
 

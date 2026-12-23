@@ -248,7 +248,7 @@ export type TeamActor=Operator & {
   /** A heard report is a proposal, never a movement or watch order. */
   pendingNpcWithdrawal?:{threat:Pt;at:number;reason:'morale'|'challenge'};
   pendingNpcSound?:import('./breach-sound-evidence.ts').HeardEvidence;
-  pendingNpcReport?:{id:number;at:number;estimate:Pt;uncertainty:number;role:GroupRole};
+  pendingNpcReport?:{id:number;at:number;sourceAt?:number;estimate:Pt;uncertainty:number;role:GroupRole};
   withdrawRetryAt?:number;
   npcShelterUntil?:number;
   lastMoraleEventAt:number;
@@ -329,6 +329,8 @@ export type TeamActor=Operator & {
   autoCrouchOriginal?:Posture|null;lastAutoCrouchProbeAt?:number;
   encounterActivity?:EncounterActivity;encounterReadiness?:EncounterReadiness;
   encounterRole?:EncounterRole;encounterGroupId?:string;
+  /** Reciprocal quiet stationary activity; never a contact or coordination target. */
+  conversationPeerId?:string;
   encounterRoutine?:Pt[];routineIndex?:number;routinePauseUntil?:number;npcRoutineV2?:true;routineFailures?:number;routineTravelIndex?:number;routineTravelStartedAt?:number;
   npcIdentity?:import('./breach-ai-identity.ts').NpcIdentity;
   routineExtensionAttempted?:boolean;

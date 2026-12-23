@@ -34,9 +34,9 @@ export function idleStyle(p:AuthoredIdleState):IdleStyle{
  if((p.injury??0)>0)return 'injured';
  if((p.recovery??0)>.2)return 'recovering';
  if((p.tension??0)>.65||p.blocked)return 'tense';
- if(p.precontact==='watch'||p.precontact==='observe')return 'attentive';
+ if(p.precontact==='watch'||p.precontact==='observe'||p.precontact==='inspect')return 'attentive';
  if(p.precontact==='resting'||p.precontact==='uneasy'||p.precontact==='supported'||p.precontact==='low-rest')return p.precontact;
- if(p.precontact==='relaxed')return 'relaxed';
+ if(p.precontact==='relaxed'||p.precontact==='conversation')return 'relaxed';
  return 'neutral';
 }
 /** Sparse seeded looks with a dwell, return, and long quiet interval.

@@ -5,7 +5,7 @@
 import type {NpcIdentity} from './breach-ai-identity.ts';
 import type {EncounterActivity} from './worldgen/encounter-types.ts';
 /** Render-only nuance for armed actors; no new behavior or weapon state. */
-export type PrecontactStyle='watch'|'observe'|'relaxed'|'resting'|'uneasy'|'supported'|'low-rest';
+export type PrecontactStyle='watch'|'observe'|'relaxed'|'resting'|'uneasy'|'supported'|'low-rest'|'conversation'|'inspect';
 export type IdleLifeState={
  speed:number;aiming?:boolean;firing?:boolean;reloading?:boolean;
  down?:boolean;surrender?:boolean;interacting?:boolean;
@@ -21,16 +21,19 @@ export function armedPrecontactStyle(input:{
  alert:string;velocity:number;aim:number;health:number;appearanceSeed?:number;supported?:boolean;restEligible?:boolean;
  surrendered?:boolean;reloading?:boolean;interacting?:boolean;
  ambientPersonality?:Pick<NpcIdentity,'composure'|'patience'>;
+ quietLife?:boolean;
 }):PrecontactStyle|undefined{
  if(input.side!=='red'||input.alert!=='idle'||
     input.health<=0||input.surrendered||input.velocity>2||
     input.aim>.16||input.reloading||input.interacting)return undefined;
  if(input.activity==='watching'||input.activity==='patrolling')return 'watch';
- if(input.activity==='inspecting'||input.activity==='working')return 'observe';
+ if(input.activity==='talking')return 'conversation';
+ if(input.activity==='inspecting'||input.activity==='working')return input.quietLife&&input.activity==='inspecting'?'inspect':'observe';
  // The versioned standing-rest variant is quiet-only, even if a stale
  // activity label survives a transition. Preserve the legacy pose path.
  if(input.ambientPersonality&&input.activity==='resting'&&!input.restEligible)
   return input.supported?'supported':undefined;
+ if(input.quietLife&&input.activity==='resting'&&input.restEligible&&!input.supported)return 'resting';
  if(input.activity==='resting'&&input.appearanceSeed!==undefined&&(input.appearanceSeed>>>0)%4===3&&!input.supported)return 'low-rest';
  if(input.restEligible&&input.ambientPersonality&&!input.supported&&
     (input.activity==='idle'||input.activity==='resting')){
@@ -64,7 +67,7 @@ export function idleLifeAt(seconds:number,seed:number,state:IdleLifeState){
  // an inspecting actor only looks down a little while still holding a gun.
  // No hand work, weapon holster, sit-down or autonomous look orders.
  const mode=state.precontact;
- const glanceScale=mode==='watch'?.42:mode==='observe'?.65:
+ const glanceScale=mode==='watch'?.42:mode==='observe'||mode==='inspect'?.65:
    mode==='uneasy'?1.85:mode==='resting'||mode==='supported'?.7:mode==='relaxed'?1.65:1;
  const swayScale=mode==='watch'?.48:mode==='resting'?1.6:mode==='uneasy'?.7:mode==='relaxed'?1.3:1;
  return {
@@ -72,6 +75,6 @@ export function idleLifeAt(seconds:number,seed:number,state:IdleLifeState){
   glance:Math.sin(t*.21+phase*.73)*.026*quiet*glanceScale,
   sway:Math.sin(t*.47+phase*.43)*.008*quiet*swayScale,
   weight:quiet,
-  headDip:mode==='observe'?(.055+.018*Math.sin(t*.38+phase))*quiet:mode==='resting'?.035*quiet:0
+  headDip:mode==='inspect'?(0.11+.027*Math.sin(t*.38+phase))*quiet:mode==='observe'?(.055+.018*Math.sin(t*.38+phase))*quiet:mode==='resting'?.035*quiet:mode==='conversation'?(Math.max(0,Math.sin(t*.85+phase))*0.035)*quiet:0
  };
 }

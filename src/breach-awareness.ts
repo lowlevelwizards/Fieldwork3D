@@ -71,3 +71,10 @@ export function bestBelief(memory:ActorAwareness,newerThan=-Infinity):ContactBel
  }
  return best;
 }
+
+/** A finite observation can be remembered historically without authorizing
+ * current work. Reject future or invalid clocks as well as expired cues. */
+export function freshEvidenceAt(at:number,now:number,lifetime:number,after=-Infinity):boolean{
+ return Number.isFinite(at)&&Number.isFinite(now)&&at>=0&&at<=now&&
+  at>after&&now-at<=lifetime;
+}

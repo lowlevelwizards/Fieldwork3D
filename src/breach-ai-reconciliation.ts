@@ -4,13 +4,14 @@
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import type {Session,TeamActor} from './breach-game.ts';
 import {bestBelief} from './breach-awareness.ts';
+import {standDownNpc} from './breach-ai-task-state.ts';
 import {hasRecentSound} from './breach-ai-policy.ts';
 import {chooseCombatAction} from './breach-ai-combat.ts';
 import {directionalCoverFrom} from './breach-cover-direction.ts';
 import {settledEnemyPosture} from './breach-ai-posture.ts';
 import {assessFireLane} from './breach-fire-safety.ts';
 import {aimHeight,eyeHeight,coverImpactFraction} from './breach-cover-height.ts';
-export function reconcileEnemyIntent(s:Session,a:TeamActor,visibleCount:number):void{
+export function reconcileEnemyIntent(s:Session,a:TeamActor,visibleCount:number):boolean{
  // An inspected area is still remembered, but exhausted evidence cannot
  // restart the same task. A newer observation can legitimately reopen it.
  const exhaustedAt=a.suspicion.searchExhaustedAt;
@@ -25,26 +26,26 @@ export function reconcileEnemyIntent(s:Session,a:TeamActor,visibleCount:number):
     // estimate is evidence, not an instruction to restart that search.
     // Fresh visual, acoustic or delivered report evidence interrupts it
     // explicitly in the decision controller.
-    if(a.alert==='investigating'&&a.searchOrigin&&a.contact)return;
+    if(a.alert==='investigating'&&a.searchOrigin&&a.contact)return false;
     // While committed to a validated route, keep its destination rather
     // than replacing it with the earlier uncertain estimate each tick.
-    if(a.alert==='investigating'&&a.contact&&a.nav.length)return;
+    if(a.alert==='investigating'&&a.contact&&a.nav.length)return false;
     if(belief&&belief.lastAt>=s.seconds-24){
       // A committed defensive job owns its focus. Not replacing its focus
       // does not mean the evidence has expired.
       if(a.alert!=='cover'&&a.alert!=='retreat')a.contact={...belief.estimate};
     }else if(!recentNoise){
-      a.contact=null;a.heard=null;a.contacted=false;
-      if(a.alert==='investigating')a.alert='idle';
-      // Defensive postures may linger after contact, but cease indefinite
-      // armed-cover alert when the evidence and suppression have truly faded.
-      if(a.alert==='cover'&&a.suspicion.stage==='unaware'&&
-         a.suppression<.08&&!a.retreatPoint){
-        a.alert='idle';a.defense=null;
+      // Evidence expiry resolves the existing job through the same
+      // lifecycle owner instead of independently changing the alert mirror.
+      const coverExpired=a.alert==='cover'&&a.suspicion.stage==='unaware'&&
+        a.suppression<.08&&!a.retreatPoint;
+      if(a.alert==='investigating'||coverExpired){
+        standDownNpc(s,a,coverExpired);return true;
       }
+      a.contact=null;a.heard=null;a.contacted=false;
     }
   }
-
+ return false;
 }
 export function reconcileEnemyPosture(s:Session,a:TeamActor,
  visible:readonly TeamActor[]):void{

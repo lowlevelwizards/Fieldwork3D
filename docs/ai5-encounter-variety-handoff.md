@@ -1,0 +1,9 @@
+# AI5 — Encounter composition
+
+**Scope:** Give new modern encounters distinct everyday activity mixes based on their authored room purposes, building activity and premise. Private guest/bedrooms favor rest, social rooms favor conversation, and furnished work/commercial rooms favor inspection and local activity. Quiet/after-hours sites bias toward fewer errands. Keep existing route validation and real fixture/partner requirements; no new behavior, NPC stats, runtime search, mission pressure or population rules.
+
+Existing campaign progression and mission assignment already determine premise, population, composition and roles upstream. AI5 consumes the premise instead of layering another difficulty policy over them. Existing duty roles, readiness, placed actors, equipment and routes remain authoritative. Saved sites and replay frames retain their authored activity; new Operations, Dispatch and Quick Play use the shared modern creation path.
+
+**Verification:** 128 matched one-occupant fixture seeds: guest rooms 64 rest/20 inspect vs office 7 rest/97 inspect; after-hours office 19 rest/87 inspect. Actual 18-map house/motel/retail opening sample: all identities, roles, readiness, positions and objectives match AI4; authored ambient route counts 8→7, not a general movement increase. Medium routine scenes show conversations in living/reception rooms and inspections in retail sales areas. AI2 generated conversation witness moved from quiet bedroom seed 5100 to living-room seed 5103; same runtime expiry assertion. 45 focused checks passed. Legacy live-default test's obsolete source regex also fails unchanged AI4; actual civilian and rescue tests pass. No phone performance claim.
+
+**Next:** AI6 measure and refine actual completed/stalled activity, replay presentation and mobile frame pacing. No additional system planned.

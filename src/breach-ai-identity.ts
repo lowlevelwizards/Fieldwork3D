@@ -38,11 +38,39 @@ export function npcIdentity(seed:number,id:string,purpose?:EncounterGroup['purpo
    curiosity:trait('curiosity',.5),patience:trait('patience',.48+rank*.06),
    loyalty:trait('loyalty',profile.loyalty)};
 }
+/** Benign environmental audio is distinct from a warning or urgent event.
+ * Keep this vocabulary shared by quiet character choices and intake. */
+export const isRoutineNpcSound=(kind:string):boolean=>
+ kind==='footstep'||kind==='door'||kind==='furniture'||kind==='window';
+
 /** Personality only changes response to ambiguous routine sounds, never
  * recognition, geometry or urgent violent-event response. */
 export function npcSoundResponse(kind:string,intensity:number,identity?:NpcIdentity):SoundResponse{
  const baseline=soundResponse(kind,intensity);
  if(identity&&baseline==='investigate'&&intensity<.60&&
-    ['footstep','door','furniture','window'].includes(kind)&&identity.curiosity<.32)return 'orient';
+    isRoutineNpcSound(kind)&&identity.curiosity<.32)return 'orient';
  return baseline;
+}
+
+const unit=(n:number)=>Number.isFinite(n)?Math.max(0,Math.min(1,n)):.5;
+/** This is a quiet visual-orientation dwell, not contact acquisition or
+ * weapon response. Existing calm/curious/patient traits are enough. */
+export function quietNpcOrientationSeconds(identity?:NpcIdentity):number{
+ if(!identity)return 1.15;
+ const patience=unit(identity.patience),curiosity=unit(identity.curiosity);
+ return Math.max(.75,Math.min(1.65,1.15*(.75+.40*patience+.20*curiosity)));
+}
+export function quietNpcInspectionOutcome(f:{
+ identity?:NpcIdentity;ordinaryOccupant:boolean;benignInspection:boolean;
+ completed:boolean;pressure:number;objectiveAttention:boolean;
+ unsettledReport:boolean;seriousSuspicion:boolean;retainedObservedContact?:boolean;
+}):'resume-routine'|'stay-attentive'{
+ if(!f.identity||!f.ordinaryOccupant||!f.benignInspection||!f.completed||
+    !Number.isFinite(f.pressure)||f.pressure>.48||f.objectiveAttention||
+    f.unsettledReport||f.seriousSuspicion||f.retainedObservedContact)return 'stay-attentive';
+ const {composure,curiosity,patience}=f.identity;
+ // A composed character may conclude an innocent disturbance; someone
+ // still curious or uneasy takes the existing settled-attention outcome.
+ const closure=.65*unit(composure)+.20*(1-unit(curiosity))+.15*(1-unit(patience));
+ return closure>=.53?'resume-routine':'stay-attentive';
 }

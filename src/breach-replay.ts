@@ -127,6 +127,8 @@ export type ReplayActorFrame=ActorFrame & {
  /** A3.6–7 optional for backwards-compatible historical films. */
  physicalContact?:PhysicalContact|null;
  travelYaw?:number;intentKind?:string;awarenessCount?:number;
+ /** Actual quiet activity at this frame, not the future authored label. */
+ encounterActivity?:TeamActor['encounterActivity'];
  /** Optional on historical films: A3.2 physical lateral weapon accommodation. */
  aimSideOffset?:number;
  /** Authored remaining orders at this historical sample. */
@@ -356,7 +358,8 @@ export function snapshot(s:Session,seenGround?:string[],
       watch:a.watch?position(a.watch):null,
       aimInstruction:a.aimInstruction?{...a.aimInstruction,
         point:a.aimInstruction.point?position(a.aimInstruction.point):undefined}:null,
-      intentKind:a.intent?.kind,awarenessCount:Object.keys(a.awareness.contacts).length};
+      intentKind:a.intent?.kind,awarenessCount:Object.keys(a.awareness.contacts).length,
+      encounterActivity:a.encounterActivity};
       if(a.side==='blue'&&a.equipment)frame.loadMovementScale=a.loadMovementScale;
       if(a.shieldState)frame.shieldState=reuseFrozenReplayValue(
         a.shieldState,prior?.shieldState,()=>structuredClone(a.shieldState!));
@@ -761,6 +764,9 @@ export function applyReplayFrame(s:Session,f:ReplayFrame,cache?:ReplayRestoreCac
         copy.secondaryEquipment?{secondary:readSecondaryEquipment(copy.secondaryEquipment,a.id)}:{})
     }:undefined;
     Object.assign(a,copy,{p:position(copy.p),
+      // Legacy samples use the authored presentation fallback, not the
+      // activity left by a later frame when seeking backward.
+      encounterActivity:copy.encounterActivity,
       // Archived films have no sidearm channel; neutralize stale future
       // state rather than leaking a selected pistol across seek.
       primaryFirearmId:copy.primaryFirearmId??null,
