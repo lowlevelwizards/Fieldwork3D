@@ -64,7 +64,7 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
  const routineActors=assignEncounterRoutines(site,
    applyIncidentActorDoctrine(site,initialActivities,mission,incidentIntentId),seed,
    {ambientVariety:context.careerBand!==undefined||context.livingNpc===true,livingNpc:context.livingNpc===true});
- const ambientActors=context.livingNpc===true?assignModernQuietLife(site,routineActors,seed):
+ const ambientActors=context.livingNpc===true?assignModernQuietLife(site,routineActors,seed,premise):
    ambientPersonality?varyQuietActivities(routineActors,seed):routineActors;
  const actors=context.careerBand===0&&!context.pressure?ambientActors.map(a=>({...a,weaponProfile:'ordinary' as const})):ambientActors;
  // Neutral placement is separate from armed encounter groups and never

@@ -110,7 +110,8 @@ test('AI2 ordinary real surfaces expand observation only on modern paths and ins
 });
 
 test('AI2 naturally generated medium house authors a real conversation pair and ends it on expiry',()=>{
- const seed=5100,context={mission:'clear',premise:'routine',presence:'heavy',forceContext:'military',
+ // AI5 reduces social activity in quiet bedrooms; this seed has a real living-room pair.
+ const seed=5103,context={mission:'clear',premise:'routine',presence:'heavy',forceContext:'military',
   operationsOpposition:'eastern',oppositionScope:'audit',operationsPacing:'established',livingNpc:true};
  const site=generateSite(seed,'medium',undefined,context,{archetype:'house'});
  const s=newSession(0,seed,'true-blind','medium','clear',site,context);
