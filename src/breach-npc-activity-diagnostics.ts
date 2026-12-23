@@ -1,6 +1,7 @@
 /** Opt-in runtime counters. No events, allocations or clocks during disabled gameplay.
  * Diagnostics never feed decisions or presentation disclosure. */
 import type {Session,TeamActor} from './breach-game.ts';
+import {npcJobPhase,type NpcJobPhase} from './breach-ai-policy.ts';
 export type NpcActivityReason='decision'|'unavailable'|'interrupted'|'dwell'|'retry-wait'|'scheduler-wait'|'arrived'|'motor-blocked'|'no-route'|'travel'|'stationary';
 type Row={reason:NpcActivityReason;since:number;changes:number;arrivals:number;routeFailures:number;motorBlocks:number;granted:number;deferred:number;socialReactions:number;};
 const sessions=new WeakMap<Session,Map<string,Row>>();
@@ -32,14 +33,14 @@ export function readNpcActivityDiagnostics(s:Session){
 export function noteNpcSocialReaction(s:Session,a:TeamActor){const r=rowFor(s,a);if(r)r.socialReactions++;}
 
 /** Optional bounded trace; never feeds simulation or player-facing events. */
-type JobTrace={actorId:string;at:number;event:'chosen'|'first-action'|'outcome'|'route-rejected'|'route-retry';job:NonNullable<TeamActor['intent']>};
+type JobTrace={actorId:string;at:number;event:'chosen'|'first-action'|'settled'|'outcome'|'route-rejected'|'route-retry';job:NonNullable<TeamActor['intent']>;phase:NpcJobPhase};
 const jobTraces=new WeakMap<Session,JobTrace[]>();
 export function enableNpcJobTrace(s:Session,enabled=true){
  if(enabled)jobTraces.set(s,[]);else jobTraces.delete(s);
 }
 export function noteNpcJob(s:Session,a:TeamActor,event:JobTrace['event']){
  const trace=jobTraces.get(s);if(!trace||!a.intent)return;
- trace.push({actorId:a.id,at:s.seconds,event,job:{...a.intent}});
+ trace.push({actorId:a.id,at:s.seconds,event,job:{...a.intent},phase:npcJobPhase(a.intent)});
  if(trace.length>2048)trace.shift();
 }
 export function readNpcJobTrace(s:Session){return (jobTraces.get(s)??[]).slice();}
