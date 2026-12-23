@@ -11,10 +11,19 @@ and objective reporting remain included.
   milestone can remember that witness. If the same contributor is subsequently
   observed moving away from the witnessed location, the existing attention
   lease can recognize departure even beyond the initial post's vicinity.
+  Observed departure from the objective vicinity without a witnessed pickup
+  remains an uncertain inference instead of claiming objective completion.
   No knowledge of an unseen route, extraction destination, or moving objective
   marker is added. Ordinary cues cannot indefinitely renew a witnessed phase.
+- Existing spoken warnings can carry a bounded, non-positional objective
+  notice from a personal witness. Only listeners who actually hear that
+  existing report accept it; hearsay cannot re-broadcast as first-hand
+  confirmation. Group assignment refers to the original assigned objective,
+  not the moving mission marker. This introduces no extra warning, new
+  observation, or destination.
 - The existing decision lifecycle consumes that phase at the next ordinary
-  inspection checkpoint. There is no new NPC controller, combat statistic,
+  inspection checkpoint, including shortening an existing inspection pause
+  on fresh escalation without restarting it. There is no new NPC controller, combat statistic,
   targeting rule, special routing permission, or global alert.
 - Existing mission stage and departure gate remain authoritative. Picking up an
   objective, delivering it into support custody, and completing squad departure

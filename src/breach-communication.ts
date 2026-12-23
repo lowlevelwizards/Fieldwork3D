@@ -9,6 +9,8 @@ export type TacticalReport={
  source?:'visual'|'auditory';sourceEventId?:number;
  kind?:'warning'|'area-checked';
  assignedRoles?:Record<string,GroupRole>;
+ /** Optional non-positional context on an existing audible warning. */
+ objectiveNotice?:import('./breach-ai-mission-response.ts').ObjectiveNotice;
 };
 export function reportToListener(report:TacticalReport,listenerId:string,
  listenerPosition:Pt,doors:readonly Door[],walls:readonly Segment[],

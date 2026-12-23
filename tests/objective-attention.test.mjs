@@ -110,3 +110,93 @@ test('accepted local report raises suspected objective attention without reveali
  assert.equal(a.objectivePressure?.witness,undefined);
  assert.equal(objectivePressurePhase(a.objectivePressure,16),'routine');
 });
+
+import {personallyWitnessedObjectiveNotice,receiveObjectiveNotice,objectiveInspectionDeadline} from '../src/breach-ai-mission-response.ts';
+import {newAwareness} from '../src/breach-awareness.ts';
+
+test('local objective notices carry phase and expiry, never hidden position or contributor',()=>{
+ const witness=rememberObjectiveWitness(renewObjectivePressure(undefined,4,9,true),
+  {id:'blue-1',p:{x:10,y:20}});
+ const departing=observeObjectiveDeparture(witness,5,{id:'blue-1',p:{x:100,y:20}});
+ assert.equal(personallyWitnessedObjectiveNotice(departing,5,'blue-2'),undefined);
+ const notice=personallyWitnessedObjectiveNotice(departing,5,'blue-1');
+ assert.deepEqual(notice,{phase:'objective-departing',until:14});
+ const received=receiveObjectiveNotice(undefined,6,notice);
+ assert.deepEqual(received,{phase:'objective-departing',until:14,reported:true});
+ assert.equal(personallyWitnessedObjectiveNotice(received,6,'blue-1'),undefined,'hearsay is not a witness');
+ assert.equal(renewObjectivePressure(received,12,5,false),received);
+ assert.equal(receiveObjectiveNotice(undefined,14,notice),undefined);
+ assert.equal(receiveObjectiveNotice(witness,6,notice),witness,'personal evidence outranks hearsay');
+ const laterWitness=rememberObjectiveWitness(renewObjectivePressure(received,7,9,true),
+  {id:'blue-2',p:{x:20,y:20}});
+ assert.equal(laterWitness.phase,'objective-secured');
+ assert.equal(laterWitness.witness.contributorId,'blue-2');
+});
+
+test('a newly escalated inspection can conclude its pause earlier, never restart it',()=>{
+ assert.equal(objectiveInspectionDeadline(0,2,10,undefined),12);
+ const near={phase:'objective-threatened',until:20};
+ assert.equal(objectiveInspectionDeadline(0,2,10,near),11.6);
+ const departure={phase:'objective-departing',until:20};
+ const earlier=objectiveInspectionDeadline(11.6,2,10.1,departure);
+ assert.equal(earlier,11.4);
+ assert.equal(objectiveInspectionDeadline(earlier,2,10.2,departure),earlier);
+ assert.equal(objectiveInspectionDeadline(earlier,2,20,departure),earlier);
+});
+
+test('existing spoken report delivers mission context only to audible group listeners',()=>{
+ const s=newSession(),sender=enemies(s)[0];s.seconds=10;s.missionType='intel';
+ sender.encounterGroupId='objective-group';
+ const make=(id,offset,group=sender.encounterGroupId)=>({...sender,id,
+  p:{x:sender.p.x+offset,y:sender.p.y},encounterGroupId:group,
+  awareness:newAwareness(),suspicion:structuredClone(sender.suspicion),
+  objectivePressure:undefined,intent:null,alert:'idle',surrendered:false,
+  pendingNpcReport:undefined,nav:[],coordinationRole:null,coordinationUntil:0});
+ const near=make('near',8),far=make('far',10000),other=make('other',12,'other-group');
+ const roster=[sender,near,far,other];
+ const controller=createEnemyDecisionController({
+  approach:()=>{},cachedEnemyRoute:()=>[],requestClearFireStep:()=>false,
+  inSight:()=>false,enemies:()=>roster,hear(){},battleEvent(){}
+ });
+ const report={id:901,senderId:sender.id,at:10,origin:{...sender.p},
+  estimate:{x:sender.p.x+25,y:sender.p.y},uncertainty:35,deliveredTo:[],
+  objectiveNotice:{phase:'objective-departing',until:16}};
+ s.reports=[report];controller.distributeReports(s);
+ assert.deepEqual(report.deliveredTo,[near.id]);
+ assert.deepEqual(near.objectivePressure,{phase:'objective-departing',until:16,reported:true});
+ assert.equal(far.objectivePressure,undefined);
+ assert.equal(other.objectivePressure,undefined);
+ assert.equal(near.awareness.observations.length,1,'the notice is not an extra observation');
+ assert.equal(near.objectivePressure.witness,undefined);
+ assert.equal(near.intent,null,'delivery does not overwrite the live job');
+ controller.decide(s,near,1/60);
+ assert.equal(near.coordinationRole,'investigate');
+ assert.equal(near.objectivePressure.phase,'objective-departing');
+});
+
+import {rememberObjectiveProximity} from '../src/breach-ai-mission-response.ts';
+test('observed departure from objective vicinity without a witnessed handoff stays suspected',()=>{
+ const subject={id:'blue-1',p:{x:10,y:10}};
+ const nearby=rememberObjectiveProximity(renewObjectivePressure(undefined,4,5,false),subject);
+ assert.equal(nearby.phase,'objective-threatened');
+ const departed=observeObjectiveDeparture(nearby,5,{...subject,p:{x:80,y:10}});
+ assert.equal(departed.phase,'objective-departure-suspected');
+ assert.equal(personallyWitnessedObjectiveNotice(departed,5,subject.id),undefined);
+ assert.equal(observeObjectiveDeparture(departed,6,{id:'blue-2',p:{x:200,y:0}}),departed);
+ const actual=rememberObjectiveWitness(renewObjectivePressure(departed,6,9,true),subject);
+ assert.equal(actual.phase,'objective-secured');
+ assert.equal(actual.witness.proximityOnly,undefined);
+ assert.equal(personallyWitnessedObjectiveNotice(actual,6,subject.id).phase,'objective-secured');
+});
+
+test('moving toward the assigned objective is not departure and firsthand-context reports can improve suspicion',()=>{
+ const objective={x:0,y:0},subject={id:'blue-1',p:{x:80,y:0}};
+ const near=rememberObjectiveProximity(renewObjectivePressure(undefined,4,5,false),subject,objective);
+ assert.equal(observeObjectiveDeparture(near,5,{...subject,p:{x:15,y:0}}),near);
+ assert.equal(observeObjectiveDeparture(near,5,{...subject,p:{x:100,y:0}}),near);
+ assert.equal(observeObjectiveDeparture(near,5,{...subject,p:{x:140,y:0}}).phase,'objective-departure-suspected');
+ const reported=receiveObjectiveNotice(near,5,{phase:'objective-departing',until:10});
+ assert.equal(reported.phase,'objective-departing');
+ assert.equal(reported.witness,undefined);
+ assert.equal(reported.reported,true);
+});

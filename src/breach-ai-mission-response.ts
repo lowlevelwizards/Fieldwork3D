@@ -79,9 +79,12 @@ export function objectiveAttentionSeconds(f:{
  * ordinary cue; an expired lease returns to ordinary behavior. This is not
  * a second NPC job owner and never grants a target or action. */
 export type ObjectivePressureLease={
- phase:'objective-threatened'|'objective-secured'|'objective-departing';until:number;
- /** Only set after witnessing the milestone. Not the player objective marker. */
- witness?:{contributorId:string;origin:Pt};
+ phase:'objective-threatened'|'objective-departure-suspected'|'objective-secured'|'objective-departing';until:number;
+ /** Directly observed participant at the objective; proximity alone is not
+  * proof of completing it. Not the moving player objective marker. */
+ witness?:{contributorId:string;origin:Pt;proximityOnly?:true;initialDistance?:number};
+ /** A personally heard mission-context report, never a visual witness. */
+ reported?:true;
 };
 export function renewObjectivePressure(
  previous:ObjectivePressureLease|undefined,now:number,
@@ -90,8 +93,10 @@ export function renewObjectivePressure(
  if(seconds<=0)return previous;
  const active=previous&&previous.until>now?previous:undefined;
  // Ordinary cues never keep a specific witnessed departure alive forever.
- if(active?.witness&&!witnessedCompletion)return active;
- const phase=active?.phase==='objective-departing'?'objective-departing':
+ if((active?.reported||active?.witness&&active.phase!=='objective-threatened')&&!witnessedCompletion)return active;
+ const phase=witnessedCompletion&&(active?.reported||active?.witness?.proximityOnly)?'objective-secured':
+  active?.phase==='objective-departing'?'objective-departing':
+  active?.phase==='objective-departure-suspected'&&!witnessedCompletion?'objective-departure-suspected':
   witnessedCompletion||active?.phase==='objective-secured'?'objective-secured':'objective-threatened';
  // Individual dispositions vary how long a fictional character remains
  // interested in a milestone. Existing action ownership is untouched.
@@ -105,7 +110,7 @@ export function objectivePressurePhase(lease:ObjectivePressureLease|undefined,no
 export function objectiveInspectionDwell(seconds:number,now:number,until?:number,phase?:ObjectivePressureLease['phase']):number{
  // Slightly more purposeful pacing only at the next natural job checkpoint.
  // No accelerated acquisition, new routing, or interrupted existing action.
- return until!==undefined&&now<until?seconds*(phase==='objective-departing'?.65:.8):seconds;
+ return until!==undefined&&now<until?seconds*(phase==='objective-departing'?.65:phase==='objective-secured'?.72:phase==='objective-departure-suspected'?.75:.8):seconds;
 }
 
 /** The caller supplies a personally confirmed visible contributor, never the
@@ -122,8 +127,8 @@ export function witnessedObjectiveCompletion(events:readonly BattleEvent[],now:n
  return false;
 }
 
-/** Only a previously witnessed objective contributor can establish departure
- * from the observed objective. Do not read the player's route, current
+/** Only a previously seen objective participant can establish departure
+ * from the observed objective. Proximity alone remains a suspicion. Do not read the player's route, current
  * objective marker, extraction point, or movement order. No new contact or
  * job is created; the existing inspection lifecycle can consume the phase. */
 export function observeObjectiveDeparture(
@@ -132,10 +137,10 @@ export function observeObjectiveDeparture(
 ):ObjectivePressureLease|undefined{
  const witness=previous?.witness;
  if(!previous||previous.until<=now||!witness||visible.id!==witness.contributorId||
-    Math.hypot(visible.p.x-witness.origin.x,visible.p.y-witness.origin.y)<45)return previous;
- const until=Math.max(previous.until,now+9*(motivation==='survive'||motivation==='avoid-capture'?.75:1));
- return previous.phase==='objective-departing'&&until===previous.until?previous:
-  {phase:'objective-departing',until,witness};
+    Math.hypot(visible.p.x-witness.origin.x,visible.p.y-witness.origin.y)<45+(witness.initialDistance??0))return previous;
+ const phase=witness.proximityOnly?'objective-departure-suspected':'objective-departing';
+ const until=Math.max(previous.until,now+(witness.proximityOnly?5:9)*(motivation==='survive'||motivation==='avoid-capture'?.75:1));
+ return previous.phase===phase&&until===previous.until?previous:{phase,until,witness};
 }
 
 /** Latch a locally witnessed milestone once. Ordinary sound/report cues
@@ -143,6 +148,50 @@ export function observeObjectiveDeparture(
 export function rememberObjectiveWitness(
  lease:ObjectivePressureLease|undefined,visible:{id:string;p:Pt}
 ):ObjectivePressureLease|undefined{
- if(!lease||lease.phase!=='objective-secured'||lease.witness)return lease;
- return {...lease,witness:{contributorId:visible.id,origin:{...visible.p}}};
+ if(!lease||lease.phase!=='objective-secured'||lease.witness&&!lease.witness.proximityOnly)return lease;
+ const {reported,...personal}=lease;
+ return {...personal,witness:{contributorId:visible.id,origin:{...visible.p}}};
+}
+
+/** A score/state cue piggybacks an existing audible NPC warning. It contains
+ * no target ID, position, route, or extra observation. Never relay hearsay. */
+export type ObjectiveNotice={phase:'objective-secured'|'objective-departing';until:number};
+export function personallyWitnessedObjectiveNotice(
+ lease:ObjectivePressureLease|undefined,now:number,visibleContributorId:string
+):ObjectiveNotice|undefined{
+ if(!lease?.witness||lease.until<=now||lease.witness.contributorId!==visibleContributorId||
+    lease.witness.proximityOnly||
+    (lease.phase!=='objective-secured'&&lease.phase!=='objective-departing'))return;
+ return {phase:lease.phase,until:lease.until};
+}
+export function receiveObjectiveNotice(previous:ObjectivePressureLease|undefined,
+ now:number,notice:ObjectiveNotice|undefined):ObjectivePressureLease|undefined{
+ if(!notice||!Number.isFinite(notice.until)||notice.until<=now||
+    (notice.phase!=='objective-secured'&&notice.phase!=='objective-departing'))return previous;
+ const active=previous&&previous.until>now?previous:undefined;
+ if(active?.witness&&!active.witness.proximityOnly)return active;
+ if(active?.phase==='objective-departing'&&notice.phase==='objective-secured')return active;
+ const until=Math.min(notice.until,now+9);
+ if(active?.phase===notice.phase&&active.until>=until)return active;
+ return {phase:notice.phase,until,reported:true};
+}
+
+/** Existing inspection wait can respond to a newly escalated phase without
+ * restarting the job or extending an in-progress pause every simulation tick. */
+export function objectiveInspectionDeadline(existing:number,seconds:number,now:number,
+ lease:ObjectivePressureLease|undefined,legacyUntil?:number):number{
+ const deadline=now+objectiveInspectionDwell(seconds,now,lease?.until??legacyUntil,lease?.phase);
+ if(existing===0)return deadline;
+ if((lease?.until??legacyUntil??-1)<=now)return existing;
+ return Math.min(existing,deadline);
+}
+
+/** Seeing a participant near the assigned objective can support a later
+ * suspicion of departure, but cannot claim that the objective was secured. */
+export function rememberObjectiveProximity(
+ lease:ObjectivePressureLease|undefined,visible:{id:string;p:Pt},objective:Pt=visible.p
+):ObjectivePressureLease|undefined{
+ if(!lease||lease.phase!=='objective-threatened'||lease.witness)return lease;
+ return {...lease,witness:{contributorId:visible.id,origin:{...objective},proximityOnly:true,
+   initialDistance:Math.hypot(visible.p.x-objective.x,visible.p.y-objective.y)}};
 }

@@ -41,7 +41,7 @@ import {searchCandidates} from './breach-ai-search.ts';
 import {actionableSound,investigationTempo,stalledInvestigationAction} from './breach-ai-investigation.ts';
 import {routineDwellSeconds,contextualRoutineDwell,ambientStationary,individualRoutineDwell} from './breach-ai-routine-dwell.ts';
 import {pressureAdvanceOpportunity} from './breach-ai-initiative.ts';
-import {captureTargetMayWithdraw,missionObjectiveResponse,objectiveAttentionSeconds,objectiveInspectionDwell,witnessedObjectiveCompletion,renewObjectivePressure,rememberObjectiveWitness,observeObjectiveDeparture} from './breach-ai-mission-response.ts';
+import {captureTargetMayWithdraw,missionObjectiveResponse,objectiveAttentionSeconds,objectiveInspectionDeadline,witnessedObjectiveCompletion,renewObjectivePressure,rememberObjectiveWitness,rememberObjectiveProximity,observeObjectiveDeparture,personallyWitnessedObjectiveNotice,receiveObjectiveNotice} from './breach-ai-mission-response.ts';
 import {retreatDoorClosureEligible,routineDoorClosureEligible,contestedDoorChoice} from './breach-ai-door-response.ts';
 import {noteNpcActivity,noteNpcElectiveWork,noteNpcJob} from './breach-npc-activity-diagnostics.ts';
 import {retireNpcAmbientRoute} from './breach-npc-routine-state.ts';
@@ -189,10 +189,14 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
 // point can follow a courier or person later; never read that moving truth
 // to refresh a guard’s urgency.
 const objectiveDutyPosts=new WeakMap<Session,Pt>();
-function executeDecision(s:Session,a:TeamActor,dt:number){
- const world=sessionWorldGeometry(s);
+function assignedObjectiveFor(s:Session):Pt{
  let assignedObjective=objectiveDutyPosts.get(s);
  if(!assignedObjective){assignedObjective=clone(s.scenario.objective);objectiveDutyPosts.set(s,assignedObjective);}
+ return assignedObjective;
+}
+function executeDecision(s:Session,a:TeamActor,dt:number){
+ const world=sessionWorldGeometry(s);
+ const assignedObjective=assignedObjectiveFor(s);
   updateNpcAmbientLight(s,a);
   if(!activeCombatant(a)){noteNpcActivity(s,a,'unavailable');return;}
   noteNpcActivity(s,a,'decision');
@@ -297,6 +301,7 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
         if(lease>0){
           a.objectivePressure=renewObjectivePressure(a.objectivePressure,s.seconds,lease,witnessedCompletion,a.npcIdentity?.motivation);
           if(witnessedCompletion)a.objectivePressure=rememberObjectiveWitness(a.objectivePressure,subject);
+          else a.objectivePressure=rememberObjectiveProximity(a.objectivePressure,subject,objective);
         }
       }
     }
@@ -410,8 +415,10 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
     }
     a.contact=clone(b.p);a.alertUntil=s.seconds+3;a.contacted=true;
     if(s.seconds-a.lastReportAt>5){
+      const objectiveNotice=personallyWitnessedObjectiveNotice(a.objectivePressure,s.seconds,b.id);
       s.reports.push({id:s.nextReportId++,senderId:a.id,at:s.seconds,
-        origin:clone(a.p),estimate:clone(b.p),uncertainty:35,deliveredTo:[]});
+        origin:clone(a.p),estimate:clone(b.p),uncertainty:35,deliveredTo:[],
+        ...(objectiveNotice?{objectiveNotice}:{})});
       if(s.reports.length>16)s.reports.shift();
       a.lastReportAt=s.seconds;
       hear(s,a.p,220,'warning');
@@ -1001,8 +1008,8 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
         a.searchQueue=searchCandidates(a.searchOrigin,
           belief?.uncertainty??65,s.site?.rooms??[],s.doors,world.cover);
       }
-      if(a.searchPauseUntil===0)
-        a.searchPauseUntil=s.seconds+objectiveInspectionDwell(tempo.inspectSeconds,s.seconds,a.objectivePressure?.until??a.objectiveAttentionUntil,a.objectivePressure?.phase);
+      a.searchPauseUntil=objectiveInspectionDeadline(a.searchPauseUntil,tempo.inspectSeconds,
+        s.seconds,a.objectivePressure,a.objectiveAttentionUntil);
       // Examine this location before selecting another. Strictly bound
       // reachability checks to avoid a pathfinding spike on contact.
       if(s.seconds<a.searchPauseUntil){
@@ -1113,6 +1120,10 @@ function distributeReports(s:Session){
    }
    if(report.source!=='auditory')recordReportedReactiveArea(recipient.awareness,
      observation.estimate,report.at,observation.uncertainty);
+   // The ordinary acoustic delivery is the sole admission gate. A mission
+   // notice conveys context only, not a second observation or destination.
+   if(report.objectiveNotice)recipient.objectivePressure=receiveObjectiveNotice(
+     recipient.objectivePressure,s.seconds,report.objectiveNotice);
    newlyInformed.add(recipient.id);
    observeSuspicion(recipient.suspicion,{
      id:observation.id,at:s.seconds,kind:'report',
@@ -1139,7 +1150,7 @@ function distributeReports(s:Session){
   const committed={...(report.assignedRoles??{}),...prior,
        ...(reporter?{[reporter.id]:'investigate' as const}:{})};
   const roles=missionGroupResponse(participants,report.estimate,
-      committed,s.missionType,s.scenario.objective,sender.encounterGroupId?sender.npcIdentity?.groupKind:undefined);
+      committed,s.missionType,assignedObjectiveFor(s),sender.encounterGroupId?sender.npcIdentity?.groupKind:undefined);
   report.assignedRoles=roles;report.coordinated=true;
   for(const a of listeners){
    if(!newlyInformed.has(a.id))continue;
