@@ -102,7 +102,8 @@ try{
    assert.equal(await pistol.getByRole('button',{name:/Fit Micro red dot for /}).isDisabled(),true);
    await pistol.getByRole('button',{name:'BACK',exact:true}).click();
    await kit.getByRole('button',{name:/Edit secondary ammo for /}).click();
-   const options=kit.getByRole('dialog',{name:'Carried supplies'});
+   const options=kit.getByRole('dialog',{name:'Carried supplies',exact:true});
+   await options.waitFor({state:'visible'});
    assert.equal(await options.getByRole('spinbutton',{name:/Secondary rounds for /}).isVisible(),true);
    const dialogFit=await options.evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));
    assert.ok(dialogFit.scroll<=dialogFit.width+3,name+' equipment route overflow');

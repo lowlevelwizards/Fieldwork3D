@@ -611,21 +611,25 @@ async function assess(browser,{name,width,height,mobile}){
   check(await page.locator('.campaign-person:visible').getAttribute('data-operator-id')===operatorId,name+' weapon exchange lost selected operator');
   // Exact quantity controls commit through the same saved campaign path.
   await quick.getByRole('button',{name:/Edit primary ammo for /}).click();
-  const exact=quick.getByRole('spinbutton',{name:/Primary rounds for /});
+  const supplies=quick.getByRole('dialog',{name:'Carried supplies',exact:true});
+  await supplies.waitFor({state:'visible'});
+  const exact=supplies.getByRole('spinbutton',{name:/Primary rounds for /});
   check(await exact.isVisible(),name+' exact ammunition control missing');
   const initialRounds=armedOperator.magazine+armedOperator.reserve;
   const desired=initialRounds>0?initialRounds-1:1;
   await exact.fill(String(desired));
-  const apply=quick.getByRole('button',{name:/Apply primary rounds for /});
+  const apply=supplies.getByRole('button',{name:/Apply primary rounds for /});
   if(await apply.isEnabled()){
    await apply.click();
    const afterExact=JSON.parse(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
    const issued=afterExact.operators.find(o=>o.id===operatorId);
    check(issued.magazine+issued.reserve===desired,name+' exact issue did not persist');
    check(afterExact.supplies.ammo+desired===afterWeapon.supplies.ammo+initialRounds,name+' exact issue did not conserve HQ rounds');
+   await supplies.waitFor({state:'visible'});
    check(await quick.locator('[data-campaign-detail^="kit-quantities:"]').getAttribute('open')!==null,name+' quantity panel lost context');
   }
-  await page.getByRole('dialog',{name:'Carried supplies'}).getByRole('button',{name:'BACK',exact:true}).click();
+  await supplies.getByRole('button',{name:'BACK',exact:true}).click();
+  await supplies.waitFor({state:'hidden'});
   const beforeQuick=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
   let changedSlot=null;
   for(const [kind,slot] of [['armor','armor'],['tool','utility']]){
