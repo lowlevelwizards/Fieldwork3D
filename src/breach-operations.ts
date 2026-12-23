@@ -59,7 +59,6 @@ export type OperationAssessment={
   restrainedSuspectImpacts?:number; careEpisodes?:number; promptCareEpisodes?:number;
   /** v3 terminal facts, disjoint squad states and unique optional outcomes. */
   lightlyWounded?:number; heavilyWounded?:number; unrecoveredCasualties?:number; deceasedOperators?:number; missingOperators?:number;
-  priorityDeparture?:boolean;
   optionalSuspectsRestrained?:number; optionalSuspectsExtracted?:number; optionalCiviliansRecovered?:number;
   rescuedPersonCondition?:'healthy'|'injured'|'incapacitated'|'deceased';
   outcome:'success'|'failure';kind:OperationKind;elapsed:number;
@@ -287,12 +286,6 @@ function assessOperationV3(d:OperationAssessment,explain:boolean){
  commend('OPTIONAL SUSPECTS RESTRAINED ('+custody+')',Math.min(3,custody));
  commend('OPTIONAL SUSPECTS EXTRACTED ('+transport+')',Math.min(4,2*transport));
  commend('ADDITIONAL CIVILIANS RECOVERED ('+civilians+')',Math.min(3,2*civilians));
- // A clearly briefed, optional game objective, never a generic speed bonus.
- // No reward for hurrying at the cost of the squad or civilian safety.
- if(d.priorityDeparture&&success&&!light&&!heavy&&!d.casualties&&!squadLost&&!missing&&!unrecovered&&
-    !injured&&!down&&!near&&!restrained&&(!rescue||rescue==='healthy')&&clinical!=='critical'&&clinical!=='deceased')
-  commend('PRIORITY DEPARTURE',3);
-
  const raw=components.reduce((sum,c)=>sum+c.amount,0);
  let ceiling=!success?withdrawn?69:54:100;
  if(light||heavy||recoveredDown||injured||near||unsecured||unresolved)ceiling=Math.min(ceiling,96);

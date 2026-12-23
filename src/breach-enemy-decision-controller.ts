@@ -41,7 +41,7 @@ import {searchCandidates} from './breach-ai-search.ts';
 import {actionableSound,investigationTempo,stalledInvestigationAction} from './breach-ai-investigation.ts';
 import {routineDwellSeconds,contextualRoutineDwell,ambientStationary,individualRoutineDwell} from './breach-ai-routine-dwell.ts';
 import {pressureAdvanceOpportunity} from './breach-ai-initiative.ts';
-import {captureTargetMayWithdraw,missionObjectiveResponse,objectiveAttentionSeconds,objectiveInspectionDwell,witnessedObjectiveCompletion,renewObjectivePressure} from './breach-ai-mission-response.ts';
+import {captureTargetMayWithdraw,missionObjectiveResponse,objectiveAttentionSeconds,objectiveInspectionDwell,witnessedObjectiveCompletion,renewObjectivePressure,rememberObjectiveWitness,observeObjectiveDeparture} from './breach-ai-mission-response.ts';
 import {retreatDoorClosureEligible,routineDoorClosureEligible,contestedDoorChoice} from './breach-ai-door-response.ts';
 import {noteNpcActivity,noteNpcElectiveWork,noteNpcJob} from './breach-npc-activity-diagnostics.ts';
 import {retireNpcAmbientRoute} from './breach-npc-routine-state.ts';
@@ -271,6 +271,36 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
         watchPoint(a.p,s.doors,world));
   }
   const visible=scanEnemyVisualEvidence(s,a,dt,inSight);
+  if(visible.length){
+    // The objective location is already assigned geography for these roles.
+    // A pickup can only increase urgency if the actual contributor is
+    // personally observed at that position at the recorded game event.
+    // A personally witnessed objective participant may later be seen
+    // departing that location, even after leaving the original post's
+    // vicinity. This is not knowledge of their extraction destination.
+    if(a.objectivePressure?.witness&&a.objectivePressure.until>s.seconds){
+      const subject=visible.find(b=>b.id===a.objectivePressure?.witness?.contributorId);
+      if(subject)a.objectivePressure=observeObjectiveDeparture(a.objectivePressure,s.seconds,subject,a.npcIdentity?.motivation);
+    }
+    const objective=assignedObjective;
+    const postDistance=d(a.p,objective);
+    if(postDistance<=140&&
+       (a.encounterRole==='sentry'||a.encounterRole==='reserve'||a.encounterRole==='leader')&&
+       (s.missionType==='intel'||s.missionType==='rescue'||s.missionType==='capture')){
+      for(const subject of visible){
+        const evidenceDistance=d(subject.p,objective);
+        if(evidenceDistance>140)continue;
+        const witnessedCompletion=witnessedObjectiveCompletion(s.battleEvents,s.seconds,subject);
+        const lease=objectiveAttentionSeconds({
+          mission:s.missionType,role:a.encounterRole,distanceToPost:postDistance,
+          distanceOfEvidenceToPost:evidenceDistance,credibleEvidence:true,witnessedCompletion});
+        if(lease>0){
+          a.objectivePressure=renewObjectivePressure(a.objectivePressure,s.seconds,lease,witnessedCompletion,a.npcIdentity?.motivation);
+          if(witnessedCompletion)a.objectivePressure=rememberObjectiveWitness(a.objectivePressure,subject);
+        }
+      }
+    }
+  }
   if(visible.length){if(a.npcRoutineV2)retireNpcAmbientRoute(a,s.seconds);noteNpcActivity(s,a,'interrupted');}
   // Arrival in shelter is a completed withdrawal, not permission to walk
   // back when its old evidence decays. Reassess on new meaningful evidence.
@@ -329,6 +359,12 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
        !(a.alert==='cover'&&a.heard&&d(a.heard,proposal.estimate)<Math.max(45,proposal.uncertainty))){
       a.heard=clone(proposal.estimate);a.contact=clone(proposal.estimate);
       a.lastNoiseAt=proposal.at;a.contacted=true;
+      const localAttention=objectiveAttentionSeconds({
+        mission:s.missionType,role:a.encounterRole,
+        distanceToPost:d(a.p,assignedObjective),
+        distanceOfEvidenceToPost:d(proposal.estimate,assignedObjective),
+        credibleEvidence:true});
+      if(localAttention>0)a.objectivePressure=renewObjectivePressure(a.objectivePressure,s.seconds,localAttention,false,a.npcIdentity?.motivation);
       pendingInvestigation.delete(a);clearNpcSearch(a);a.nav=[];
       a.coordinationRole=proposal.role;a.coordinationReportId=proposal.id;
       const group=s.site?.encounter?.groups.find(g=>g.id===a.encounterGroupId);
@@ -349,25 +385,6 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
     noteNpcActivity(s,a,'interrupted');
   }
   if(visible.length){
-    // The objective location is already assigned geography for these roles.
-    // A pickup can only increase urgency if the actual contributor is
-    // personally observed at that position at the recorded game event.
-    const objective=assignedObjective;
-    const postDistance=d(a.p,objective);
-    if(postDistance<=140&&
-       (a.encounterRole==='sentry'||a.encounterRole==='reserve'||a.encounterRole==='leader')&&
-       (s.missionType==='intel'||s.missionType==='rescue'||s.missionType==='capture')){
-      for(const subject of visible){
-        const evidenceDistance=d(subject.p,objective);
-        if(evidenceDistance>140)continue;
-        const witnessedCompletion=s.mission==='extract'&&
-          witnessedObjectiveCompletion(s.battleEvents,s.seconds,subject);
-        const lease=objectiveAttentionSeconds({
-          mission:s.missionType,role:a.encounterRole,distanceToPost:postDistance,
-          distanceOfEvidenceToPost:evidenceDistance,credibleEvidence:true,witnessedCompletion});
-        if(lease>0)a.objectivePressure=renewObjectivePressure(a.objectivePressure,s.seconds,lease,witnessedCompletion,a.npcIdentity?.motivation);
-      }
-    }
     if(a.coordinationRole)clearNpcCoordination(a,true);
     pendingInvestigation.delete(a);
     clearNpcSearch(a);
@@ -528,7 +545,7 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
       mission:s.missionType,role:a.encounterRole,
       distanceToPost:d(a.p,assignedObjective),
       distanceOfEvidenceToPost:d(heard,assignedObjective),
-      credibleEvidence:noiseDisposition==='alarm'
+      credibleEvidence:noiseDisposition==='alarm'||noiseDisposition==='investigate'
     });
     if(localAttention>0)a.objectivePressure=renewObjectivePressure(a.objectivePressure,s.seconds,localAttention,false,a.npcIdentity?.motivation);
     const objectiveResponse=missionObjectiveResponse({
@@ -985,7 +1002,7 @@ function executeDecision(s:Session,a:TeamActor,dt:number){
           belief?.uncertainty??65,s.site?.rooms??[],s.doors,world.cover);
       }
       if(a.searchPauseUntil===0)
-        a.searchPauseUntil=s.seconds+objectiveInspectionDwell(tempo.inspectSeconds,s.seconds,a.objectivePressure?.until??a.objectiveAttentionUntil);
+        a.searchPauseUntil=s.seconds+objectiveInspectionDwell(tempo.inspectSeconds,s.seconds,a.objectivePressure?.until??a.objectiveAttentionUntil,a.objectivePressure?.phase);
       // Examine this location before selecting another. Strictly bound
       // reachability checks to avoid a pathfinding spike on contact.
       if(s.seconds<a.searchPauseUntil){

@@ -56,7 +56,6 @@ mapping meaningful instead.
 | Incidental suspect restrained, not extracted | +1 each, max +3 |
 | Incidental living suspect physically extracted | +2 each, max +4 |
 | Additional living civilian recovered | +2 each, max +3 |
-| Authored optional priority departure, all squad returned safely and no new wounds/conduct harm | +3 |
 
 Optional commendations share a total +10 cap; the primary capture/rescue target
 is not counted as an incidental recovery. Squad health outcomes are exclusive,

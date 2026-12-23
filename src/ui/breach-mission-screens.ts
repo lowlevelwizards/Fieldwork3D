@@ -1,4 +1,3 @@
-import {latePhaseBrief} from '../breach-late-phase.ts';
 /** Stage 11: briefing, settings and mission sheet coordinator.
  * UI ownership only: no tactical orders, campaign persistence or mission rules.
  */
@@ -230,7 +229,7 @@ function syncBriefingCard():void{
  ui.briefingSituationBlock.hidden=false;
  const situationLabel=ui.briefingSituationBlock.querySelector('h3');
  if(situationLabel)situationLabel.textContent=orders?'COMPLICATION':'SITUATION';
- ui.briefingSituation.textContent=[orders?.complication??model.situation,latePhaseBrief(state)].filter(Boolean).join(' ');
+ ui.briefingSituation.textContent=orders?.complication??model.situation;
  ui.briefingThreat.textContent=model.threat.value;
  const layoutLabel=ui.briefingLayout.previousElementSibling?.querySelector('[data-briefing-layout-label]');
  if(layoutLabel)layoutLabel.textContent=orders?'UNKNOWN':'SITE KNOWLEDGE';

@@ -1,4 +1,3 @@
-import {priorityDepartureText,priorityDepartureMet} from './breach-late-phase.ts';
 import {pointInExtraction} from './breach-extraction-zone.ts';
 /** Pure mission briefing, status copy and After Action assessment.
  * Reads authoritative Session evidence; does not mutate the simulation or
@@ -20,8 +19,6 @@ import {optionalIntelRecovered} from './breach-optional-intel.ts';
 export function operationBriefing(s:Session){
   const brief=operationBrief(s.missionType);
   return { ...brief,
-    ...(s.missionType==='rescue'&&s.civilians.some(c=>c.rescueTarget)?
-      {condition:'Locate the person and arrange safe transport or an escort. A frightened person may need reassurance.'}:{}),
     ...(s.manualCloseout&&!s.missingRecoveryTargetId?{extraction:'Secure the scene and hand over to support.'}:
       s.squadExtractionRequired?{extraction:'Bring the whole squad to extraction. Carry or drag casualties out, or confirm that you are leaving them behind.'}:{}),
     building:s.site?.archetype?.toUpperCase()??'UNSPECIFIED SITE',
@@ -74,8 +71,7 @@ export function missionText(s:Session){
  if(s.site?.training)return 'TRAINING · '+s.site.name+' · PRACTICE';
   if(s.phase==='won')return s.handoverCompleted?(s.handoverUnresolvedThreats?'COMPLETE — INCOMPLETE SCENE SECURITY':'COMPLETE — SCENE HANDED OVER'):'COMPLETE — OPERATION SUCCESS';
   if(s.phase==='lost')return s.withdrawalCompleted?
-    (s.extractedCivilians?.some(c=>c.rescueTarget)||s.extractedSuspects?.some(a=>a.id===s.captureTarget)||s.primaryIntelDelivered?'SQUAD WITHDRAWN · OBJECTIVE DELIVERED':
-     !s.squadExtractionRequired&&s.mission==='extract'||s.mission==='done'?'SQUAD WITHDRAWN · OBJECTIVE SECURED':
+    (!s.squadExtractionRequired&&s.mission==='extract'||s.mission==='done'?'SQUAD WITHDRAWN · OBJECTIVE SECURED':
      s.squadExtractionRequired&&s.missionType==='rescue'?'SQUAD WITHDRAWN · RESCUE NOT COMPLETED':'SQUAD WITHDRAWN · OBJECTIVE INCOMPLETE'):'MISSION FAILED';
   if(s.handoverRequested)return 'HANDOVER REQUESTED · AWAITING CONFIRMATION';
   if(confirmableSquadDeparture(s).some(a=>!s.departureAcknowledgedIds?.includes(a.id)))
@@ -114,9 +110,9 @@ export function missionText(s:Session){
   if(s.squadExtractionRequired){
     const outside=squadLeftAtSite(s);
     return (extractionProgress(s)??'EXTRACT SQUAD')+
-      (outside.length?' · '+outside.length+' STILL IN FIELD':'')+priorityDepartureText(s);
+      (outside.length?' · '+outside.length+' STILL IN FIELD':'');
   }
-  return (extractionProgress(s)??'RETURN TO EXTRACTION OUTSIDE')+priorityDepartureText(s);
+  return extractionProgress(s)??'RETURN TO EXTRACTION OUTSIDE';
 }
 export function debrief(s:Session){
   const own=deployedTeam(s);
@@ -131,20 +127,15 @@ export function debrief(s:Session){
   const hits=own.reduce((t,a)=>t+a.hits,0);
   const target=enemies(s).find(e=>e.id===s.captureTarget)??s.extractedSuspects?.find(e=>e.id===s.captureTarget);
   const captureVitals=target?captureVitalStatus(target):'unverified';
-  const captureDelivered=!!s.extractedSuspects?.some(a=>a.id===s.captureTarget);
-  const captureDisposition=s.missionType!=='capture'?'not-applicable':
-    captureDelivered?'extracted':s.phase==='won'&&s.captureSecured?
-      (s.handoverCompleted?'handed-over':'extracted'):
-      s.captureSecured?'secured-not-extracted':'not-secured';
   const captureOutcome=s.missionType!=='capture'?'not-applicable':
     captureVitals==='deceased'?'deceased':
-    (captureDelivered||s.phase==='won'&&s.captureSecured)?captureVitals:
+    s.phase==='won'&&s.captureSecured?captureVitals:
     s.captureSecured?'secured-not-extracted':
     captureVitals==='unverified'?'unverified':'not-secured';
   const allCivilians=[...new Map([...s.civilians,...(s.extractedCivilians??[])].map(c=>[c.id,c])).values()];
   const rescuePerson=allCivilians.find(c=>c.rescueTarget);
   const rescueStatus=!rescuePerson?'none':
-    s.mission!=='done'&&!s.extractedCivilians?.some(c=>c.rescueTarget)?'not-extracted':
+    s.mission!=='done'?'not-extracted':
     rescuePerson.health<=0?'incapacitated':
     rescuePerson.injuryStage>0?'injured':'healthy';
   const rescueDisposition=s.extractedCivilians?.some(c=>c.rescueTarget)?'extracted':
@@ -214,7 +205,6 @@ export function debrief(s:Session){
       (c.state==='compliant'||c.state==='escorted')));
   const assessment=assessOperation({
     assessmentVersion:3,
-    priorityDeparture:priorityDepartureMet(s)&&squadLeftAtSite(s).length===0,
     missingOperators:missingIds.size,
     deceasedOperators:own.filter(a=>a.deathAt!=null).length,
     unrecoveredCasualties:own.filter(a=>a.health<=0&&a.deathAt==null&&!missingIds.has(a.id)&&!recoveredDownIds.has(a.id)).length,
@@ -294,7 +284,7 @@ export function debrief(s:Session){
       condition:casualtyCondition(a.health,a.injuryStage,a.medical,a.deathAt),
       fired:a.shots,hits:a.hits})),
     captureSecured:s.captureSecured,
-    captureVitals,captureOutcome,captureDisposition,
+    captureVitals,captureOutcome,
     captureDeathAt:target?.deathAt??null,
     captureDownedAt:target?.downedAt??null,
     rescueExtracted:rescueDisposition==='extracted',

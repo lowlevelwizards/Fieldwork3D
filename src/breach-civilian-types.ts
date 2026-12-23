@@ -39,7 +39,7 @@ export type CivilianActor={
   /** Recorded rendering hint; the evacuation order remains authoritative. */
   transportMode:TransportMode|null;
   lastEscortRouteAt:number;
-  directedMovement?:{kind:'evacuate'|'approach';destination:Pt;waiting?:boolean;waitingReason?:'fear'|'route'};
+  directedMovement?:{kind:'evacuate'|'approach';destination:Pt;waiting?:boolean};
   orderedDown?:boolean;
   /** Set only when applying historical film; never queried by live AI. */
   replayVisible?:boolean;

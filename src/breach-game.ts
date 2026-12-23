@@ -1,5 +1,4 @@
 import {criticalBattleAudioAction,criticalAudioNeedsDisclosure} from './breach-audio-event-cues.ts';
-import {armLatePhase,advanceLatePhase,type LatePhaseBeat} from './breach-late-phase.ts';
 import {pointInExtraction} from './breach-extraction-zone.ts';
 import {canEquipDroppedPrimary} from './breach-firearm-transfer.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
@@ -128,7 +127,7 @@ import {TacticalRouteCache} from './breach-tactical-route-cache.ts';
 
 
 import {setCivilianState,type CivilianActor} from './breach-civilian-types.ts';
-import {rescueEscortSeparated,rescueFollowGoal,civilianDirectedWaitReason} from './breach-civilian-mission.ts';
+import {rescueEscortSeparated,rescueFollowGoal} from './breach-civilian-mission.ts';
 import {assessTacticalAction} from './breach-action-assessment.ts';
 import {CIVILIAN_VOICE_RANGE,civilianCommandEligible,civilianCommandRange,civilianVoiceCommand,civilianInteraction,type CivilianCommand} from './breach-civilian-context-selection.ts';
 import {PHYSICAL_CONTACT_PROFILES} from './breach-physical-contact-episode.ts';
@@ -497,7 +496,6 @@ export type Session=Omit<TacticalState,'operators'> & {
   trainingHits?:Record<string,import('./training/training-targets.ts').TrainingTargetStrike>;
   /** L1.1 live electrical authority; absent in historical sessions. */
   sitePower?:import('./equipment-site-power.ts').SitePowerState;
-  latePhaseBeat?:LatePhaseBeat;
   /** Fixed local clock for authored deployments, independent of electric power. */
   deploymentMinute?:number;
   /** Invalidate light samples on portable light/power edits in this 8 Hz bucket. */
@@ -2272,13 +2270,6 @@ function mission(s:Session,dt:number){
   // The equipment range is an intentionally open-ended live simulation.
   // It cannot accidentally complete a Campaign mission or generate a debrief.
   if(s.site?.training){advanceTrainingTrial(s);return;}
-  const latePhase=advanceLatePhase(s);
-  if(latePhase){
-    const message=latePhase==='priority-expired'?'PRIORITY WINDOW CLOSED — EXIT STILL AVAILABLE':
-      latePhase==='interrupted'?'LOCAL POWER INTERRUPTED':'LOCAL POWER RESTORED';
-    notify(s,message);
-    battleEvent(s,'interaction',null,s.scenario.extract,message,{objectId:latePhase==='priority-expired'?'late-phase-priority':'late-phase-power'});
-  }
   for(const {patient,carrier} of commitTransportExtractions(s)){
     const message=patient.name+' EXTRACTED';
     notify(s,message);
@@ -2375,27 +2366,21 @@ function mission(s:Session,dt:number){
         person.directedMovement=undefined;setCivilianState(person,'compliant',s.seconds);
         notify(s,command.kind==='approach'?'PERSON ARRIVED — HOLDING':'PERSON AT EXIT');
       }else if(s.seconds-person.lastEscortRouteAt>=.55){
-        // A frightened person will not independently evacuate yet. Don't
-        // continually search paths we know they won't use.
-        const tooAfraid=civilianDirectedWaitReason(person,command.kind,true)==='fear';
-        const path=tooAfraid?[]:cachedEnemyRoute(s,person.p,command.destination,true);
+        const path=cachedEnemyRoute(s,person.p,command.destination,true);
         // Only proceed across physically clear, previously observed ground.
         const known=(p:Pt)=>s.seenGround.has(microKeyAt(Math.floor(p.x/10),Math.floor(p.y/10)))||
           s.seenGround.has('fine:'+Math.floor(p.x/20)+','+Math.floor(p.y/20))||
           liveVisibility(s,p)||pointInExtraction(p,s.scenario.extract);
         const safe=safeCivilianRoutePrefix(person.p,path,known,(from,to)=>sweptBodyClear(from,to,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s)));
         const meaningful=safe.length>0&&d(person.p,safe.at(-1)!)>2;
-        const waitReason=civilianDirectedWaitReason(person,command.kind,meaningful);
-        if(waitReason){
+        if(!meaningful||(command.kind==='evacuate'&&person.fear>.85)){
           person.nav=[];person.goal=null;person.velocity=0;
-          // Notify on a genuine change, not every bounded retry.
-          if(!command.waiting||command.waitingReason!==waitReason)
-            notify(s,waitReason==='fear'?'PERSON TOO FRIGHTENED — REASSURE OR ESCORT':
-              'PERSON WAITING — SAFE ROUTE UNAVAILABLE');
-          command.waiting=true;command.waitingReason=waitReason;person.lastEscortRouteAt=s.seconds+.65;
+          // Keep an assigned command through temporary obstructions; retry boundedly.
+          if(!command.waiting)notify(s,'PERSON WAITING — SAFE ROUTE UNAVAILABLE');
+          command.waiting=true;person.lastEscortRouteAt=s.seconds+.65;
         }else{
           if(command.waiting)notify(s,'PERSON RESUMING MOVEMENT');
-          command.waiting=false;delete command.waitingReason;
+          command.waiting=false;
           person.nav=safe.filter(point=>d(point,person.p)>.1).map(clone);
           person.goal=clone(safe.at(-1)!);person.lastEscortRouteAt=s.seconds;
         }
@@ -2556,10 +2541,6 @@ function mission(s:Session,dt:number){
       s.captureSecured=true;
     }
     s.mission='extract';
-    armLatePhase(s);
-    if(s.latePhaseBeat?.kind==='priority')
-      battleEvent(s,'objective',null,s.scenario.extract,'PRIORITY DEPARTURE WINDOW OPEN',
-        {objectId:'late-phase-priority'});
     if(s.rescue){
       if(rescuePerson){
         // SECURE reveals a real person; only a queued FOLLOW command

@@ -1,8 +1,6 @@
 /** Scenario director: context determines population, functional anchors establish
  * a believable grouping, and the physical solver commits safe spawn points. */
 import type {Site} from '../breach-site.ts';
-import {chooseLatePhase} from './encounter-late-phase.ts';
-import {chooseRescuePersona,chooseCapturePersona} from './encounter-objective-character.ts';
 import {missionForSeed} from '../breach-operations.ts';
 import {resolveGenerationIncidentIntent} from '../briefing/incident-intent.ts';
 import type {EncounterContext,EncounterPlan,EncounterPremise,EncounterActorSpec} from './encounter-types.ts';
@@ -80,17 +78,11 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
  const rooms=site.rooms.filter(r=>r.kind==='room');
  const occupiedZones=new Set(actors.map(a=>a.zoneId).filter(Boolean)).size;
  const zones=new Set(rooms.map(r=>r.zoneId??r.id));
- const latePhase=chooseLatePhase(seed,context.latePhaseVariety===1,context.operationsPacing==='opening'||context.careerBand===0);
- const rescuePersona=chooseRescuePersona(seed,mission,context);
- const capturePersona=chooseCapturePersona(seed,mission,context);
  const plan:EncounterPlan={
   version:1,seed,building:site.archetype??'house',
   scale:site.scale??'standard',premise,profile,mission,
   incidentIntentId:incidentIntentId??undefined,
   risk:context.risk??1,
-  ...(latePhase?{latePhase}:{}),
-  ...(rescuePersona?{rescuePersona}:{}),
-  ...(capturePersona?{capturePersona}:{}),
   ...(context.livingNpc===true?{livingNpc:true as const}:{}),
   ...(ambientPersonality?{ambientPersonality:1 as const}:{}),
   ...(context.forceContext==='military'&&(context.operationsOpposition==='western'||context.operationsOpposition==='eastern')?{operationsOpposition:context.operationsOpposition}:{}),

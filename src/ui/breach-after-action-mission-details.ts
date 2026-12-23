@@ -241,7 +241,6 @@ export function renderStructuredMissionDetails(input:{
  if(stats.type==='capture')root.append(section('CAPTURE TARGET · MEDICAL OUTCOME',[
    ['VITAL STATUS',stats.captureVitals.replaceAll('-',' ').toUpperCase()],
    ['CAPTURE OUTCOME',stats.captureOutcome.replaceAll('-',' ').toUpperCase()],
-   ...(stats.captureDisposition?[['DISPOSITION',stats.captureDisposition.replaceAll('-',' ').toUpperCase()] as [string,string]]:[]),
    ['SECURED AT SCENE',stats.captureSecured?'YES':'NO'],
    ['DEATH RECORDED',stats.captureDeathAt!==null?
      timelineTime(stats.captureDeathAt):'NO CONFIRMED FATALITY']

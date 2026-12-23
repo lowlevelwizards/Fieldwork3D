@@ -256,7 +256,7 @@ export function assembleSession(index=0,siteSeed?:number,
         point.x>=r.x&&point.x<=r.x+r.w&&
         point.y>=r.y&&point.y<=r.y+r.h);
       const rescuePerson=createCivilian({
-        id:'civ:rescue:'+site.seed,role:'rescue',persona:site.encounter?.rescuePersona??'cautious',
+        id:'civ:rescue:'+site.seed,role:'rescue',persona:'cautious',
         activity:'waiting',position:copyPoint(point),heading:0,
         roomId:room?.id??'objective',
         zoneId:room?.zoneId??room?.id,

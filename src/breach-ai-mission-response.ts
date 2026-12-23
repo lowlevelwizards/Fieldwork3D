@@ -79,7 +79,9 @@ export function objectiveAttentionSeconds(f:{
  * ordinary cue; an expired lease returns to ordinary behavior. This is not
  * a second NPC job owner and never grants a target or action. */
 export type ObjectivePressureLease={
- phase:'objective-threatened'|'objective-secured';until:number;
+ phase:'objective-threatened'|'objective-secured'|'objective-departing';until:number;
+ /** Only set after witnessing the milestone. Not the player objective marker. */
+ witness?:{contributorId:string;origin:Pt};
 };
 export function renewObjectivePressure(
  previous:ObjectivePressureLease|undefined,now:number,
@@ -87,21 +89,23 @@ export function renewObjectivePressure(
 ):ObjectivePressureLease|undefined{
  if(seconds<=0)return previous;
  const active=previous&&previous.until>now?previous:undefined;
- const phase=witnessedCompletion||active?.phase==='objective-secured'?
-  'objective-secured':'objective-threatened';
+ // Ordinary cues never keep a specific witnessed departure alive forever.
+ if(active?.witness&&!witnessedCompletion)return active;
+ const phase=active?.phase==='objective-departing'?'objective-departing':
+  witnessedCompletion||active?.phase==='objective-secured'?'objective-secured':'objective-threatened';
  // Individual dispositions vary how long a fictional character remains
  // interested in a milestone. Existing action ownership is untouched.
  const duration=seconds*(motivation==='survive'||motivation==='avoid-capture'?.75:1);
  const until=Math.max(active?.until??now,now+duration);
- return active?.phase===phase&&active.until===until?active:{phase,until};
+ return active?.phase===phase&&active.until===until?active:{phase,until,...(active?.witness?{witness:active.witness}:{})};
 }
 export function objectivePressurePhase(lease:ObjectivePressureLease|undefined,now:number){
  return lease&&lease.until>now?lease.phase:'routine';
 }
-export function objectiveInspectionDwell(seconds:number,now:number,until?:number):number{
+export function objectiveInspectionDwell(seconds:number,now:number,until?:number,phase?:ObjectivePressureLease['phase']):number{
  // Slightly more purposeful pacing only at the next natural job checkpoint.
  // No accelerated acquisition, new routing, or interrupted existing action.
- return until!==undefined&&now<until?seconds*.8:seconds;
+ return until!==undefined&&now<until?seconds*(phase==='objective-departing'?.65:.8):seconds;
 }
 
 /** The caller supplies a personally confirmed visible contributor, never the
@@ -116,4 +120,29 @@ export function witnessedObjectiveCompletion(events:readonly BattleEvent[],now:n
      Math.hypot(confirmedVisible.p.x-event.p.x,confirmedVisible.p.y-event.p.y)<=36)return true;
  }
  return false;
+}
+
+/** Only a previously witnessed objective contributor can establish departure
+ * from the observed objective. Do not read the player's route, current
+ * objective marker, extraction point, or movement order. No new contact or
+ * job is created; the existing inspection lifecycle can consume the phase. */
+export function observeObjectiveDeparture(
+ previous:ObjectivePressureLease|undefined,now:number,visible:{id:string;p:Pt},
+ motivation?:AiMotivation
+):ObjectivePressureLease|undefined{
+ const witness=previous?.witness;
+ if(!previous||previous.until<=now||!witness||visible.id!==witness.contributorId||
+    Math.hypot(visible.p.x-witness.origin.x,visible.p.y-witness.origin.y)<45)return previous;
+ const until=Math.max(previous.until,now+9*(motivation==='survive'||motivation==='avoid-capture'?.75:1));
+ return previous.phase==='objective-departing'&&until===previous.until?previous:
+  {phase:'objective-departing',until,witness};
+}
+
+/** Latch a locally witnessed milestone once. Ordinary sound/report cues
+ * may renew attention but cannot create or replace the witness. */
+export function rememberObjectiveWitness(
+ lease:ObjectivePressureLease|undefined,visible:{id:string;p:Pt}
+):ObjectivePressureLease|undefined{
+ if(!lease||lease.phase!=='objective-secured'||lease.witness)return lease;
+ return {...lease,witness:{contributorId:visible.id,origin:{...visible.p}}};
 }
