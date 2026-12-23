@@ -12,7 +12,7 @@ import './team-touch.css';
 
 type Target={slot:number}|{reserve:string};
 export function createCareerTeam(c:CampaignState,a:{
- handlers:CampaignHandlers;selected:string|null;quickKit?:string|null;quickKitFocus?:QuickKitFocus;onSelect:(id:string|null)=>void;paint:(scope?:HTMLElement)=>void;
+ handlers:CampaignHandlers;selected:string|null;restoreInspector?:string;quickKit?:string|null;quickKitFocus?:QuickKitFocus;onSelect:(id:string|null)=>void;paint:(scope?:HTMLElement)=>void;
  sections:Map<string,string>;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;
 }){
  const dispatch=c.rules?.template==='dispatch';
@@ -61,7 +61,7 @@ export function createCareerTeam(c:CampaignState,a:{
   selected=id;armed=p.locked?null:id;recruitChoice=null;a.onSelect(id);
   inspector.hidden=true;inspector.replaceChildren();refresh();
  }
- function openProfile(id:string,section:'personnel'|'loadout'='personnel',focus?:QuickKitFocus){
+ function openProfile(id:string,section:'personnel'|'loadout'='personnel',focus?:QuickKitFocus,restoring=false){
   const o=p.active.find(o=>o.id===id);if(!o)return;
   selected=id;armed=null;a.onSelect(id);refresh();
   a.sections.set(id,section);
@@ -70,7 +70,7 @@ export function createCareerTeam(c:CampaignState,a:{
    createCareerOperatorInspector(c,o,{handlers:a.handlers,paint:a.paint,openLoadout:a.openLoadout,openRecord:a.openRecord,sections:a.sections,quickKitFocus:focus}));
   inspector.hidden=false;
   if(campaignPerfEnabled())recordCampaignMeasure('mount:operator',performance.now()-start,inspector.querySelectorAll('*').length);
-  a.paint();inspector.scrollIntoView({block:'nearest'});
+  a.paint();if(!restoring)inspector.scrollIntoView({block:'nearest'});
   if(focus)requestAnimationFrame(()=>focusCampaignQuickKit(inspector,focus));
  }
  function assignment(id:string,target:Target):{slot:number;id:string}|null{
@@ -212,6 +212,8 @@ export function createCareerTeam(c:CampaignState,a:{
  if(a.quickKit&&p.active.some(o=>o.id===a.quickKit)){
   root.prepend(inspector);
   openProfile(a.quickKit,'loadout',a.quickKitFocus);
+ }else if(a.restoreInspector&&p.active.some(o=>o.id===a.restoreInspector)){
+  openProfile(a.restoreInspector,a.sections.get(a.restoreInspector)==='loadout'?'loadout':'personnel',undefined,true);
  }else refresh();
  return {root,select:(id:string)=>openProfile(id)};
 }
